@@ -58,6 +58,7 @@ Documentation = "https://docs.pypots.com"
 Download = "https://github.com/WenjieDu/PyPOTS/archive/main.zip"
 
 [tool.setuptools.packages.find]
+include = ["pypots*"]
 exclude = [
     "*template",
     "*README.md",
@@ -71,6 +72,9 @@ version = { attr = "pypots.version.__version__" }
 readme = { file = "README.md", content-type = "text/markdown" }
 dependencies = { file = "requirements/requirements.txt" }
 optional-dependencies.dev = { file = "requirements/requirements_dev.txt" }
+
+[tool.setuptools.package-data]
+"pypots.model_profiles" = ["*/*.json"]
 
 [tool.black]
 line-length = 120

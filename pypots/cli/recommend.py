@@ -11,61 +11,47 @@ import click
 
 
 def _get_data_properties(data_path):
-    """Extract data properties from an H5 or CSV file.
-
-    Returns a dict with n_samples, n_steps, n_features, missing_rate, n_classes.
-    """
+    """Extract dimensions and missingness from prepared training windows."""
+    import h5py
     import numpy as np
 
-    ext = os.path.splitext(data_path)[1].lower()
-
-    if ext == ".csv":
-        import pandas as pd
-
-        from .data import _csv_to_3d_array, _detect_columns
-
-        df = pd.read_csv(data_path)
-        sample_id_col, label_col, feature_cols = _detect_columns(df)
-        X, _ = _csv_to_3d_array(df, sample_id_col, feature_cols)
-        n_samples, n_steps, n_features = X.shape
-        missing_rate = float(np.isnan(X).sum() / X.size)
-
-        n_classes = None
-        if label_col:
-            n_classes = int(df[label_col].dropna().nunique())
-
-        return {
-            "n_samples": n_samples,
-            "n_steps": n_steps,
-            "n_features": n_features,
-            "missing_rate": missing_rate,
-            "n_classes": n_classes,
-        }
-
-    elif ext in (".h5", ".hdf5"):
-        from ..data.saving.h5 import load_dict_from_h5
-
-        loaded = load_dict_from_h5(data_path)
-        X = loaded.get("X")
-        if X is None:
-            raise click.BadParameter(f"H5 file {data_path} does not contain 'X' key.")
-        n_samples, n_steps, n_features = X.shape
-        missing_rate = float(np.isnan(X).sum() / X.size)
-
-        n_classes = None
-        if "y" in loaded:
-            n_classes = int(len(np.unique(loaded["y"][~np.isnan(loaded["y"])])))
-
-        return {
-            "n_samples": n_samples,
-            "n_steps": n_steps,
-            "n_features": n_features,
-            "missing_rate": missing_rate,
-            "n_classes": n_classes,
-        }
-
-    else:
-        raise click.BadParameter(f"Unsupported file format '{ext}'. Supported: .csv, .h5, .hdf5")
+    if os.path.splitext(data_path)[1].lower() not in (".h5", ".hdf5"):
+        raise click.BadParameter("provide a prepared training H5 file (.h5 or .hdf5)", param_hint="--data")
+    try:
+        with h5py.File(data_path, "r") as handle:
+            split_role = handle.attrs.get("split_role", "train")
+            if isinstance(split_role, bytes):
+                split_role = split_role.decode()
+            if split_role != "train":
+                raise click.BadParameter(f"training H5 required, got the {split_role} split", param_hint="--data")
+            dataset = handle.get("X")
+            if (
+                not isinstance(dataset, h5py.Dataset)
+                or dataset.ndim != 3
+                or not dataset.size
+                or dataset.dtype.kind not in "biuf"
+            ):
+                raise click.BadParameter(
+                    "training H5 must contain a nonempty numeric X array shaped (samples, steps, features)",
+                    param_hint="--data",
+                )
+            X = dataset[()]
+            labels = handle.get("y")
+            if isinstance(labels, h5py.Dataset) and labels.dtype.kind in "biuf":
+                y = np.asarray(labels[()])
+                n_classes = int(np.unique(y[np.isfinite(y)]).size) or None
+            else:
+                n_classes = None
+    except OSError as error:
+        raise click.BadParameter("could not open the training H5 file", param_hint="--data") from error
+    n_samples, n_steps, n_features = X.shape
+    return {
+        "n_samples": n_samples,
+        "n_steps": n_steps,
+        "n_features": n_features,
+        "missing_rate": float(np.isnan(X).sum() / X.size),
+        "n_classes": n_classes,
+    }
 
 
 def _recommend_hyperparams(task, model_name, n_steps, n_features, n_samples, missing_rate=0.0, n_classes=None):
@@ -124,8 +110,15 @@ def _recommend_hyperparams(task, model_name, n_steps, n_features, n_samples, mis
         epochs = int(epochs * 1.5)
         patience = int(patience * 1.5)
 
-    # build model config based on model name
-    model_config = {"name": model_name}
+    from .utils import generate_model_config_template
+
+    try:
+        config = generate_model_config_template(task, model_name)
+    except ValueError as error:
+        raise click.BadParameter(str(error), param_hint="--model") from error
+
+    # Fill the shared template with recommendations for this constructor.
+    model_config = {}
 
     model_name_upper = model_name.upper()
 
@@ -222,25 +215,15 @@ def _recommend_hyperparams(task, model_name, n_steps, n_features, n_samples, mis
         if n_classes is not None:
             model_config["n_classes"] = n_classes
 
-    # build full config
-    config = {
-        "task": task,
-        "model": model_config,
-        "training": {
-            "epochs": epochs,
-            "batch_size": batch_size,
-            "patience": patience,
-            "saving_path": f"./results/{model_name.lower()}",
-            "model_saving_strategy": "best",
-        },
-        "data": {
-            "train_set": "<path_to_train.h5>",
-            "val_set": "<path_to_val.h5>",
-        },
-        "device": "cpu",
-        "seed": 2024,
+    training_config = {
+        "epochs": epochs,
+        "batch_size": batch_size,
+        "patience": patience,
+        "saving_path": f"./results/{model_name.lower()}",
+        "model_saving_strategy": "best",
     }
-
+    config["model"].update({key: value for key, value in model_config.items() if key in config["model"]})
+    config["training"].update({key: value for key, value in training_config.items() if key in config["training"]})
     return config
 
 
@@ -268,19 +251,19 @@ _DEFAULT_MODELS = {
     "--data",
     "data_path",
     default=None,
-    type=click.Path(exists=True),
-    help="Path to data file (CSV or H5) to extract properties from",
+    type=click.Path(exists=True, dir_okay=False),
+    help="Prepared training data (.h5 or .hdf5)",
 )
-@click.option("--n_steps", default=None, type=int, help="Number of time steps (if not using --data)")
-@click.option("--n_features", default=None, type=int, help="Number of features (if not using --data)")
-@click.option("--n_samples", default=None, type=int, help="Number of samples (if not using --data)")
-@click.option("--n_classes", default=None, type=int, help="Number of classes for classification/clustering")
+@click.option("--n_steps", type=click.IntRange(min=1), help="Training window length (without --data)")
+@click.option("--n_features", type=click.IntRange(min=1), help="Number of model input features (without --data)")
+@click.option("--n_samples", type=click.IntRange(min=1), help="Number of training samples (without --data)")
+@click.option("--n_classes", type=click.IntRange(min=1), help="Number of classes for classification/clustering")
 @click.option("--output", "output_path", default=None, type=str, help="Save recommended config to YAML file")
 def recommend(task, model_name, data_path, n_steps, n_features, n_samples, n_classes, output_path):
     """Recommend model hyperparameters based on data properties.
 
-    Accepts either a data file (--data) or explicit data dimensions (--n_steps, --n_features).
-    Generates a ready-to-use YAML config with recommended hyperparameters.
+    Supply a prepared training H5 (--data) or model input dimensions (--n_steps, --n_features).
+    Review any remaining placeholders in the generated config before training.
     """
     from ..utils.logging import logger
 
@@ -291,6 +274,8 @@ def recommend(task, model_name, data_path, n_steps, n_features, n_samples, n_cla
 
     # get data properties
     if data_path is not None:
+        if any(value is not None for value in (n_steps, n_features, n_samples)):
+            raise click.UsageError("Use either --data or explicit --n_steps, --n_features and optional --n_samples.")
         logger.info(f"Extracting data properties from {data_path}")
         props = _get_data_properties(data_path)
         n_steps = props["n_steps"]
@@ -301,7 +286,7 @@ def recommend(task, model_name, data_path, n_steps, n_features, n_samples, n_cla
             n_classes = props["n_classes"]
     else:
         if n_steps is None or n_features is None:
-            raise click.UsageError("Either --data or both --n_steps and --n_features must be provided.")
+            raise click.UsageError("Provide a training H5 with --data or both --n_steps and --n_features.")
         if n_samples is None:
             n_samples = 1000  # assume medium size
         missing_rate = 0.1  # assume moderate missing rate
@@ -322,18 +307,15 @@ def recommend(task, model_name, data_path, n_steps, n_features, n_samples, n_cla
         n_classes=n_classes,
     )
 
-    # update data paths if data file was provided
+    # Bind the exact training file supplied by the caller.
     if data_path is not None:
-        data_dir = os.path.dirname(os.path.abspath(data_path))
-        data_basename = os.path.basename(data_path)
-        # try to infer sibling train/val/test files
+        training_path = os.path.abspath(data_path)
         ext = os.path.splitext(data_path)[1]
-        for set_name, key in [("train", "train_set"), ("val", "val_set"), ("test", "test_set")]:
-            candidate = os.path.join(data_dir, f"{set_name}{ext}")
-            if os.path.exists(candidate):
-                config["data"][key] = candidate
-            elif set_name in data_basename.lower():
-                config["data"][key] = data_path
+        validation_path = os.path.join(os.path.dirname(training_path), f"val{ext}")
+        config["data"]["train_set"] = training_path
+        config["data"]["val_set"] = (
+            validation_path if validation_path != training_path and os.path.isfile(validation_path) else None
+        )
 
     # save to YAML if requested
     if output_path:
@@ -371,11 +353,11 @@ def recommend(task, model_name, data_path, n_steps, n_features, n_samples, n_cla
 
     if output_path:
         print(f"\n  Config saved to: {output_path}")
-        print(f"\n  To train: pypots-cli train --config {output_path}")
+        print(f"\n  After reviewing the config: pypots-cli train --config {output_path}")
     else:
         print(
             f"\n  To save: pypots-cli recommend --task {task} --model {model_name} "
-            f"--data <data_file> --output config.yaml"
+            f"(--data TRAIN.h5 or --n_steps STEPS --n_features FEATURES) --output config.yaml"
         )
 
     print(f"{'=' * 65}\n")

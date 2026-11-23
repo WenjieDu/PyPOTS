@@ -9,13 +9,15 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
+import h5py
 import numpy as np
-import pandas as pd
 import pytest
 from click.testing import CliRunner
 
 from pypots.cli.recommend import recommend
+from pypots.cli.train import train
 from pypots.data.saving.h5 import save_dict_into_h5
 from tests.cli.config import PROJECT_ROOT_DIR
 
@@ -24,7 +26,7 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
     os.chdir(PROJECT_ROOT_DIR)
 
     def setUp(self):
-        self.temp_dir = tempfile.mkdtemp(dir=PROJECT_ROOT_DIR)
+        self.temp_dir = tempfile.mkdtemp()
         self.runner = CliRunner()
 
     def tearDown(self):
@@ -59,7 +61,7 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
     def test_1_recommend_from_h5(self):
         """Test recommend with an H5 data file."""
         np.random.seed(42)
-        h5_path = os.path.join(self.temp_dir, "train.h5")
+        h5_path = os.path.join(self.temp_dir, "prepared_windows.h5")
         X = np.random.randn(100, 16, 8)
         X[np.random.rand(*X.shape) < 0.15] = np.nan
         save_dict_into_h5({"X": X}, h5_path)
@@ -92,32 +94,42 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
         assert config["model"]["name"] == "SAITS"
         assert config["model"]["n_steps"] == 16
         assert config["model"]["n_features"] == 8
+        assert config["data"]["train_set"] == h5_path
+        assert config["data"]["file_type"] == "hdf5"
+        assert config["model"]["d_model"] == 64
+        assert config["training"]["epochs"] == 200
+
+        model = Mock()
+        with patch("pypots.cli.train.get_model_class", return_value=Mock(return_value=model)):
+            with patch("pypots.utils.random.set_random_seed"):
+                trained = self.runner.invoke(train, ["--config", output_yaml])
+        assert trained.exit_code == 0, repr(trained.exception)
+        model.fit.assert_called_once_with(train_set=h5_path, val_set=None)
 
     @pytest.mark.xdist_group(name="cli-recommend")
-    def test_2_recommend_from_csv(self):
-        """Test recommend with a CSV data file."""
+    def test_2_recommend_rejects_csv(self):
+        """Reject CSV at the CLI boundary with a useful error."""
         csv_path = os.path.join(self.temp_dir, "data.csv")
-        rows = []
-        for sid in range(15):
-            for step in range(12):
-                rows.append(
-                    {
-                        "SAMPLE_ID": sid,
-                        "feat_0": np.random.randn(),
-                        "feat_1": np.random.randn(),
-                        "feat_2": np.random.randn(),
-                        "CLAF_TARGET": sid % 2,
-                    }
-                )
-        pd.DataFrame(rows).to_csv(csv_path, index=False)
+        with open(csv_path, "w") as f:
+            f.write("value\n1\n2\n")
 
         result = self.runner.invoke(
             recommend,
             ["--task", "classification", "--model", "TimesNet", "--data", csv_path],
             catch_exceptions=False,
         )
-        assert result.exit_code == 0, result.output
-        assert "n_classes" in result.output or "n_classes:" in result.output
+        assert result.exit_code == 2, result.output
+        assert "training H5" in result.output
+
+    def test_recommend_rejects_non_training_split(self):
+        h5_path = os.path.join(self.temp_dir, "windows.h5")
+        with h5py.File(h5_path, "w") as handle:
+            handle.attrs["split_role"] = "test"
+            handle.create_dataset("X", data=np.ones((2, 3, 4)))
+
+        result = self.runner.invoke(recommend, ["--task", "imputation", "--data", h5_path])
+        assert result.exit_code == 2
+        assert "test split" in result.output
 
     @pytest.mark.xdist_group(name="cli-recommend")
     def test_3_recommend_default_model(self):

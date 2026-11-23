@@ -309,6 +309,7 @@ PyPOTS community is open, transparent, and surely friendly. Let's work together 
    :caption: User Docs of PyPOTS
 
    model_api
+   pypots_cli
    pypots
    tsdb
    pygrinder

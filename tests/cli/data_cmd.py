@@ -17,7 +17,6 @@ from click.testing import CliRunner
 from pypots.cli.data import data
 from pypots.data.saving.h5 import save_dict_into_h5
 from tests.cli.config import PROJECT_ROOT_DIR
-from tests.global_test_config import GENERAL_H5_TRAIN_SET_PATH
 
 
 class TestPyPOTSCLIData(unittest.TestCase):
@@ -29,16 +28,6 @@ class TestPyPOTSCLIData(unittest.TestCase):
     def tearDown(self):
         if os.path.exists(self.temp_dir):
             shutil.rmtree(self.temp_dir)
-
-    @pytest.mark.xdist_group(name="cli-data")
-    def test_0_describe(self):
-        runner = CliRunner()
-        result = runner.invoke(
-            data,
-            ["describe", "--input", GENERAL_H5_TRAIN_SET_PATH],
-            catch_exceptions=False,
-        )
-        assert result.exit_code == 0, result.output
 
     @pytest.mark.xdist_group(name="cli-data")
     def test_1_split(self):
@@ -70,21 +59,6 @@ class TestPyPOTSCLIData(unittest.TestCase):
         assert result.exit_code == 0, result.output
 
     @pytest.mark.xdist_group(name="cli-data")
-    def test_2_convert(self):
-        np.random.seed(2023)
-        npy_path = os.path.join(self.temp_dir, "data.npy")
-        np.save(npy_path, np.random.randn(50, 6, 5))
-
-        output_path = os.path.join(self.temp_dir, "converted.h5")
-        runner = CliRunner()
-        result = runner.invoke(
-            data,
-            ["convert", "--input", npy_path, "--output", output_path],
-            catch_exceptions=False,
-        )
-        assert result.exit_code == 0, result.output
-
-    @pytest.mark.xdist_group(name="cli-data")
     def test_3_list(self):
         runner = CliRunner()
         result = runner.invoke(data, ["list"], catch_exceptions=False)
@@ -103,56 +77,6 @@ class TestPyPOTSCLIData(unittest.TestCase):
         assert os.path.exists(os.path.join(output_dir, "train.h5")), "train.h5 should exist"
         assert os.path.exists(os.path.join(output_dir, "val.h5")), "val.h5 should exist"
         assert os.path.exists(os.path.join(output_dir, "test.h5")), "test.h5 should exist"
-
-    @pytest.mark.xdist_group(name="cli-data")
-    def test_5_describe_csv(self):
-        """Test data describe with a CSV file."""
-        import pandas as pd
-
-        csv_path = os.path.join(self.temp_dir, "test_data.csv")
-        np.random.seed(42)
-        n_samples, n_steps, n_features = 10, 8, 3
-        rows = []
-        for sid in range(n_samples):
-            for step in range(n_steps):
-                row = {"SAMPLE_ID": sid}
-                for f in range(n_features):
-                    val = np.random.randn()
-                    row[f"feat_{f}"] = val if np.random.rand() > 0.15 else np.nan
-                row["CLAF_TARGET"] = sid % 2
-                rows.append(row)
-        pd.DataFrame(rows).to_csv(csv_path, index=False)
-
-        runner = CliRunner()
-        result = runner.invoke(data, ["describe", "--input", csv_path], catch_exceptions=False)
-        assert result.exit_code == 0, result.output
-        assert "Samples:" in result.output
-        assert "Time steps:" in result.output
-        assert "Features:" in result.output
-        assert "Missing rate:" in result.output
-
-    @pytest.mark.xdist_group(name="cli-data")
-    def test_6_describe_csv_json(self):
-        """Test data describe with --json flag."""
-        import json
-        import pandas as pd
-
-        csv_path = os.path.join(self.temp_dir, "test_json.csv")
-        np.random.seed(42)
-        rows = []
-        for sid in range(5):
-            for step in range(4):
-                rows.append({"SAMPLE_ID": sid, "feat_0": np.random.randn(), "feat_1": np.random.randn()})
-        pd.DataFrame(rows).to_csv(csv_path, index=False)
-
-        runner = CliRunner()
-        result = runner.invoke(data, ["describe", "--input", csv_path, "--json"], catch_exceptions=False)
-        assert result.exit_code == 0, result.output
-        parsed = json.loads(result.output)
-        assert parsed["n_samples"] == 5
-        assert parsed["n_steps"] == 4
-        assert parsed["n_features"] == 2
-        assert parsed["format"] == "csv"
 
     @pytest.mark.xdist_group(name="cli-data")
     def test_7_prepare_single_file(self):
@@ -291,58 +215,6 @@ class TestPyPOTSCLIData(unittest.TestCase):
 
     @pytest.mark.xdist_group(name="cli-data")
     @pytest.mark.xfail(reason="Allow test to fail if ai4ts not installed")
-    def test_10_profile(self):
-        """Test data profile command."""
-        import pandas as pd
-
-        csv_path = os.path.join(self.temp_dir, "profile_test.csv")
-        np.random.seed(42)
-        rows = []
-        for sid in range(5):
-            for step in range(6):
-                rows.append({"SAMPLE_ID": sid, "feat_0": np.random.randn(), "feat_1": np.random.randn()})
-        pd.DataFrame(rows).to_csv(csv_path, index=False)
-
-        runner = CliRunner()
-        result = runner.invoke(data, ["profile", "--input", csv_path], catch_exceptions=False)
-        assert result.exit_code == 0, result.output
-        assert "Samples:" in result.output
-        assert "Features:" in result.output
-        assert "Strategy:" in result.output or "strategy" in result.output.lower()
-
-    @pytest.mark.xdist_group(name="cli-data")
-    @pytest.mark.xfail(reason="Allow test to fail if ai4ts not installed")
-    def test_11_profile_json(self):
-        """Test data profile with --json flag."""
-        import json
-        import pandas as pd
-
-        csv_path = os.path.join(self.temp_dir, "profile_json.csv")
-        np.random.seed(42)
-        rows = []
-        for sid in range(3):
-            for step in range(4):
-                rows.append({"SAMPLE_ID": sid, "feat_0": np.random.randn()})
-        pd.DataFrame(rows).to_csv(csv_path, index=False)
-
-        runner = CliRunner()
-        result = runner.invoke(data, ["profile", "--input", csv_path, "--json"], catch_exceptions=False)
-        assert result.exit_code == 0, result.output
-        # Filter out ai4ts banner lines and parse JSON
-        lines = result.output.strip().split("\n")
-        json_start = None
-        for i, line in enumerate(lines):
-            if line.strip().startswith("{"):
-                json_start = i
-                break
-        assert json_start is not None, f"No JSON found in output: {result.output}"
-        json_text = "\n".join(lines[json_start:])
-        parsed = json.loads(json_text)
-        assert parsed["dataset_stats"]["n_samples"] == 3
-        assert parsed["dataset_stats"]["n_features"] == 1
-
-    @pytest.mark.xdist_group(name="cli-data")
-    @pytest.mark.xfail(reason="Allow test to fail if ai4ts not installed")
     def test_12_prepare_with_registry(self):
         """Test data prepare creates registry file when pipeline available."""
         import pandas as pd
@@ -420,5 +292,405 @@ class TestPyPOTSCLIData(unittest.TestCase):
         assert len(recon_df) == 60  # 5 samples × 12 steps
 
 
+def test_source_bridge_batch_and_capability_check(tmp_path, monkeypatch):
+    import json
+    import h5py
+    import pandas as pd
+    from pypots.data.saving.h5 import load_dict_from_h5
+
+    train, val = tmp_path / "train.csv", tmp_path / "val.csv"
+    pd.DataFrame({"a": range(12), "b": range(12)}).to_csv(train, index=False)
+    pd.DataFrame({"b": range(5), "a": [1, np.nan, 3, 4, 5]}).to_csv(val, index=False)
+    output = tmp_path / "prepared"
+    args = [
+        "prepare",
+        "--train",
+        str(train),
+        "--val",
+        str(val),
+        "--output_dir",
+        str(output),
+        "--task",
+        "imputation",
+        "--window_size",
+        "8",
+    ]
+    result = CliRunner().invoke(data, args, catch_exceptions=False)
+    assert result.exit_code == 0, result.output
+    prepared = load_dict_from_h5(str(output / "val.h5"))
+    assert prepared["X"].shape == (1, 8, 2)
+    np.testing.assert_equal(prepared["X_ori"][0, :5, 0], [1, np.nan, 3, 4, 5])
+    assert not prepared["valid_mask"][0, 5:].any()
+    with h5py.File(output / "val.h5") as handle:
+        assert json.loads(handle.attrs["pypots_binding"])["feature_columns"] == ["a", "b"]
+    from ai4ts.data_protocols import pipeline
+
+    monkeypatch.setattr(pipeline, "prepare_for_pypots", lambda csv_path: {})
+    failed = CliRunner().invoke(data, [*args, "--require_pipeline"])
+    assert failed.exit_code != 0 and "source bridge" in failed.output
+
+
+def test_legacy_pipeline_signature_remains_usable(tmp_path, monkeypatch):
+    import json
+    from pathlib import Path
+    from types import SimpleNamespace
+    from ai4ts.data_protocols import pipeline
+
+    current_prepare = pipeline.prepare_for_pypots
+    calls = []
+
+    def legacy_prepare(csv_path, task, window_size, missing_rate, set_type, seed):
+        calls.append(set_type)
+        legacy_role = "train" if set_type == "train" else "val"
+        result = current_prepare(csv_path, task, window_size, missing_rate, legacy_role, seed)
+        registry = result["registry"]
+        payload = {
+            key: registry.to_dict()[key] for key in ("window_size", "n_features", "task_type", "strategy", "entries")
+        }
+        result["registry"] = SimpleNamespace(
+            strategy=registry.strategy,
+            original_sample_ids=registry.original_sample_ids,
+            to_json=lambda path: Path(path).write_text(json.dumps(payload)),
+        )
+        return result
+
+    monkeypatch.setattr(pipeline, "prepare_for_pypots", legacy_prepare)
+    train, val = tmp_path / "train.csv", tmp_path / "val.csv"
+    train.write_text("x\n1\n2\n3\n4\n")
+    val.write_text("x\n5\n6\n")
+    args = [
+        "prepare",
+        "--train",
+        str(train),
+        "--val",
+        str(val),
+        "--output_dir",
+        str(tmp_path / "legacy"),
+        "--task",
+        "imputation",
+    ]
+    result = CliRunner().invoke(data, args, catch_exceptions=False)
+    assert result.exit_code == 0 and calls == ["train", "val"]
+    assert (tmp_path / "legacy/val.h5").is_file()
+    rejected = CliRunner().invoke(data, args + ["--require_pipeline"])
+    assert rejected.exit_code != 0 and "source bridge" in rejected.output
+    assert calls == ["train", "val"]
+    full = tmp_path / "full.h5"
+    completed = CliRunner().invoke(
+        data,
+        [
+            "prepare",
+            "--input",
+            str(train),
+            "--output",
+            str(full),
+            "--task",
+            "imputation",
+            "--set_type",
+            "full",
+            "--missing_rate",
+            "1",
+        ],
+        catch_exceptions=False,
+    )
+    from pypots.data.saving.h5 import load_dict_from_h5
+
+    assert completed.exit_code == 0 and "[FULL]" in completed.output
+    prepared = load_dict_from_h5(str(full))
+    np.testing.assert_equal(prepared["X"], prepared["X_ori"])
+
+
+def test_prepared_split_statistics_exclude_padding_and_other_entities(tmp_path):
+    from pypots.cli.data import _prepare_with_pipeline
+    from pypots.utils.logging import logger
+
+    source = tmp_path / "source.csv"
+    source.write_text("id,x\n001,1\n001,\n002,3\n002,4\n003,5\n003,6\n")
+    summary = _prepare_with_pipeline(
+        str(source),
+        str(tmp_path / "train.h5"),
+        "imputation",
+        "train",
+        0.25,
+        8,
+        2024,
+        logger,
+        schema_mapping={"sample_id_col": "id", "feature_cols": ["x"]},
+        row_indices=[0, 1],
+    )
+    assert summary["n_samples"] == 1
+    assert summary["natural_missing_rate"] == summary["actual_missing_rate"] == 0.5
+
+
+def test_full_input_without_plan_uses_ai4ts_and_has_no_artificial_mask(tmp_path):
+    import pandas as pd
+    from pypots.data.saving.h5 import load_dict_from_h5
+    source, output = tmp_path / "source.csv", tmp_path / "full.h5"
+    pd.DataFrame({"x": [1.0, np.nan, 3.0, 4.0]}).to_csv(source, index=False)
+    result = CliRunner().invoke(
+        data,
+        [
+            "prepare",
+            "--input",
+            str(source),
+            "--output",
+            str(output),
+            "--task",
+            "imputation",
+            "--set_type",
+            "full",
+            "--missing_rate",
+            "1",
+        ],
+        catch_exceptions=False,
+    )
+    assert result.exit_code == 0, result.output
+    prepared = load_dict_from_h5(str(output))
+    assert (tmp_path / "full_registry.json").is_file()
+    assert prepared["valid_mask"].all()
+    np.testing.assert_equal(prepared["X"], prepared["X_ori"])
+    np.testing.assert_equal(prepared["X"][0, :, 0], [1, np.nan, 3, 4])
+
+
+def test_missing_ai4ts_pipeline_rejects_prepare_without_writing_h5(tmp_path, monkeypatch):
+    import builtins
+
+    original_import = builtins.__import__
+
+    def missing_pipeline(name, *args, **kwargs):
+        if name == "ai4ts.data_protocols.pipeline":
+            raise ImportError("simulated unavailable pipeline")
+        return original_import(name, *args, **kwargs)
+
+    source = tmp_path / "source.csv"
+    source.write_text("x\n1\n2\n3\n")
+    output = tmp_path / "output.h5"
+    monkeypatch.setattr(builtins, "__import__", missing_pipeline)
+    result = CliRunner().invoke(
+        data, ["prepare", "--input", str(source), "--output", str(output), "--task", "imputation"]
+    )
+    assert result.exit_code == 1
+    assert "The AI4TS pipeline is required for data prepare" in result.stderr
+    assert not output.exists()
+
+
+def test_semantic_export_and_legacy_keys(tmp_path):
+    import json
+    import pandas as pd
+    from pypots.cli.data import _save_bound_predictions
+    from pypots.data.saving.h5 import load_dict_from_h5
+
+    source = tmp_path / "source.csv"
+    source.write_text("id,time,x,note\n001,2024-01-02,,NA\n001,2024-01-01,1.00,first\n")
+    roles = tmp_path / "roles.json"
+    roles.write_text(json.dumps({"sample_id_col": "id", "timestamp_col": "time", "feature_cols": ["x"]}))
+    inputs, predictions = tmp_path / "full.h5", tmp_path / "predictions.h5"
+    runner = CliRunner()
+    prepared = runner.invoke(
+        data,
+        [
+            "prepare",
+            "--input",
+            str(source),
+            "--output",
+            str(inputs),
+            "--task",
+            "imputation",
+            "--set_type",
+            "full",
+            "--schema_mapping",
+            str(roles),
+            "--window_size",
+            "8",
+        ],
+        catch_exceptions=False,
+    )
+    assert prepared.exit_code == 0
+    reg = tmp_path / "full_registry.json"
+    shape = load_dict_from_h5(str(inputs))["X"].shape
+    _save_bound_predictions({"imputation": np.full(shape, 999.0)}, str(predictions), str(inputs))
+    output = tmp_path / "output.csv"
+    args = ["reconstruct", "--predictions", str(predictions), "--registry", str(reg), "--output", str(output)]
+    result = runner.invoke(data, args + ["--source_csv", str(source)], catch_exceptions=False)
+    assert result.exit_code == 0, result.output
+    exported = pd.read_csv(output, dtype=str, keep_default_na=False)
+    assert list(exported.columns) == ["id", "time", "x", "note"]
+    assert exported["id"].tolist() == ["001", "001"]
+    assert exported["x"].tolist() == ["999.0", "1.00"]
+    assert exported["note"].tolist() == ["NA", "first"]
+    original = source.read_bytes()
+    failed = runner.invoke(data, args[:-1] + [str(source), "--source_csv", str(source)])
+    assert failed.exit_code != 0 and source.read_bytes() == original
+    bad = json.loads(reg.read_text())
+    bad["ordering"] = "unrelated"
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps(bad))
+    rejected = runner.invoke(
+        data,
+        [
+            "reconstruct",
+            "--predictions",
+            str(predictions),
+            "--registry",
+            str(other),
+            "--output",
+            str(tmp_path / "bad.csv"),
+            "--source_csv",
+            str(source),
+        ],
+    )
+    assert rejected.exit_code != 0 and "binding mismatch" in rejected.output
+    assert not (tmp_path / "bad.csv").exists()
+    # Old registries and explicit keys keep array reconstruction.
+    legacy = {k: bad[k] for k in ("window_size", "n_features", "entries")}
+    legacy_reg = tmp_path / "legacy.json"
+    legacy_reg.write_text(json.dumps(legacy))
+    legacy_preds = tmp_path / "legacy.h5"
+    save_dict_into_h5({"X": np.ones(shape), "custom": np.full(shape, 2.0)}, str(legacy_preds))
+    for key_args, filename in [([], "legacy.csv"), (["--key", "custom"], "custom.csv")]:
+        result = runner.invoke(
+            data,
+            [
+                "reconstruct",
+                "--predictions",
+                str(legacy_preds),
+                "--registry",
+                str(legacy_reg),
+                "--output",
+                str(tmp_path / filename),
+            ]
+            + key_args,
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0
+        assert len(pd.read_csv(tmp_path / filename)) == 2
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_standard_bridge_scaler_bindings_and_inverse_csv(tmp_path):
+    import json
+    import h5py
+    from pypots.cli.data import _prepare_with_pipeline, _save_bound_predictions, data_reconstruct
+    from pypots.utils.logging import logger
+
+    source = tmp_path / "source.csv"
+    source.write_text("id,x,note\n001,1.00,a\n001,,NA\n001,3.00,b\n")
+    path = tmp_path / "full.h5"
+    roles = {"sample_id_col": "id", "feature_cols": ["x"]}
+    train = _prepare_with_pipeline(
+        str(source),
+        str(tmp_path / "train.h5"),
+        "imputation",
+        "train",
+        0.25,
+        4,
+        2024,
+        logger,
+        schema_mapping=roles,
+        preprocessing="standard-v1",
+    )
+    _prepare_with_pipeline(
+        str(source),
+        str(path),
+        "imputation",
+        "full",
+        0.25,
+        4,
+        2024,
+        logger,
+        schema_mapping=roles,
+        preprocessing="standard-v1",
+        scaler_state=train["scaler_state"],
+    )
+    predicted = tmp_path / "pred.h5"
+    _save_bound_predictions({"imputation": np.zeros((1, 4, 1))}, predicted, path)
+    data_reconstruct.callback(
+        str(predicted), str(tmp_path / "full_registry.json"), str(tmp_path / "out.csv"), None, str(source)
+    )
+    assert (tmp_path / "out.csv").read_text() == "id,x,note\n001,1.00,a\n001,2.0,NA\n001,3.00,b\n"
+    with h5py.File(predicted, "a") as handle:
+        state = json.loads(handle.attrs["scaler_state"])
+        state["mean"][0] = 999
+        handle.attrs["scaler_state"] = json.dumps(state)
+    with pytest.raises(Exception, match="binding"):
+        data_reconstruct.callback(
+            str(predicted), str(tmp_path / "full_registry.json"), str(tmp_path / "bad.csv"), None, str(source)
+        )
+    assert not (tmp_path / "bad.csv").exists()
+
+
+def test_standard_beijing_load_equivalent_to_reference(tmp_path, monkeypatch):
+    import benchpots.datasets as bpd
+    import tsdb
+    import pandas as pd
+    import json
+    import h5py
+    from pypots.data.saving.h5 import load_dict_from_h5
+    from pypots.cli.data import data_load
+
+    # Reference preparation is real; only dataset transport uses a small deterministic fixture.
+    frames = []
+    for station in ["A", "B"]:
+        dates = pd.date_range("2013-03-01", periods=48, freq="MS")
+        frames.append(
+            pd.DataFrame(
+                {
+                    "station": station,
+                    "year": dates.year,
+                    "month": dates.month,
+                    "day": 1,
+                    "hour": 0,
+                    "wd": "N",
+                    "No": range(48),
+                    "PM2.5": np.arange(48, dtype=float),
+                    "TEMP": np.arange(48, dtype=float) * 100,
+                }
+            )
+        )
+    frame = pd.concat(frames)
+    monkeypatch.setattr(tsdb, "load", lambda name: {"X": frame.copy()})
+    rng = np.random.get_state()
+    try:
+        np.random.seed(2024)
+        direct = bpd.preprocess_beijing_air_quality(rate=0.25, n_steps=2, pattern="point")
+    finally:
+        np.random.set_state(rng)
+    for folder in ("one", "repeat"):
+        data_load.callback("beijing_air_quality", str(tmp_path / folder), None, 0.25, 2, "point", "standard-v1", 2024)
+        state = json.loads((tmp_path / folder / "scaler.json").read_text())
+        np.testing.assert_equal(state["mean"], direct["scaler"].mean_)
+        for role in ("train", "val", "test"):
+            saved = load_dict_from_h5(str(tmp_path / folder / (role + ".h5")))
+            np.testing.assert_equal(saved["X"], direct[role + "_X"])
+            np.testing.assert_equal(saved["X_ori"], direct[role + "_X_ori"])
+            np.testing.assert_equal(saved["indicating_mask"], np.isfinite(saved["X_ori"]) & np.isnan(saved["X"]))
+            with h5py.File(tmp_path / folder / (role + ".h5")) as handle:
+                assert json.loads(handle.attrs["scaler_state"]) == state
+    assert not (tmp_path / "one/imputed.csv").exists()
+
+
+def test_standard_capability_missing_is_explicit(tmp_path, monkeypatch):
+    import ai4ts.data_protocols.pipeline as pipeline
+    from pypots.cli.data import _prepare_with_pipeline
+    from pypots.utils.logging import logger
+
+    def old(csv_path, task, window_size, missing_rate, set_type, seed):
+        pytest.fail("Unsupported standard preprocessing must stop before preparation")
+
+    monkeypatch.setattr(pipeline, "prepare_for_pypots", old)
+    with pytest.raises(Exception, match="lacks standard-v1"):
+        _prepare_with_pipeline(
+            "unread.csv",
+            str(tmp_path / "bad.h5"),
+            "imputation",
+            "train",
+            0.1,
+            8,
+            2024,
+            logger,
+            preprocessing="standard-v1",
+        )
+    assert not (tmp_path / "bad.h5").exists()

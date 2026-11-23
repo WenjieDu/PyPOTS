@@ -83,5 +83,72 @@ class TestPyPOTSCLIEvaluate(unittest.TestCase):
         assert os.path.exists(output_path)
 
 
+def test_imputation_masks_and_entry_consistency(tmp_path):
+    from pypots.cli.evaluate import _evaluate_imputation_forecasting
+    from pypots.cli.benchmark import _compute_metrics
+
+    target = np.array([[[1.0], [np.nan], [3.0], [np.nan]]])
+    inputs = np.array([[[np.nan], [np.nan], [3.0], [np.nan]]])
+    valid = np.array([[[1], [1], [1], [0]]])
+    gt = {"X_ori": target, "X": inputs, "valid_mask": valid}
+    pred = {"imputation": np.array([[[2.0], [np.nan], [99.0], [np.nan]]])}
+    path = tmp_path / "val.h5"
+    save_dict_into_h5(gt, str(path))
+    metrics = ["mae", "mse", "rmse"]
+    expected = dict.fromkeys(metrics, 1.0)
+    assert _evaluate_imputation_forecasting("imputation", pred, gt, metrics) == expected
+    assert _compute_metrics("imputation", pred, str(path), metrics) == expected
+    for mask in [np.zeros_like(target), np.ones_like(target), np.ones((1, 2, 1)), np.full_like(target, 0.5)]:
+        with pytest.raises(ValueError):
+            _evaluate_imputation_forecasting("imputation", pred, dict(gt, indicating_mask=mask), metrics)
+    with pytest.raises(ValueError, match="Non-finite"):
+        _evaluate_imputation_forecasting("imputation", {"imputation": target * np.nan}, gt, metrics)
+    with pytest.raises(ValueError, match="shapes"):
+        _evaluate_imputation_forecasting("imputation", {"imputation": np.ones((1, 2, 1))}, gt, metrics)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_dual_scale_metrics_share_masks_and_entry_points(tmp_path):
+    import json
+    import h5py
+    from ai4ts.data_protocols.preprocessing import fit_scaler, state_sha256, transform_values
+    from pypots.cli.evaluate import _evaluate_imputation_forecasting, load_imputation_ground_truth
+    from pypots.cli.benchmark import _compute_metrics
+
+    state = fit_scaler([[0, 100], [2, 300]], ["small", "large"])
+    target = np.array([[[0.0, 0.0], [1.0, np.nan], [np.nan, np.nan]]])
+    mask = np.array([[[1, 1], [1, 0], [0, 0]]], dtype=bool)
+    gt = {"X_ori": target, "X": target.copy(), "valid_mask": np.array([[[1, 1], [1, 1], [0, 0]]])}
+    gt["X"][mask] = np.nan
+    predictions = {"imputation": target + 1}
+    path = tmp_path / "val.h5"
+    save_dict_into_h5(gt, str(path))
+    with h5py.File(path, "a") as handle:
+        handle.attrs["scaler_state"] = json.dumps(state)
+        handle.attrs["pypots_binding"] = json.dumps(
+            {
+                "preprocessing": "standard-v1",
+                "scaler_sha256": state_sha256(state),
+                "feature_columns": ["small", "large"],
+            }
+        )
+    scores = _evaluate_imputation_forecasting(
+        "imputation", predictions, load_imputation_ground_truth(path), ["mae", "mse", "rmse"]
+    )
+    assert scores == _compute_metrics("imputation", predictions, str(path), ["mae", "mse", "rmse"])
+    error = (
+        transform_values(predictions["imputation"], state, inverse=True) - transform_values(target, state, inverse=True)
+    )[mask]
+    assert scores["mae"] == 1 and scores["scored_positions"] == 3
+    assert scores["raw"]["mae"] == np.abs(error).mean()
+    assert scores["raw"]["mse"] == (error**2).mean()
+    assert scores["per_feature"][0]["scored_positions"] == 2
+    assert scores["per_feature"][1]["raw"]["mae"] == 100
+    with h5py.File(path, "a") as handle:
+        state["scale"][0] = 2
+        handle.attrs["scaler_state"] = json.dumps(state)
+    with pytest.raises(ValueError, match="binding"):
+        _compute_metrics("imputation", predictions, str(path), ["mae"])

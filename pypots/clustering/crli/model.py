@@ -12,6 +12,7 @@ from typing import Union, Optional
 
 import numpy as np
 import torch
+from sklearn.metrics import pairwise_distances_argmin
 from torch.utils.data import DataLoader
 
 from .core import _CRLI
@@ -388,6 +389,7 @@ class CRLI(BaseNNClusterer):
         test_set: Union[dict, str],
         file_type: str = "hdf5",
         return_latent_vars: bool = False,
+        cluster_centers: Optional[np.ndarray] = None,
     ) -> dict:
         """Make predictions for the input data with the trained model.
 
@@ -405,7 +407,13 @@ class CRLI(BaseNNClusterer):
             The type of the given file if test_set is a path string.
 
         return_latent_vars : bool
-            Whether to return the latent variables in VaDER, e.g. mu and phi, etc.
+            Whether to return the clustering and imputation latent variables in CRLI.
+
+        cluster_centers : optional
+            Saved training cluster centers with shape [n_clusters, clustering_latent_dim].
+            When supplied, assign samples to their nearest center without fitting KMeans.
+            When None, preserve the default behavior of fitting KMeans on the input samples.
+            Centers are external inference state and are not included in model.save().
 
         Returns
         -------
@@ -435,7 +443,14 @@ class CRLI(BaseNNClusterer):
                 imputation_collector.append(inputs["imputation_latent"])
 
         clustering_latent = torch.cat(clustering_latent_collector).cpu().detach().numpy()
-        if isinstance(self.device, list):
+        if cluster_centers is not None:
+            centers = np.asarray(cluster_centers, dtype=clustering_latent.dtype)
+            if centers.shape != (self.n_clusters, clustering_latent.shape[1]) or not np.isfinite(centers).all():
+                raise ValueError("cluster_centers must be finite with shape [n_clusters, clustering_latent_dim]")
+            if not np.isfinite(clustering_latent).all():
+                raise ValueError("Clustering latent variables must be finite")
+            clustering = pairwise_distances_argmin(clustering_latent, centers)
+        elif isinstance(self.device, list):
             clustering = self.model.module.kmeans.fit_predict(clustering_latent)
         else:
             clustering = self.model.kmeans.fit_predict(clustering_latent)

@@ -6,7 +6,6 @@ CLI command to run predictions with trained PyPOTS models.
 # License: BSD-3-Clause
 
 import inspect
-import os
 
 import click
 
@@ -102,11 +101,9 @@ def predict(model_path, test_set, config, task, model, output, device, file_type
 
     # Optionally save results to H5
     if output is not None:
-        from ..data.saving.h5 import save_dict_into_h5
+        from .data import _save_bound_predictions
 
-        saving_dir = os.path.dirname(output) or "."
-        file_name = os.path.basename(output)
-        save_dict_into_h5(results, saving_dir, file_name)
+        _save_bound_predictions(results, output, test_set)
         logger.info(f"Predictions saved to '{output}'")
 
     logger.info("Predict command completed successfully.")

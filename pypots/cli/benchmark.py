@@ -7,31 +7,11 @@ CLI command for benchmarking multiple models on the same dataset.
 
 import inspect
 import json
+from pathlib import Path
 
 import click
 
-from .utils import load_config, merge_config_with_overrides, get_model_class
-
-
-# Tasks that use regression-style metrics (mse, mae, rmse, mre)
-REGRESSION_METRIC_TASKS = {"imputation", "forecasting"}
-# Result key produced by model.predict() for each task
-TASK_PREDICTION_KEY = {
-    "imputation": "imputation",
-    "forecasting": "forecasting",
-}
-
-
-def _get_regression_metric_funcs():
-    """Lazy-load metric functions to avoid importing torch/numpy at module level."""
-    from ..nn.functional import calc_mse, calc_mae, calc_rmse, calc_mre
-
-    return {
-        "mse": calc_mse,
-        "mae": calc_mae,
-        "rmse": calc_rmse,
-        "mre": calc_mre,
-    }
+from .utils import load_config, merge_config_with_overrides, get_model_class, resolve_criterion_params
 
 
 def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics_list: list) -> dict:
@@ -59,82 +39,28 @@ def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics
     from ..data.saving.h5 import load_dict_from_h5
 
     metrics = {}
+    if task in ("imputation", "forecasting"):
+        from .evaluate import _evaluate_imputation_forecasting, load_imputation_ground_truth
 
-    if task in REGRESSION_METRIC_TASKS:
-        regression_metric_funcs = _get_regression_metric_funcs()
-        # Load ground truth from the test set
-        test_data = load_dict_from_h5(test_set)
-        X_ori = test_data["X_ori"]
-        indicating_mask = test_data.get("indicating_mask")
+        return _evaluate_imputation_forecasting(
+            task, prediction_results, load_imputation_ground_truth(test_set), [name.lower() for name in metrics_list]
+        )
 
-        # Get predictions
-        pred_key = TASK_PREDICTION_KEY.get(task, task)
-        predictions = prediction_results[pred_key]
+    if task == "classification":
+        from .evaluate import _evaluate_classification, load_imputation_ground_truth
 
-        # Convert to torch tensors
-        if isinstance(predictions, np.ndarray):
-            predictions = torch.from_numpy(predictions).float()
-        if isinstance(X_ori, np.ndarray):
-            X_ori = torch.from_numpy(X_ori).float()
-        if indicating_mask is not None and isinstance(indicating_mask, np.ndarray):
-            indicating_mask = torch.from_numpy(indicating_mask).float()
+        return _evaluate_classification(
+            prediction_results, load_imputation_ground_truth(test_set), [name.lower() for name in metrics_list]
+        )
 
-        from ..utils.logging import logger as _logger
+    if task in ("clustering", "anomaly_detection"):
+        from .evaluate import _evaluate_clustering, _evaluate_anomaly, load_imputation_ground_truth
 
-        for metric_name in metrics_list:
-            metric_name_lower = metric_name.lower()
-            if metric_name_lower not in regression_metric_funcs:
-                _logger.warning(f"Unknown metric '{metric_name}' for task '{task}', skipping.")
-                continue
-            func = regression_metric_funcs[metric_name_lower]
-            value = func(predictions, X_ori, indicating_mask)
-            metrics[metric_name_lower] = float(value)
+        evaluator = _evaluate_clustering if task == "clustering" else _evaluate_anomaly
+        return evaluator(prediction_results, load_imputation_ground_truth(test_set), [m.lower() for m in metrics_list])
+    from ..utils.logging import logger as _logger
 
-    elif task in ("classification", "anomaly_detection"):
-        from ..nn.functional import calc_binary_classification_metrics
-
-        prob_predictions = prediction_results.get("classification", prediction_results.get("anomaly_detection"))
-        test_data = load_dict_from_h5(test_set)
-        targets = test_data.get("y", test_data.get("labels"))
-
-        if isinstance(prob_predictions, torch.Tensor):
-            prob_predictions = prob_predictions.numpy()
-        if isinstance(targets, torch.Tensor):
-            targets = targets.numpy()
-
-        cls_metrics = calc_binary_classification_metrics(prob_predictions, targets)
-        # Filter to only requested metrics, or return all if none specifically match
-        for metric_name in metrics_list:
-            metric_name_lower = metric_name.lower()
-            if metric_name_lower in cls_metrics:
-                metrics[metric_name_lower] = float(cls_metrics[metric_name_lower])
-        if not metrics:
-            metrics = {k: float(v) for k, v in cls_metrics.items()}
-
-    elif task == "clustering":
-        from ..nn.functional import calc_external_cluster_validation_metrics
-
-        cluster_predictions = prediction_results.get("clustering")
-        test_data = load_dict_from_h5(test_set)
-        targets = test_data.get("y", test_data.get("labels"))
-
-        if isinstance(cluster_predictions, torch.Tensor):
-            cluster_predictions = cluster_predictions.numpy()
-        if isinstance(targets, torch.Tensor):
-            targets = targets.numpy()
-
-        cluster_metrics = calc_external_cluster_validation_metrics(cluster_predictions, targets)
-        for metric_name in metrics_list:
-            metric_name_lower = metric_name.lower()
-            if metric_name_lower in cluster_metrics:
-                metrics[metric_name_lower] = float(cluster_metrics[metric_name_lower])
-        if not metrics:
-            metrics = {k: float(v) for k, v in cluster_metrics.items()}
-
-    else:
-        from ..utils.logging import logger as _logger
-
-        _logger.warning(f"Metric computation not implemented for task '{task}'. Returning empty metrics.")
+    _logger.warning(f"Metric computation not implemented for task '{task}'. Returning empty metrics.")
 
     return metrics
 
@@ -185,8 +111,10 @@ def _print_comparison_table(task: str, all_results: dict, metrics_list: list):
         row = f"{model_name:<{model_col_width}}"
         for m in available_metrics:
             value = model_metrics.get(m)
-            if value is not None:
+            if isinstance(value, (int, float)):
                 row += f"| {value:<{metric_col_width}.4f}"
+            elif value is not None:
+                row += f"| {json.dumps(value, allow_nan=False):<{metric_col_width}}"
             else:
                 row += f"| {'N/A':<{metric_col_width}}"
         print(row)
@@ -247,7 +175,10 @@ def _checkup(config_path: str):
 @click.option("--device", default=None, type=str, help="Override device for all models (e.g. cpu, cuda:0)")
 @click.option("--seed", type=int, default=None, help="Override random seed for reproducibility")
 @click.option("--output", default=None, type=str, help="Override output file path for benchmark results JSON")
-def benchmark(config, device, seed, output):
+@click.option(
+    "--artifacts_dir", type=click.Path(), help="New directory for per-candidate predictions, config and checkpoint"
+)
+def benchmark(config, device, seed, output, artifacts_dir=None):
     """Execute the benchmark: train each model, predict, compute metrics, and report results."""
 
     from ..utils.logging import logger
@@ -280,6 +211,12 @@ def benchmark(config, device, seed, output):
 
     # Collect results for each model
     all_results = {}
+    failures = {}
+    artifact_root = Path(artifacts_dir or cfg["artifacts_dir"]) if artifacts_dir or cfg.get("artifacts_dir") else None
+    if artifact_root:
+        if len({entry["name"] for entry in models_cfg}) != len(models_cfg):
+            raise ValueError("Candidate names must be unique")
+        artifact_root.mkdir(parents=True, exist_ok=False)
 
     for model_entry in models_cfg:
         model_name = model_entry["name"]
@@ -304,17 +241,52 @@ def benchmark(config, device, seed, output):
                 logger.warning(f"Skipping parameters not accepted by {model_name}: {skipped}")
             kwargs = filtered_kwargs
 
-        logger.info(f"Training model {model_name}...")
-        model = model_class(**kwargs)
-        model.fit(train_set=train_set, val_set=val_set)
+        try:
+            model = model_class(**resolve_criterion_params(kwargs))
+            from ..base import BaseNNModel
 
-        logger.info(f"Predicting with model {model_name}...")
-        results = model.predict(test_set)
+            if task != "imputation" or isinstance(model, BaseNNModel):
+                logger.info(f"Training model {model_name}...")
+                model.fit(train_set=train_set, val_set=val_set)
+            logger.info(f"Predicting with model {model_name}...")
+            results = model.predict(test_set)
+            model_metrics = _compute_metrics(task, results, test_set, metrics_list)
+            if artifact_root:
+                from .data import _save_bound_predictions
 
-        # Compute metrics
-        model_metrics = _compute_metrics(task, results, test_set, metrics_list)
-        all_results[model_name] = model_metrics
-        logger.info(f"Model {model_name} metrics: {model_metrics}")
+                candidate = artifact_root / model_name
+                candidate.mkdir()
+                # Resolve simple constructor defaults, retaining version-bound class defaults for objects.
+                effective = {
+                    key: value.default
+                    for key, value in sig.parameters.items()
+                    if key != "self"
+                    and value.default is not inspect.Parameter.empty
+                    and isinstance(value.default, (str, int, float, bool, type(None)))
+                }
+                effective.update(kwargs)
+                with open(candidate / "config.json", "w") as stream:
+                    json.dump(
+                        {"name": model_name, "task": task, "params": effective, "seed": resolved_seed}, stream, indent=2
+                    )
+                _save_bound_predictions(results, candidate / "predictions.h5", test_set)
+                with open(candidate / "metrics.json", "w") as stream:
+                    json.dump(model_metrics, stream, indent=2, allow_nan=False)
+                if isinstance(model, BaseNNModel):
+                    model.save(str(candidate / "model.pypots"))
+                    if not (candidate / "model.pypots").is_file():
+                        raise RuntimeError("Model checkpoint was not saved")
+            all_results[model_name] = model_metrics
+            logger.info(f"Model {model_name} metrics: {model_metrics}")
+        except Exception as error:
+            if not artifact_root:
+                raise
+            failures[model_name] = {"type": type(error).__name__, "message": str(error)}
+            logger.error(f"Candidate {model_name} failed: {error}")
+        if artifact_root:
+            with open(artifact_root / "failures.json", "w") as stream:
+                json.dump(failures, stream, indent=2)
+            _save_results(str(artifact_root / "results.json"), task, all_results)
 
     # Print comparison table
     _print_comparison_table(task, all_results, metrics_list)
@@ -322,3 +294,4 @@ def benchmark(config, device, seed, output):
     # Save results to JSON if output path is specified
     if output_path:
         _save_results(output_path, task, all_results)
+    return all_results

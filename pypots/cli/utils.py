@@ -21,6 +21,19 @@ def _get_logger():
     return logger
 
 
+def resolve_criterion_params(params):
+    """Resolve portable MAE/MSE criterion names without changing object callers."""
+    result = dict(params)
+    for key in ("training_loss", "validation_metric"):
+        if isinstance(result.get(key), str):
+            from ..nn.modules.loss import MAE, MSE
+
+            if result[key] not in ("MAE", "MSE"):
+                raise ValueError(f"Unsupported portable criterion: {result[key]}")
+            result[key] = {"MAE": MAE, "MSE": MSE}[result[key]]
+    return result
+
+
 def load_package_from_path(pkg_path: str) -> ModuleType:
     """Load a package from a given path. Please refer to https://stackoverflow.com/a/50395128"""
     init_path = os.path.join(pkg_path, "__init__.py")
@@ -160,9 +173,9 @@ def get_optimizer_class(optimizer_name: str):
     optimizer_class : type
         The resolved optimizer class.
     """
-    assert optimizer_name in OPTIMIZER_REGISTRY, (
-        f"Unknown optimizer '{optimizer_name}'. Supported optimizers: {list(OPTIMIZER_REGISTRY.keys())}"
-    )
+    assert (
+        optimizer_name in OPTIMIZER_REGISTRY
+    ), f"Unknown optimizer '{optimizer_name}'. Supported optimizers: {list(OPTIMIZER_REGISTRY.keys())}"
     module_path = OPTIMIZER_REGISTRY[optimizer_name].rsplit(".", 1)[0]
     class_name = OPTIMIZER_REGISTRY[optimizer_name].rsplit(".", 1)[1]
     module = import_module(module_path)
@@ -265,7 +278,10 @@ def generate_model_config_template(task: str, model_name: str) -> dict:
 
     for name, info in params.items():
         default_val = info.get("default", f"<{info.get('type', 'required')}>")
-        if name in training_keys:
+        if name == "optimizer":
+            # The CLI takes an optimizer mapping or leaves the constructor default in place.
+            training_params[name] = None if "default" in info else {"name": "<optimizer name>"}
+        elif name in training_keys:
             training_params[name] = default_val
         else:
             model_params[name] = default_val

@@ -10,7 +10,6 @@ import os
 
 import click
 
-
 TASK_CHOICES = ["imputation", "classification", "forecasting", "anomaly_detection", "clustering", "representation"]
 
 
@@ -41,6 +40,40 @@ def _format_file_size(size_bytes: int) -> str:
 def model():
     """Model management operations: list, describe, inspect, config."""
     pass
+
+
+class _ProfileCommand(click.Command):
+    def parse_args(self, ctx, args):
+        json_output = "--json" in args
+        try:
+            return super().parse_args(ctx, args)
+        except click.UsageError as error:
+            payload = {"status": "error", "error": error.format_message()}
+            click.echo(json.dumps(payload) if json_output else payload["error"])
+            ctx.exit(1)
+
+
+@model.command(name="profile", cls=_ProfileCommand, help="Read packaged model facts without loading models")
+@click.option("--task", default=None, help="Task identity; required when selecting --name")
+@click.option("--name", default=None, help="Public model class name (case sensitive)")
+@click.option("--json", "json_output", is_flag=True, help="Emit one finite JSON object")
+@click.pass_context
+def model_profile(ctx, task, name, json_output):
+    """Query one canonical profile, or list the covered task/model identities."""
+    from ..model_profiles import get_model_profile, list_profiles
+
+    try:
+        if name is not None and task is None:
+            raise ValueError("--task is required with --name")
+        value = get_model_profile(task, name) if name is not None else list_profiles(task)
+        code = 0 if value["evidence_state"] == "current" else 2
+    except (ValueError, OSError) as error:
+        value, code = {"status": "error", "error": str(error)}, 1
+    if json_output:
+        click.echo(json.dumps(value, ensure_ascii=False, allow_nan=False))
+    else:
+        click.echo(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False))
+    ctx.exit(code)
 
 
 @model.command(name="list", help="List available models, optionally filtered by task")

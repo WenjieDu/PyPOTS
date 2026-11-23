@@ -1,281 +1,22 @@
 """
-CLI command for data management operations (profile, prepare, reconstruct, convert, split, describe, load, list).
+CLI command for data management operations (prepare, reconstruct, convert, split, describe, load, list).
 """
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
 import os
+import json
 
 import click
 
-
-# Reserved column names in the ai4ts data protocol
-_RESERVED_COLUMNS = {"SAMPLE_ID", "TIMESTAMP", "SAMPLE_LABEL", "STEP_LABEL"}
-
-
-def _detect_columns(df):
-    """Auto-detect column roles from a DataFrame following the ai4ts data protocol.
-
-    Returns
-    -------
-    sample_id_col : str or None
-        The SAMPLE_ID column name, or None if not found.
-    label_col : str or None
-        The classification target column name (containing 'CLAF_TARGET'), or None.
-    feature_cols : list of str
-        The numeric feature column names.
-    """
-    import numpy as np
-
-    columns = list(df.columns)
-
-    sample_id_col = "SAMPLE_ID" if "SAMPLE_ID" in columns else None
-
-    label_col = None
-    for col in columns:
-        if "CLAF_TARGET" in col:
-            label_col = col
-            break
-
-    reserved = _RESERVED_COLUMNS | ({label_col} if label_col else set())
-    feature_cols = [c for c in columns if c not in reserved and np.issubdtype(df[c].dtype, np.number)]
-
-    return sample_id_col, label_col, feature_cols
-
-
-def _csv_to_3d_array(df, sample_id_col, feature_cols):
-    """Convert a DataFrame to a 3D numpy array [n_samples, n_steps, n_features].
-
-    Groups rows by sample_id_col. If sample_id_col is None, treats all rows as one sample.
-    Pads to the maximum timestep length across samples.
-
-    Returns
-    -------
-    X : np.ndarray, shape [n_samples, max_steps, n_features]
-    sample_ids : list
-        Unique sample IDs in order.
-    """
-    import numpy as np
-
-    if sample_id_col is not None and sample_id_col in df.columns:
-        groups = df.groupby(sample_id_col, sort=True)
-        sample_ids = sorted(df[sample_id_col].unique())
-    else:
-        groups = [(0, df)]
-        sample_ids = [0]
-
-    n_features = len(feature_cols)
-    samples = []
-
-    for sid in sample_ids:
-        if sample_id_col is not None:
-            group = groups.get_group(sid)
-        else:
-            group = df
-        arr = group[feature_cols].values.astype(np.float64)
-        samples.append(arr)
-
-    # pad to max length
-    max_steps = max(s.shape[0] for s in samples)
-    n_samples = len(samples)
-
-    X = np.full((n_samples, max_steps, n_features), np.nan, dtype=np.float64)
-    for i, s in enumerate(samples):
-        X[i, : s.shape[0], :] = s
-
-    return X, sample_ids
-
-
-def _extract_labels(df, sample_id_col, label_col):
-    """Extract per-sample classification labels from a DataFrame.
-
-    Returns y as a 1D numpy array [n_samples] with one label per unique sample.
-    """
-    import numpy as np
-
-    if sample_id_col is not None and sample_id_col in df.columns:
-        # take the first label value per sample (should be constant within a sample)
-        labels = df.groupby(sample_id_col, sort=True)[label_col].first()
-        y = labels.values
-    else:
-        # single sample, take the first label
-        y = np.array([df[label_col].iloc[0]])
-
-    # encode string labels as integers if needed
-    if y.dtype == object or y.dtype.kind in ("U", "S"):
-        from sklearn.preprocessing import LabelEncoder
-
-        le = LabelEncoder()
-        y = le.fit_transform(y)
-
-    return y.astype(np.float64)
-
-
-def _prepare_single_csv(input_path, output_path, task, set_type, missing_rate, seed, logger):
-    """Core logic to prepare a single CSV file into PyPOTS H5 format."""
-    import numpy as np
-    import pandas as pd
-
-    from ..data.saving.h5 import save_dict_into_h5
-
-    df = pd.read_csv(input_path)
-    sample_id_col, label_col, feature_cols = _detect_columns(df)
-
-    if not feature_cols:
-        raise click.BadParameter(f"No numeric feature columns found in {input_path}. Columns found: {list(df.columns)}")
-
-    logger.info(
-        f"Detected columns — sample_id: {sample_id_col}, label: {label_col}, "
-        f"features ({len(feature_cols)}): {feature_cols}"
-    )
-
-    # build 3D array
-    X_ori, sample_ids = _csv_to_3d_array(df, sample_id_col, feature_cols)
-    n_samples, n_steps, n_features = X_ori.shape
-
-    # compute natural missing rate
-    natural_missing_rate = np.isnan(X_ori).sum() / X_ori.size
-
-    # build output dict
-    data_dict = {}
-    data_dict["X_ori"] = X_ori.copy()
-
-    if set_type == "train":
-        # for training: X = X_ori (raw data with natural NaN only)
-        # models like SAITS add artificial missing dynamically during training
-        data_dict["X"] = X_ori.copy()
-    else:
-        # for val/test: inject artificial missing into X
-        rng = np.random.RandomState(seed)
-        X_with_missing = X_ori.copy()
-        if missing_rate > 0:
-            # only mask positions that are NOT already NaN
-            observed_mask = ~np.isnan(X_with_missing)
-            # generate random mask: True = will be artificially masked
-            random_mask = rng.rand(*X_with_missing.shape) < missing_rate
-            artificial_mask = observed_mask & random_mask
-            X_with_missing[artificial_mask] = np.nan
-        data_dict["X"] = X_with_missing
-
-    # extract classification labels if present
-    if label_col is not None:
-        y = _extract_labels(df, sample_id_col, label_col)
-        data_dict["y"] = y
-        n_classes = len(np.unique(y[~np.isnan(y)])) if np.issubdtype(y.dtype, np.floating) else len(np.unique(y))
-    else:
-        n_classes = None
-
-    # save to H5
-    os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-    save_dict_into_h5(data_dict, output_path)
-
-    # compute actual missing rate in X
-    actual_missing_rate = np.isnan(data_dict["X"]).sum() / data_dict["X"].size
-
-    summary = {
-        "n_samples": n_samples,
-        "n_steps": n_steps,
-        "n_features": n_features,
-        "natural_missing_rate": float(natural_missing_rate),
-        "actual_missing_rate": float(actual_missing_rate),
-        "has_labels": label_col is not None,
-        "n_classes": n_classes,
-        "set_type": set_type,
-        "keys_saved": list(data_dict.keys()),
-    }
-
-    return summary
-
-
 @click.group(
     name="data",
-    help="CLI tools for data management operations (profile, prepare, reconstruct, convert, split, describe, load, list)",
+    help="Data management: prepare, reconstruct, convert, split, describe, load, list",
 )
 def data():
-    """Data management operations: profile, prepare, reconstruct, convert, split, describe, load, list."""
+    """Data management operations: prepare, reconstruct, convert, split, describe, load, list."""
     pass
-
-
-@data.command(name="profile", help="Analyze a CSV dataset and output a DataProfile JSON for agent consumption")
-@click.option("--input", "input_path", required=True, type=click.Path(exists=True), help="Input CSV file path")
-@click.option(
-    "--task",
-    default=None,
-    type=click.Choice(["imputation", "classification", "forecasting", "clustering", "anomaly_detection"]),
-    help="Task type hint (auto-detected if omitted)",
-)
-@click.option(
-    "--json", "json_output", is_flag=True, default=False, help="Output raw JSON (default: human-readable summary)"
-)
-def data_profile(input_path, task, json_output):
-    """Analyze a CSV dataset and generate a DataProfile.
-
-    The DataProfile is a lightweight JSON structure describing the dataset's
-    statistics, column schema, timestamp regularity, and sample lengths.
-    Agents use this to make informed decisions about preprocessing strategy.
-    """
-    import json as json_mod
-
-    from ..utils.logging import logger
-
-    try:
-        from ai4ts.data_protocols.profile import analyze_dataset
-    except ImportError:
-        raise click.ClickException(
-            "The 'ai4ts' package is required for data profiling. Install it with: pip install ai4ts"
-        )
-
-    logger.info(f"Profiling dataset: {input_path}")
-    profile = analyze_dataset(input_path, task_type=task)
-    d = profile.to_dict()
-
-    if json_output:
-        print(json_mod.dumps(d, indent=2))
-    else:
-        stats = d["dataset_stats"]
-        schema = d["schema_mapping"]
-        ts_info = d["timestamp_info"]
-
-        print(f"\n{'=' * 65}")
-        print(f"Data Profile: {input_path}")
-        print(f"{'=' * 65}")
-        print(f"  Samples:          {stats['n_samples']}")
-        print(f"  Features:         {stats['n_features']}")
-        print(f"  Total rows:       {stats['total_rows']}")
-        print(f"  Missing rate:     {stats['missing_rate']:.2%}")
-        print(
-            f"  Sample lengths:   min={stats['min_sample_length']}, "
-            f"max={stats['max_sample_length']}, "
-            f"avg={stats['avg_sample_length']:.1f}"
-        )
-        print(f"  Variable length:  {stats['has_variable_length']}")
-        print("\n  Schema:")
-        print(f"    SAMPLE_ID:      {schema['sample_id_col'] or '(not present)'}")
-        print(f"    TIMESTAMP:      {schema['timestamp_col'] or '(not present)'}")
-        print(f"    Features:       {schema['feature_cols']}")
-        print(f"    Label column:   {schema['label_col'] or '(none)'}")
-        if schema["n_classes"]:
-            print(f"    Classes:        {schema['n_classes']}")
-        print(f"\n  Task type:        {d['task_type']}")
-
-        if ts_info.get("warning"):
-            print(f"\n  ⚠ WARNING: {ts_info['warning']}")
-
-        # Suggest appropriate strategy
-        if stats["has_variable_length"] or stats["max_sample_length"] > 200:
-            if d["task_type"] == "classification":
-                print(f"\n  → Strategy: pad_only (pad to max_len={stats['max_sample_length']})")
-            else:
-                print("\n  → Strategy: sliding_window (non-overlapping, window_size≤200)")
-        else:
-            print("\n  → Strategy: direct (uniform length ≤ 200)")
-
-        print(f"\n{'=' * 65}")
-        print(
-            f"Next: pypots-cli data prepare --input {input_path} --output data.h5 --task {d['task_type'] or 'imputation'}"
-        )
-        print(f"{'=' * 65}\n")
 
 
 @data.command(name="prepare", help="Convert CSV data to PyPOTS H5 format with proper data structure for model training")
@@ -299,14 +40,16 @@ def data_profile(input_path, task, json_output):
 )
 @click.option(
     "--task",
-    required=True,
-    type=click.Choice(["imputation", "classification", "forecasting", "clustering", "anomaly_detection"]),
+    required=False,
+    type=click.Choice(
+        ["imputation", "classification", "forecasting", "clustering", "anomaly_detection", "representation"]
+    ),
     help="Target task type (determines which keys to generate in H5)",
 )
 @click.option(
     "--set_type",
     default=None,
-    type=click.Choice(["train", "val", "test"]),
+    type=click.Choice(["train", "val", "test", "full"]),
     help="Dataset split type (single-file mode). If not specified, auto-detected from filename.",
 )
 @click.option(
@@ -316,6 +59,25 @@ def data_profile(input_path, task, json_output):
     "--window_size", default=None, type=int, help="Fixed window size for sliding window (auto-determined if omitted)"
 )
 @click.option("--seed", default=2024, type=int, help="Random seed for reproducibility (default: 2024)")
+@click.option("--schema_mapping", type=click.Path(exists=True), help="JSON file with confirmed AI4TS column roles")
+@click.option(
+    "--require_pipeline",
+    is_flag=True,
+    help="Require source-aware AI4TS support and a training CSV in batch mode.",
+)
+@click.option("--allow_irregular", is_flag=True, help="Explicitly analyze irregular observations by record index")
+@click.option("--preprocessing", type=click.Choice(["standard-v1"]), default=None, help="Opt-in training-only scaling")
+@click.option(
+    "--scaler", type=click.Path(exists=True), help="Saved training scaler JSON for standardized val/test/full"
+)
+@click.option("--task_state", type=click.Path(exists=True), help="Saved classification/forecasting training state JSON")
+@click.option("--n_pred_steps", type=click.IntRange(min=1), help="Forecast horizon after the historical window")
+@click.option("--target_features", help="Comma-separated ordered forecasting feature subset")
+@click.option(
+    "--feature_units", type=click.Path(exists=True), help="JSON confirmed feature units or source declaration"
+)
+@click.option("--unit_state", type=click.Path(exists=True), help="Saved training units JSON for evaluation inputs")
+@click.option("--plan", "ingestion_plan", type=click.Path(exists=True), help="Ready source-bound ingestion plan JSON")
 def data_prepare(
     input_path,
     output_path,
@@ -328,12 +90,22 @@ def data_prepare(
     missing_rate,
     window_size,
     seed,
+    schema_mapping,
+    require_pipeline,
+    allow_irregular,
+    preprocessing=None,
+    scaler=None,
+    task_state=None,
+    n_pred_steps=None,
+    target_features=None,
+    feature_units=None,
+    unit_state=None,
+    ingestion_plan=None,
 ):
     """Prepare CSV data for PyPOTS model training.
 
-    Converts CSV files following the ai4ts data protocol (with SAMPLE_ID, features,
-    and optional CLAF_TARGET columns) into PyPOTS-compatible HDF5 format with proper
-    3D arrays (n_samples, n_steps, n_features) and all required keys (X, X_ori, y).
+    The AI4TS pipeline prepares 3D arrays from CSV. PyPOTS validates model
+    references and writes model-ready HDF5 with X, X_ori, and task-specific keys.
 
     Handles variable-length samples via:
     - Classification tasks: pad to max length with NaN (no sliding window)
@@ -362,9 +134,61 @@ def data_prepare(
     if single_mode and output_path is None:
         raise click.UsageError("--output is required for single-file mode.")
 
-    # Try to use the ai4ts pipeline if available (supports windowing + registry)
-    use_pipeline = _check_ai4ts_pipeline()
+    if (
+        require_pipeline
+        or schema_mapping
+        or allow_irregular
+        or preprocessing
+        or feature_units
+        or unit_state
+        or task in ("classification", "forecasting", "clustering", "anomaly_detection", "representation")
+    ):
+        _require_source_bridge()
+    if task_state:
+        with open(task_state) as stream:
+            task_state = json.load(stream)
+    if feature_units is not None:
+        with open(feature_units) as stream:
+            feature_units = json.load(stream)
+    if unit_state is not None:
+        with open(unit_state) as stream:
+            unit_state = json.load(stream)
+    if target_features is not None:
+        target_features = [c.strip() for c in target_features.split(",")]
+    scaler_state = None
+    if scaler:
+        from ai4ts.data_protocols.preprocessing import load_scaler
 
+        scaler_state = load_scaler(scaler)
+    if preprocessing and batch_mode and not train_path and scaler_state is None:
+        raise click.UsageError("standard-v1 requires training input or --scaler")
+    if schema_mapping:
+        with open(schema_mapping) as stream:
+            schema_mapping = json.load(stream)
+    if require_pipeline and batch_mode and not train_path:
+        raise click.UsageError("Source-aware batch preparation requires --train to fix feature/window configuration.")
+
+    if ingestion_plan is not None:
+        if batch_mode:
+            raise click.UsageError("A source-bound plan uses one original --input and an explicit --set_type")
+        with open(ingestion_plan) as stream:
+            ingestion_plan = json.load(stream)
+        try:
+            from ai4ts.data_protocols.ingestion import validate_ingestion_plan
+
+            validate_ingestion_plan(ingestion_plan, input_path)
+            if ingestion_plan["version"] == 2:
+                from ..model_profiles import check_model_context
+
+                check_model_context(ingestion_plan["time_selection"])
+        except ImportError as error:
+            raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages") from error
+        if task is not None and task != ingestion_plan["request"]["task"]:
+            raise click.UsageError("Plan/task override conflict")
+        task = ingestion_plan["request"]["task"]
+        preprocessing = preprocessing or "standard-v1"
+    if task is None:
+        raise click.UsageError("Provide --task or a ready --plan")
     all_summaries = []
 
     if batch_mode:
@@ -379,10 +203,39 @@ def data_prepare(
                 continue
             out_h5 = os.path.join(output_dir, f"{st}.h5")
             logger.info(f"Preparing {st} set: {fpath} -> {out_h5}")
-            if use_pipeline:
-                summary = _prepare_with_pipeline(fpath, out_h5, task, st, missing_rate, window_size, seed, logger)
-            else:
-                summary = _prepare_single_csv(fpath, out_h5, task, st, missing_rate, seed, logger)
+            summary = _prepare_with_pipeline(
+                fpath,
+                out_h5,
+                task,
+                st,
+                missing_rate,
+                window_size,
+                seed,
+                logger,
+                schema_mapping=schema_mapping,
+                allow_irregular=allow_irregular,
+                preprocessing=preprocessing,
+                scaler_state=scaler_state,
+                task_state=task_state,
+                n_pred_steps=n_pred_steps,
+                target_features=target_features,
+                feature_units=feature_units if st == "train" or unit_state is None else None,
+                unit_state=unit_state,
+                ingestion_plan=ingestion_plan,
+            )
+            if preprocessing and st == "train":
+                scaler_state = summary["scaler_state"]
+            if st == "train" and summary.get("task_state"):
+                task_state = summary["task_state"]
+            if st == "train" and summary.get("feature_semantics"):
+                unit_state = summary["feature_semantics"]
+            if (
+                st == "train"
+                and task in ("imputation", "classification", "forecasting")
+                and summary.get("column_roles")
+            ):
+                window_size = summary["n_steps"]
+                schema_mapping = summary["column_roles"]
             all_summaries.append(summary)
             logger.info(
                 f"  {st}: {summary['n_samples']} samples → "
@@ -408,12 +261,26 @@ def data_prepare(
                 )
 
         logger.info(f"Preparing {set_type} set: {input_path} -> {output_path}")
-        if use_pipeline:
-            summary = _prepare_with_pipeline(
-                input_path, output_path, task, set_type, missing_rate, window_size, seed, logger
-            )
-        else:
-            summary = _prepare_single_csv(input_path, output_path, task, set_type, missing_rate, seed, logger)
+        summary = _prepare_with_pipeline(
+            input_path,
+            output_path,
+            task,
+            set_type,
+            missing_rate,
+            window_size,
+            seed,
+            logger,
+            schema_mapping=schema_mapping,
+            allow_irregular=allow_irregular,
+            preprocessing=preprocessing,
+            scaler_state=scaler_state,
+            task_state=task_state,
+            n_pred_steps=n_pred_steps,
+            target_features=target_features,
+            feature_units=feature_units,
+            unit_state=unit_state,
+            ingestion_plan=ingestion_plan,
+        )
         all_summaries.append(summary)
 
     # print summary
@@ -453,32 +320,111 @@ def data_prepare(
     print(f"{'=' * 65}\n")
 
 
-def _check_ai4ts_pipeline() -> bool:
-    """Check if the ai4ts pipeline module is available."""
+def _require_source_bridge():
+    """Fail before training when the installed AI4TS bridge lacks source support."""
+    import inspect
+
     try:
-        from ai4ts.data_protocols.pipeline import prepare_for_pypots  # noqa: F401
+        import ai4ts
+        from ai4ts.data_protocols.pipeline import prepare_for_pypots
+        from ai4ts.data_protocols.registry import WindowRegistry
 
-        return True
-    except ImportError:
-        return False
+        required = {"schema_mapping", "row_indices", "allow_irregular", "split_info"}
+        if not required.issubset(inspect.signature(prepare_for_pypots).parameters) or not hasattr(
+            WindowRegistry, "validate_binding"
+        ):
+            raise ImportError(f"AI4TS at {ai4ts.__file__} lacks the version 2 source bridge")
+    except ImportError as error:
+        location = getattr(locals().get("ai4ts"), "__file__", "not importable")
+        raise click.ClickException(
+            f"AI4TS at {location}: {error}. Install the tested AI4TS development package before using this workflow."
+        ) from error
 
 
-def _prepare_with_pipeline(input_path, output_path, task, set_type, missing_rate, window_size, seed, logger):
+def _prepare_with_pipeline(
+    input_path,
+    output_path,
+    task,
+    set_type,
+    missing_rate,
+    window_size,
+    seed,
+    logger,
+    schema_mapping=None,
+    allow_irregular=False,
+    row_indices=None,
+    split_info=None,
+    preprocessing=None,
+    scaler_state=None,
+    task_state=None,
+    n_pred_steps=None,
+    target_features=None,
+    feature_units=None,
+    unit_state=None,
+    ingestion_plan=None,
+):
     """Prepare using ai4ts pipeline with windowing and registry support."""
+    import inspect
     import numpy as np
 
-    from ai4ts.data_protocols.pipeline import prepare_for_pypots
+    try:
+        from ai4ts.data_protocols.pipeline import prepare_for_pypots
+    except ImportError as error:
+        raise click.ClickException("The AI4TS pipeline is required for data prepare.") from error
+
+    if preprocessing or scaler_state is not None:
+        if not {"preprocessing", "scaler_state"}.issubset(inspect.signature(prepare_for_pypots).parameters):
+            raise click.ClickException("Installed AI4TS lacks standard-v1; install the matching Alpha build")
+        kwargs_preprocessing = {"preprocessing": preprocessing, "scaler_state": scaler_state}
+    else:
+        kwargs_preprocessing = {}
 
     from ..data.saving.h5 import save_dict_into_h5
 
-    result = prepare_for_pypots(
+    kwargs = dict(
         csv_path=input_path,
         task=task,
         window_size=window_size,
         missing_rate=missing_rate,
         set_type=set_type,
         seed=seed,
+        **kwargs_preprocessing,
     )
+    if feature_units is not None or unit_state is not None:
+        if not {"feature_units", "unit_state"}.issubset(inspect.signature(prepare_for_pypots).parameters):
+            raise click.ClickException("Installed AI4TS lacks source-bound units; install matching packages")
+        kwargs.update(feature_units=feature_units, unit_state=unit_state)
+    if (
+        task in ("classification", "forecasting", "clustering", "anomaly_detection", "representation")
+        or task_state is not None
+        or n_pred_steps is not None
+        or target_features is not None
+    ):
+        if not {"task_state", "n_pred_steps", "target_features"}.issubset(
+            inspect.signature(prepare_for_pypots).parameters
+        ):
+            raise click.ClickException(
+                "Installed AI4TS lacks the task-state bridge; install matching task workflow packages"
+            )
+        kwargs.update(task_state=task_state, n_pred_steps=n_pred_steps, target_features=target_features)
+    source_options = dict(
+        schema_mapping=schema_mapping,
+        allow_irregular=allow_irregular,
+        row_indices=row_indices,
+        split_info=split_info,
+    )
+    if set(source_options).issubset(inspect.signature(prepare_for_pypots).parameters):
+        kwargs.update(source_options)
+    else:
+        if schema_mapping is not None or allow_irregular or row_indices is not None or split_info is not None:
+            _require_source_bridge()
+        if set_type == "full":
+            kwargs["set_type"] = "train"  # Legacy bridges only keep natural gaps for the training role.
+    if ingestion_plan is not None:
+        if "ingestion_plan" not in inspect.signature(prepare_for_pypots).parameters:
+            raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages")
+        kwargs["ingestion_plan"] = ingestion_plan
+    result = prepare_for_pypots(**kwargs)
 
     X = result["X"]
     X_ori = result["X_ori"]
@@ -486,24 +432,51 @@ def _prepare_with_pipeline(input_path, output_path, task, set_type, missing_rate
     profile = result["profile"]
 
     n_windows, n_steps, n_features = X.shape
-    n_samples = profile.dataset_stats.n_samples
+    n_samples = len(registry.original_sample_ids)
 
     # Build H5 data dict
     data_dict = {"X": X, "X_ori": X_ori}
+    for key in ("valid_mask", "indicating_mask", "X_pred", "X_pred_valid_mask", "anomaly_y"):
+        if key in result:
+            data_dict[key] = result[key]
     if "y" in result:
         data_dict["y"] = result["y"]
 
     # Save H5
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     save_dict_into_h5(data_dict, output_path)
+    if hasattr(registry, "prediction_binding"):
+        import h5py
+
+        with h5py.File(output_path, "a") as handle:
+            handle.attrs["pypots_binding"] = json.dumps(registry.prediction_binding())
+            handle.attrs["split_role"] = set_type
+            if ingestion_plan is not None:
+                handle.attrs["ingestion_plan_sha256"] = ingestion_plan["sha256"]
+                if ingestion_plan.get("execution_identity"):
+                    handle.attrs["ingestion_execution_sha256"] = ingestion_plan["execution_identity"]["sha256"]
+            if "feature_semantics" in result:
+                handle.attrs["feature_semantics"] = json.dumps(result["feature_semantics"], allow_nan=False)
+                with open(os.path.splitext(output_path)[0] + "_units.json", "w") as stream:
+                    json.dump(result["feature_semantics"], stream, indent=2, allow_nan=False)
+            if "task_state" in result:
+                handle.attrs["task_state"] = json.dumps(result["task_state"], allow_nan=False)
+                with open(os.path.splitext(output_path)[0] + "_task_state.json", "w") as stream:
+                    json.dump(result["task_state"], stream, indent=2, allow_nan=False)
+            if "scaler_state" in result:
+                from ai4ts.data_protocols.preprocessing import save_scaler
+
+                handle.attrs["scaler_state"] = json.dumps(result["scaler_state"], allow_nan=False)
+                save_scaler(result["scaler_state"], os.path.splitext(output_path)[0] + "_scaler.json")
 
     # Save registry alongside the H5 file
     registry_path = os.path.splitext(output_path)[0] + "_registry.json"
     registry.to_json(registry_path)
     logger.info(f"  Registry saved: {registry_path}")
 
-    natural_missing_rate = np.isnan(X_ori).sum() / X_ori.size
-    actual_missing_rate = np.isnan(X).sum() / X.size
+    valid = np.asarray(result.get("valid_mask", np.ones_like(X_ori, dtype=bool)), dtype=bool)
+    natural_missing_rate = np.isnan(X_ori)[valid].mean()
+    actual_missing_rate = np.isnan(X)[valid].mean()
 
     return {
         "n_samples": n_samples,
@@ -514,19 +487,84 @@ def _prepare_with_pipeline(input_path, output_path, task, set_type, missing_rate
         "natural_missing_rate": float(natural_missing_rate),
         "actual_missing_rate": float(actual_missing_rate),
         "has_labels": "y" in result,
-        "n_classes": profile.schema_mapping.n_classes,
+        "n_classes": (
+            len(result["task_state"]["classes"]) if task == "classification" else profile.schema_mapping.n_classes
+        ),
         "set_type": set_type,
         "keys_saved": list(data_dict.keys()),
         "registry_path": registry_path,
+        "column_roles": getattr(registry, "column_roles", None),
+        **({"scaler_state": result["scaler_state"]} if "scaler_state" in result else {}),
+        **({"task_state": result["task_state"]} if "task_state" in result else {}),
+        **({"feature_semantics": result["feature_semantics"]} if "feature_semantics" in result else {}),
     }
 
 
-@data.command(name="reconstruct", help="Reconstruct original-shape data from model predictions using a window registry")
+def _save_bound_predictions(predictions, output_path, input_path):
+    """Save predictions with the source, split registry and exact input binding."""
+    import h5py
+    from ..data.saving.h5 import save_dict_into_h5
+    from .evaluate import load_imputation_ground_truth
+
+    load_imputation_ground_truth(input_path)
+
+    if os.path.abspath(output_path) == os.path.abspath(input_path) or (
+        os.path.exists(output_path) and os.path.samefile(output_path, input_path)
+    ):
+        raise ValueError("Prediction output must not overwrite its input dataset")
+
+    save_dict_into_h5(predictions, str(output_path))
+    with h5py.File(input_path, "r") as source, h5py.File(output_path, "a") as target:
+        if "pypots_binding" in source.attrs:
+            target.attrs["pypots_binding"] = source.attrs["pypots_binding"]
+            target.attrs["split_role"] = source.attrs["split_role"]
+        if "scaler_state" in source.attrs:
+            target.attrs["scaler_state"] = source.attrs["scaler_state"]
+        if "task_state" in source.attrs:
+            target.attrs["task_state"] = source.attrs["task_state"]
+        if "feature_semantics" in source.attrs:
+            target.attrs["feature_semantics"] = source.attrs["feature_semantics"]
+    with h5py.File(output_path, "a") as target:
+        target.attrs["input_sha256"] = _file_sha256(input_path)
+
+
+def _file_sha256(path):
+    """Hash a local input for prediction provenance."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _validate_bound_predictions(prediction_path, input_path):
+    """Reject bound predictions evaluated against different source/split data."""
+    import h5py
+    from .evaluate import load_imputation_ground_truth
+
+    load_imputation_ground_truth(input_path)
+    load_imputation_ground_truth(prediction_path)
+
+    with h5py.File(prediction_path) as predicted, h5py.File(input_path) as inputs:
+        if "input_sha256" in predicted.attrs and predicted.attrs["input_sha256"] != _file_sha256(input_path):
+            raise ValueError("Prediction input fingerprint mismatch")
+        if "pypots_binding" in predicted.attrs and predicted.attrs["pypots_binding"] != inputs.attrs.get(
+            "pypots_binding"
+        ):
+            raise ValueError("Prediction/source/registry binding mismatch")
+
+
+@data.command(
+    name="reconstruct",
+    help="Reassemble prediction windows or restore an imputation CSV with --source_csv.",
+)
 @click.option(
     "--predictions",
     required=True,
     type=click.Path(exists=True),
-    help="Path to predictions H5 file (must have 'X' key with 3D array)",
+    help="Predictions H5 with a task output key (e.g. imputation) or legacy X",
 )
 @click.option(
     "--registry",
@@ -536,17 +574,17 @@ def _prepare_with_pipeline(input_path, output_path, task, set_type, missing_rate
     help="Path to window registry JSON file (generated by 'data prepare')",
 )
 @click.option("--output", "output_path", required=True, type=str, help="Output CSV file path for reconstructed data")
-@click.option("--key", default="X", type=str, help="Key in the H5 file containing the predictions (default: X)")
-def data_reconstruct(predictions, registry_path, output_path, key):
-    """Reconstruct original-shape time series from model predictions.
+@click.option("--key", default=None, type=str, help="Prediction key (default: declared task key, then legacy X)")
+@click.option(
+    "--source_csv",
+    type=click.Path(exists=True),
+    help="Original CSV for bound imputation export. Without it, write generic feature columns.",
+)
+def data_reconstruct(predictions, registry_path, output_path, key, source_csv):
+    """Use the window registry to reassemble prediction arrays.
 
-    After running model inference (e.g., imputation) on windowed data,
-    this command reverses the windowing transformation:
-    1. Loads the predictions (3D tensor) from an H5 file
-    2. Reads the window registry (JSON) that was saved during 'data prepare'
-    3. Strips padding from each window
-    4. Reassembles windows belonging to the same original sample
-    5. Outputs a CSV file with SAMPLE_ID and reconstructed features
+    With --source_csv, verify the source binding and fill natural gaps in the
+    original CSV. Otherwise, reassemble arrays into generic feature columns.
     """
     import pandas as pd
 
@@ -564,14 +602,60 @@ def data_reconstruct(predictions, registry_path, output_path, key):
 
     logger.info(f"Loading predictions from: {predictions}")
     loaded = load_dict_from_h5(predictions)
+    registry = WindowRegistry.from_json(registry_path)
+    if os.path.lexists(output_path):
+        raise click.ClickException("Output already exists; choose a new file to preserve source and previous results.")
+    if key is None:
+        if registry.task_type in loaded:
+            key = registry.task_type
+        elif "X" in loaded:
+            key = "X"
+        else:
+            candidates = [k for k in loaded if k in ("imputation", "forecasting")]
+            if len(candidates) != 1:
+                raise click.ClickException("Cannot uniquely determine prediction key; specify --key.")
+            key = candidates[0]
     if key not in loaded:
         raise click.ClickException(f"Key '{key}' not found in {predictions}. Available keys: {list(loaded.keys())}")
     pred_array = loaded[key]
     logger.info(f"Predictions shape: {pred_array.shape}")
 
     logger.info(f"Loading registry from: {registry_path}")
-    registry = WindowRegistry.from_json(registry_path)
     logger.info(f"Registry: {registry.n_windows} windows, strategy={registry.strategy}")
+
+    if source_csv:
+        _require_source_bridge()
+        import h5py
+        import tempfile
+        from ai4ts.data_protocols.pipeline import reconstruct_semantic_csv
+        from .evaluate import load_imputation_ground_truth
+
+        load_imputation_ground_truth(predictions)
+        with h5py.File(predictions) as handle:
+            binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
+            scaler_state = json.loads(handle.attrs["scaler_state"]) if "scaler_state" in handle.attrs else None
+        try:
+            options = {"scaler_state": scaler_state} if scaler_state is not None else {}
+            output_df = reconstruct_semantic_csv(pred_array, registry, source_csv, binding, **options)
+        except ValueError as error:
+            raise click.ClickException(str(error)) from error
+        parent = os.path.dirname(os.path.abspath(output_path))
+        os.makedirs(parent, exist_ok=True)
+        temporary = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=parent, delete=False) as stream:
+                temporary = stream.name
+                output_df.to_csv(stream, index=False)
+            os.link(temporary, output_path)
+        finally:
+            if temporary:
+                os.unlink(temporary)
+        logger.info(f"Semantic imputation CSV saved: {output_path}")
+        return
+    logger.warning(
+        "Array reconstruction only: original CSV columns/timestamps are not restored. "
+        "Use --source_csv for semantic export."
+    )
 
     # Reconstruct
     reconstructed = reconstruct_from_predictions(pred_array, registry)
@@ -603,17 +687,25 @@ def data_reconstruct(predictions, registry_path, output_path, key):
     print(f"{'=' * 65}\n")
 
 
-@data.command(name="convert", help="Convert data between formats (csv/npy/npz/pkl -> h5/npy/pkl)")
+@data.command(name="convert", help="Pack arrays into H5 or convert legacy PKL files")
 @click.option("--input", "input_path", required=True, type=click.Path(exists=True), help="Input file path")
 @click.option("--output", "output_path", required=True, type=str, help="Output file path")
 def data_convert(input_path, output_path):
-    """Convert data between formats."""
+    """Pack CSV, NPY, NPZ or PKL into H5 and support legacy PKL conversions."""
     import numpy as np
 
     from ..utils.logging import logger
 
     input_ext = os.path.splitext(input_path)[1].lower()
     output_ext = os.path.splitext(output_path)[1].lower()
+
+    if output_ext == ".npy" and input_ext != ".pkl":
+        if input_ext == ".csv":
+            raise click.UsageError("Use ai4ts-cli data convert INPUT --mode table --output OUTPUT.")
+        if input_ext == ".npz":
+            raise click.UsageError("Use ai4ts-cli data convert INPUT --key KEY --output OUTPUT.")
+        if input_ext == ".npy":
+            raise click.UsageError("Use a file copy for NPY to NPY.")
 
     logger.info(f"Converting {input_path} ({input_ext}) -> {output_path} ({output_ext})")
 
@@ -652,12 +744,12 @@ def data_convert(input_path, output_path):
 
         pickle_dump(data, output_path)
     else:
-        raise ValueError(f"Unsupported output format: {output_ext}. Supported: .h5, .npy, .pkl")
+        raise ValueError(f"Unsupported output format: {output_ext}. Use .h5 or .pkl, or .npy with PKL input.")
 
     logger.info(f"Successfully converted and saved to {output_path}")
 
 
-@data.command(name="split", help="Split dataset into train/val/test sets")
+@data.command(name="split", help="Randomly split unbound H5 samples into train/val/test sets")
 @click.option("--input", "input_path", required=True, type=click.Path(exists=True), help="Input H5 file path")
 @click.option("--output_dir", required=True, type=str, help="Output directory for saving splits")
 @click.option("--train_ratio", default=0.7, type=float, help="Training set ratio (default: 0.7)")
@@ -665,7 +757,8 @@ def data_convert(input_path, output_path):
 @click.option("--test_ratio", default=0.2, type=float, help="Test set ratio (default: 0.2)")
 @click.option("--seed", default=2024, type=int, help="Random seed for reproducible splitting (default: 2024)")
 def data_split(input_path, output_dir, train_ratio, val_ratio, test_ratio, seed):
-    """Split dataset into train/val/test sets."""
+    """Shuffle existing H5 samples along X's first axis."""
+    import h5py
     import numpy as np
 
     from ..data.saving.h5 import load_dict_from_h5, save_dict_into_h5
@@ -677,6 +770,14 @@ def data_split(input_path, output_dir, train_ratio, val_ratio, test_ratio, seed)
             f"Train/val/test ratios must sum to 1.0, but got {ratio_sum:.6f} "
             f"({train_ratio} + {val_ratio} + {test_ratio})."
         )
+
+    binding_attrs = {"pypots_binding", "ingestion_plan_sha256", "ingestion_execution_sha256", "input_sha256"}
+    with h5py.File(input_path, "r") as handle:
+        if binding_attrs.intersection(handle.attrs):
+            raise click.UsageError(
+                "Cannot randomly split a source-bound H5 file. "
+                "Use ai4ts-cli data plan on the original CSV to define the split."
+            )
 
     logger.info(
         f"Splitting {input_path} with ratios train={train_ratio}, val={val_ratio}, test={test_ratio}, seed={seed}"
@@ -727,119 +828,21 @@ def data_split(input_path, output_dir, train_ratio, val_ratio, test_ratio, seed)
     logger.info(f"Successfully saved splits to {output_dir}/{{train,val,test}}.h5")
 
 
-@data.command(name="describe", help="Inspect and describe dataset statistics (supports both H5 and CSV files)")
-@click.option("--input", "input_path", required=True, type=click.Path(exists=True), help="Input H5 or CSV file path")
+@data.command(name="describe", help="Inspect and describe H5 dataset statistics")
+@click.option("--input", "input_path", required=True, type=click.Path(exists=True), help="Input H5 file path")
 @click.option(
     "--json", "json_output", is_flag=True, default=False, help="Output in JSON format (for machine consumption)"
 )
 def data_describe(input_path, json_output):
-    """Inspect and describe dataset statistics. Supports both H5 and CSV files."""
-
+    """Inspect and describe model datasets stored as H5."""
     from ..utils.logging import logger
 
     input_ext = os.path.splitext(input_path)[1].lower()
-
     if input_ext == ".csv":
-        _describe_csv(input_path, json_output, logger)
-    elif input_ext in (".h5", ".hdf5"):
-        _describe_h5(input_path, json_output, logger)
-    else:
-        raise click.BadParameter(f"Unsupported file format '{input_ext}'. Supported: .csv, .h5, .hdf5")
-
-
-def _describe_csv(input_path, json_output, logger):
-    """Describe a CSV file following the ai4ts data protocol."""
-    import json as json_mod
-
-    import pandas as pd
-
-    logger.info(f"Describing CSV dataset: {input_path}")
-
-    df = pd.read_csv(input_path)
-    sample_id_col, label_col, feature_cols = _detect_columns(df)
-
-    if not feature_cols:
-        raise click.BadParameter(f"No numeric feature columns found in {input_path}.")
-
-    # compute stats
-    if sample_id_col and sample_id_col in df.columns:
-        groups = df.groupby(sample_id_col)
-        n_samples = groups.ngroups
-        steps_per_sample = groups.size()
-        n_steps_min = int(steps_per_sample.min())
-        n_steps_max = int(steps_per_sample.max())
-        n_steps = n_steps_max  # pad to max
-        uniform_length = n_steps_min == n_steps_max
-    else:
-        n_samples = 1
-        n_steps = len(df)
-        n_steps_min = n_steps_max = n_steps
-        uniform_length = True
-
-    n_features = len(feature_cols)
-    feature_data = df[feature_cols]
-    total_elements = feature_data.size
-    nan_count = int(feature_data.isna().sum().sum())
-    missing_rate = nan_count / total_elements if total_elements > 0 else 0.0
-
-    # per-feature missing rates
-    per_feature_missing = {col: float(feature_data[col].isna().mean()) for col in feature_cols}
-
-    n_classes = None
-    if label_col:
-        y = df[label_col].dropna().unique()
-        n_classes = len(y)
-
-    result = {
-        "file": input_path,
-        "format": "csv",
-        "total_rows": len(df),
-        "total_columns": len(df.columns),
-        "n_samples": n_samples,
-        "n_steps": n_steps,
-        "n_features": n_features,
-        "missing_rate": round(missing_rate, 6),
-        "uniform_length": uniform_length,
-        "has_sample_id": sample_id_col is not None,
-        "has_labels": label_col is not None,
-        "label_column": label_col,
-        "n_classes": n_classes,
-        "feature_columns": feature_cols,
-        "per_feature_missing_rate": per_feature_missing,
-    }
-
-    if not uniform_length:
-        result["n_steps_min"] = n_steps_min
-        result["n_steps_max"] = n_steps_max
-
-    if json_output:
-        print(json_mod.dumps(result, indent=2))
-    else:
-        print(f"\n{'=' * 65}")
-        print(f"Dataset: {input_path} (CSV)")
-        print(f"{'=' * 65}")
-        print(f"  Total rows:     {len(df)}")
-        print(f"  Total columns:  {len(df.columns)}")
-        print(f"  Samples:        {n_samples}")
-        print(f"  Time steps:     {n_steps}" + ("" if uniform_length else f" (range: {n_steps_min}-{n_steps_max})"))
-        print(f"  Features:       {n_features}")
-        print(f"  Missing rate:   {missing_rate:.2%} ({nan_count}/{total_elements})")
-        print(f"  SAMPLE_ID:      {'yes' if sample_id_col else 'no (single sample)'}")
-        if label_col:
-            print(f"  Labels:         yes — column '{label_col}' ({n_classes} classes)")
-        else:
-            print("  Labels:         no")
-
-        print(f"\n  Feature columns: {feature_cols}")
-        print("\n  Per-feature missing rates:")
-        for col, rate in per_feature_missing.items():
-            bar = "█" * int(rate * 30) + "░" * (30 - int(rate * 30))
-            print(f"    {col:20s} {bar} {rate:.2%}")
-
-        print(f"\n{'=' * 65}")
-        print("To prepare for PyPOTS:")
-        print(f"  pypots-cli data prepare --input {input_path} --output data.h5 --task <task>")
-        print(f"{'=' * 65}\n")
+        raise click.BadParameter("For CSV files, use ai4ts-cli data profile --input CSV.")
+    if input_ext not in (".h5", ".hdf5"):
+        raise click.BadParameter(f"Unsupported file format '{input_ext}'. Supported: .h5, .hdf5")
+    _describe_h5(input_path, json_output, logger)
 
 
 def _describe_h5(input_path, json_output, logger):
@@ -937,27 +940,37 @@ def _describe_h5(input_path, json_output, logger):
         print(f"{'=' * 60}\n")
 
 
-@data.command(name="list", help="List available benchmark datasets")
-@click.option("--task", default=None, type=str, help="Task type filter for listing datasets")
-def data_list(task):
-    """List available benchmark datasets."""
-    try:
-        import tsdb
-    except ImportError:
-        raise ImportError(
-            "The 'tsdb' package is required for listing benchmark datasets. Install it with: pip install tsdb"
-        )
+_BENCHMARK_PROCESSORS = {
+    "physionet_2012": "preprocess_physionet2012",
+    "physionet_2019": "preprocess_physionet2019",
+    "beijing_air_quality": "preprocess_beijing_air_quality",
+    "electricity_load_diagrams": "preprocess_electricity_load_diagrams",
+    "italy_air_quality": "preprocess_italy_air_quality",
+    "pems_traffic": "preprocess_pems_traffic",
+    "solar_alabama": "preprocess_solar_alabama",
+    "ett_h1": "preprocess_ett",
+    "ett_h2": "preprocess_ett",
+    "ett_m1": "preprocess_ett",
+    "ett_m2": "preprocess_ett",
+}
 
-    available = tsdb.list()
-    print(f"\n{'=' * 60}")
-    print("Available Benchmark Datasets")
-    print(f"{'=' * 60}")
-    print(f"Total: {len(available)} datasets\n")
-    for i, name in enumerate(available, 1):
-        print(f"  {i:3d}. {name}")
-    print(f"\n{'=' * 60}")
-    print("Use 'pypots-cli data load --dataset <name> --output_dir <dir>' to load a dataset.")
-    print(f"{'=' * 60}\n")
+
+def _benchmark_processor(dataset, processors):
+    name = "preprocess_ucr_uea_datasets" if dataset.startswith("ucr_uea_") else _BENCHMARK_PROCESSORS.get(dataset)
+    return getattr(processors, name, None) if name else None
+
+
+@data.command(name="list", help="List benchmark datasets and indicate which have a PyPOTS H5 loader")
+def data_list():
+    """Show the TSDB catalog and PyPOTS H5 loader availability."""
+    import tsdb
+    from benchpots import datasets as processors
+
+    click.echo("Benchmark datasets")
+    for dataset in sorted(set(tsdb.list()) | _BENCHMARK_PROCESSORS.keys()):
+        availability = "H5 loader" if callable(_benchmark_processor(dataset, processors)) else "catalog only"
+        click.echo(f"  {dataset} [{availability}]")
+    click.echo("Use 'pypots-cli data load --dataset NAME --output_dir DIR' for entries marked H5 loader.")
 
 
 @data.command(name="load", help="Load a benchmark dataset and save as train/val/test H5 files")
@@ -967,12 +980,16 @@ def data_list(task):
 @click.option("--rate", default=0.1, type=float, help="Artificially missing rate for benchmark dataset (default: 0.1)")
 @click.option("--n_steps", default=None, type=int, help="Number of time steps for benchmark dataset")
 @click.option(
+    "--preprocessing", type=click.Choice(["standard-v1"]), default=None, help="Preserve standard benchmark state"
+)
+@click.option("--seed", default=2024, type=int, help="Actual NumPy masking seed for standard-v1")
+@click.option(
     "--pattern",
     default="point",
     type=click.Choice(["point", "subseq", "block"]),
     help="Missing pattern for benchmark dataset (default: point)",
 )
-def data_load(dataset, output_dir, subset, rate, n_steps, pattern):
+def data_load(dataset, output_dir, subset, rate, n_steps, pattern, preprocessing=None, seed=2024):
     """Load a benchmark dataset via benchpots and save as train/val/test H5 files."""
     import numpy as np
 
@@ -986,34 +1003,19 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern):
         )
 
     dataset_name = dataset
+    if preprocessing:
+        if dataset != "beijing_air_quality" or pattern != "point" or not 0 <= rate < 1:
+            raise click.UsageError("standard-v1 benchmark supports Beijing imputation with point masking only")
+        if os.path.lexists(output_dir):
+            raise click.UsageError("Standard benchmark output already exists; choose a new directory")
+        n_steps = n_steps or 24
     logger.info(f"Loading benchmark dataset: {dataset_name}")
 
-    # map dataset names to benchpots preprocessing functions
-    preprocess_map = {
-        "physionet_2012": bpd.preprocess_physionet2012,
-        "physionet_2019": bpd.preprocess_physionet2019,
-        "beijing_air_quality": bpd.preprocess_beijing_air_quality,
-        "electricity_load_diagrams": bpd.preprocess_electricity_load_diagrams,
-        "italy_air_quality": bpd.preprocess_italy_air_quality,
-        "pems_traffic": bpd.preprocess_pems_traffic,
-        "solar_alabama": bpd.preprocess_solar_alabama,
-    }
-
-    # check for ETT datasets (ett_h1, ett_h2, ett_m1, ett_m2)
-    if dataset_name.startswith("ett_"):
-        preprocess_func = bpd.preprocess_ett
-    elif dataset_name in preprocess_map:
-        preprocess_func = preprocess_map[dataset_name]
-    else:
-        # try UCR/UEA datasets or other benchpots datasets
-        try:
-            preprocess_func = bpd.preprocess_ucr_uea_datasets
-        except AttributeError:
-            raise ValueError(
-                f"Dataset '{dataset_name}' is not directly supported. "
-                f"Supported datasets: {', '.join(sorted(preprocess_map.keys()))} and UCR/UEA datasets. "
-                f"Use 'pypots-cli data list' to see all available datasets."
-            )
+    preprocess_func = _benchmark_processor(dataset_name, bpd)
+    if not callable(preprocess_func):
+        raise click.UsageError(
+            f"No BenchPOTS H5 loader for {dataset_name!r}. Run pypots-cli data list to see available loaders."
+        )
 
     # build preprocessing kwargs
     kwargs = {"rate": rate, "pattern": pattern}
@@ -1045,7 +1047,39 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern):
     kwargs = {k: v for k, v in kwargs.items() if k in func_params}
 
     logger.info(f"Preprocessing with params: {kwargs}")
-    result = preprocess_func(**kwargs)
+    if preprocessing:
+        from ai4ts.data_protocols.preprocessing import scaler_state, state_sha256, training_sha256
+        from importlib.metadata import version
+
+        rng_state = np.random.get_state()
+        try:
+            np.random.seed(seed)
+            result = preprocess_func(**kwargs)
+        finally:
+            np.random.set_state(rng_state)
+        reference = {
+            "dataset": dataset,
+            "preprocessing": preprocessing,
+            "seed": seed,
+            "parameters": kwargs,
+            "split_policy": "first 28 months / next 10 months / remaining 10 months",
+            "window_policy": "BenchPOTS non-overlapping windows, drop incomplete tail",
+            "function": f"{preprocess_func.__module__}.{preprocess_func.__name__}",
+            "code_sha256": _file_sha256(inspect.getfile(preprocess_func)),
+            "dependencies": {name: version(name) for name in ("benchpots", "pygrinder", "scikit-learn")},
+            "semantic_csv_export": False,
+        }
+        scaler = result["scaler"]
+        features = list(getattr(scaler, "feature_names_in_", range(result["n_features"])))
+        training = result.get("train_X_ori", result["train_X"])
+        state = scaler_state(scaler, features, training_sha256(training, features))
+        reference["scaler_sha256"] = state_sha256(state)
+        reference["prepared_source_sha256"] = training_sha256(
+            np.concatenate([result.get(f"{role}_X_ori", result[f"{role}_X"]) for role in ("train", "val", "test")]),
+            features,
+        )
+    else:
+        result = preprocess_func(**kwargs)
 
     # save as H5 files
     from ..data.saving.h5 import save_dict_into_h5
@@ -1067,6 +1101,18 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern):
         elif key in ("n_steps", "n_features", "n_classes", "n_clusters"):
             metadata[key] = value
 
+    if preprocessing:
+        from ai4ts.data_protocols.preprocessing import save_scaler
+        import h5py
+
+        save_scaler(state, os.path.join(output_dir, "scaler.json"))
+        with open(os.path.join(output_dir, "benchmark.json"), "w") as stream:
+            json.dump(reference, stream, indent=2, allow_nan=False)
+        for role, split_data in (("train", train_data), ("val", val_data), ("test", test_data)):
+            split_data.setdefault("X_ori", split_data["X"].copy())
+            split_data["valid_mask"] = np.ones_like(split_data["X"], dtype=bool)
+            split_data["indicating_mask"] = np.isfinite(split_data["X_ori"]) & np.isnan(split_data["X"])
+
     # save splits
     if train_data:
         save_dict_into_h5(train_data, os.path.join(output_dir, "train.h5"))
@@ -1077,6 +1123,21 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern):
     if test_data:
         save_dict_into_h5(test_data, os.path.join(output_dir, "test.h5"))
         logger.info(f"Saved test set with keys: {list(test_data.keys())}")
+    if preprocessing:
+        for role in ("train", "val", "test"):
+            with h5py.File(os.path.join(output_dir, role + ".h5"), "a") as handle:
+                handle.attrs["scaler_state"] = json.dumps(state, allow_nan=False)
+                handle.attrs["split_role"] = role
+                handle.attrs["pypots_binding"] = json.dumps(
+                    {
+                        "preprocessing": preprocessing,
+                        "scaler_sha256": state_sha256(state),
+                        "feature_columns": features,
+                        "source_sha256": reference["prepared_source_sha256"],
+                        "reference_sha256": state_sha256(reference),
+                        "split_role": role,
+                    }
+                )
 
     # print dataset summary
     print(f"\n{'=' * 60}")
