@@ -244,6 +244,41 @@ def get_model_init_params(task: str, model_name: str) -> dict:
     return params
 
 
+def build_training_config(
+    task, model_name, model_parameters, training_parameters, *, train_set, val_set, device="cpu", seed=2024
+):
+    """Compose a native CLI config from already selected training inputs.
+
+    Parameters
+    ----------
+    task, model_name : str
+        PyPOTS task and model names.
+    model_parameters, training_parameters : dict
+        Model architecture and training parameters.
+    train_set, val_set : str or None
+        Paths to prepared training and validation data.
+    device : str
+        Training device.
+    seed : int
+        Random seed.
+
+    Returns
+    -------
+    dict
+        Configuration consumed by the native training CLI.
+    """
+    if "name" in model_parameters:
+        raise ValueError("Specify the model name separately from its parameters")
+    return {
+        "task": task,
+        "model": {"name": model_name, **model_parameters},
+        "training": dict(training_parameters),
+        "data": {"train_set": train_set, "val_set": val_set},
+        "device": device,
+        "seed": seed,
+    }
+
+
 def generate_model_config_template(task: str, model_name: str) -> dict:
     """Generate a YAML-serializable config template for a given model.
 
@@ -286,19 +321,13 @@ def generate_model_config_template(task: str, model_name: str) -> dict:
         else:
             model_params[name] = default_val
 
-    template = {
-        "task": task,
-        "model": {
-            "name": model_name,
-            **model_params,
-        },
-        "training": training_params,
-        "data": {
-            "train_set": "<path_to_train_data.h5>",
-            "val_set": "<path_to_val_data.h5>",
-            "file_type": "hdf5",
-        },
-        "device": "cpu",
-        "seed": 2024,
-    }
+    template = build_training_config(
+        task,
+        model_name,
+        model_params,
+        training_params,
+        train_set="<path_to_train_data.h5>",
+        val_set="<path_to_val_data.h5>",
+    )
+    template["data"]["file_type"] = "hdf5"
     return template

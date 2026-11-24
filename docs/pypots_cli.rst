@@ -221,6 +221,20 @@ For classification and anomaly detection, PR-AUC integrates the
 precision–recall curve by the trapezoidal rule. Undefined metrics report
 null with a reason.
 
+Python integration
+------------------
+
+Use ``pypots.cli.utils.get_model_class(task, name)`` to resolve a model and
+``build_training_config(...)`` from the same module to compose the configuration
+consumed by ``pypots-cli train``. The integration supplies its own training data,
+validation data, model parameters and training limits.
+
+``pypots.data.saving.h5.save_bound_predictions(predictions, output_path, input_path)``
+writes the model outputs and carries the input fingerprint and binding metadata.
+``validate_bound_predictions(prediction_path, input_path)`` checks those fields
+and validates the recorded HDF5 metadata. Legacy HDF5 files without provenance
+are supported. Use a task evaluator for numerical scoring.
+
 Other commands
 --------------
 

@@ -5,6 +5,7 @@ Data saving utilities with HDF5.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import json
 import os
 from datetime import datetime
 from typing import Optional
@@ -126,3 +127,141 @@ def load_dict_from_h5(
         data = load_set(hf, data)
 
     return data
+
+
+def load_bound_h5(path):
+    """Load HDF5 arrays and validate recorded semantic and preprocessing metadata.
+
+    Parameters
+    ----------
+    path : str or os.PathLike
+        Prepared input or prediction HDF5 file.
+
+    Returns
+    -------
+    dict
+        Datasets with any validated feature semantics, scaler, and task state.
+    """
+    data = load_dict_from_h5(str(path))
+    with h5py.File(path) as handle:
+        binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
+        if "feature_semantics" in handle.attrs or "feature_semantics_sha256" in binding:
+            from ai4ts.data_protocols.semantics import validate_semantic_binding
+
+            semantics = json.loads(handle.attrs.get("feature_semantics", "null"))
+            if semantics is None or not binding.get("feature_semantics_sha256"):
+                raise ValueError("Incomplete feature semantics/input binding")
+            data["feature_semantics"] = validate_semantic_binding(
+                semantics, binding["feature_semantics_sha256"], binding.get("feature_columns"),
+                binding.get("source_sha256"),
+            )
+        if binding.get("preprocessing"):
+            from ai4ts.data_protocols.preprocessing import state_sha256, validate_scaler
+
+            state = json.loads(handle.attrs.get("scaler_state", "null"))
+            validate_scaler(state, binding.get("feature_columns"))
+            if state_sha256(state) != binding.get("scaler_sha256"):
+                raise ValueError("Scaler/input binding mismatch")
+            data["scaler_state"] = state
+        if binding.get("task_state_sha256"):
+            from ai4ts.data_protocols.preprocessing import state_sha256
+            from ai4ts.data_protocols.task_data import validate_task_state
+
+            state = json.loads(handle.attrs.get("task_state", "null"))
+            validate_task_state(state, binding.get("task"))
+            if (
+                state_sha256(state) != binding["task_state_sha256"]
+                or state["roles"]["feature_cols"] != binding.get("feature_columns")
+                or state.get("scaler_state") != data.get("scaler_state")
+            ):
+                raise ValueError("Task state/input binding mismatch")
+            data["task_state"] = state
+            if state.get("feature_semantics") is not None:
+                from ai4ts.data_protocols.semantics import prepare_feature_semantics
+
+                semantics = data.get("feature_semantics")
+                if semantics is None:
+                    raise ValueError("Missing input units declared by training state")
+                prepare_feature_semantics(semantics["units"], binding["feature_columns"],
+                                          binding["source_sha256"], state["feature_semantics"])
+            if state["task"] == "forecasting":
+                if state["target_features"] != binding.get("target_features") or state["n_pred_steps"] != binding.get(
+                    "n_pred_steps"
+                ):
+                    raise ValueError("Forecast state/target binding mismatch")
+                data["target_features"] = state["target_features"]
+    return data
+
+
+def save_bound_predictions(predictions, output_path, input_path):
+    """Save prediction arrays with their prepared HDF5 input binding.
+
+    Parameters
+    ----------
+    predictions : dict
+        Prediction arrays keyed by task output name.
+    output_path : str or os.PathLike
+        Destination HDF5 file. It must differ from the input file.
+    input_path : str or os.PathLike
+        Prepared HDF5 dataset used to produce the predictions.
+    """
+    load_bound_h5(input_path)
+
+    if os.path.abspath(output_path) == os.path.abspath(input_path) or (
+        os.path.exists(output_path) and os.path.samefile(output_path, input_path)
+    ):
+        raise ValueError("Prediction output must not overwrite its input dataset")
+
+    save_dict_into_h5(predictions, str(output_path))
+    with h5py.File(input_path, "r") as source, h5py.File(output_path, "a") as target:
+        if "pypots_binding" in source.attrs:
+            target.attrs["pypots_binding"] = source.attrs["pypots_binding"]
+            target.attrs["split_role"] = source.attrs["split_role"]
+        if "scaler_state" in source.attrs:
+            target.attrs["scaler_state"] = source.attrs["scaler_state"]
+        if "task_state" in source.attrs:
+            target.attrs["task_state"] = source.attrs["task_state"]
+        if "feature_semantics" in source.attrs:
+            target.attrs["feature_semantics"] = source.attrs["feature_semantics"]
+    with h5py.File(output_path, "a") as target:
+        target.attrs["input_sha256"] = _file_sha256(input_path)
+
+
+def _file_sha256(path):
+    """Hash a local input for prediction provenance."""
+    import hashlib
+
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def validate_bound_predictions(prediction_path, input_path):
+    """Check optional prediction provenance against the supplied HDF5 input.
+
+    Parameters
+    ----------
+    prediction_path : str or os.PathLike
+        HDF5 file holding the predicted values.
+    input_path : str or os.PathLike
+        Expected prepared HDF5 dataset.
+
+    Raises
+    ------
+    ValueError
+        If recorded provenance differs or a bound file has invalid metadata.
+        Legacy files without bindings are accepted. Task metrics and holdout
+        scoring are evaluated separately.
+    """
+    load_bound_h5(input_path)
+    load_bound_h5(prediction_path)
+
+    with h5py.File(prediction_path) as predicted, h5py.File(input_path) as inputs:
+        if "input_sha256" in predicted.attrs and predicted.attrs["input_sha256"] != _file_sha256(input_path):
+            raise ValueError("Prediction input fingerprint mismatch")
+        if "pypots_binding" in predicted.attrs and predicted.attrs["pypots_binding"] != inputs.attrs.get(
+            "pypots_binding"
+        ):
+            raise ValueError("Prediction/source/registry binding mismatch")

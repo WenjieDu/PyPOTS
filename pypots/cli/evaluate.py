@@ -72,59 +72,10 @@ def imputation_scoring_mask(gt_data):
 
 
 def load_imputation_ground_truth(path):
-    """Load evaluation arrays and verify an optional numeric transform binding."""
-    import h5py
-    from ..data.saving.h5 import load_dict_from_h5
+    """Load HDF5 scoring arrays and their validated metadata."""
+    from ..data.saving.h5 import load_bound_h5
 
-    data = load_dict_from_h5(str(path))
-    with h5py.File(path) as handle:
-        binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
-        if "feature_semantics" in handle.attrs or "feature_semantics_sha256" in binding:
-            from ai4ts.data_protocols.semantics import validate_semantic_binding
-
-            semantics = json.loads(handle.attrs.get("feature_semantics", "null"))
-            if semantics is None or not binding.get("feature_semantics_sha256"):
-                raise ValueError("Incomplete feature semantics/input binding")
-            data["feature_semantics"] = validate_semantic_binding(
-                semantics, binding["feature_semantics_sha256"], binding.get("feature_columns"),
-                binding.get("source_sha256"),
-            )
-        if binding.get("preprocessing"):
-            from ai4ts.data_protocols.preprocessing import state_sha256, validate_scaler
-
-            state = json.loads(handle.attrs.get("scaler_state", "null"))
-            validate_scaler(state, binding.get("feature_columns"))
-            if state_sha256(state) != binding.get("scaler_sha256"):
-                raise ValueError("Scaler/input binding mismatch")
-            data["scaler_state"] = state
-        if binding.get("task_state_sha256"):
-            from ai4ts.data_protocols.preprocessing import state_sha256
-            from ai4ts.data_protocols.task_data import validate_task_state
-
-            state = json.loads(handle.attrs.get("task_state", "null"))
-            validate_task_state(state, binding.get("task"))
-            if (
-                state_sha256(state) != binding["task_state_sha256"]
-                or state["roles"]["feature_cols"] != binding.get("feature_columns")
-                or state.get("scaler_state") != data.get("scaler_state")
-            ):
-                raise ValueError("Task state/input binding mismatch")
-            data["task_state"] = state
-            if state.get("feature_semantics") is not None:
-                from ai4ts.data_protocols.semantics import prepare_feature_semantics
-
-                semantics = data.get("feature_semantics")
-                if semantics is None:
-                    raise ValueError("Missing input units declared by training state")
-                prepare_feature_semantics(semantics["units"], binding["feature_columns"],
-                                          binding["source_sha256"], state["feature_semantics"])
-            if state["task"] == "forecasting":
-                if state["target_features"] != binding.get("target_features") or state["n_pred_steps"] != binding.get(
-                    "n_pred_steps"
-                ):
-                    raise ValueError("Forecast state/target binding mismatch")
-                data["target_features"] = state["target_features"]
-    return data
+    return load_bound_h5(path)
 
 
 def _evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_compute):
@@ -627,10 +578,9 @@ def evaluate(predictions, ground_truth, task, metrics, output):
         for m in requested:
             assert m in valid, f"Metric '{m}' is not available for task '{task}'. Available metrics: {valid}"
 
-    from ..data.saving.h5 import load_dict_from_h5
-    from .data import _validate_bound_predictions
+    from ..data.saving.h5 import load_dict_from_h5, validate_bound_predictions
 
-    _validate_bound_predictions(predictions, ground_truth)
+    validate_bound_predictions(predictions, ground_truth)
 
     logger.info(f"Loading predictions from {predictions}...")
     pred_data = load_dict_from_h5(predictions)

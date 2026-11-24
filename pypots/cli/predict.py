@@ -101,9 +101,9 @@ def predict(model_path, test_set, config, task, model, output, device, file_type
 
     # Optionally save results to H5
     if output is not None:
-        from .data import _save_bound_predictions
+        from ..data.saving.h5 import save_bound_predictions
 
-        _save_bound_predictions(results, output, test_set)
+        save_bound_predictions(results, output, test_set)
         logger.info(f"Predictions saved to '{output}'")
 
     logger.info("Predict command completed successfully.")

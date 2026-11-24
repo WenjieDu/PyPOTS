@@ -501,59 +501,15 @@ def _prepare_with_pipeline(
 
 
 def _save_bound_predictions(predictions, output_path, input_path):
-    """Save predictions with the source, split registry and exact input binding."""
-    import h5py
-    from ..data.saving.h5 import save_dict_into_h5
-    from .evaluate import load_imputation_ground_truth
+    from ..data.saving.h5 import save_bound_predictions
 
-    load_imputation_ground_truth(input_path)
-
-    if os.path.abspath(output_path) == os.path.abspath(input_path) or (
-        os.path.exists(output_path) and os.path.samefile(output_path, input_path)
-    ):
-        raise ValueError("Prediction output must not overwrite its input dataset")
-
-    save_dict_into_h5(predictions, str(output_path))
-    with h5py.File(input_path, "r") as source, h5py.File(output_path, "a") as target:
-        if "pypots_binding" in source.attrs:
-            target.attrs["pypots_binding"] = source.attrs["pypots_binding"]
-            target.attrs["split_role"] = source.attrs["split_role"]
-        if "scaler_state" in source.attrs:
-            target.attrs["scaler_state"] = source.attrs["scaler_state"]
-        if "task_state" in source.attrs:
-            target.attrs["task_state"] = source.attrs["task_state"]
-        if "feature_semantics" in source.attrs:
-            target.attrs["feature_semantics"] = source.attrs["feature_semantics"]
-    with h5py.File(output_path, "a") as target:
-        target.attrs["input_sha256"] = _file_sha256(input_path)
-
-
-def _file_sha256(path):
-    """Hash a local input for prediction provenance."""
-    import hashlib
-
-    digest = hashlib.sha256()
-    with open(path, "rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return save_bound_predictions(predictions, output_path, input_path)
 
 
 def _validate_bound_predictions(prediction_path, input_path):
-    """Reject bound predictions evaluated against different source/split data."""
-    import h5py
-    from .evaluate import load_imputation_ground_truth
+    from ..data.saving.h5 import validate_bound_predictions
 
-    load_imputation_ground_truth(input_path)
-    load_imputation_ground_truth(prediction_path)
-
-    with h5py.File(prediction_path) as predicted, h5py.File(input_path) as inputs:
-        if "input_sha256" in predicted.attrs and predicted.attrs["input_sha256"] != _file_sha256(input_path):
-            raise ValueError("Prediction input fingerprint mismatch")
-        if "pypots_binding" in predicted.attrs and predicted.attrs["pypots_binding"] != inputs.attrs.get(
-            "pypots_binding"
-        ):
-            raise ValueError("Prediction/source/registry binding mismatch")
+    return validate_bound_predictions(prediction_path, input_path)
 
 
 @data.command(
@@ -1048,6 +1004,7 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern, preprocessing
 
     logger.info(f"Preprocessing with params: {kwargs}")
     if preprocessing:
+        from ..data.saving.h5 import _file_sha256
         from ai4ts.data_protocols.preprocessing import scaler_state, state_sha256, training_sha256
         from importlib.metadata import version
 

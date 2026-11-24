@@ -252,7 +252,7 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
             results = model.predict(test_set)
             model_metrics = _compute_metrics(task, results, test_set, metrics_list)
             if artifact_root:
-                from .data import _save_bound_predictions
+                from ..data.saving.h5 import save_bound_predictions
 
                 candidate = artifact_root / model_name
                 candidate.mkdir()
@@ -269,7 +269,7 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
                     json.dump(
                         {"name": model_name, "task": task, "params": effective, "seed": resolved_seed}, stream, indent=2
                     )
-                _save_bound_predictions(results, candidate / "predictions.h5", test_set)
+                save_bound_predictions(results, candidate / "predictions.h5", test_set)
                 with open(candidate / "metrics.json", "w") as stream:
                     json.dump(model_metrics, stream, indent=2, allow_nan=False)
                 if isinstance(model, BaseNNModel):

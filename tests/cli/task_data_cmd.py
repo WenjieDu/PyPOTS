@@ -4,7 +4,8 @@ import h5py
 import numpy as np
 from click.testing import CliRunner
 
-from pypots.cli.data import data, _save_bound_predictions, _validate_bound_predictions
+from pypots.cli.data import data
+from pypots.data.saving.h5 import save_bound_predictions, validate_bound_predictions
 from pypots.cli.evaluate import load_imputation_ground_truth
 
 
@@ -37,8 +38,8 @@ def test_batch_classification_reuses_training_mapping_and_window(tmp_path):
     assert truth["task_state"]["classes"] == ["ant", "zebra"] and truth["y"].tolist() == [1]
     assert truth["X"].shape == (1, 2, 1) and truth["scaler_state"]["mean"] == [2.5]
     predicted = tmp_path / "pred.h5"
-    _save_bound_predictions({"classification_proba": np.array([[0.1, 0.9]])}, predicted, output / "val.h5")
-    _validate_bound_predictions(predicted, output / "val.h5")
+    save_bound_predictions({"classification_proba": np.array([[0.1, 0.9]])}, predicted, output / "val.h5")
+    validate_bound_predictions(predicted, output / "val.h5")
     with h5py.File(predicted) as f:
         assert json.loads(f.attrs["task_state"]) == truth["task_state"]
 
