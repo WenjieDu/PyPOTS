@@ -57,9 +57,12 @@ class ProbAttention(AttentionOperator):
         factor=5,
         attention_dropout=0.1,
         scale=None,
+        *,
+        deterministic_eval=False,
     ):
         super().__init__()
         self.factor = factor
+        self.deterministic_eval = deterministic_eval
         self.scale = scale
         self.mask_flag = mask_flag
         self.dropout = nn.Dropout(attention_dropout)
@@ -71,7 +74,12 @@ class ProbAttention(AttentionOperator):
 
         # calculate the sampled Q_K
         K_expand = K.unsqueeze(-3).expand(B, H, L_Q, L_K, E)
-        index_sample = torch.randint(L_K, (L_Q, sample_k))  # real U = U_part(factor*ln(L_k))*L_q
+        generator = None
+        if self.deterministic_eval and not self.training:
+            generator = torch.Generator().manual_seed(0)
+        index_sample = torch.randint(
+            L_K, (L_Q, sample_k), device=generator.device if generator else None, generator=generator
+        )
         K_sample = K_expand[:, :, torch.arange(L_Q).unsqueeze(1), index_sample, :]
         Q_K_sample = torch.matmul(Q.unsqueeze(-2), K_sample.transpose(-2, -1)).squeeze(-2)
 

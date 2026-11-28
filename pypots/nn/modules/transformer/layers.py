@@ -7,7 +7,7 @@ import torch
 import torch.nn.functional as F
 from torch import nn
 
-from .attention import AttentionOperator, MultiHeadAttention
+from .attention import AttentionOperator, MultiHeadAttention, ScaledDotProductAttention
 
 
 class PositionWiseFeedForward(nn.Module):
@@ -110,6 +110,11 @@ class TransformerEncoderLayer(nn.Module):
         self.dropout = nn.Dropout(dropout)
         self.layer_norm = nn.LayerNorm(d_model, eps=1e-6)
         self.pos_ffn = PositionWiseFeedForward(d_model, d_ffn, dropout)
+
+    @classmethod
+    def with_scaled_dot_product(cls, d_model, n_heads, d_k, d_v, d_ffn, dropout, attn_dropout):
+        """Build an encoder layer with the standard scaled dot-product attention."""
+        return cls(ScaledDotProductAttention(d_k**0.5, attn_dropout), d_model, n_heads, d_k, d_v, d_ffn, dropout)
 
     def forward(
         self,

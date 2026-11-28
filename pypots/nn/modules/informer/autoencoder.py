@@ -5,6 +5,9 @@
 
 from torch import nn
 
+from ..transformer.attention import MultiHeadAttention
+from .layers import InformerEncoderLayer, ProbAttention
+
 
 class InformerEncoder(nn.Module):
     def __init__(self, attn_layers, conv_layers=None, norm_layer=None):
@@ -12,6 +15,24 @@ class InformerEncoder(nn.Module):
         self.attn_layers = nn.ModuleList(attn_layers)
         self.conv_layers = nn.ModuleList(conv_layers) if conv_layers is not None else None
         self.norm = norm_layer
+
+    @classmethod
+    def with_prob_attention(cls, n_layers, d_model, n_heads, d_ffn, factor, dropout, activation):
+        """Build a length-preserving encoder with deterministic evaluation."""
+        d_head = d_model // n_heads
+        layers = [
+            InformerEncoderLayer(
+                MultiHeadAttention(
+                    ProbAttention(False, factor, dropout, deterministic_eval=True), d_model, n_heads, d_head, d_head
+                ),
+                d_model,
+                d_ffn,
+                dropout,
+                activation,
+            )
+            for _ in range(n_layers)
+        ]
+        return cls(layers, norm_layer=nn.LayerNorm(d_model))
 
     def forward(self, x, attn_mask=None):
         attns = []

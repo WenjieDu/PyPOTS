@@ -136,7 +136,9 @@ def build_block(name: str, dims: dict[str, int], **params) -> "nn.Module":
     entry = _get_entry(name)
     constructor, _ = _resolve(entry, dims, params)
     module, target = entry["target"].split(":")
-    block = getattr(import_module(module), target)(**constructor)
+    block_type = getattr(import_module(module), target)
+    factory = getattr(block_type, entry["factory"]) if "factory" in entry else block_type
+    block = factory(**constructor)
 
     from .ops import _BlockAdapter
 
@@ -153,7 +155,7 @@ def validate_catalog() -> None:
         raise ValueError("Catalog must contain finite JSON-compatible data") from error
     names = set()
     for entry in CATALOG:
-        if not isinstance(entry, dict) or entry.keys() != _ENTRY_FIELDS:
+        if not isinstance(entry, dict) or entry.keys() - {"factory"} != _ENTRY_FIELDS:
             raise ValueError("Invalid block entry fields")
         name = entry["name"]
         if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", name) or name in names:
@@ -163,6 +165,10 @@ def validate_catalog() -> None:
             r"pypots\.nn\.(?:modules(?:\.[a-zA-Z_]\w*)+|blocks\.ops):[a-zA-Z_]\w*", entry["target"]
         ):
             raise ValueError(f"{name}: invalid target import path")
+        if "factory" in entry:
+            factory = entry["factory"]
+            if not isinstance(factory, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", factory):
+                raise ValueError(f"{name}: invalid factory name")
         if entry["layout"] not in (*_LAYOUTS, "swap"):
             raise ValueError(f"{name}: invalid input layout")
         if type(entry["mixes_channels"]) is not bool:
