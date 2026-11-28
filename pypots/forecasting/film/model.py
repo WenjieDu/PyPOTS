@@ -30,7 +30,9 @@ class FiLM(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. To read missing values, PyPOTS embeds the values and missing
+        masks of all channels together into ``d_model`` channels and projects the FiLM backbone output to
+        ``n_pred_features`` outputs, so the other input channels can affect the target forecasts.
 
     window_size :
         A list including the window sizes for the HiPPO projection layers.

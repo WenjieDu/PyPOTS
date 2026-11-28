@@ -7,8 +7,6 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from torch import nn
-
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
 from ...nn.modules.mixlinear import BackboneMixLinear
@@ -56,7 +54,6 @@ class _MixLinear(ModelCore):
             alpha=alpha,
             rank=rank,
         )
-        self.output_projection = nn.Linear(n_features, n_pred_features)
 
     def forward(
         self,
@@ -71,8 +68,8 @@ class _MixLinear(ModelCore):
         # MixLinear processing
         enc_out = self.backbone(enc_out)
 
-        # Project to the desired number of output features
-        forecasting_result = self.output_projection(enc_out)
+        # as in the original design, every channel is forecast; X_pred holds the first n_pred_features (targets first)
+        forecasting_result = enc_out[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

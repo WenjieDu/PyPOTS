@@ -7,8 +7,6 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from torch import nn
-
 from ...nn.functional import nonstationary_denorm, nonstationary_norm
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
@@ -53,8 +51,6 @@ class _TEFN(ModelCore):
             n_fod,
         )
 
-        self.output_projection = nn.Linear(n_features, n_pred_features)
-
     def forward(
         self,
         inputs: dict,
@@ -74,10 +70,10 @@ class _TEFN(ModelCore):
             # De-Normalization from Non-stationary Transformer
             enc_out = nonstationary_denorm(enc_out, means, stdev)
 
-        # project back the original data space
-        forecasting_result = self.output_projection(enc_out)
-        # the raw output has length = n_steps+n_pred_steps, we only need the last n_pred_steps
-        forecasting_result = forecasting_result[:, -self.n_pred_steps :]
+        # TEFN outputs n_steps + n_pred_steps steps for every channel, as in the original; keep the forecast
+        # horizon and the leading n_pred_features channels, which hold the targets
+        horizon = enc_out[:, -self.n_pred_steps :]
+        forecasting_result = horizon[..., : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

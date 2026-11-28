@@ -30,7 +30,8 @@ class MOMENT(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. MOMENT forecasts every input channel and returns the first
+        ``n_pred_features`` of them, so the target features must be the first columns of ``X``.
 
     term :
         The forecasting term, which can be either 'long' or 'short'.

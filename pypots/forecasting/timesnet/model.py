@@ -30,7 +30,9 @@ class TimesNet(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. TimesNet projects its channel-mixing representation to
+        ``n_pred_features`` outputs (``c_out`` in the original), so the other input channels can affect the
+        target forecasts.
 
     n_layers :
         The number of layers in the TimesNet model.

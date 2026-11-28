@@ -30,7 +30,10 @@ class TEFN(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. TEFN forecasts every input channel, as in its original design,
+        and returns the first ``n_pred_features`` of them, so the target features must be the first columns of
+        ``X``. Its missing-value embedding works along time within each channel, so the other input channels do
+        not affect the target forecasts.
 
     n_fod :
         The number of FOD (frame of discernment) in the TEFN model.

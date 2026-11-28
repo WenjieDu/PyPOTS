@@ -30,7 +30,11 @@ class TimeMixerPP(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. With ``channel_independence=True`` (the default), TimeMixer++
+        forecasts every input channel and returns the first ``n_pred_features`` of them, so the target features
+        must be the first columns of ``X``; its coarse-scale channel-mixing attention still lets the other input
+        channels affect the target forecasts. With ``channel_independence=False``, it projects the channel-
+        mixing representation to ``n_pred_features`` outputs.
 
     term :
         The forecasting term, which can be either 'long' or 'short'.
