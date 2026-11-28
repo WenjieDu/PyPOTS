@@ -29,7 +29,11 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config, load_user_mode
     help="Task type override (read from config if not given)",
 )
 @click.option("--model", default=None, type=str, help="Model class name override (read from config if not given)")
-@click.option("--model-spec", type=_SPEC_PATH, help="Validate against the forecasting spec in the composed checkpoint")
+@click.option(
+    "--model-spec",
+    type=_SPEC_PATH,
+    help="Validate against the forecasting or imputation spec in the composed checkpoint",
+)
 @click.option(
     "--model-class",
     "model_class_ref",

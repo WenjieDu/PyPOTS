@@ -16,11 +16,9 @@ def _read_spec(path):
 
 
 def resolve_model_spec(path, task, model_name, model_config):
-    """Resolve a forecasting spec as the exclusive source of model architecture."""
+    """Resolve a forecasting or imputation spec as the exclusive source of model architecture."""
     if model_name is not None or model_config:
         raise click.UsageError("--model-spec cannot be combined with --model or a model section in --config")
-    if task not in (None, "forecasting"):
-        raise click.UsageError("--model-spec requires the forecasting task")
 
     from ..compose import validate_spec
 
@@ -29,17 +27,19 @@ def resolve_model_spec(path, task, model_name, model_config):
         validate_spec(spec)
     except (OSError, ValueError) as error:
         raise click.ClickException(str(error)) from error
-    from ..compose import ComposedForecaster
+    if task not in (None, spec["task"]):
+        raise click.UsageError(f"--model-spec describes a {spec['task']} model, but the task is {task}")
+    from ..compose import ComposedForecaster, ComposedImputer
 
-    return ComposedForecaster, {"spec": spec}
+    return (ComposedImputer if spec["task"] == "imputation" else ComposedForecaster), {"spec": spec}
 
 
 @click.group(name="compose", help="Validate and describe declarative model specs")
 def compose():
-    """Inspect forecasting composition specs."""
+    """Inspect forecasting and imputation composition specs."""
 
 
-@compose.command(name="validate", help="Check a forecasting spec before building the model")
+@compose.command(name="validate", help="Check a forecasting or imputation spec before building the model")
 @click.argument("spec_path", type=_SPEC_PATH)
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
 @click.option("--count-params", is_flag=True, help="Build blocks after validation to count parameters")
@@ -57,15 +57,21 @@ def compose_validate(ctx, spec_path, json_output, count_params):
     click.echo(json.dumps(report, indent=None if json_output else 2, allow_nan=False))
 
 
-@compose.command(name="schema", help="Show the JSON Schema for forecasting specs")
+@compose.command(name="schema", help="Show the JSON Schema for forecasting or imputation specs")
+@click.option(
+    "--task",
+    default="forecasting",
+    type=click.Choice(["forecasting", "imputation"]),
+    help="Spec task (default forecasting)",
+)
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
-def compose_schema(json_output):
+def compose_schema(task, json_output):
     from ..compose import spec_json_schema
 
-    click.echo(json.dumps(spec_json_schema(), indent=None if json_output else 2, allow_nan=False))
+    click.echo(json.dumps(spec_json_schema(task), indent=None if json_output else 2, allow_nan=False))
 
 
-@compose.command(name="profile", help="Derive the model profile a forecasting spec implies")
+@compose.command(name="profile", help="Derive the model profile a forecasting or imputation spec implies")
 @click.argument("spec_path", type=_SPEC_PATH)
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
 @click.pass_context

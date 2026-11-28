@@ -29,7 +29,9 @@ from .utils import (
     help="Override the task type specified in the config file",
 )
 @click.option("--model", default=None, type=str, help="Override the model name specified in the config file")
-@click.option("--model-spec", type=_SPEC_PATH, help="Use a declarative forecasting spec as the model architecture")
+@click.option(
+    "--model-spec", type=_SPEC_PATH, help="Use a declarative forecasting or imputation spec as the model architecture"
+)
 @click.option(
     "--model-class",
     "model_class_ref",
@@ -79,7 +81,7 @@ def train(
         model_name, model_kwargs = model_class.__name__, dict(model_config)
     elif model_spec is not None:
         model_class, model_kwargs = resolve_model_spec(model_spec, resolved_task, model_name, model_config)
-        resolved_task, model_name = "forecasting", model_class.__name__
+        resolved_task, model_name = model_kwargs["spec"]["task"], model_class.__name__
     else:
         assert resolved_task is not None, "Task type must be specified in the config file or via --task"
         assert model_name is not None, "Model name must be specified in the config file or via --model"

@@ -83,7 +83,7 @@ def test_bad_stage_rejected_even_with_counting(spec, stage, updates, message, mo
         ({"dims": {"T": 7, "F": 3, "H": 2, "K": 4}}, r"dims.K.*F"),
         ({"dims": {"T": 7, "F": 3, "H": 2, "K": 1, "B": 4}}, r"dims.*B"),
         ({"spec_version": True}, "spec_version"),
-        ({"task": "imputation"}, "task"),
+        ({"task": "classification"}, "task"),
         ({"extra": 1}, "extra"),
     ],
 )

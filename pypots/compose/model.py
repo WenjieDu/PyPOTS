@@ -1,4 +1,4 @@
-"""Train and restore a standard PyPOTS forecaster from a validated spec."""
+"""Train and restore standard PyPOTS forecasters and imputers from validated specs."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
@@ -12,10 +12,14 @@ from torch import nn
 from torch.nn.parallel import DistributedDataParallel
 
 from ..base import _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY
+from ..data.checking import key_in_data_set
 from ..forecasting.base import BaseNNForecaster
+from ..imputation.base import BaseNNImputer
+from ..imputation.saits.data import DatasetForSAITS
 from ..nn.blocks import build_block
 from ..nn.modules import Criterion, ModelCore
-from ..nn.modules.loss import MSE
+from ..nn.modules.loss import MAE, MSE
+from ..nn.modules.saits import SaitsLoss
 from ..optim import Adam
 from ..optim.base import Optimizer
 from .spec import _compile, validate_spec
@@ -90,6 +94,8 @@ class ComposedForecaster(BaseNNForecaster):
         verbose: bool = True,
     ):
         stages, plan = _compile(spec)
+        if spec["task"] != "forecasting":
+            raise ValueError("ComposedForecaster needs a forecasting spec; use ComposedImputer for imputation")
         super().__init__(
             training_loss=training_loss,
             validation_metric=validation_metric,
@@ -176,6 +182,183 @@ class ComposedForecaster(BaseNNForecaster):
         self._restore(state)
 
 
+class _ComposedImputerCore(ModelCore):
+    def __init__(self, plan, input_names, ORT_weight, MIT_weight, training_loss, validation_metric):
+        super().__init__()
+        self.stages = nn.ModuleList(build_block(name, dims, **params) for name, dims, params in plan)
+        self.input_names = input_names
+        self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)
+        self.validation_metric = self.training_loss if type(validation_metric) is Criterion else validation_metric
+
+    def forward(self, inputs: dict, calc_criterion: bool = False) -> dict:
+        X, missing_mask = inputs["X"], inputs["missing_mask"]
+        reconstruction = self.stages[0](*(inputs[key] for key in self.input_names))
+        for index in range(1, len(self.stages)):
+            reconstruction = self.stages[index](reconstruction)
+        result = {
+            "imputation": missing_mask * X + (1 - missing_mask) * reconstruction,
+            "reconstruction": reconstruction,
+        }
+        if calc_criterion:
+            X_ori, indicating_mask = inputs["X_ori"], inputs["indicating_mask"]
+            if self.training:
+                result["loss"], result["ORT_loss"], result["MIT_loss"] = self.training_loss(
+                    reconstruction, X_ori, missing_mask, indicating_mask
+                )
+            else:
+                result["metric"] = self.validation_metric(reconstruction, X_ori, indicating_mask)
+        return result
+
+
+class ComposedImputer(BaseNNImputer):
+    """Impute with a linear sequence of PyPOTS catalog blocks.
+
+    Training follows PyPOTS's SAITS-style imputers: observed values are reconstructed (ORT) and artificially masked
+    values are imputed (MIT), with DatasetForSAITS supplying the artificial masks.
+
+    Parameters
+    ----------
+    spec : dict
+        Imputation composition v1. Static validation runs before construction.
+    ORT_weight, MIT_weight : float
+        Weights of the observed-reconstruction and masked-imputation losses.
+    batch_size : int
+        Samples per training or inference batch.
+    epochs : int
+        Maximum training epochs.
+    patience : int or None
+        Early-stopping patience.
+    training_loss, validation_metric : Criterion or type
+        Mask-aware training and validation criteria.
+    optimizer : Optimizer or type
+        PyPOTS optimizer instance or class.
+    num_workers : int
+        Data-loading worker count.
+    device : str, torch.device, list or None
+        Device selection as in BaseNNImputer.
+    enable_amp : bool
+        Enable automatic mixed precision on supported devices.
+    saving_path : str or None
+        Directory for training checkpoints and logs.
+    model_saving_strategy : str or None
+        Checkpoint policy as in BaseNNImputer.
+    verbose : bool
+        Log training progress.
+    """
+
+    def __init__(
+        self,
+        spec: dict,
+        ORT_weight: float = 1,
+        MIT_weight: float = 1,
+        batch_size: int = 32,
+        epochs: int = 100,
+        patience: int | None = None,
+        training_loss: Criterion | type = MAE,
+        validation_metric: Criterion | type = MSE,
+        optimizer: Optimizer | type = Adam,
+        num_workers: int = 0,
+        device: str | torch.device | list | None = None,
+        enable_amp: bool = False,
+        saving_path: str | None = None,
+        model_saving_strategy: str | None = "best",
+        verbose: bool = True,
+    ):
+        stages, plan = _compile(spec)
+        if spec["task"] != "imputation":
+            raise ValueError("ComposedImputer needs an imputation spec; use ComposedForecaster for forecasting")
+        super().__init__(
+            training_loss=training_loss,
+            validation_metric=validation_metric,
+            batch_size=batch_size,
+            epochs=epochs,
+            patience=patience,
+            num_workers=num_workers,
+            device=device,
+            enable_amp=enable_amp,
+            saving_path=saving_path,
+            model_saving_strategy=model_saving_strategy,
+            verbose=verbose,
+        )
+        self.spec = deepcopy(spec)
+        self.n_steps, self.n_features = self.spec["dims"]["T"], self.spec["dims"]["F"]
+        self.ORT_weight, self.MIT_weight = ORT_weight, MIT_weight
+        self.model = _ComposedImputerCore(
+            plan, stages[0]["input_names"], ORT_weight, MIT_weight, self.training_loss, self.validation_metric
+        )
+        self._print_model_size()
+        self._send_model_to_given_device()
+        self.optimizer = optimizer if isinstance(optimizer, Optimizer) else optimizer()
+        self.optimizer.init_optimizer(self.model.parameters())
+
+    def _check_data(self, data, name, file_type):
+        def check(dataset):
+            if "X" not in dataset:
+                raise ValueError(f"{name} must contain 'X'")
+            shape = np.shape(dataset["X"])
+            if len(shape) != 3 or tuple(shape[1:]) != (self.n_steps, self.n_features):
+                raise ValueError(f"{name}.X must be [samples, {self.n_steps}, {self.n_features}], got {shape}")
+
+        if isinstance(data, str):
+            if file_type != "hdf5":
+                raise ValueError(f"{name} supports only hdf5 files, got {file_type!r}")
+            with h5py.File(data, "r") as dataset:
+                check(dataset)
+        else:
+            check(data)
+
+    def _assemble_input_for_training(self, data: list) -> dict:
+        _indices, X, missing_mask, X_ori, indicating_mask = self._send_data_to_given_device(data)
+        return {"X": X, "missing_mask": missing_mask, "X_ori": X_ori, "indicating_mask": indicating_mask}
+
+    def _assemble_input_for_validating(self, data: list) -> dict:
+        return self._assemble_input_for_training(data)
+
+    def _assemble_input_for_testing(self, data: list) -> dict:
+        _indices, X, missing_mask = self._send_data_to_given_device(data)
+        return {"X": X, "missing_mask": missing_mask}
+
+    def fit(self, train_set: dict | str, val_set: dict | str | None = None, file_type: str = "hdf5") -> None:
+        """Check dimensions, then train with artificial masking as SAITS-style PyPOTS imputers do."""
+        from torch.utils.data import DataLoader
+
+        self._check_data(train_set, "train_set", file_type)
+        train_loader = DataLoader(
+            DatasetForSAITS(train_set, return_X_ori=False, return_y=False, file_type=file_type),
+            batch_size=self.batch_size,
+            shuffle=True,
+            num_workers=self.num_workers,
+        )
+        val_loader = None
+        if val_set is not None:
+            self._check_data(val_set, "val_set", file_type)
+            if not key_in_data_set("X_ori", val_set):
+                raise ValueError("val_set must contain 'X_ori' for model validation.")
+            val_loader = DataLoader(
+                DatasetForSAITS(val_set, return_X_ori=True, return_y=False, file_type=file_type),
+                batch_size=self.batch_size,
+                shuffle=False,
+                num_workers=self.num_workers,
+            )
+        self._train_model(train_loader, val_loader)
+        self.model.load_state_dict(self.best_model_dict)
+        self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
+
+    def predict(self, test_set: dict | str, file_type: str = "hdf5", **kwargs) -> dict:
+        """Check dimensions and return the standard imputation result."""
+        self._check_data(test_set, "test_set", file_type)
+        return super().predict(test_set, file_type, **kwargs)
+
+    def profile(self) -> dict:
+        """Return the profile derived from this model's spec (see :func:`pypots.compose.derive_profile`)."""
+        from .profile import derive_profile
+
+        return derive_profile(self.spec)
+
+    _restore = ComposedForecaster._restore
+    load = ComposedForecaster.load
+
+
 def _read_checkpoint(path):
     # The shared legacy loader can deserialize whole model objects. Composed checkpoints contain plain metadata.
     if not _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY:
@@ -192,8 +375,8 @@ def _read_checkpoint(path):
     return metadata["spec"], state
 
 
-def load_composed(path, **runtime_args) -> ComposedForecaster:
-    """Rebuild a composed forecaster from a checkpoint and restore it in eval mode.
+def load_composed(path, **runtime_args) -> "ComposedForecaster | ComposedImputer":
+    """Rebuild a composed forecaster or imputer from a checkpoint and restore it in eval mode.
 
     Parameters
     ----------
@@ -203,6 +386,6 @@ def load_composed(path, **runtime_args) -> ComposedForecaster:
         Runtime settings such as device and batch_size passed to the constructor.
     """
     spec, state = _read_checkpoint(path)
-    model = ComposedForecaster(spec, **runtime_args)
+    model = (ComposedImputer if spec.get("task") == "imputation" else ComposedForecaster)(spec, **runtime_args)
     model._restore(state)
     return model

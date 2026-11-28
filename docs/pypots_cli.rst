@@ -220,6 +220,22 @@ timestamps are not used. It binds the exact architecture through
 baselines for that. ``ComposedForecaster.profile()`` returns the same record
 for a built or restored model.
 
+Compose an imputer
+~~~~~~~~~~~~~~~~~~
+
+An imputation spec uses ``"task": "imputation"`` and the dims ``T`` and ``F``
+only, and its last stage must output ``[B, T, F]``. For example:
+``saits_embedding`` (``dims.D``), ``transformer_encoder``, then
+``feature_linear`` with ``d_out`` set to ``"F"``. Training follows PyPOTS's
+SAITS-style imputers: observed values are reconstructed and artificially
+masked values are imputed, so the training H5 needs only ``X``. Validation
+needs ``X_ori``. Observed values pass through unchanged. Use
+``pypots-cli compose schema --task imputation``, the same ``validate``,
+``profile``, ``train --model-spec`` and ``predict --model-spec`` commands, or
+``pypots.compose.ComposedImputer`` in Python. Instead of ``covariate_use``, the
+derived profile states ``cross_feature_imputation``: whether one feature's
+missing values can be imputed from other features.
+
 .. _pypots-cli-preparation:
 
 Prepare model data

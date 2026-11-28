@@ -1,4 +1,4 @@
-"""Compile v1 forecasting specs from the block catalog without allocating modules."""
+"""Compile v1 forecasting and imputation specs from the block catalog without allocating modules."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
@@ -6,7 +6,7 @@
 from ..nn.blocks import _resolve, build_block, get_block, list_blocks
 from ..nn.blocks.shapes import evaluate
 
-_TASK_DIMS = ("T", "F", "H", "K")
+_TASK_DIMS = {"forecasting": ("T", "F", "H", "K"), "imputation": ("T", "F")}
 _CHANNEL_FIRST = {"tcn_temporal_block", "patchtst_embedding"}
 _TASK_INPUTS = {"X": "X", "x": "X", "missing_mask": "missing_mask"}
 
@@ -86,13 +86,14 @@ def _compile(spec):
     _check_keys(spec, "spec", required=("spec_version", "task", "dims", "stages"))
     if type(spec["spec_version"]) is not int or spec["spec_version"] != 1:
         raise ValueError("spec_version must be 1")
-    if type(spec["task"]) is not str or spec["task"] != "forecasting":
-        raise ValueError("task must be forecasting")
+    task = spec["task"]
+    if type(task) is not str or task not in _TASK_DIMS:
+        raise ValueError(f"task must be one of {sorted(_TASK_DIMS)}")
     dims = spec["dims"]
-    _check_keys(dims, "dims", required=_TASK_DIMS)
-    for key in _TASK_DIMS:
+    _check_keys(dims, "dims", required=_TASK_DIMS[task])
+    for key in _TASK_DIMS[task]:
         _positive_int(dims[key], f"dims.{key}")
-    if dims["K"] > dims["F"]:
+    if task == "forecasting" and dims["K"] > dims["F"]:
         raise ValueError("dims.K must be <= dims.F")
     if type(spec["stages"]) is not list or not spec["stages"]:
         raise ValueError("stages must be a nonempty array")
@@ -111,8 +112,8 @@ def _compile(spec):
             entry = get_block(name)
         except KeyError as error:
             raise ValueError(f"{location}. block: {error.args[0]}") from error
-        if "forecasting" not in entry["tasks"]:
-            raise ValueError(f"{location}. block does not support forecasting")
+        if task not in entry["tasks"]:
+            raise ValueError(f"{location}. block does not support {task}")
         stage_dims = stage.get("dims", {})
         _check_keys(stage_dims, f"{location}. dims", optional=("D",))
         stage_dims = {
@@ -157,7 +158,7 @@ def _compile(spec):
             }
         )
 
-    expected = [1, dims["H"], dims["K"]]
+    expected = [1, dims["H"], dims["K"]] if task == "forecasting" else [1, dims["T"], dims["F"]]
     if incoming != expected or layout != "time-first" or patched:
         raise _mismatch(
             f"{location}. output",
@@ -190,20 +191,22 @@ def validate_spec(spec: dict, *, count_params: bool = False) -> dict:
     return {
         "valid": True,
         "spec_version": 1,
-        "task": "forecasting",
+        "task": spec["task"],
         "dims": spec["dims"].copy(),
         "stages": stages,
         "parameter_count": parameter_count,
     }
 
 
-def spec_json_schema() -> dict:
-    """Return the JSON Schema for forecasting specs and catalog parameters."""
+def spec_json_schema(task: str = "forecasting") -> dict:
+    """Return the JSON Schema for v1 specs of ``task`` (forecasting or imputation) and catalog parameters."""
+    if task not in _TASK_DIMS:
+        raise ValueError(f"task must be one of {sorted(_TASK_DIMS)}")
     natural = {"type": "integer", "minimum": 1}
     expression = {"type": "string", "minLength": 1}
     types = {"int": "integer", "float": "number", "bool": "boolean", "str": "string"}
     stages = []
-    for summary in list_blocks("forecasting"):
+    for summary in list_blocks(task):
         name = summary["name"]
         entry = get_block(name)
         properties, required = {}, []
@@ -247,18 +250,18 @@ def spec_json_schema() -> dict:
         )
     return {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
-        "title": "PyPOTS forecasting composition v1",
+        "title": f"PyPOTS {task} composition v1",
         "type": "object",
         "additionalProperties": False,
         "required": ["spec_version", "task", "dims", "stages"],
         "properties": {
             "spec_version": {"const": 1},
-            "task": {"const": "forecasting"},
+            "task": {"const": task},
             "dims": {
                 "type": "object",
                 "additionalProperties": False,
-                "required": list(_TASK_DIMS),
-                "properties": {key: natural.copy() for key in _TASK_DIMS},
+                "required": list(_TASK_DIMS[task]),
+                "properties": {key: natural.copy() for key in _TASK_DIMS[task]},
             },
             "stages": {"type": "array", "minItems": 1, "items": {"oneOf": stages}},
         },
