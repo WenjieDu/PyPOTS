@@ -77,8 +77,9 @@ class _TimeMixerPP(ModelCore):
     ) -> dict:
         X = inputs["X"]
 
-        # TimeMixer++ forecasting
-        forecasting_result = self.model.forecast(X, None)
+        # TimeMixer++ forecasting; in channel-independent mode every channel is forecast as in the original, and
+        # X_pred holds the first n_pred_features of them (targets first)
+        forecasting_result = self.model.forecast(X, None)[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,
