@@ -17,6 +17,7 @@ class _ModernTCN(nn.Module):
         n_steps,
         n_features,
         n_pred_steps,
+        n_pred_features,
         patch_size,
         patch_stride,
         downsampling_ratio,
@@ -36,6 +37,7 @@ class _ModernTCN(nn.Module):
     ):
         super().__init__()
 
+        self.n_pred_features = n_pred_features
         self.apply_nonstationary_norm = apply_nonstationary_norm
         self.training_loss = training_loss
         if validation_metric.__class__.__name__ == "Criterion":
@@ -91,6 +93,9 @@ class _ModernTCN(nn.Module):
         if self.apply_nonstationary_norm:
             # De-Normalization from Non-stationary Transformer
             forecasting_result = nonstationary_denorm(forecasting_result, means, stdev)
+
+        # the original design forecasts every channel; X_pred holds the first n_pred_features of them (targets first)
+        forecasting_result = forecasting_result[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,
