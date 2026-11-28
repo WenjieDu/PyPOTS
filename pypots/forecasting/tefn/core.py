@@ -70,9 +70,10 @@ class _TEFN(ModelCore):
             # De-Normalization from Non-stationary Transformer
             enc_out = nonstationary_denorm(enc_out, means, stdev)
 
-        # the raw output has length = n_steps+n_pred_steps, we only need the last n_pred_steps;
-        # as in the original design, every channel is forecast; X_pred holds the first n_pred_features (targets first)
-        forecasting_result = enc_out[:, -self.n_pred_steps :, : self.n_pred_features]
+        # TEFN outputs n_steps + n_pred_steps steps for every channel, as in the original; keep the forecast
+        # horizon and the leading n_pred_features channels, which hold the targets
+        horizon = enc_out[:, -self.n_pred_steps :]
+        forecasting_result = horizon[..., : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,
