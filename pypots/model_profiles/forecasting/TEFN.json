@@ -8,7 +8,7 @@
     "X": "[samples, steps, features]",
     "container": "dict or supported HDF5 file path",
     "ordered_features": "Semantic feature identity/order must be established outside the tensor API.",
-    "targets": "X_pred [samples, n_pred_steps, n_pred_features] for fit/validation",
+    "targets": "X_pred [samples, n_pred_steps, n_pred_features] for fit/validation; forecasts are the first n_pred_features channels of X, so targets come first",
     "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input."
   },
   "time": {
@@ -115,7 +115,7 @@
       "kind": "source",
       "path": "forecasting/tefn/model.py",
       "symbol": "TEFN",
-      "sha256": "ee84ab50bc3a0435284fc939e91a91094ef69d4fdafe43d6ffd835f405e127bd"
+      "sha256": "0ea8314e96faa3bdb8e76357cb9a506ea9a276ac466f5a50daddb33a4c516403"
     },
     "base": {
       "kind": "source",
@@ -133,7 +133,7 @@
       "kind": "source",
       "path": "forecasting/tefn/core.py",
       "symbol": "_TEFN",
-      "sha256": "93c2d04c61d05b83041dd2d5e85d8b66f7bd855d0a54800f75684e8caae523a6"
+      "sha256": "05cb2e36a2a4d0b4581971519f594cb2a38f387898bc6a470c3b18f726043b8e"
     },
     "backbone": {
       "kind": "source",
