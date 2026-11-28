@@ -143,6 +143,12 @@ def load_bound_h5(path):
     data = load_dict_from_h5(str(path))
     with h5py.File(path) as handle:
         binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
+        inputs = sources = binding.get("feature_columns")
+        if binding.get("task") == "forecasting" and binding.get("task_state_sha256"):
+            # AI4TS binds forecast inputs in model layout (targets first, lead columns), while the scaler and units
+            # keep the source order recorded in the task state; that state is hash-checked below.
+            saved = json.loads(handle.attrs.get("task_state", "null"))
+            sources = ((saved if isinstance(saved, dict) else {}).get("roles") or {}).get("feature_cols") or inputs
         if "feature_semantics" in handle.attrs or "feature_semantics_sha256" in binding:
             from ai4ts.data_protocols.semantics import validate_semantic_binding
 
@@ -152,14 +158,14 @@ def load_bound_h5(path):
             data["feature_semantics"] = validate_semantic_binding(
                 semantics,
                 binding["feature_semantics_sha256"],
-                binding.get("feature_columns"),
+                sources,
                 binding.get("source_sha256"),
             )
         if binding.get("preprocessing"):
             from ai4ts.data_protocols.preprocessing import state_sha256, validate_scaler
 
             state = json.loads(handle.attrs.get("scaler_state", "null"))
-            validate_scaler(state, binding.get("feature_columns"))
+            validate_scaler(state, sources)
             if state_sha256(state) != binding.get("scaler_sha256"):
                 raise ValueError("Scaler/input binding mismatch")
             data["scaler_state"] = state
@@ -171,7 +177,8 @@ def load_bound_h5(path):
             validate_task_state(state, binding.get("task"))
             if (
                 state_sha256(state) != binding["task_state_sha256"]
-                or state["roles"]["feature_cols"] != binding.get("feature_columns")
+                or state["roles"]["feature_cols"] != sources
+                or state.get("input_features", state["roles"]["feature_cols"]) != inputs
                 or state.get("scaler_state") != data.get("scaler_state")
             ):
                 raise ValueError("Task state/input binding mismatch")
@@ -183,7 +190,7 @@ def load_bound_h5(path):
                 if semantics is None:
                     raise ValueError("Missing input units declared by training state")
                 prepare_feature_semantics(
-                    semantics["units"], binding["feature_columns"], binding["source_sha256"], state["feature_semantics"]
+                    semantics["units"], sources, binding["source_sha256"], state["feature_semantics"]
                 )
             if state["task"] == "forecasting":
                 if state["target_features"] != binding.get("target_features") or state["n_pred_steps"] != binding.get(
