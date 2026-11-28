@@ -33,6 +33,27 @@ def resolve_criterion_params(params):
     return result
 
 
+def filter_model_kwargs(model_class, kwargs, *, strict=False):
+    """Apply the constructor signature used by the CLI training workflows."""
+    signature = inspect.signature(model_class.__init__)
+    if any(parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in signature.parameters.values()):
+        return kwargs
+    filtered = {key: value for key, value in kwargs.items() if key != "self" and key in signature.parameters}
+    skipped = set(kwargs) - set(filtered)
+    if skipped:
+        if strict:
+            raise ValueError(
+                f"Unknown {model_class.__name__} constructor options: {', '.join(sorted(skipped))}. Fix the configuration."
+            )
+        _get_logger().warning(f"Skipping parameters not accepted by {model_class.__name__}: {skipped}")
+    return filtered
+
+
+def instantiate_candidate(model_class, kwargs):
+    """Construct a candidate with the portable criterion names used by the CLI."""
+    return model_class(**resolve_criterion_params(kwargs))
+
+
 def load_package_from_path(pkg_path: str) -> ModuleType:
     """Load a package from a given path. Please refer to https://stackoverflow.com/a/50395128"""
     init_path = os.path.join(pkg_path, "__init__.py")

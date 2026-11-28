@@ -176,3 +176,67 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_forecasting_recommend_validates_models_on_h5(tmp_path):
+    import json
+
+    import yaml
+
+    from pypots.cli.pypots_cli import cli
+
+    train_path = tmp_path / "train.h5"
+    save_dict_into_h5(
+        {"X": np.ones((16, 12, 2)), "X_pred": np.ones((16, 3, 1))},
+        str(train_path),
+    )
+    with h5py.File(train_path, "a") as handle:
+        handle.attrs["task_state"] = json.dumps({"target_features": ["pm"]})
+    output = tmp_path / "configs"
+    result = CliRunner().invoke(
+        cli,
+        [
+            "recommend",
+            "--task",
+            "forecasting",
+            "--data",
+            str(train_path),
+            "--models",
+            "TEFN,DLinear",
+            "--output_dir",
+            str(output),
+            "--device",
+            "cpu",
+            "--json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    records = {row["model"]: row for row in json.loads(result.stdout)["models"]}
+    tefn = records["TEFN"]
+    assert tefn["status"] == "ok"
+    assert tefn["n_parameters"] > 0
+    assert tefn["seconds_per_epoch"] > 0
+    assert records["DLinear"]["status"] == "ineligible"
+    assert not (output / "DLinear.yaml").exists()
+    config = yaml.safe_load((output / "TEFN.yaml").read_text())
+    assert config["model"]["n_pred_steps"] == 3
+    assert config["model"]["n_pred_features"] == 1
+    assert config["data"]["train_set"] == str(train_path)
+    assert json.loads(result.stdout)["data_properties"]["target_features"] == ["pm"]
+
+
+def test_model_list_reports_profile_and_claim_statuses():
+    import json
+
+    from pypots.cli.pypots_cli import cli
+    from pypots.model_profiles import get_model_profile
+
+    result = CliRunner().invoke(cli, ["model", "list", "--task", "forecasting", "--json"])
+    assert result.exit_code == 0, result.output
+    records = {row["model"]: row for row in json.loads(result.stdout)}
+    assert records["TEFN"]["profile_status"] == "profiled"
+    assert records["TEFN"]["claim_statuses"] == {
+        name: claim["status"] for name, claim in get_model_profile("forecasting", "TEFN")["claims"].items()
+    }
+    assert records["DLinear"]["profile_status"] == "not_profiled"
+    assert "claim_statuses" not in records["DLinear"]

@@ -167,12 +167,17 @@ def describe_model(task: str, name: str) -> dict:
 
 def list_model_docs(task: str | None = None) -> list[dict]:
     """List registered models and their docstring summaries."""
-    return [
-        {
-            "task": task_name,
-            "model": name,
-            "summary": _summary(inspect.cleandoc(get_model_class(task_name, name).__doc__ or "")),
-        }
-        for task_name, models in list_available_models(task).items()
-        for name in models
-    ]
+    records = []
+    for task_name, models in list_available_models(task).items():
+        for name in models:
+            profile = get_model_profile(task_name, name)
+            record = {
+                "task": task_name,
+                "model": name,
+                "summary": _summary(inspect.cleandoc(get_model_class(task_name, name).__doc__ or "")),
+                "profile_status": profile["status"],
+            }
+            if profile["status"] == "profiled":
+                record["claim_statuses"] = {key: claim["status"] for key, claim in profile["claims"].items()}
+            records.append(record)
+    return records

@@ -12,7 +12,13 @@ from pathlib import Path
 import click
 
 from .base import safe_print
-from .utils import get_model_class, load_config, merge_config_with_overrides, resolve_criterion_params
+from .utils import (
+    filter_model_kwargs,
+    get_model_class,
+    instantiate_candidate,
+    load_config,
+    merge_config_with_overrides,
+)
 
 
 def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics_list: list) -> dict:
@@ -256,19 +262,10 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
         if resolved_device is not None:
             kwargs["device"] = resolved_device
 
-        # Filter kwargs to only those accepted by the model's __init__
-        sig = inspect.signature(model_class.__init__)
-        accepted_params = set(sig.parameters.keys()) - {"self"}
-        has_var_keyword = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
-        if not has_var_keyword:
-            filtered_kwargs = {k: v for k, v in kwargs.items() if k in accepted_params}
-            skipped = set(kwargs.keys()) - set(filtered_kwargs.keys())
-            if skipped:
-                logger.warning(f"Skipping parameters not accepted by {model_name}: {skipped}")
-            kwargs = filtered_kwargs
+        kwargs = filter_model_kwargs(model_class, kwargs)
 
         try:
-            model = model_class(**resolve_criterion_params(kwargs))
+            model = instantiate_candidate(model_class, kwargs)
             from ..base import BaseNNModel
 
             if task != "imputation" or isinstance(model, BaseNNModel):
@@ -285,7 +282,7 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
                 # Resolve simple constructor defaults, retaining version-bound class defaults for objects.
                 effective = {
                     key: value.default
-                    for key, value in sig.parameters.items()
+                    for key, value in inspect.signature(model_class.__init__).parameters.items()
                     if key != "self"
                     and value.default is not inspect.Parameter.empty
                     and isinstance(value.default, (str, int, float, bool, type(None)))

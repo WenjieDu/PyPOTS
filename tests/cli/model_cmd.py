@@ -62,7 +62,8 @@ def test_model_list_json(task_args):
 
     assert result.exit_code == 0, result.output
     rows = json.loads(result.stdout)
-    assert {"task": "imputation", "model": "SAITS", "summary": "The PyTorch implementation of the SAITS model."} in rows
+    expected = {"task": "imputation", "model": "SAITS", "summary": "The PyTorch implementation of the SAITS model."}
+    assert any(expected.items() <= row.items() for row in rows)
     assert {row["task"] for row in rows} == (
         {"imputation"}
         if task_args
