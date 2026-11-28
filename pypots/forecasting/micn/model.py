@@ -30,7 +30,10 @@ class MICN(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. MICN forecasts every input channel, as in its original design,
+        and returns the first ``n_pred_features`` of them, so the target features must be the first columns of
+        ``X``. Its embedding and seasonal convolutions mix channels, as in the original, so the other input
+        channels can affect the target forecasts.
 
     n_layers :
         The number of layers in the MICN model.
