@@ -891,6 +891,53 @@ CATALOG = [
         "test_params": {"n_layers": 1, "d_model": 8, "d_ffn": 16},
     },
     {
+        "name": "revin_denorm",
+        "layout": "time-first",
+        "target": "pypots.nn.blocks.ops:RevINDenorm",
+        "summary": "Invert revin_norm on a forecast or reconstruction, using its stats output.",
+        "mixes_channels": False,
+        "tasks": _TASKS,
+        "params": {},
+        "derived_params": {},
+        "constraints": ["D <= C"],
+        "inputs": [{"name": "y", "shape": ["B", "L", "D"]}, {"name": "stats", "shape": ["B", 4, "C"]}],
+        "call_kwargs": {},
+        "output": {"shape": ["B", "L", "D"], "select": None},
+        "notes": (
+            "Uses the statistics of the first D channels, which are the targets when they come first in X, as AI4TS "
+            "prepares them. Wire stats from the matching revin_norm stage."
+        ),
+        "test_dims": {"B": 3, "L": 4, "D": 2, "C": 5},
+        "test_params": {},
+    },
+    {
+        "name": "revin_norm",
+        "layout": "time-first",
+        "target": "pypots.nn.blocks.ops:RevINNorm",
+        "summary": "Normalize each channel with RevIN, using observed values, and output the statistics to invert it.",
+        "mask_role": "statistics",
+        "mixes_channels": False,
+        "tasks": _TASKS,
+        "params": {"affine": {"type": "bool", "default": True}},
+        "derived_params": {"n_features": "C"},
+        "constraints": [],
+        "inputs": [{"name": "X", "shape": ["B", "L", "C"]}, {"name": "missing_mask", "shape": ["B", "L", "C"]}],
+        "call_kwargs": {},
+        "output": {
+            "ports": {
+                "x": {"shape": ["B", "L", "C"], "select": 0},
+                "stats": {"shape": ["B", 4, "C"], "select": 1},
+            }
+        },
+        "notes": (
+            "Reference ID.x for the normalized series and pass ID.stats to revin_denorm. The mask only selects the "
+            "values used for the statistics; it does not tell later stages which values were missing. PyPOTS RevIN "
+            "computes the masked scale as the root mean square of the observed values."
+        ),
+        "test_dims": {"B": 3, "L": 6, "C": 4},
+        "test_params": {},
+    },
+    {
         "name": "saits_embedding",
         "layout": "time-first",
         "target": "pypots.nn.modules.saits:SaitsEmbedding",

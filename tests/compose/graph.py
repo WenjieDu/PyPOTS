@@ -192,3 +192,35 @@ def test_ports_decoder_and_merge_train():
 def test_port_errors(stages, message):
     with pytest.raises(ValueError, match=message):
         validate_spec(_spec(stages))
+
+
+def test_revin_round_trip_and_mask_role():
+    from pypots.compose import ComposedImputer
+
+    stages = [
+        {"id": "norm", "block": "revin_norm"},
+        {"id": "out", "block": "revin_denorm", "inputs": ["norm.x", "norm.stats"]},
+    ]
+    spec = {"spec_version": 1, "task": "imputation", "dims": {"T": 12, "F": 3}, "stages": stages}
+    X = _history()
+    model = ComposedImputer(spec, device="cpu", verbose=False)
+    reconstruction = model.predict({"X": X})["imputation"]
+    observed = ~np.isnan(X)
+    np.testing.assert_allclose(reconstruction[observed], X[observed], rtol=1e-4, atol=1e-4)
+    # The mask feeds only RevIN's statistics, so the model cannot tell missing values from zeros.
+    assert derive_profile(spec)["claims"]["mask_aware"]["status"] == "unsupported"
+
+
+def test_revin_wraps_a_forecaster():
+    stages = [
+        {"id": "norm", "block": "revin_norm"},
+        {"id": "h", "block": "time_linear", "inputs": ["norm.x"], "params": {"out_len": "H"}},
+        {"id": "k", "block": "feature_linear", "params": {"d_out": "K"}},
+        {"id": "out", "block": "revin_denorm", "inputs": ["k", "norm.stats"]},
+    ]
+    report = validate_spec(_spec(stages))
+    assert report["stages"][-1]["input_shapes"] == [["B", 4, 1], ["B", 4, 3]]
+    X = _history()
+    model = ComposedForecaster(_spec(stages), epochs=1, device="cpu", verbose=False)
+    model.fit({"X": X, "X_pred": np.random.default_rng(3).normal(size=(8, 4, 1))})
+    assert np.isfinite(model.predict({"X": X})["forecasting"]).all()

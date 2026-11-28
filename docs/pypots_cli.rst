@@ -255,6 +255,10 @@ as ``ID.PORT``. For example, ``series_decomposition`` produces ``ID.seasonal``
 and ``ID.trend``, and ``transformer_decoder`` reads a query and an encoder
 memory as two inputs. Build the query from data available at the forecast
 origin, for example with ``time_linear`` on the encoder output.
+``revin_norm`` outputs ``ID.x`` and ``ID.stats``; pass ``ID.stats`` with the
+model output to ``revin_denorm`` to invert the normalization for the first
+``D`` channels. RevIN reads ``missing_mask`` only to compute its statistics,
+so it does not make the model mask-aware.
 
 Wiring errors name the stage and the input reference at fault. The derived
 profile follows the graph: it lists the stages that read ``missing_mask``,

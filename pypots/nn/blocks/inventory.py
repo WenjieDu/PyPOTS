@@ -105,7 +105,7 @@ EXCLUDED = {
     "reformer.ReformerEncoder": "Other: its LSH layers draw new random rotations during evaluation.",
     "reformer.ReformerLayer": "Other: its LSH attention draws new random rotations during evaluation.",
     "reformer.SinusoidalEmbeddings": "Internal sublayer of LocalAttention: produces position frequencies and optional scales.",
-    "revin.RevIN": "Stateful or paired calls (spec v2): normalization stores statistics for denormalization.",
+    "revin.RevIN": "Other: its paired norm/denorm calls share hidden state; use revin_norm and revin_denorm, which wrap it.",
     "saits.SaitsLoss": "Training-specific: computes reconstruction and imputation losses with separate masks.",
     "scinet.Interactor": "Multiple outputs needed (spec v2): both updated even and odd streams.",
     "scinet.InteractorLevel": "Internal sublayer of scinet_encoder_tree: forwards both parity streams to one tree level.",

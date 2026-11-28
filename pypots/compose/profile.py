@@ -90,7 +90,12 @@ def derive_profile(spec: dict) -> dict:
         stage_keys.append(key)
 
     # Every stage lies on a path to the output (the compiler rejects others), so graph facts follow from the wiring.
-    mask_readers = [index for index, step in enumerate(plan) if "missing_mask" in step["inputs"]]
+    # A block that uses the mask only for statistics (RevIN) does not tell later stages which values were missing.
+    mask_readers = [
+        index
+        for index, (step, entry) in enumerate(zip(plan, entries, strict=True))
+        if "missing_mask" in step["inputs"] and entry.get("mask_role", "features") == "features"
+    ]
     mask_aware = bool(mask_readers)
     from_x, first_mix = {"X": True, "missing_mask": False}, {"X": None, "missing_mask": None}
     for index, (step, entry) in enumerate(zip(plan, entries, strict=True)):

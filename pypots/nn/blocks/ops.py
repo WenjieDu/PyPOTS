@@ -64,6 +64,52 @@ class Concat(nn.Module):
         return torch.cat([x, y], dim=self.axis)
 
 
+class RevINNorm(nn.Module):
+    """Normalize each channel with PyPOTS RevIN and expose its statistics as an explicit tensor.
+
+    Returns the normalized series and ``stats`` of shape ``[B, 4, C]``, stacking the mean, standard deviation, affine
+    weight and affine bias, so that ``RevINDenorm`` can invert the transform without hidden module state. Gradients
+    reach the affine parameters through ``stats``.
+    """
+
+    def __init__(self, n_features: int, affine: bool):
+        super().__init__()
+        from ..modules.revin import RevIN
+
+        self.revin = RevIN(n_features, affine=affine)
+
+    def forward(self, x, missing_mask):
+        normalized = self.revin(x, missing_mask, mode="norm")
+        batch, channels = x.shape[0], x.shape[-1]
+        if self.revin.affine:
+            weight, bias = self.revin.affine_weight, self.revin.affine_bias
+        else:
+            weight, bias = x.new_ones(channels), x.new_zeros(channels)
+        stats = torch.cat(
+            [
+                self.revin.mean.reshape(batch, 1, channels),
+                self.revin.stdev.reshape(batch, 1, channels),
+                weight.expand(batch, 1, channels),
+                bias.expand(batch, 1, channels),
+            ],
+            dim=1,
+        )
+        return normalized, stats
+
+
+class RevINDenorm(nn.Module):
+    """Invert RevINNorm for the first D channels, using the statistics tensor it produced."""
+
+    def __init__(self, eps: float = 1e-5):
+        super().__init__()
+        self.eps = eps
+
+    def forward(self, y, stats):
+        stats = stats[..., : y.shape[-1]]
+        mean, stdev, weight, bias = stats[:, 0:1], stats[:, 1:2], stats[:, 2:3], stats[:, 3:4]
+        return ((y - bias) / (weight + self.eps)) * stdev + mean
+
+
 class _BlockAdapter(nn.Module):
     """Expose the declared positional inputs and a single tensor output."""
 
