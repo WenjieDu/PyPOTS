@@ -3,6 +3,11 @@
 Task dimensions are B (batch), T (n_steps), F (n_features), H (n_pred_steps),
 and K (n_pred_features). Internal dimensions are D (hidden width), L (sequence
 length), and P (number of patches). Shapes list axes in tensor order.
+
+``mixes_channels`` states whether one output value can depend on more than one
+channel (feature) of the series the block receives. Blocks that fold channels
+into the batch axis (PatchTST) or act along time only keep channels independent.
+Contract tests check every value by perturbing a single input channel.
 """
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
@@ -26,6 +31,7 @@ CATALOG = [
         "name": "feature_linear",
         "target": "pypots.nn.blocks.ops:FeatureLinear",
         "summary": "Project the feature axis at every time step.",
+        "mixes_channels": True,
         "tasks": _TASKS,
         "params": {"d_out": {"type": "int", "min": 1}},
         "derived_params": {"d_in": "D"},
@@ -41,6 +47,7 @@ CATALOG = [
         "name": "mlp",
         "target": "pypots.nn.blocks.ops:MLP",
         "summary": "Apply a one-hidden-layer MLP at each time step.",
+        "mixes_channels": True,
         "tasks": _TASKS,
         "params": {
             "d_out": {"type": "int", "min": 1},
@@ -61,6 +68,7 @@ CATALOG = [
         "name": "patchtst_embedding",
         "target": "pypots.nn.modules.patchtst:PatchEmbedding",
         "summary": "Unfold each channel into overlapping patches and embed them.",
+        "mixes_channels": False,
         "tasks": _CLASSIFICATION_TASKS,
         "params": {
             "patch_size": {"type": "int", "min": 1},
@@ -90,6 +98,7 @@ CATALOG = [
         "name": "patchtst_encoder",
         "target": "pypots.nn.modules.patchtst:PatchtstEncoder",
         "summary": "Encode patches and restore the batch and latent-channel axes.",
+        "mixes_channels": False,
         "tasks": _CLASSIFICATION_TASKS,
         "params": _ENCODER_PARAMS,
         "derived_params": _ENCODER_DERIVED,
@@ -109,6 +118,7 @@ CATALOG = [
         "name": "saits_embedding",
         "target": "pypots.nn.modules.saits:SaitsEmbedding",
         "summary": "Project values and their observation mask into a hidden sequence.",
+        "mixes_channels": True,
         "tasks": _CLASSIFICATION_TASKS,
         "params": {
             "with_pos": {"type": "bool", "default": True},
@@ -130,6 +140,7 @@ CATALOG = [
         "name": "swap_axes",
         "target": "pypots.nn.blocks.ops:SwapAxes",
         "summary": "Swap the two non-batch axes of a rank-three tensor.",
+        "mixes_channels": False,
         "tasks": _TASKS,
         "params": {},
         "derived_params": {},
@@ -145,6 +156,7 @@ CATALOG = [
         "name": "tcn_temporal_block",
         "target": "pypots.nn.modules.tcn.layers:TemporalBlock",
         "summary": "Apply a length-preserving causal dilated convolution block.",
+        "mixes_channels": True,
         "tasks": _TASKS,
         "params": {
             "n_outputs": {"type": "int", "min": 1},
@@ -165,6 +177,7 @@ CATALOG = [
         "name": "tide_residual_block",
         "target": "pypots.nn.modules.tide:ResBlock",
         "summary": "Project each step with a residual MLP and layer normalization.",
+        "mixes_channels": True,
         "tasks": _TASKS,
         "params": {
             "hidden_dim": {"type": "int", "min": 1, "default": 32},
@@ -185,6 +198,7 @@ CATALOG = [
         "name": "time_linear",
         "target": "pypots.nn.blocks.ops:TimeLinear",
         "summary": "Apply one shared linear projection along the time axis.",
+        "mixes_channels": False,
         "tasks": _TASKS,
         "params": {"out_len": {"type": "int", "min": 1}},
         "derived_params": {"in_len": "L"},
@@ -200,6 +214,7 @@ CATALOG = [
         "name": "transformer_encoder",
         "target": "pypots.nn.modules.transformer:TransformerEncoder",
         "summary": "Encode a sequence with stacked self-attention layers.",
+        "mixes_channels": True,
         "tasks": _CLASSIFICATION_TASKS,
         "params": _ENCODER_PARAMS,
         "derived_params": _ENCODER_DERIVED,

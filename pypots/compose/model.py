@@ -161,6 +161,12 @@ class ComposedForecaster(BaseNNForecaster):
         module.load_state_dict(state)
         self.model.eval()
 
+    def profile(self) -> dict:
+        """Return the profile derived from this model's spec (see :func:`pypots.compose.derive_profile`)."""
+        from .profile import derive_profile
+
+        return derive_profile(self.spec)
+
     def load(self, path: str) -> None:
         """Load weights from a checkpoint with the same spec as this model."""
         spec, state = _read_checkpoint(path)

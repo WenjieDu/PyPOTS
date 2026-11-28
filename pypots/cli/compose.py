@@ -63,3 +63,20 @@ def compose_schema(json_output):
     from ..compose import spec_json_schema
 
     click.echo(json.dumps(spec_json_schema(), indent=None if json_output else 2, allow_nan=False))
+
+
+@compose.command(name="profile", help="Derive the model profile a forecasting spec implies")
+@click.argument("spec_path", type=_SPEC_PATH)
+@click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
+@click.pass_context
+def compose_profile(ctx, spec_path, json_output):
+    from ..compose import derive_profile
+
+    try:
+        profile = derive_profile(_read_spec(spec_path))
+    except (OSError, ValueError) as error:
+        if not json_output:
+            raise click.ClickException(str(error)) from error
+        click.echo(json.dumps({"status": "invalid", "error": str(error)}))
+        ctx.exit(1)
+    click.echo(json.dumps(profile, indent=None if json_output else 2, allow_nan=False))

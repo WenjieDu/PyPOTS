@@ -5,12 +5,13 @@
 
 from typing import TYPE_CHECKING
 
+from .profile import derive_profile
 from .spec import spec_json_schema, validate_spec
 
 if TYPE_CHECKING:
     from .model import ComposedForecaster, load_composed
 
-__all__ = ["ComposedForecaster", "load_composed", "spec_json_schema", "validate_spec"]
+__all__ = ["ComposedForecaster", "derive_profile", "load_composed", "spec_json_schema", "validate_spec"]
 
 
 def __getattr__(name):

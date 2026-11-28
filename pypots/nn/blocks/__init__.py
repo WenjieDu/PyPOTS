@@ -25,6 +25,7 @@ _ENTRY_FIELDS = {
     "name",
     "target",
     "summary",
+    "mixes_channels",
     "tasks",
     "params",
     "derived_params",
@@ -158,6 +159,8 @@ def validate_catalog() -> None:
             r"pypots\.nn\.(?:modules(?:\.[a-zA-Z_]\w*)+|blocks\.ops):[a-zA-Z_]\w*", entry["target"]
         ):
             raise ValueError(f"{name}: invalid target import path")
+        if type(entry["mixes_channels"]) is not bool:
+            raise ValueError(f"{name}: mixes_channels must be a boolean")
         if any(not isinstance(entry[key], str) or not entry[key].strip() for key in ("summary", "notes")):
             raise ValueError(f"{name}: expected a summary and notes")
         tasks = entry["tasks"]

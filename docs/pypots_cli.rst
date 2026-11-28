@@ -184,8 +184,10 @@ an ``error`` message. Stage errors identify the zero-based stage index,
 its block and field, and shape errors include the expected and actual shapes.
 
 For training, the HDF5 files contain ``X`` of shape ``[N, T, F]`` and
-``X_pred`` of shape ``[N, H, K]``. Prediction only needs ``X``. The standard
-forecaster uses observation masks for missing history and targets.
+``X_pred`` of shape ``[N, H, K]``. Prediction only needs ``X``. Missing
+targets are excluded from the loss by their masks. Missing history is
+zero-filled; only a first stage that reads ``missing_mask`` (such as
+``saits_embedding``) can tell it apart from observed zeros.
 
 .. code-block:: bash
 
@@ -199,6 +201,21 @@ supplied spec matches the checkpoint spec. A YAML or JSON ``--config`` can
 provide data and training options when its model section is empty.
 In Python, use ``pypots.compose.ComposedForecaster`` to build the model and
 ``pypots.compose.load_composed`` to restore it directly from the checkpoint.
+
+Derive the profile a spec implies:
+
+.. code-block:: bash
+
+   pypots-cli compose profile forecast.json --json
+
+The result is a schema-v1 model profile derived from the spec and the
+catalog's declared facts, without building modules. It states whether the
+model is mask-aware, whether columns that are not forecast (covariates) can
+affect the target forecasts and from which stage, and that physical
+timestamps are not used. It binds the exact architecture through
+``spec_sha256``. It asserts no forecast quality; compare backtests against
+baselines for that. ``ComposedForecaster.profile()`` returns the same record
+for a built or restored model.
 
 .. _pypots-cli-preparation:
 

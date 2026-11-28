@@ -172,3 +172,40 @@ def test_integer_shape_and_constraint_expressions():
 def test_evaluator_rejects_unsupported_expressions(expr, constraint):
     with pytest.raises(ValueError):
         evaluate(expr, {"T": 7}, constraint=constraint)
+
+
+def _channel_lanes(shape, tensor, sample=0):
+    # One lane per channel of one sample; the axis follows the block's declared output layout.
+    if shape[0] == "B * F":
+        n_channels = tensor.shape[0] // 3  # test_dims use B = 3
+        return [tensor[sample * n_channels + c] for c in range(n_channels)]
+    axis = 0 if shape[1] not in {"L", "T", "out_len"} else 1
+    return list(tensor[sample].unbind(axis))
+
+
+@pytest.mark.parametrize("summary", blocks.list_blocks(), ids=lambda summary: summary["name"])
+def test_mixes_channels_matches_behaviour(summary):
+    name = summary["name"]
+    entry = blocks.get_block(name)
+    dims, params = entry["test_dims"], entry["test_params"]
+    with torch.random.fork_rng(devices=[]):
+        torch.manual_seed(7)
+        args = [torch.randn(*(evaluate(axis, dims) for axis in item["shape"])) for item in entry["inputs"]]
+        if len(args) == 2:
+            args[1] = torch.ones_like(args[1])
+        block = blocks.build_block(name, dims, **params).eval()
+        with torch.no_grad():
+            before = block(*args)
+            perturbed = args[0].clone()
+            in_shape, out_shape = entry["inputs"][0]["shape"], entry["output"]["shape"]
+            if in_shape[0] == "B * D":
+                perturbed[0] += 1.0  # row 0 holds sample 0, channel 0
+            elif in_shape[1] in {"D", "F"}:
+                perturbed[0, 0] += 1.0
+            else:
+                perturbed[0, :, 0] += 1.0
+            after = block(perturbed, *args[1:])
+    lanes = zip(_channel_lanes(out_shape, before), _channel_lanes(out_shape, after), strict=True)
+    changed = sum(bool((b - a).abs().max() > 1e-6) for b, a in lanes)
+    assert changed >= 1, f"{name}: perturbing one channel changed no output"
+    assert (changed >= 2) == entry["mixes_channels"], f"{name}: {changed} output channels changed"
