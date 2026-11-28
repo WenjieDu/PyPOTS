@@ -850,6 +850,7 @@ class BaseNNModel(BaseModel):
         train_dataloader: DataLoader,
         val_dataloader: DataLoader | None = None,
     ) -> None:
+        self._epochs_completed = 0
         # each training starts from the very beginning, so reset the loss and model dict here
         self.best_model_dict = None
 
@@ -945,13 +946,18 @@ class BaseNNModel(BaseModel):
 
                         raise optuna.TrialPruned()
 
+                self._epochs_completed = epoch
                 if self.patience == 0:
                     logger.info("Exceeded the training patience. Terminating the training procedure...")
                     break
 
-        except KeyboardInterrupt:  # if keyboard interrupt, only warning
+        except KeyboardInterrupt:  # preserve legacy recovery for interactive callers
+            if getattr(self, "_raise_on_training_error", False):
+                raise
             logger.warning("‼️ Training got interrupted by the user. Exist now ...")
-        except Exception as e:  # noqa: BLE001 - preserve recovery from interrupted training
+        except Exception as e:
+            if getattr(self, "_raise_on_training_error", False):
+                raise
             logger.error(f"❌ Exception: {e}")
             if self.best_model_dict is None:  # if no best model, raise error
                 raise RuntimeError(

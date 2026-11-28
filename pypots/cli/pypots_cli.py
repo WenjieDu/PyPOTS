@@ -15,6 +15,7 @@ import click
 # Mapping from command name to the module attribute that holds the Click
 # command/group object.  Format: "cmd_name": ("module_path", "attr_name")
 _COMMAND_MAP = {
+    "backtest": ("pypots.cli.backtest", "backtest"),
     "benchmark": ("pypots.cli.benchmark", "benchmark"),
     "block": ("pypots.cli.block", "block"),
     "compose": ("pypots.cli.compose", "compose"),
@@ -79,6 +80,7 @@ Prepare data, train and evaluate:
   pypots-cli data prepare ...       CSV to model-ready H5 (with ai4ts-cli plans)
   pypots-cli recommend ...          hyperparameters from data properties
   pypots-cli train / predict / evaluate / benchmark / tune
+  pypots-cli backtest select ...    compare forecasts and baselines on validation
 
 \b
 Assemble a network from blocks (forecasting, imputation):
