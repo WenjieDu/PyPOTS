@@ -216,8 +216,9 @@ def test_forecasting_recommend_validates_models_on_h5(tmp_path):
     assert tefn["status"] == "ok"
     assert tefn["n_parameters"] > 0
     assert tefn["seconds_per_epoch"] > 0
-    assert records["DLinear"]["status"] == "ineligible"
-    assert not (output / "DLinear.yaml").exists()
+    # DLinear forecasts every channel and returns the leading target channels (PyPOTS #978)
+    assert records["DLinear"]["status"] == "ok"
+    assert yaml.safe_load((output / "DLinear.yaml").read_text())["model"]["n_pred_features"] == 1
     config = yaml.safe_load((output / "TEFN.yaml").read_text())
     assert config["model"]["n_pred_steps"] == 3
     assert config["model"]["n_pred_features"] == 1

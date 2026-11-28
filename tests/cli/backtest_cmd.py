@@ -95,8 +95,7 @@ def test_select_artifacts_and_registry_alignment(source_plan, tmp_path):
     summary = _invoke(_args(source, plan_path, output))
     selection = _read(output / "selection.json")
     records = {row["method"]: row for row in selection["candidates"]}
-    assert records["DLinear/full"]["status"] == "ineligible"
-    for method in ("DLinear/targets_only", "MixLinear/full", "MixLinear/targets_only"):
+    for method in ("DLinear/full", "DLinear/targets_only", "MixLinear/full", "MixLinear/targets_only"):
         assert records[method]["status"] == "trained", records[method]
         assert records[method]["epochs"] == 1
         assert records[method]["elapsed_seconds"] > 0
@@ -635,3 +634,13 @@ def test_tuning_resume_reuses_completed_trials(source_plan, tmp_path, monkeypatc
     assert len(fits) == 3
     assert (output / "candidates/MixLinear/full/trials/0/result.json").read_bytes() == original
     assert len(_read(output / "selection.json")["candidates"][0]["trials"]) == 2
+
+
+def test_probe_marks_models_that_forecast_every_input_feature_as_ineligible():
+    from pypots.forecasting.backtest.candidates import IneligibleCandidate, _check_probe_shape
+
+    _check_probe_shape(np.zeros((2, 3, 1)), (2, 3, 1), 4)
+    with pytest.raises(IneligibleCandidate, match="every input feature"):
+        _check_probe_shape(np.zeros((2, 3, 4)), (2, 3, 1), 4)
+    with pytest.raises(ValueError, match="does not match target shape"):
+        _check_probe_shape(np.zeros((2, 5, 1)), (2, 3, 1), 4)
