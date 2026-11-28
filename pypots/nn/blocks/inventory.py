@@ -46,7 +46,7 @@ EXCLUDED = {
     "etsformer.ETSformerEncoder": "Other: requires encoder layer modules and returns variable-length lists of growth and season tensors.",
     "etsformer.ExponentialSmoothing": "Internal sublayer of etsformer_growth: smooths projected per-head growth differences.",
     "etsformer.Feedforward": "Internal sublayer of ETSformerEncoderLayer: width-preserving pointwise feed-forward path.",
-    "fedformer.FEDformerDecoder": "Other: its forward signature supplies an attention mask in place of memory and cannot pass initial trend.",
+    "fedformer.FEDformerDecoder": "Other: its Fourier attention fixes 8 heads and its sequence lengths at construction, and it needs an initial trend input.",
     "fedformer.FourierBlock": "Internal sublayer of fedformer_encoder: Fourier transform of projected attention heads.",
     "fedformer.MWT_CZ1d": "Internal sublayer of MultiWaveletTransform: decomposes internal wavelet coefficient tensors.",
     "fedformer.sparseKernelFT1d": "Internal sublayer of MWT_CZ1d: spectral multiplication of wavelet coefficients.",
