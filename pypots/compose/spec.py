@@ -67,7 +67,7 @@ def _bind_input(entry, incoming, layout, patched, dims, stage_dims, location, fi
         if len(expected_shape) != len(shape):
             raise _mismatch(field, expected_shapes, actual, "use a block that accepts the previous stage's rank")
         for axis, size in zip(expected_shape, shape, strict=True):
-            if axis in {"D", "L", "P"}:
+            if axis in {"C", "D", "L", "P"}:
                 scope.setdefault(axis, size)
     if name == "patchtst_encoder" and (not patched or incoming[0] != scope["D"]):
         raise _mismatch(

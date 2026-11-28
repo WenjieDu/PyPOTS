@@ -1,8 +1,8 @@
 """Declarative contracts for composable blocks.
 
 Task dimensions are B (batch), T (n_steps), F (n_features), H (n_pred_steps),
-and K (n_pred_features). Internal dimensions are D (hidden width), L (sequence
-length), and P (number of patches). Shapes list axes in tensor order.
+and K (n_pred_features). Internal dimensions are C (channel count), D (hidden width),
+L (sequence length), and P (number of patches). Shapes list axes in tensor order.
 
 ``mixes_channels`` states whether one output value can depend on more than one
 channel (feature) of the series the block receives. Blocks that fold channels
@@ -24,7 +24,7 @@ _ENCODER_PARAMS = {
 }
 _ENCODER_DERIVED = {"d_model": "D", "d_k": "D // n_heads", "d_v": "D // n_heads"}
 _ENCODER_TEST_PARAMS = {"n_layers": 1, "n_heads": 2, "d_ffn": 16}
-_PATCH_COUNT = "(T + padding - patch_size) // patch_stride + 1"
+_PATCH_COUNT = "(L + padding - patch_size) // patch_stride + 1"
 
 CATALOG = [
     {
@@ -79,19 +79,19 @@ CATALOG = [
         },
         "derived_params": {"d_model": "D"},
         "constraints": [
-            "T + padding >= patch_size",
+            "L + padding >= patch_size",
             "(D % 2) * positional_embedding == 0",
             f"({_PATCH_COUNT}) * positional_embedding <= 1000",
         ],
-        "inputs": [{"name": "x", "shape": ["B", "F", "T"]}],
+        "inputs": [{"name": "x", "shape": ["B", "C", "L"]}],
         "call_kwargs": {},
-        "output": {"shape": ["B * F", _PATCH_COUNT, "D"], "select": None},
+        "output": {"shape": ["B * C", _PATCH_COUNT, "D"], "select": None},
         "notes": (
             "Supply finite channel-first values with no mask. Padding repeats the last time step. "
             "Positional embeddings require even D and at most 1000 patches. "
             "The PatchTST encoder expects D channels per sample."
         ),
-        "test_dims": {"B": 3, "T": 11, "F": 5, "D": 8},
+        "test_dims": {"B": 3, "L": 11, "C": 5, "D": 8},
         "test_params": {"patch_size": 4, "patch_stride": 2, "padding": 2},
     },
     {
@@ -113,6 +113,28 @@ CATALOG = [
         ),
         "test_dims": {"B": 3, "P": 5, "D": 8},
         "test_params": _ENCODER_TEST_PARAMS,
+    },
+    {
+        "name": "patchtst_prediction_head",
+        "target": "pypots.nn.modules.patchtst:PredictionHead",
+        "summary": "Flatten each channel's patch encodings and project them to the forecast horizon.",
+        "mixes_channels": False,
+        "tasks": _TASKS,
+        "params": {
+            "n_steps_forecast": {"type": "int", "min": 1},
+            "head_dropout": {"type": "float", "min": 0, "max": 1, "default": 0},
+        },
+        "derived_params": {"d_model": "D", "n_patches": "P"},
+        "constraints": [],
+        "inputs": [{"name": "x", "shape": ["B", "D", "D", "P"]}],
+        "call_kwargs": {},
+        "output": {"shape": ["B", "n_steps_forecast", "D"], "select": None},
+        "notes": (
+            "Follows patchtst_encoder. The second input axis holds the D folded channels and the third the embedding "
+            "width; one linear layer is shared by all channels, so channels stay independent."
+        ),
+        "test_dims": {"B": 3, "D": 8, "P": 5},
+        "test_params": {"n_steps_forecast": 4},
     },
     {
         "name": "saits_embedding",

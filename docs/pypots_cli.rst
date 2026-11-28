@@ -169,7 +169,10 @@ Only the first stage can read history and its observation mask. Later stages
 receive one tensor, and the final output must be time-first ``[B, H, K]``.
 Use ``swap_axes`` to enter and leave a channel-first block such as TCN. A
 PatchTST encoder expects ``D`` folded channels per sample and emits a rank-four
-tensor. The v1 catalog has no rank-four-to-forecast projection.
+tensor that ``patchtst_prediction_head`` projects to the horizon. As in the
+PatchTST imputer, reach ``D`` channels first: ``saits_embedding`` (``dims.D``),
+``swap_axes``, ``patchtst_embedding`` (same ``dims.D``), ``patchtst_encoder``,
+``patchtst_prediction_head`` and a final ``feature_linear`` to ``K``.
 
 .. code-block:: bash
 

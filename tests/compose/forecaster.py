@@ -187,3 +187,29 @@ def test_load_checkpoint_without_spec_fails(tmp_path):
     torch.save({"model_state_dict": {}, "hyperparameters": {}}, path)
     with pytest.raises(ValueError, match="spec"):
         load_composed(path, device="cpu")
+
+
+def test_patchtst_chain_forecasts():
+    # The PatchTST imputer's wiring: SAITS embedding to D channels, patches over time, encoder, prediction head.
+    spec = {
+        "spec_version": 1,
+        "task": "forecasting",
+        "dims": {"T": 12, "F": 3, "H": 4, "K": 1},
+        "stages": [
+            {"block": "saits_embedding", "dims": {"D": 8}},
+            {"block": "swap_axes"},
+            {"block": "patchtst_embedding", "dims": {"D": 8}, "params": {"patch_size": 4, "patch_stride": 2}},
+            {"block": "patchtst_encoder", "params": {"n_layers": 1, "n_heads": 2, "d_ffn": 16}},
+            {"block": "patchtst_prediction_head", "params": {"n_steps_forecast": "H"}},
+            {"block": "feature_linear", "params": {"d_out": "K"}},
+        ],
+    }
+    report = validate_spec(spec)
+    assert [stage["output_shape"] for stage in report["stages"]][-3:] == [["B", 8, 8, 5], ["B", 4, 8], ["B", 4, 1]]
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(8, 12, 3))
+    X[rng.random(X.shape) < 0.1] = np.nan
+    model = ComposedForecaster(spec, epochs=1, device="cpu", verbose=False)
+    model.fit({"X": X, "X_pred": rng.normal(size=(8, 4, 1))})
+    forecast = model.predict({"X": X})["forecasting"]
+    assert forecast.shape == (8, 4, 1) and np.isfinite(forecast).all()

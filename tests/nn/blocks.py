@@ -78,8 +78,8 @@ def test_block_rejects_unknown_and_derived_params(summary):
     [
         ("transformer_encoder", {"B": 3, "L": 7, "D": 8}, {"n_heads": 3}, "n_heads"),
         ("saits_embedding", {"B": 3, "T": 7, "F": 3, "D": 5}, {}, "with_pos"),
-        ("patchtst_embedding", {"B": 3, "T": 7, "F": 3, "D": 8}, {"patch_size": 10, "patch_stride": 1}, "patch_size"),
-        ("patchtst_embedding", {"B": 3, "T": 1001, "F": 3, "D": 8}, {"patch_size": 1, "patch_stride": 1}, "1000"),
+        ("patchtst_embedding", {"B": 3, "L": 7, "C": 3, "D": 8}, {"patch_size": 10, "patch_stride": 1}, "patch_size"),
+        ("patchtst_embedding", {"B": 3, "L": 1001, "C": 3, "D": 8}, {"patch_size": 1, "patch_stride": 1}, "1000"),
     ],
 )
 def test_constraints_fail_before_import(name, dims, params, detail, monkeypatch):
@@ -107,7 +107,7 @@ def test_invalid_feature_linear_parameters(params, detail):
 def test_patch_axes_and_optional_positional_encoding():
     embed = blocks.get_block("patchtst_embedding")
     encoder = blocks.get_block("patchtst_encoder")
-    embed_dims = {"B": 3, "T": 9, "F": 5, "D": 5}
+    embed_dims = {"B": 3, "L": 9, "C": 5, "D": 5}
     enc_dims = {"B": 3, "P": 7, "D": 5}
     embed_params = {"patch_size": 3, "patch_stride": 1, "positional_embedding": False}
     encode = blocks.build_block(encoder["name"], enc_dims, n_heads=1).eval()
@@ -176,10 +176,10 @@ def test_evaluator_rejects_unsupported_expressions(expr, constraint):
 
 def _channel_lanes(shape, tensor, sample=0):
     # One lane per channel of one sample; the axis follows the block's declared output layout.
-    if shape[0] == "B * F":
+    if shape[0].startswith("B * "):
         n_channels = tensor.shape[0] // 3  # test_dims use B = 3
         return [tensor[sample * n_channels + c] for c in range(n_channels)]
-    axis = 0 if shape[1] not in {"L", "T", "out_len"} else 1
+    axis = 0 if shape[1] not in {"L", "T", "out_len", "n_steps_forecast"} else 1
     return list(tensor[sample].unbind(axis))
 
 
@@ -200,7 +200,7 @@ def test_mixes_channels_matches_behaviour(summary):
             in_shape, out_shape = entry["inputs"][0]["shape"], entry["output"]["shape"]
             if in_shape[0] == "B * D":
                 perturbed[0] += 1.0  # row 0 holds sample 0, channel 0
-            elif in_shape[1] in {"D", "F"}:
+            elif in_shape[1] in {"C", "D", "F"}:
                 perturbed[0, 0] += 1.0
             else:
                 perturbed[0, :, 0] += 1.0
