@@ -54,5 +54,9 @@ class DilatedConvEncoder(nn.Module):
             ]
         )
 
+    @classmethod
+    def with_uniform_channels(cls, in_channels, hidden_size, n_hidden_layers, out_channels, kernel_size):
+        return cls(in_channels, [hidden_size] * n_hidden_layers + [out_channels], kernel_size)
+
     def forward(self, x):
         return self.net(x)

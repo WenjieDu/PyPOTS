@@ -136,6 +136,18 @@ def test_saits_position_table_matches_time_axis():
     assert blocks.infer_output_shape("saits_embedding", {**dims, "D": 3}, {"with_pos": False}) == [1, 1001, 3]
 
 
+def test_ts2vec_encoder_masks_nan_without_changing_input():
+    block = blocks.build_block("ts2vec_encoder", {"B": 2, "L": 7, "D": 3}, n_pred_features=4).eval()
+    x = torch.randn(2, 7, 3)
+    x[0, 0, 1] = float("nan")
+    x.requires_grad_()
+    output = block(x)
+    assert output.isfinite().all()
+    output.square().mean().backward()
+    assert x.isnan().sum() == 1
+    assert x.grad.isfinite().all() and x.grad[0, 0].count_nonzero() == 0
+
+
 def test_times_block_constant_series_excludes_dc():
     from pypots.nn.modules.timesnet.layers import FFT_for_Period
 

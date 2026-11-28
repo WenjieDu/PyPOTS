@@ -41,7 +41,7 @@ _ENTRY_FIELDS = {
 _TASKS = {"forecasting", "imputation", "classification", "clustering", "anomaly_detection", "representation"}
 
 
-_LAYOUTS = ("time-first", "channel-first", "patch-encoded", "segmented", "vector")
+_LAYOUTS = ("time-first", "channel-first", "patch-encoded", "patch-major", "segmented", "vector")
 
 
 def _get_entry(name):
