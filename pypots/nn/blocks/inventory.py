@@ -19,8 +19,7 @@ EXCLUDED = {
     "autoformer.AutoformerDecoderLayer": "Other: the constructor requires configured self- and cross-correlation operator modules.",
     "autoformer.AutoformerEncoderLayer": "Internal sublayer of autoformer_encoder: requires a configured correlation operator.",
     "autoformer.SeasonalLayerNorm": "Internal sublayer of autoformer_encoder: channel normalization followed by temporal centering.",
-    "brits.BackboneBRITS": "Other: task inputs lack forward and backward time deltas, and the backbone expects a directional input dictionary.",
-    "brits.BackboneRITS": "Other: task inputs lack time deltas, and the backbone expects a directional dictionary and a direction selector.",
+    "brits.BackboneRITS": "Other: one direction of BRITS; brits_backbone runs both directions.",
     "crli.BackboneCRLI": "Training-specific: jointly returns adversarial predictions, reconstructions and clustering embeddings.",
     "crli.CrliDecoder": "Task-specific head: decodes generator states into reconstructions and the clustering latent.",
     "crli.CrliDiscriminator": "Training-specific: discriminator for adversarial imputation training.",
@@ -191,6 +190,9 @@ def _catalogued() -> dict[str, str]:
         parts = module.split(".")
         if parts[:3] == ["pypots", "nn", "modules"]:
             result[f"{parts[3]}.{symbol}"] = entry["name"]
+        # Wrapper ops in pypots.nn.blocks.ops name the module classes they adapt.
+        for key in entry.get("wraps", ()):
+            result[key] = entry["name"]
     return result
 
 

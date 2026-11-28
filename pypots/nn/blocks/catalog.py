@@ -35,6 +35,29 @@ _PATCH_COUNT = "(L + padding - patch_size) // patch_stride + 1"
 
 CATALOG = [
     {
+        "name": "brits_backbone",
+        "layout": "time-first",
+        "target": "pypots.nn.blocks.ops:BRITSBlock",
+        "wraps": ["brits.BackboneBRITS"],
+        "summary": "Impute with PyPOTS's bidirectional recurrent BRITS backbone, using time gaps derived from the mask.",
+        "mixes_channels": True,
+        "tasks": _TASKS,
+        "params": {"rnn_hidden_size": {"type": "int", "min": 1, "default": 64}},
+        "derived_params": {"n_steps": "L", "n_features": "C"},
+        "constraints": [],
+        "inputs": [{"name": "X", "shape": ["B", "L", "C"]}, {"name": "missing_mask", "shape": ["B", "L", "C"]}],
+        "call_kwargs": {},
+        "output": {"shape": ["B", "L", "C"], "select": None},
+        "notes": (
+            "Outputs the mean of the forward and backward reconstructions. Time gaps count record steps since the last "
+            "observation, as in PyPOTS's BRITS dataset; physical time intervals are not used. Training uses the "
+            "composed model's loss, not BRITS's per-step and consistency losses. The recurrence runs step by step, "
+            "so it is slower than attention or convolution blocks on long windows."
+        ),
+        "test_dims": {"B": 3, "L": 6, "C": 4},
+        "test_params": {"rnn_hidden_size": 8},
+    },
+    {
         "name": "add",
         "target": "pypots.nn.blocks.ops:Add",
         "summary": "Add two same-shape inputs, e.g. to join branches or form a residual.",

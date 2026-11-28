@@ -110,6 +110,39 @@ class RevINDenorm(nn.Module):
         return ((y - bias) / (weight + self.eps)) * stdev + mean
 
 
+class BRITSBlock(nn.Module):
+    """Run PyPOTS's bidirectional BRITS backbone on X and missing_mask.
+
+    BRITS reads per-direction time gaps (deltas), which PyPOTS's BRITS dataset derives from the mask. This block derives
+    them the same way inside the model, so it needs only the task inputs. The output is the mean of the forward and
+    backward reconstructions, as in PyPOTS BRITS. The backbone's own per-step and consistency losses are not used; the
+    composed model trains on its final output.
+    """
+
+    def __init__(self, n_steps: int, n_features: int, rnn_hidden_size: int):
+        super().__init__()
+        from ..modules.brits import BackboneBRITS
+
+        self.backbone = BackboneBRITS(n_steps, n_features, rnn_hidden_size)
+
+    @staticmethod
+    def deltas(missing_mask):
+        """Time gaps in record steps, batched; the recurrence of ``pypots.data.utils._parse_delta_torch``."""
+        steps = [torch.zeros_like(missing_mask[:, 0])]
+        for t in range(1, missing_mask.shape[1]):
+            steps.append(1 + (1 - missing_mask[:, t - 1]) * steps[-1])
+        return torch.stack(steps, dim=1)
+
+    def forward(self, X, missing_mask):
+        backward_X, backward_mask = torch.flip(X, dims=[1]), torch.flip(missing_mask, dims=[1])
+        inputs = {
+            "forward": {"X": X, "missing_mask": missing_mask, "deltas": self.deltas(missing_mask)},
+            "backward": {"X": backward_X, "missing_mask": backward_mask, "deltas": self.deltas(backward_mask)},
+        }
+        _, forward_reconstruction, backward_reconstruction, *_ = self.backbone(inputs)
+        return (forward_reconstruction + backward_reconstruction) / 2
+
+
 class _BlockAdapter(nn.Module):
     """Expose the declared positional inputs and a single tensor output."""
 

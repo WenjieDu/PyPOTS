@@ -167,7 +167,7 @@ def validate_catalog() -> None:
         raise ValueError("Catalog must contain finite JSON-compatible data") from error
     names = set()
     for entry in CATALOG:
-        if not isinstance(entry, dict) or entry.keys() - {"factory", "mask_role"} != _ENTRY_FIELDS:
+        if not isinstance(entry, dict) or entry.keys() - {"factory", "mask_role", "wraps"} != _ENTRY_FIELDS:
             raise ValueError("Invalid block entry fields")
         name = entry["name"]
         if not isinstance(name, str) or not re.fullmatch(r"[a-z][a-z0-9]*(?:_[a-z0-9]+)*", name) or name in names:
@@ -183,6 +183,9 @@ def validate_catalog() -> None:
                 raise ValueError(f"{name}: invalid factory name")
         if entry["layout"] not in (*_LAYOUTS, "swap", "any"):
             raise ValueError(f"{name}: invalid input layout")
+        wraps = entry.get("wraps", [])
+        if not isinstance(wraps, list) or not all(isinstance(key, str) and key.count(".") == 1 for key in wraps):
+            raise ValueError(f"{name}: wraps must list package.Class names")
         if entry.get("mask_role", "features") not in ("features", "statistics"):
             raise ValueError(f"{name}: mask_role must be 'features' or 'statistics'")
         if type(entry["mixes_channels"]) is not bool:
