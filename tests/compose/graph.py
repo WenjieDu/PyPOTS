@@ -142,3 +142,53 @@ def test_linear_specs_are_unchanged_graphs():
     assert [s["output_shape"] for s in validate_spec(linear)["stages"]] == [
         s["output_shape"] for s in validate_spec(wired)["stages"]
     ]
+
+
+# Autoformer-style: decompose, encode/decode the seasonal part, project the trend, and add the two forecasts.
+DECOMPOSED = [
+    {"id": "decomp", "block": "series_decomposition", "inputs": ["X"], "params": {"kernel_size": 3}},
+    {"id": "emb", "block": "saits_embedding", "inputs": ["decomp.seasonal", "missing_mask"], "dims": {"D": 8}},
+    {"id": "enc", "block": "transformer_encoder", "params": {"n_layers": 1, "n_heads": 2, "d_ffn": 16}},
+    {"id": "query", "block": "time_linear", "inputs": ["enc"], "params": {"out_len": "H"}},
+    {"id": "dec", "block": "transformer_decoder", "inputs": ["query", "enc"], "params": {"n_layers": 1, "n_heads": 2}},
+    {"id": "season", "block": "feature_linear", "inputs": ["dec"], "params": {"d_out": "K"}},
+    {"id": "trend_h", "block": "time_linear", "inputs": ["decomp.trend"], "params": {"out_len": "H"}},
+    {"id": "trend", "block": "feature_linear", "inputs": ["trend_h"], "params": {"d_out": "K"}},
+    {"id": "sum", "block": "add", "inputs": ["season", "trend"]},
+]
+
+
+def test_ports_decoder_and_merge_train():
+    report = validate_spec(_spec(DECOMPOSED))
+    assert report["stages"][0]["output_shape"] == {"seasonal": ["B", 12, 3], "trend": ["B", 12, 3]}
+    assert report["stages"][4]["input_shapes"] == [["B", 4, 8], ["B", 12, 8]]
+    X = _history()
+    model = ComposedForecaster(_spec(DECOMPOSED), epochs=1, device="cpu", verbose=False)
+    model.fit({"X": X, "X_pred": np.random.default_rng(2).normal(size=(8, 4, 1))})
+    assert model.predict({"X": X})["forecasting"].shape == (8, 4, 1)
+    assert derive_profile(_spec(DECOMPOSED))["claims"]["mask_aware"]["status"] == "supported"
+
+
+@pytest.mark.parametrize(
+    "stages,message",
+    [
+        (
+            [
+                {"id": "decomp", "block": "series_decomposition", "inputs": ["X"], "params": {"kernel_size": 3}},
+                {"block": "time_linear", "inputs": ["decomp"], "params": {"out_len": "H"}},
+            ],
+            r"named outputs, reference one of \['decomp.seasonal', 'decomp.trend'\]",
+        ),
+        (
+            [
+                {"id": "a", "block": "time_linear", "inputs": ["X"], "params": {"out_len": "H"}},
+                {"id": "b", "block": "feature_linear", "inputs": ["a"], "params": {"d_out": "K"}},
+                {"id": "decomp", "block": "series_decomposition", "inputs": ["b"], "params": {"kernel_size": 3}},
+            ],
+            "has named outputs; finish with a stage that has a single output",
+        ),
+    ],
+)
+def test_port_errors(stages, message):
+    with pytest.raises(ValueError, match=message):
+        validate_spec(_spec(stages))

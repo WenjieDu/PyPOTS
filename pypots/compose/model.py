@@ -31,13 +31,17 @@ class _Graph(nn.Module):
     def __init__(self, plan, output):
         super().__init__()
         self.stages = nn.ModuleList(build_block(step["block"], step["scope"], **step["params"]) for step in plan)
-        self.wiring = [(step["id"], tuple(step["inputs"])) for step in plan]
+        self.wiring = [(step["id"], tuple(step["inputs"]), step.get("ports")) for step in plan]
         self.output = output
 
     def forward(self, inputs):
         values = {"X": inputs["X"], "missing_mask": inputs["missing_mask"]}
-        for stage, (stage_id, refs) in zip(self.stages, self.wiring, strict=True):
-            values[stage_id] = stage(*(values[ref] for ref in refs))
+        for stage, (stage_id, refs, ports) in zip(self.stages, self.wiring, strict=True):
+            result = stage(*(values[ref] for ref in refs))
+            if ports is None:
+                values[stage_id] = result
+            else:
+                values.update({f"{stage_id}.{port}": tensor for port, tensor in zip(ports, result, strict=True)})
         return values[self.output]
 
 

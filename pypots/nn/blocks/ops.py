@@ -78,4 +78,8 @@ class _BlockAdapter(nn.Module):
         if len(inputs) != len(self._input_names):
             raise TypeError(f"Expected {len(self._input_names)} positional inputs ({', '.join(self._input_names)})")
         output = self.module(*inputs, **self._call_kwargs)
-        return output if self._select is None else output[self._select]
+        if self._select is None:
+            return output
+        if isinstance(self._select, tuple):
+            return tuple(output[index] for index in self._select)
+        return output[self._select]

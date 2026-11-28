@@ -79,7 +79,7 @@ def _bind_input(entry, values, dims, stage_dims, location, refs):
         if wrong:
             given = ", ".join(value["layout"] for value in values)
             raise _mismatch(field, f"{required} {expected_shapes}", f"{given} {actual}", "insert swap_axes")
-        produced = entry["output"].get("layout", required)
+        produced = required if "ports" in entry["output"] else entry["output"].get("layout", required)
 
     name = entry["name"]
     scope = {**dims, "B": 1 if name == "patchtst_encoder" else values[0]["shape"][0]}
@@ -179,20 +179,29 @@ def _compile(spec):
         refs = _stage_refs(stage, entry, index, previous, location)
         for position, ref in enumerate(refs):
             if ref not in values:
+                ports = sorted(key for key in values if key.startswith(f"{ref}."))
+                hint = f"; that stage has named outputs, reference one of {ports}" if ports else ""
                 raise ValueError(
-                    f"{location}. inputs[{position}] {ref!r} is not X, missing_mask or the id of an earlier stage"
+                    f"{location}. inputs[{position}] {ref!r} is not X, missing_mask or the id of an earlier stage{hint}"
                 )
         incoming = [values[ref] for ref in refs]
         scope, layout = _bind_input(entry, incoming, dims, stage_dims, location, refs)
-        if "D" not in scope and "D" in entry["output"]["shape"]:
+        output_specs = entry["output"]["ports"] if "ports" in entry["output"] else {None: entry["output"]}
+        if "D" not in scope and any("D" in spec["shape"] for spec in output_specs.values()):
             raise ValueError(f"{location}. dims.D is required because the width cannot be inferred from inputs")
         try:
             resolved, shape = _resolve(entry, scope, params)
         except (TypeError, ValueError) as error:
             raise ValueError(f"{location}. params or constraint: {error}") from error
         patched = name == "patchtst_embedding" or (name != "patchtst_encoder" and any(v["patched"] for v in incoming))
-        values[stage_id] = {"shape": shape, "layout": layout, "patched": patched}
-        plan.append({"id": stage_id, "block": name, "scope": scope, "params": params, "inputs": refs})
+        if isinstance(shape, dict):
+            for port, port_shape in shape.items():
+                port_layout = output_specs[port].get("layout", layout)
+                values[f"{stage_id}.{port}"] = {"shape": port_shape, "layout": port_layout, "patched": patched}
+        else:
+            values[stage_id] = {"shape": shape, "layout": layout, "patched": patched}
+        ports = list(shape) if isinstance(shape, dict) else None
+        plan.append({"id": stage_id, "block": name, "scope": scope, "params": params, "inputs": refs, "ports": ports})
         report.append(
             {
                 "index": index,
@@ -200,7 +209,11 @@ def _compile(spec):
                 "block": name,
                 "input_names": refs,
                 "input_shapes": [_reported_shape(value["shape"]) for value in incoming],
-                "output_shape": _reported_shape(shape),
+                "output_shape": (
+                    {port: _reported_shape(port_shape) for port, port_shape in shape.items()}
+                    if isinstance(shape, dict)
+                    else _reported_shape(shape)
+                ),
                 "resolved_params": resolved,
             }
         )
@@ -210,6 +223,8 @@ def _compile(spec):
     stage_ids = [step["id"] for step in plan]
     if type(output) is not str or output not in stage_ids:
         raise ValueError("output must be the id of a stage")
+    if output not in values:
+        raise ValueError(f"output {output!r} has named outputs; finish with a stage that has a single output")
     location = f"stage {stage_ids.index(output)} ({output})"
     expected = [1, dims["H"], dims["K"]] if task == "forecasting" else [1, dims["T"], dims["F"]]
     final = values[output]
@@ -226,7 +241,7 @@ def _compile(spec):
         current = pending.pop()
         if current in by_id and current not in needed:
             needed.add(current)
-            pending.extend(by_id[current]["inputs"])
+            pending.extend(ref.split(".")[0] for ref in by_id[current]["inputs"])
     unused = [f"stage {index} ({step['id']})" for index, step in enumerate(plan) if step["id"] not in needed]
     if unused:
         raise ValueError(f"{', '.join(unused)} do not reach the output {output!r}; remove them or wire them in")
@@ -293,7 +308,8 @@ def spec_json_schema(task: str = "forecasting") -> dict:
             "additionalProperties": False,
             "properties": {"D": {"anyOf": [natural.copy(), expression.copy()]}},
         }
-        if "D" in entry["output"]["shape"] and not any("D" in item["shape"] for item in entry["inputs"]):
+        output_shapes = [spec["shape"] for spec in entry["output"].get("ports", {None: entry["output"]}).values()]
+        if any("D" in shape for shape in output_shapes) and not any("D" in item["shape"] for item in entry["inputs"]):
             stage_required.append("dims")
             stage_dims["required"] = ["D"]
         stages.append(

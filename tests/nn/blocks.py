@@ -51,11 +51,14 @@ def test_block_forward_backward_and_eval(summary):
         args[0].requires_grad_()
         block = blocks.build_block(name, dims, **params)
         output = block(*args)
-        assert isinstance(output, torch.Tensor)
-        assert list(output.shape) == blocks.infer_output_shape(name, dims, params)
-        assert output.isfinite().all()
+        expected = blocks.infer_output_shape(name, dims, params)
+        outputs = output if isinstance(expected, dict) else (output,)
+        shapes = list(expected.values()) if isinstance(expected, dict) else [expected]
+        assert all(isinstance(tensor, torch.Tensor) for tensor in outputs) and len(outputs) == len(shapes)
+        assert [list(tensor.shape) for tensor in outputs] == shapes
+        assert all(tensor.isfinite().all() for tensor in outputs)
 
-        output.square().mean().backward()
+        sum(tensor.square().mean() for tensor in outputs).backward()
         assert args[0].grad.isfinite().all() and args[0].grad.count_nonzero()
         parameters = list(block.parameters())
         if parameters:
@@ -193,7 +196,7 @@ def _channel_lanes(tensor, layout, batch):
     # Folded layouts group each sample's channels in contiguous batch rows.
     if tensor.shape[0] != batch:
         return tensor[: tensor.shape[0] // batch].unbind()
-    return tensor[0].unbind(1 if layout in {"time-first", "swap"} else 0)
+    return tensor[0].unbind(1 if layout in {"time-first", "swap", "any"} else 0)
 
 
 @pytest.mark.parametrize("summary", blocks.list_blocks(), ids=lambda summary: summary["name"])
@@ -214,12 +217,18 @@ def test_mixes_channels_matches_behaviour(summary):
             lane = _channel_lanes(perturbed, layout, dims["B"])[0]
             lane.add_(torch.randn_like(lane))
             after = block(perturbed, *args[1:])
-    output_layout = entry["output"].get("layout", layout)
-    if output_layout == "swap":
-        output_layout = "channel-first"
-    lanes = zip(
-        _channel_lanes(before, output_layout, dims["B"]), _channel_lanes(after, output_layout, dims["B"]), strict=True
-    )
-    changed = sum(bool((b - a).abs().max() > 1e-6) for b, a in lanes)
+    port_specs = list(entry["output"]["ports"].values()) if "ports" in entry["output"] else [entry["output"]]
+    befores, afters = (before, after) if "ports" in entry["output"] else ((before,), (after,))
+    changed = 0
+    for spec, port_before, port_after in zip(port_specs, befores, afters, strict=True):
+        output_layout = spec.get("layout", layout)
+        if output_layout == "swap":
+            output_layout = "channel-first"
+        lanes = zip(
+            _channel_lanes(port_before, output_layout, dims["B"]),
+            _channel_lanes(port_after, output_layout, dims["B"]),
+            strict=True,
+        )
+        changed = max(changed, sum(bool((b - a).abs().max() > 1e-6) for b, a in lanes))
     assert changed >= 1, f"{name}: perturbing one channel changed no output"
     assert (changed >= 2) == entry["mixes_channels"], f"{name}: {changed} output channels changed"

@@ -121,13 +121,15 @@ def _resolve(entry, dims, params):
                 raise ValueError(f"constraint {constraint!r} failed")
         for item in entry["inputs"]:
             _shape(item["shape"], scope)
+        if "ports" in entry["output"]:
+            return constructor, {port: _shape(spec["shape"], scope) for port, spec in entry["output"]["ports"].items()}
         return constructor, _shape(entry["output"]["shape"], scope)
     except ValueError as error:
         raise ValueError(f"{entry['name']}: {error}") from error
 
 
-def infer_output_shape(name: str, dims: dict[str, int], params: dict) -> list[int]:
-    """Validate a block's settings and resolve its output shape without loading Torch."""
+def infer_output_shape(name: str, dims: dict[str, int], params: dict) -> list[int] | dict[str, list[int]]:
+    """Validate a block's settings and resolve its output shape (a dict per named port) without loading Torch."""
     return _resolve(_get_entry(name), dims, params)[1]
 
 
@@ -142,9 +144,9 @@ def build_block(name: str, dims: dict[str, int], **params) -> "nn.Module":
 
     from .ops import _BlockAdapter
 
-    return _BlockAdapter(
-        block, [item["name"] for item in entry["inputs"]], entry["call_kwargs"], entry["output"]["select"]
-    )
+    output = entry["output"]
+    select = tuple(spec["select"] for spec in output["ports"].values()) if "ports" in output else output["select"]
+    return _BlockAdapter(block, [item["name"] for item in entry["inputs"]], entry["call_kwargs"], select)
 
 
 def validate_catalog() -> None:
@@ -225,11 +227,23 @@ def validate_catalog() -> None:
             raise ValueError(f"{name}: invalid inputs")
         if len({item["name"] for item in inputs}) != len(inputs):
             raise ValueError(f"{name}: duplicate input names")
-        if not isinstance(output, dict) or output.keys() - {"layout"} != {"shape", "select"}:
-            raise ValueError(f"{name}: invalid output")
-        if "layout" in output and (output["layout"] not in _LAYOUTS or entry["layout"] in ("swap", "any")):
-            raise ValueError(f"{name}: invalid output layout")
-        select = output["select"]
-        if select is not None and (type(select) is not int or select < 0):
-            raise ValueError(f"{name}: invalid output selection")
+        ports = output.get("ports") if isinstance(output, dict) and output.keys() == {"ports"} else None
+        if ports is not None:
+            if (
+                not isinstance(ports, dict)
+                or len(ports) < 2
+                or not all(isinstance(port, str) and port.isidentifier() for port in ports)
+            ):
+                raise ValueError(f"{name}: output ports need two or more identifier names")
+            specs = list(ports.values())
+        else:
+            specs = [output]
+        for spec in specs:
+            if not isinstance(spec, dict) or spec.keys() - {"layout"} != {"shape", "select"}:
+                raise ValueError(f"{name}: invalid output")
+            if "layout" in spec and (spec["layout"] not in _LAYOUTS or entry["layout"] in ("swap", "any")):
+                raise ValueError(f"{name}: invalid output layout")
+            select = spec["select"]
+            if (select is not None or ports is not None) and (type(select) is not int or select < 0):
+                raise ValueError(f"{name}: invalid output selection")
         _resolve(entry, entry["test_dims"], entry["test_params"])

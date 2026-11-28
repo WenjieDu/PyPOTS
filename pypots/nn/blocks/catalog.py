@@ -1253,6 +1253,51 @@ CATALOG = [
         "test_params": {"d_model": 8},
     },
     {
+        "name": "series_decomposition",
+        "layout": "time-first",
+        "target": "pypots.nn.modules.autoformer:SeriesDecompositionBlock",
+        "summary": "Split a series into a moving-average trend and the seasonal remainder.",
+        "mixes_channels": False,
+        "tasks": _TASKS,
+        "params": {"kernel_size": {"type": "int", "min": 1, "default": 25}},
+        "derived_params": {},
+        "constraints": ["kernel_size % 2 == 1"],
+        "inputs": [{"name": "x", "shape": ["B", "L", "D"]}],
+        "call_kwargs": {},
+        "output": {
+            "ports": {
+                "seasonal": {"shape": ["B", "L", "D"], "select": 0},
+                "trend": {"shape": ["B", "L", "D"], "select": 1},
+            }
+        },
+        "notes": (
+            "Reference the outputs as ID.seasonal and ID.trend. The moving average pads both ends with edge values; an "
+            "odd kernel_size keeps the length."
+        ),
+        "test_dims": {"B": 3, "L": 9, "D": 5},
+        "test_params": {"kernel_size": 3},
+    },
+    {
+        "name": "transformer_decoder",
+        "layout": "time-first",
+        "target": "pypots.nn.modules.transformer:TransformerDecoder",
+        "summary": "Decode a query sequence with self-attention and cross-attention to an encoder memory.",
+        "mixes_channels": True,
+        "tasks": _TASKS,
+        "params": _ENCODER_PARAMS,
+        "derived_params": _ENCODER_DERIVED,
+        "constraints": ["d_model % n_heads == 0"],
+        "inputs": [{"name": "x", "shape": ["B", "M", "D"]}, {"name": "memory", "shape": ["B", "L", "D"]}],
+        "call_kwargs": {},
+        "output": {"shape": ["B", "M", "D"], "select": 0},
+        "notes": (
+            "The query x sets the output length M; build it from the data you have at the forecast origin, such as "
+            "time_linear on the encoder output, never from future targets. No attention mask is applied."
+        ),
+        "test_dims": {"B": 3, "M": 4, "L": 7, "D": 8},
+        "test_params": _ENCODER_TEST_PARAMS,
+    },
+    {
         "name": "transformer_encoder",
         "layout": "time-first",
         "target": "pypots.nn.modules.transformer:TransformerEncoder",

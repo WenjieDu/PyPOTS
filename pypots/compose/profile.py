@@ -99,6 +99,11 @@ def derive_profile(spec: dict) -> dict:
         if entry["mixes_channels"] and any(from_x[ref] for ref in step["inputs"]):
             earliest.append(index)
         first_mix[step["id"]] = min(earliest) if earliest else None
+        for port in step["ports"] or ():
+            from_x[f"{step['id']}.{port}"], first_mix[f"{step['id']}.{port}"] = (
+                from_x[step["id"]],
+                first_mix[step["id"]],
+            )
     output_index = len(plan) - 1 if "output" not in spec else [step["id"] for step in plan].index(spec["output"])
     first_mix = first_mix[plan[output_index]["id"]]
     if mask_aware:

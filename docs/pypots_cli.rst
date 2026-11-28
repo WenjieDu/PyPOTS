@@ -250,6 +250,12 @@ one layout. A residual connection, for example:
      {"block": "time_linear", "params": {"out_len": "H"}},
      {"block": "feature_linear", "params": {"d_out": "K"}}]}
 
+Blocks with several outputs declare named ports, which later stages reference
+as ``ID.PORT``. For example, ``series_decomposition`` produces ``ID.seasonal``
+and ``ID.trend``, and ``transformer_decoder`` reads a query and an encoder
+memory as two inputs. Build the query from data available at the forecast
+origin, for example with ``time_linear`` on the encoder output.
+
 Wiring errors name the stage and the input reference at fault. The derived
 profile follows the graph: it lists the stages that read ``missing_mask``,
 and it reports covariate or cross-feature use from the earliest mixing stage
