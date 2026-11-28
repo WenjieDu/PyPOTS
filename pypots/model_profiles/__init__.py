@@ -2,12 +2,12 @@
 
 import hashlib
 import json
-from pathlib import Path, PurePosixPath
 import re
+from pathlib import Path, PurePosixPath
 
 from ..version import __version__
 
-__all__ = ["list_profiles", "get_model_profile", "model_profile_reference", "check_model_context"]
+__all__ = ["check_model_context", "get_model_profile", "list_profiles", "model_profile_reference"]
 
 _PACKAGE_ROOT = Path(__file__).resolve().parents[1]
 _TASKS = {"imputation", "classification", "forecasting", "clustering", "anomaly_detection", "representation"}
@@ -143,7 +143,7 @@ def get_model_profile(task, name):
     """
     task, name = _task(task), _identifier(name)
     path = _package_path(f"model_profiles/{task}/{name}.json")
-    identity = dict(task=task, model=name, package_version=__version__, environment="installed_not_probed")
+    identity = {"task": task, "model": name, "package_version": __version__, "environment": "installed_not_probed"}
     try:
         raw = _read(path, 256 * 1024)
     except FileNotFoundError:
@@ -193,12 +193,12 @@ def list_profiles(task=None):
             profiles.append(
                 {key: record[key] for key in ("task", "model", "profile_sha256", "package_version", "evidence_state")}
             )
-    return dict(
-        status="ok",
-        profiles=profiles,
-        package_version=__version__,
-        evidence_state=_combined(p["evidence_state"] for p in profiles),
-    )
+    return {
+        "status": "ok",
+        "profiles": profiles,
+        "package_version": __version__,
+        "evidence_state": _combined(p["evidence_state"] for p in profiles),
+    }
 
 
 def check_model_context(selection, *, expected_models=None):

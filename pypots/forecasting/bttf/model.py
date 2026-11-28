@@ -8,13 +8,12 @@ forecasting task.
 # License: BSD-3-Clause
 
 import warnings
-from typing import Union, Optional
 
 import numpy as np
 import torch
 
-from .core import BTTF_forecast
 from ..base import BaseForecaster
+from .core import BTTF_forecast
 
 
 class BTTF(BaseForecaster):
@@ -50,12 +49,8 @@ class BTTF(BaseForecaster):
         The number of time steps to forecast at each iteration.
 
     device :
-        The device for the model to run on. It can be a string, a :class:`torch.device` object, or a list of them.
-        If not given, will try to use CUDA devices first (will use the default CUDA device if there are multiple),
-        then CPUs, considering CUDA and CPU are so far the main devices for people to train ML models.
-        If given a list of devices, e.g. ['cuda:0', 'cuda:1'], or [torch.device('cuda:0'), torch.device('cuda:1')] , the
-        model will be parallely trained on the multiple devices (so far only support parallel training on CUDA devices).
-        Other devices like Google TPU and Apple Silicon accelerator MPS may be added in the future.
+        Device setting inherited from the base model. BTTF itself performs forecasting using NumPy
+        and SciPy on CPU; CUDA, Ascend NPU, and DDP do not accelerate this algorithm.
 
     Notes
     -----
@@ -76,7 +71,7 @@ class BTTF(BaseForecaster):
         gibbs_iter: int,
         gamma: int = 10,
         multi_step: int = 1,
-        device: Optional[Union[str, torch.device, list]] = None,
+        device: str | torch.device | list | None = None,
     ):
         super().__init__(device)
         self.n_steps = n_steps
@@ -91,8 +86,8 @@ class BTTF(BaseForecaster):
 
     def fit(
         self,
-        train_set: Union[dict, str],
-        val_set: Optional[Union[dict, str]] = None,
+        train_set: dict | str,
+        val_set: dict | str | None = None,
         file_type: str = "hdf5",
     ) -> None:
         """Train the forecaster on the given data.
@@ -107,7 +102,7 @@ class BTTF(BaseForecaster):
 
     def predict(
         self,
-        test_set: Union[dict, str],
+        test_set: dict | str,
         file_type: str = "hdf5",
         **kwargs,
     ) -> dict:

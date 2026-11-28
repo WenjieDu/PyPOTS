@@ -10,6 +10,8 @@ import os
 
 import click
 
+from .base import safe_print
+
 TASK_CHOICES = ["imputation", "classification", "forecasting", "anomaly_detection", "clustering"]
 
 TASK_METRICS = {
@@ -83,7 +85,7 @@ def _evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_comput
     import numpy as np
     import torch
 
-    from ..nn.functional import calc_mse, calc_mae, calc_rmse, calc_mre
+    from ..nn.functional import calc_mae, calc_mre, calc_mse, calc_rmse
     from ..utils.logging import logger
 
     if task == "forecasting":
@@ -218,11 +220,15 @@ def _describe_regression_units(result, data, group, mask, values, target):
             selected = mask[..., i]
             error = values[..., i][selected] - target[..., i][selected]
             mse = float(np.square(error).mean()) if selected.any() else None
-            result[group].append({
-                "feature": column, "scored_positions": int(selected.sum()),
-                "raw": {"mae": float(np.abs(error).mean()), "mse": mse, "rmse": float(np.sqrt(mse))}
-                if selected.any() else None,
-            })
+            result[group].append(
+                {
+                    "feature": column,
+                    "scored_positions": int(selected.sum()),
+                    "raw": {"mae": float(np.abs(error).mean()), "mse": mse, "rmse": float(np.sqrt(mse))}
+                    if selected.any()
+                    else None,
+                }
+            )
     for item in result[group]:
         unit = semantics["units"][item["feature"]]
         item["unit"] = unit
@@ -230,11 +236,14 @@ def _describe_regression_units(result, data, group, mask, values, target):
             "raw": {"mae": unit, "rmse": unit, "mse": "unknown" if unit == "unknown" else f"({unit})^2"},
             **({"standardized": "dimensionless"} if "scaler_state" in data else {}),
         }
-    distinct = set(semantics["units"][c] for c in columns)
+    distinct = {semantics["units"][c] for c in columns}
     result["raw_aggregate_unit"] = next(iter(distinct)) if len(distinct) == 1 else "mixed; no common physical unit"
     aggregate = result["raw_aggregate_unit"]
-    result["raw_metric_units"] = {"mae": aggregate, "rmse": aggregate,
-                                  "mse": f"({aggregate})^2" if len(distinct) == 1 and aggregate != "unknown" else aggregate}
+    result["raw_metric_units"] = {
+        "mae": aggregate,
+        "rmse": aggregate,
+        "mse": f"({aggregate})^2" if len(distinct) == 1 and aggregate != "unknown" else aggregate,
+    }
     result["feature_semantics"] = semantics
     if "scaler_state" in data:
         result["standardized_unit"] = "dimensionless"
@@ -243,7 +252,6 @@ def _describe_regression_units(result, data, group, mask, values, target):
 def _evaluate_classification(pred_data, gt_data, metrics_to_compute):
     """Score trained class indices; retain legacy class-1 positive metrics."""
     import numpy as np
-
     from sklearn import metrics
 
     targets = np.asarray(gt_data["y"])
@@ -287,9 +295,9 @@ def _evaluate_classification(pred_data, gt_data, metrics_to_compute):
             "classification_proba" in pred_data
             and "classification" in pred_data
             and np.asarray(pred_data["classification"]).ndim == 1
+            and not np.array_equal(predicted, pred_data["classification"])
         ):
-            if not np.array_equal(predicted, pred_data["classification"]):
-                raise ValueError("Hard classes disagree with probability columns")
+            raise ValueError("Hard classes disagree with probability columns")
     else:
         if {"roc_auc", "pr_auc"}.intersection(metrics_to_compute):
             raise ValueError("Probability metrics require classification_proba; hard classes are not probabilities")
@@ -356,6 +364,7 @@ def _evaluate_clustering(pred_data, gt_data, metrics_to_compute):
     """Score sample partitions; internal metrics require explicitly supplied 2D geometry."""
     import numpy as np
     from sklearn import metrics
+
     from ..nn.functional import calc_external_cluster_validation_metrics
 
     labels = np.asarray(pred_data.get("clustering", []))
@@ -376,7 +385,7 @@ def _evaluate_clustering(pred_data, gt_data, metrics_to_compute):
     }
     result = {
         "scored_samples": len(labels),
-        "predicted_clusters": int(len(np.unique(labels))),
+        "predicted_clusters": len(np.unique(labels)),
         "external_status": "not_requested",
     }
     reasons = {}
@@ -517,15 +526,15 @@ def _print_results(task, results):
     logger.info(f"Evaluation results for task '{task}':")
     header = f"{'Metric':<30} {'Value':>15}"
     separator = "-" * 46
-    print(separator)
-    print(header)
-    print(separator)
+    safe_print(separator)
+    safe_print(header)
+    safe_print(separator)
     for metric_name, value in results.items():
         if isinstance(value, (int, float)):
-            print(f"{metric_name:<30} {value:>15.6f}")
+            safe_print(f"{metric_name:<30} {value:>15.6f}")
         else:
-            print(f"{metric_name}: {json.dumps(value, allow_nan=False)}")
-    print(separator)
+            safe_print(f"{metric_name}: {json.dumps(value, allow_nan=False)}")
+    safe_print(separator)
 
 
 def _save_results(output_path, results):
@@ -536,7 +545,7 @@ def _save_results(output_path, results):
     if output_dir:
         os.makedirs(output_dir, exist_ok=True)
 
-    with open(output_path, "w") as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=4)
     logger.info(f"Evaluation results saved to {output_path}")
 

@@ -4,9 +4,9 @@ import json
 
 import h5py
 import pandas as pd
+from ai4ts.cli import cli as ai4ts_cli
 from click.testing import CliRunner
 
-from ai4ts.cli import cli as ai4ts_cli
 from pypots.cli.pypots_cli import cli
 
 
@@ -16,7 +16,7 @@ def test_derived_cli_plan_prepare_and_train_analysis_scope(tmp_path):
     source = tmp_path / "source.csv"
     origin = pd.Timestamp("2024-01-01T00:00:00Z")
     source.write_text(
-        "id,time,x\n" + "".join(f"001,{(origin + pd.Timedelta(minutes=5*i)).isoformat()},{i}\n" for i in range(40))
+        "id,time,x\n" + "".join(f"001,{(origin + pd.Timedelta(minutes=5 * i)).isoformat()},{i}\n" for i in range(40))
     )
     roles = {"sample_id_col": "id", "timestamp_col": "time", "feature_cols": ["x"], "label_col": None}
     prior = create_ingestion_plan(source, "imputation", roles=roles, split_policy="entity_chronological", window_size=2)

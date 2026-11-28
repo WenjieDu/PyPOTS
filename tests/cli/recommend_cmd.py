@@ -100,9 +100,11 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
         assert config["training"]["epochs"] == 200
 
         model = Mock()
-        with patch("pypots.cli.train.get_model_class", return_value=Mock(return_value=model)):
-            with patch("pypots.utils.random.set_random_seed"):
-                trained = self.runner.invoke(train, ["--config", output_yaml])
+        with (
+            patch("pypots.cli.train.get_model_class", return_value=Mock(return_value=model)),
+            patch("pypots.utils.random.set_random_seed"),
+        ):
+            trained = self.runner.invoke(train, ["--config", output_yaml])
         assert trained.exit_code == 0, repr(trained.exception)
         model.fit.assert_called_once_with(train_set=h5_path, val_set=None)
 

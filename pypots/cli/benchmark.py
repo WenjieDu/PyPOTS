@@ -11,7 +11,8 @@ from pathlib import Path
 
 import click
 
-from .utils import load_config, merge_config_with_overrides, get_model_class, resolve_criterion_params
+from .base import safe_print
+from .utils import get_model_class, load_config, merge_config_with_overrides, resolve_criterion_params
 
 
 def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics_list: list) -> dict:
@@ -33,10 +34,6 @@ def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics
     metrics : dict
         Mapping from metric name to its computed value.
     """
-    import numpy as np
-    import torch
-
-    from ..data.saving.h5 import load_dict_from_h5
 
     metrics = {}
     if task in ("imputation", "forecasting"):
@@ -54,7 +51,7 @@ def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics
         )
 
     if task in ("clustering", "anomaly_detection"):
-        from .evaluate import _evaluate_clustering, _evaluate_anomaly, load_imputation_ground_truth
+        from .evaluate import _evaluate_anomaly, _evaluate_clustering, load_imputation_ground_truth
 
         evaluator = _evaluate_clustering if task == "clustering" else _evaluate_anomaly
         return evaluator(prediction_results, load_imputation_ground_truth(test_set), [m.lower() for m in metrics_list])
@@ -101,11 +98,11 @@ def _print_comparison_table(task: str, all_results: dict, metrics_list: list):
 
     separator_width = model_col_width + (metric_col_width + 2) * len(available_metrics)
 
-    print("\n" + "=" * separator_width)
-    print(f"Benchmark Results - Task: {task}")
-    print("=" * separator_width)
-    print(header_line)
-    print("-" * separator_width)
+    safe_print("\n" + "=" * separator_width)
+    safe_print(f"Benchmark Results - Task: {task}")
+    safe_print("=" * separator_width)
+    safe_print(header_line)
+    safe_print("-" * separator_width)
 
     for model_name, model_metrics in all_results.items():
         row = f"{model_name:<{model_col_width}}"
@@ -117,9 +114,9 @@ def _print_comparison_table(task: str, all_results: dict, metrics_list: list):
                 row += f"| {json.dumps(value, allow_nan=False):<{metric_col_width}}"
             else:
                 row += f"| {'N/A':<{metric_col_width}}"
-        print(row)
+        safe_print(row)
 
-    print("=" * separator_width + "\n")
+    safe_print("=" * separator_width + "\n")
 
 
 def _save_results(output_path: str, task: str, all_results: dict):
@@ -138,12 +135,41 @@ def _save_results(output_path: str, task: str, all_results: dict):
         "task": task,
         "results": all_results,
     }
-    with open(output_path, "w") as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output, f, indent=2)
 
     from ..utils.logging import logger
 
     logger.info(f"Benchmark results saved to {output_path}")
+
+
+def _resolve_output_path(config_path: str, configured_output: str | None, cli_output: str | None) -> str | None:
+    """Resolve benchmark output while containing paths sourced from config files.
+
+    A path passed explicitly with ``--output`` is an intentional user choice and
+    may point anywhere the process can write. A path read indirectly from a
+    benchmark config is constrained to the config directory (or a child of it)
+    so an untrusted/shared config cannot redirect writes elsewhere.
+    """
+    if cli_output is not None:
+        return str(Path(cli_output).expanduser().resolve())
+    if configured_output is None:
+        return None
+
+    config_dir = Path(config_path).expanduser().resolve().parent
+    candidate = Path(configured_output).expanduser()
+    if not candidate.is_absolute():
+        candidate = config_dir / candidate
+    candidate = candidate.resolve()
+    try:
+        candidate.relative_to(config_dir)
+    except ValueError as exc:
+        raise click.BadParameter(
+            "output paths from a benchmark config must stay within the config directory; "
+            "use --output to explicitly write elsewhere",
+            param_hint="output",
+        ) from exc
+    return str(candidate)
 
 
 def _checkup(config_path: str):
@@ -186,13 +212,13 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
 
     # Load config and merge CLI overrides
     cfg = load_config(config)
-    cfg = merge_config_with_overrides(cfg, {"device": device, "seed": seed, "output": output})
+    output_path = _resolve_output_path(config, cfg.get("output"), output)
+    cfg = merge_config_with_overrides(cfg, {"device": device, "seed": seed})
 
     task = cfg["task"]
     models_cfg = cfg["models"]
     data_cfg = cfg["data"]
     metrics_list = cfg.get("metrics", ["mse", "mae"])
-    output_path = cfg.get("output")
     resolved_device = cfg.get("device")
     resolved_seed = cfg.get("seed", 2024)
 
@@ -265,12 +291,12 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
                     and isinstance(value.default, (str, int, float, bool, type(None)))
                 }
                 effective.update(kwargs)
-                with open(candidate / "config.json", "w") as stream:
+                with open(candidate / "config.json", "w", encoding="utf-8") as stream:
                     json.dump(
                         {"name": model_name, "task": task, "params": effective, "seed": resolved_seed}, stream, indent=2
                     )
                 save_bound_predictions(results, candidate / "predictions.h5", test_set)
-                with open(candidate / "metrics.json", "w") as stream:
+                with open(candidate / "metrics.json", "w", encoding="utf-8") as stream:
                     json.dump(model_metrics, stream, indent=2, allow_nan=False)
                 if isinstance(model, BaseNNModel):
                     model.save(str(candidate / "model.pypots"))
@@ -284,7 +310,7 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
             failures[model_name] = {"type": type(error).__name__, "message": str(error)}
             logger.error(f"Candidate {model_name} failed: {error}")
         if artifact_root:
-            with open(artifact_root / "failures.json", "w") as stream:
+            with open(artifact_root / "failures.json", "w", encoding="utf-8") as stream:
                 json.dump(failures, stream, indent=2)
             _save_results(str(artifact_root / "results.json"), task, all_results)
 

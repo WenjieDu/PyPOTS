@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from sklearn import metrics
 
-from pypots.cli.evaluate import _evaluate_clustering, _evaluate_anomaly
+from pypots.cli.evaluate import _evaluate_anomaly, _evaluate_clustering
 
 
 def test_cluster_external_truth_internal_predicted_geometry_and_degeneracy():

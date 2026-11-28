@@ -9,20 +9,22 @@ import os
 import shutil
 import tempfile
 import unittest
+from pathlib import Path
 
+import click
 import pytest
 import yaml
 from click.testing import CliRunner
 
-from pypots.cli.benchmark import benchmark
+from pypots.cli.benchmark import _resolve_output_path, benchmark
 from tests.cli.config import PROJECT_ROOT_DIR
 from tests.global_test_config import (
+    GENERAL_H5_TEST_SET_PATH,
     GENERAL_H5_TRAIN_SET_PATH,
     GENERAL_H5_VAL_SET_PATH,
-    GENERAL_H5_TEST_SET_PATH,
-    N_STEPS,
     N_FEATURES,
     N_PRED_STEPS,
+    N_STEPS,
 )
 
 
@@ -74,11 +76,27 @@ class TestPyPOTSCLIBenchmark(unittest.TestCase):
         )
         assert result.exit_code == 0, result.output
 
+    def test_1_config_output_is_contained(self):
+        nested = Path(self.temp_dir) / "results" / "benchmark.json"
+        resolved = _resolve_output_path(self.config_path, "results/benchmark.json", None)
+        assert resolved == str(nested.resolve())
+
+    def test_2_config_output_rejects_traversal(self):
+        with pytest.raises(click.BadParameter, match="must stay within the config directory"):
+            _resolve_output_path(self.config_path, "../benchmark.json", None)
+
+    def test_3_cli_output_may_explicitly_leave_config_directory(self):
+        outside = Path(self.temp_dir).parent / "explicit-benchmark.json"
+        resolved = _resolve_output_path(self.config_path, "ignored.json", str(outside))
+        assert resolved == str(outside.resolve())
+
 
 def _artifact_config(tmp_path):
     import json
+
     import numpy as np
     import pandas as pd
+
     from pypots.cli.data import _prepare_with_pipeline
     from pypots.utils.logging import logger
 
@@ -136,10 +154,12 @@ def _artifact_config(tmp_path):
 
 def test_candidate_artifacts_and_reload(tmp_path, monkeypatch):
     import json
+
     import h5py
     import numpy as np
-    from pypots.imputation import LOCF, SAITS
+
     from pypots.data.saving.h5 import load_dict_from_h5
+    from pypots.imputation import LOCF, SAITS
 
     monkeypatch.setattr(LOCF, "fit", lambda *args, **kwargs: pytest.fail("LOCF must not fit"))
     config, paths = _artifact_config(tmp_path)
@@ -165,6 +185,7 @@ def test_candidate_artifacts_and_reload(tmp_path, monkeypatch):
 
 def test_failed_candidate_preserves_completed_artifacts(tmp_path, monkeypatch):
     import json
+
     from pypots.imputation import SAITS
 
     def failed_fit(*args, **kwargs):

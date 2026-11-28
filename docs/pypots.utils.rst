@@ -1,29 +1,77 @@
-pypots.utils
+pypots.utils package
 ====================
 
-pypots.utils.file
--------------------------
+Subpackages
+-----------
 
-.. automodule:: pypots.utils.file
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
+.. toctree::
+   :maxdepth: 4
 
-pypots.nn.functional
+   pypots.utils.metrics
+   pypots.utils.visual
+
+Submodules
+----------
+
+pypots.utils.devices module
 ---------------------------
 
-.. automodule:: pypots.nn.functional
-   :members:
-   :undoc-members:
-   :show-inheritance:
+.. automodule:: pypots.utils.devices
    :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:
 
-pypots.utils.random
+pypots.utils.distributed module
+-------------------------------
+
+.. automodule:: pypots.utils.distributed
+   :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+pypots.utils.file module
+------------------------
+
+.. automodule:: pypots.utils.file
+   :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+pypots.utils.hf\_offline module
+-------------------------------
+
+.. automodule:: pypots.utils.hf_offline
+   :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+pypots.utils.logging module
+---------------------------
+
+.. automodule:: pypots.utils.logging
+   :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+pypots.utils.random module
 --------------------------
 
 .. automodule:: pypots.utils.random
-   :members:
-   :undoc-members:
-   :show-inheritance:
    :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+Module contents
+---------------
+
+.. automodule:: pypots.utils
+   :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:

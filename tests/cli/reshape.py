@@ -4,11 +4,11 @@ import csv
 import json
 
 import h5py
+from ai4ts.cli import cli as ai4ts_cli
+from ai4ts.data_protocols import create_reshape_plan
 from click.testing import CliRunner
 
-from ai4ts.cli import cli as ai4ts_cli
 from pypots.cli.pypots_cli import cli
-from ai4ts.data_protocols import create_reshape_plan
 
 
 def fixture(tmp_path, count=1):
@@ -64,7 +64,13 @@ def make_result(tmp_path, count=1):
     saved = json.loads((tmp_path / "plan/plan.json").read_text())
     direct = create_reshape_plan(
         source,
-        roles=dict(sample_id_col="id", timestamp_col="time", variable_col="metric", value_col="value", unit_col="unit"),
+        roles={
+            "sample_id_col": "id",
+            "timestamp_col": "time",
+            "variable_col": "metric",
+            "value_col": "value",
+            "unit_col": "unit",
+        },
         variables=["b,C", "a"],
     )
     assert saved == direct

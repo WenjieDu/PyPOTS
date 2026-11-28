@@ -19,17 +19,17 @@ from pypots.utils.logging import logger
 @pytest.mark.parametrize("task", ["imputation", "forecasting"])
 def test_units_metric_order_numerical_equivalence_and_prediction_binding(tmp_path, task):
     source = tmp_path / "source.csv"
-    source.write_text("a,b\n" + "".join(f"{i},{2*i}\n" for i in range(48)))
-    base = dict(
-        task=task,
-        set_type="train",
-        missing_rate=0.25,
-        window_size=8,
-        seed=2024,
-        logger=logger,
-        schema_mapping={"feature_cols": ["a", "b"]},
-        preprocessing="standard-v1",
-    )
+    source.write_text("a,b\n" + "".join(f"{i},{2 * i}\n" for i in range(48)))
+    base = {
+        "task": task,
+        "set_type": "train",
+        "missing_rate": 0.25,
+        "window_size": 8,
+        "seed": 2024,
+        "logger": logger,
+        "schema_mapping": {"feature_cols": ["a", "b"]},
+        "preprocessing": "standard-v1",
+    }
     if task == "forecasting":
         base.update(n_pred_steps=2, target_features=["b", "a"])
     old, new = tmp_path / "old.h5", tmp_path / "new.h5"
@@ -111,7 +111,7 @@ def test_declared_units_fail_closed(tmp_path, damage):
 
 def test_cli_optional_units_and_saved_state(tmp_path):
     source = tmp_path / "source.csv"
-    source.write_text("a,b\n" + "".join(f"{i},{i*2}\n" for i in range(24)))
+    source.write_text("a,b\n" + "".join(f"{i},{i * 2}\n" for i in range(24)))
     roles, units = tmp_path / "roles.json", tmp_path / "units.json"
     roles.write_text(json.dumps({"feature_cols": ["a", "b"]}))
     units.write_text(json.dumps({"a": "m"}))

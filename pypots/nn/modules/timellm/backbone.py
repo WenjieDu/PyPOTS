@@ -1,4 +1,4 @@
-""" """
+"""Implementation of pypots.nn.modules.timellm.backbone."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
@@ -6,19 +6,20 @@
 import os
 
 import torch
-import torch.nn as nn
+from torch import nn
 from transformers import (
-    LlamaModel,
-    LlamaTokenizer,
-    GPT2Model,
-    GPT2Tokenizer,
     BertModel,
     BertTokenizer,
+    GPT2Model,
+    GPT2Tokenizer,
+    LlamaModel,
+    LlamaTokenizer,
 )
 
-from .layers import ReprogrammingLayer
-from ..patchtst.layers import PatchEmbedding, FlattenHead
+from ....utils.hf_offline import resolve_hf_repo_id
+from ..patchtst.layers import FlattenHead, PatchEmbedding
 from ..revin import RevIN
+from .layers import ReprogrammingLayer
 
 SUPPORTED_LLM = [
     "LLaMA",
@@ -70,33 +71,33 @@ class BackboneTimeLLM(nn.Module):
 
         if llm_model_type == "LLaMA":
             self.llm_model = LlamaModel.from_pretrained(
-                "huggyllama/llama-7b",
+                resolve_hf_repo_id("huggyllama/llama-7b"),
                 num_hidden_layers=n_layers,
                 output_attentions=True,
                 output_hidden_states=True,
                 # load_in_4bit=True
             )
-            self.tokenizer = LlamaTokenizer.from_pretrained("huggyllama/llama-7b")
+            self.tokenizer = LlamaTokenizer.from_pretrained(resolve_hf_repo_id("huggyllama/llama-7b"))
 
         elif llm_model_type == "GPT2":
             self.llm_model = GPT2Model.from_pretrained(
-                "openai-community/gpt2",
+                resolve_hf_repo_id("openai-community/gpt2"),
                 num_hidden_layers=n_layers,
                 output_attentions=True,
                 output_hidden_states=True,
             )
-            self.tokenizer = GPT2Tokenizer.from_pretrained("openai-community/gpt2")
+            self.tokenizer = GPT2Tokenizer.from_pretrained(resolve_hf_repo_id("openai-community/gpt2"))
 
         elif llm_model_type == "BERT":
             self.llm_model = BertModel.from_pretrained(
-                "google-bert/bert-base-uncased",
+                resolve_hf_repo_id("google-bert/bert-base-uncased"),
                 num_hidden_layers=n_layers,
                 output_attentions=True,
                 output_hidden_states=True,
             )
-            self.tokenizer = BertTokenizer.from_pretrained("google-bert/bert-base-uncased")
+            self.tokenizer = BertTokenizer.from_pretrained(resolve_hf_repo_id("google-bert/bert-base-uncased"))
         else:
-            raise Exception("LLM model is not defined")
+            raise ValueError("LLM model is not defined")
 
         if self.tokenizer.eos_token:
             self.tokenizer.pad_token = self.tokenizer.eos_token
@@ -171,8 +172,8 @@ class BackboneTimeLLM(nn.Module):
                 prompt_ = (
                     f"<|start_prompt|>Dataset description: {self.domain_prompt_content}"
                     "Task description: "
-                    f"forecast the next {str(self.n_pred_steps)} steps given "
-                    f"the previous {str(self.n_steps)} steps information; "
+                    f"forecast the next {self.n_pred_steps!s} steps given "
+                    f"the previous {self.n_steps!s} steps information; "
                     "Input statistics: "
                     f"min value {min_values_str}, "
                     f"max value {max_values_str}, "
@@ -207,7 +208,7 @@ class BackboneTimeLLM(nn.Module):
 
         x_enc = x_enc.permute(0, 2, 1).contiguous()
 
-        if os.getenv("ENABLE_AMP", False):
+        if os.getenv("ENABLE_AMP", ""):
             enc_out = self.patch_embedding(x_enc.to(torch.bfloat16))
         else:
             enc_out = self.patch_embedding(x_enc)

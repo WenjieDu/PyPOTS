@@ -2,9 +2,8 @@
 
 import json
 
-from click.testing import CliRunner
-
 from ai4ts.cli import cli as ai4ts_cli
+from click.testing import CliRunner
 
 
 def test_merge_errors_help_and_clarification(tmp_path):
@@ -18,16 +17,16 @@ def test_merge_errors_help_and_clarification(tmp_path):
         path = tmp_path / f"{i}.csv"
         path.write_text(f"id,time,x{i}\n001,2024-01-01T00:00:00Z,{i}\n")
         sources.append(
-            dict(
-                source_id=f"s{i}",
-                path=str(path),
-                roles=dict(sample_id_col="id", timestamp_col="time", feature_cols=[f"x{i}"]),
-                retain_columns=[],
-                drop_columns=[],
-            )
+            {
+                "source_id": f"s{i}",
+                "path": str(path),
+                "roles": {"sample_id_col": "id", "timestamp_col": "time", "feature_cols": [f"x{i}"]},
+                "retain_columns": [],
+                "drop_columns": [],
+            }
         )
     declaration = tmp_path / "sources.json"
-    declaration.write_text(json.dumps(dict(sources=sources)))
+    declaration.write_text(json.dumps({"sources": sources}))
     args = ["merge", "plan", "--sources", str(declaration), "--join", "outer", "--output", str(tmp_path / "clarify")]
     result = runner.invoke(ai4ts_cli, ["data", *args])
     assert result.exit_code == 2 and json.loads(result.stdout)["status"] == "needs_clarification"
@@ -43,6 +42,13 @@ def test_merge_errors_help_and_clarification(tmp_path):
     assert result.exit_code == 0 and json.loads(result.stdout)["status"] == "success"
     result = runner.invoke(
         ai4ts_cli,
-        ["data", "time-basis", "--input", str(tmp_path / "merged/data.csv"), "--merge-result", str(tmp_path / "merged")],
+        [
+            "data",
+            "time-basis",
+            "--input",
+            str(tmp_path / "merged/data.csv"),
+            "--merge-result",
+            str(tmp_path / "merged"),
+        ],
     )
     assert result.exit_code == 0 and json.loads(result.stdout)["status"] == "ready"

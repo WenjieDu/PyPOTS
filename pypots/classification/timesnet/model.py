@@ -6,15 +6,13 @@ The implementation of TimesNet for the partially-observed time-series classifica
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from typing import Optional, Union
-
 import torch
 
-from .core import _TimesNet
-from ..base import BaseNNClassifier
 from ...nn.modules.loss import Criterion, CrossEntropy
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
+from ..base import BaseNNClassifier
+from .core import _TimesNet
 
 
 class TimesNet(BaseNNClassifier):
@@ -77,12 +75,12 @@ class TimesNet(BaseNNClassifier):
         `0` means data loading will be in the main process, i.e. there won't be subprocesses.
 
     device :
-        The device for the model to run on. It can be a string, a :class:`torch.device` object, or a list of them.
-        If not given, will try to use CUDA devices first (will use the default CUDA device if there are multiple),
-        then CPUs, considering CUDA and CPU are so far the main devices for people to train ML models.
-        If given a list of devices, e.g. ['cuda:0', 'cuda:1'], or [torch.device('cuda:0'), torch.device('cuda:1')] , the
-        model will be parallely trained on the multiple devices (so far only support parallel training on CUDA devices).
-        Other devices like Google TPU and Apple Silicon accelerator MPS may be added in the future.
+        The device for the model to run on, as a string, a :class:`torch.device` object, or a list of them.
+        If None, PyPOTS selects CUDA, then Ascend NPU, then CPU, depending on availability.
+        Use ``"cuda:0"``, ``"npu:0"``, or ``"cpu"`` to select a specific backend/device.
+        Ascend NPU requires a compatible torch-npu and CANN environment; model and operator support may vary.
+        For compatible neural-network models, a CUDA device list uses DataParallel; for DDP training,
+        pass a single device per process and use :func:`pypots.utils.distributed.run_ddp_fit`.
 
     saving_path :
         The path for automatically saving model checkpoints and tensorboard files (i.e. loss values recorded during
@@ -113,14 +111,14 @@ class TimesNet(BaseNNClassifier):
         dropout: float = 0,
         batch_size: int = 32,
         epochs: int = 100,
-        patience: Optional[int] = None,
-        training_loss: Union[Criterion, type] = CrossEntropy,
-        validation_metric: Union[Criterion, type] = CrossEntropy,
-        optimizer: Optimizer = Adam(),
+        patience: int | None = None,
+        training_loss: Criterion | type = CrossEntropy,
+        validation_metric: Criterion | type = CrossEntropy,
+        optimizer: Optimizer | type = Adam,
         num_workers: int = 0,
-        device: Optional[Union[str, torch.device, list]] = None,
-        saving_path: str = None,
-        model_saving_strategy: Optional[str] = "best",
+        device: str | torch.device | list | None = None,
+        saving_path: str | None = None,
+        model_saving_strategy: str | None = "best",
         verbose: bool = True,
     ):
         super().__init__(
@@ -164,5 +162,9 @@ class TimesNet(BaseNNClassifier):
         self._print_model_size()
 
         # set up the optimizer
-        self.optimizer = optimizer
+        if isinstance(optimizer, Optimizer):
+            self.optimizer = optimizer
+        else:
+            self.optimizer = optimizer()
+            assert isinstance(self.optimizer, Optimizer)
         self.optimizer.init_optimizer(self.model.parameters())

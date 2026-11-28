@@ -5,8 +5,8 @@ import numpy as np
 from click.testing import CliRunner
 
 from pypots.cli.data import data
-from pypots.data.saving.h5 import save_bound_predictions, validate_bound_predictions
 from pypots.cli.evaluate import load_imputation_ground_truth
+from pypots.data.saving.h5 import save_bound_predictions, validate_bound_predictions
 
 
 def test_batch_classification_reuses_training_mapping_and_window(tmp_path):
@@ -46,8 +46,8 @@ def test_batch_classification_reuses_training_mapping_and_window(tmp_path):
 
 def test_forecast_cli_future_keys_and_state_reuse(tmp_path):
     train, val = tmp_path / "train.csv", tmp_path / "val.csv"
-    train.write_text("a,b,c\n" + "\n".join(f"{i},{i*10},{i*100}" for i in range(12)))
-    val.write_text("a,b,c\n" + "\n".join(f"{i},{i*10},{i*100}" for i in range(12, 24)))
+    train.write_text("a,b,c\n" + "\n".join(f"{i},{i * 10},{i * 100}" for i in range(12)))
+    val.write_text("a,b,c\n" + "\n".join(f"{i},{i * 10},{i * 100}" for i in range(12, 24)))
     output = tmp_path / "data"
     result = CliRunner().invoke(
         data,

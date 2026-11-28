@@ -11,7 +11,6 @@ import os
 import sys
 from importlib import import_module, util
 from types import ModuleType
-from typing import Optional
 
 
 def _get_logger():
@@ -96,7 +95,7 @@ def load_config(path: str) -> dict:
     assert os.path.exists(path), f"Configuration file not found: {path}"
 
     ext = os.path.splitext(path)[1].lower()
-    with open(path, "r") as f:
+    with open(path, "r", encoding="utf-8-sig") as f:
         if ext in (".yaml", ".yml"):
             try:
                 import yaml
@@ -173,16 +172,16 @@ def get_optimizer_class(optimizer_name: str):
     optimizer_class : type
         The resolved optimizer class.
     """
-    assert (
-        optimizer_name in OPTIMIZER_REGISTRY
-    ), f"Unknown optimizer '{optimizer_name}'. Supported optimizers: {list(OPTIMIZER_REGISTRY.keys())}"
+    assert optimizer_name in OPTIMIZER_REGISTRY, (
+        f"Unknown optimizer '{optimizer_name}'. Supported optimizers: {list(OPTIMIZER_REGISTRY.keys())}"
+    )
     module_path = OPTIMIZER_REGISTRY[optimizer_name].rsplit(".", 1)[0]
     class_name = OPTIMIZER_REGISTRY[optimizer_name].rsplit(".", 1)[1]
     module = import_module(module_path)
     return getattr(module, class_name)
 
 
-def list_available_models(task: Optional[str] = None) -> dict:
+def list_available_models(task: str | None = None) -> dict:
     """List available model names, optionally filtered by task.
 
     Parameters

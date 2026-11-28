@@ -8,20 +8,19 @@ the partially-observed time-series clustering task.
 # License: BSD-3-Clause
 
 from copy import deepcopy
-from typing import Union, Optional
 
 import numpy as np
 import torch
 from sklearn.metrics import pairwise_distances_argmin
 from torch.utils.data import DataLoader
 
-from .core import _CRLI
-from .data import DatasetForCRLI
-from ..base import BaseNNClusterer
 from ...nn.modules.loss import Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ...utils.logging import logger
+from ..base import BaseNNClusterer
+from .core import _CRLI
+from .data import DatasetForCRLI
 
 
 class CRLI(BaseNNClusterer):
@@ -84,12 +83,12 @@ class CRLI(BaseNNClusterer):
         `0` means data loading will be in the main process, i.e. there won't be subprocesses.
 
     device :
-        The device for the model to run on. It can be a string, a :class:`torch.device` object, or a list of them.
-        If not given, will try to use CUDA devices first (will use the default CUDA device if there are multiple),
-        then CPUs, considering CUDA and CPU are so far the main devices for people to train ML models.
-        If given a list of devices, e.g. ['cuda:0', 'cuda:1'], or [torch.device('cuda:0'), torch.device('cuda:1')] , the
-        model will be parallely trained on the multiple devices (so far only support parallel training on CUDA devices).
-        Other devices like Google TPU and Apple Silicon accelerator MPS may be added in the future.
+        The device for the model to run on, as a string, a :class:`torch.device` object, or a list of them.
+        If None, PyPOTS selects CUDA, then Ascend NPU, then CPU, depending on availability.
+        Use ``"cuda:0"``, ``"npu:0"``, or ``"cpu"`` to select a specific backend/device.
+        Ascend NPU requires a compatible torch-npu and CANN environment; model and operator support may vary.
+        For compatible neural-network models, a CUDA device list uses DataParallel; for DDP training,
+        pass a single device per process and use :func:`pypots.utils.distributed.run_ddp_fit`.
 
     saving_path :
         The path for automatically saving model checkpoints and tensorboard files (i.e. loss values recorded during
@@ -116,18 +115,18 @@ class CRLI(BaseNNClusterer):
         rnn_hidden_size: int,
         rnn_cell_type: str = "GRU",
         lambda_kmeans: float = 1,
-        decoder_fcn_output_dims: Optional[list] = None,
+        decoder_fcn_output_dims: list | None = None,
         G_steps: int = 1,
         D_steps: int = 1,
         batch_size: int = 32,
         epochs: int = 100,
-        patience: Optional[int] = None,
-        G_optimizer: Union[Optimizer, type] = Adam,
-        D_optimizer: Union[Optimizer, type] = Adam,
+        patience: int | None = None,
+        G_optimizer: Optimizer | type = Adam,
+        D_optimizer: Optimizer | type = Adam,
         num_workers: int = 0,
-        device: Optional[Union[str, torch.device, list]] = None,
-        saving_path: Optional[str] = None,
-        model_saving_strategy: Optional[str] = "best",
+        device: str | torch.device | list | None = None,
+        saving_path: str | None = None,
+        model_saving_strategy: str | None = "best",
         verbose: bool = True,
     ):
         super().__init__(
@@ -195,7 +194,7 @@ class CRLI(BaseNNClusterer):
 
     def _assemble_input_for_training(self, data: list) -> dict:
         # fetch data
-        indices, X, missing_mask = self._send_data_to_given_device(data)
+        _indices, X, missing_mask = self._send_data_to_given_device(data)
 
         inputs = {
             "X": X,
@@ -301,6 +300,12 @@ class CRLI(BaseNNClusterer):
                     )
                     mean_loss = mean_epoch_train_G_loss
 
+                # under DDP, average the epoch metric across ranks so the
+                # early-stopping / best-epoch decisions below are identical on
+                # every rank and no rank breaks the loop while others still
+                # expect its collectives (no-op in single-process runs)
+                mean_loss = self._sync_epoch_loss_if_ddp(mean_loss)
+
                 if np.isnan(mean_loss):
                     logger.warning(f"‼️ Attention: got NaN loss in Epoch {epoch}. This may lead to unexpected errors.")
 
@@ -333,14 +338,14 @@ class CRLI(BaseNNClusterer):
 
         except KeyboardInterrupt:  # if keyboard interrupt, only warning
             logger.warning("‼️ Training got interrupted by the user. Exist now ...")
-        except Exception as e:  # other kind of exception follows below processing
+        except Exception as e:  # noqa: BLE001 - preserve recovery from interrupted training
             logger.error(f"❌ Exception: {e}")
             if self.best_model_dict is None:  # if no best model, raise error
                 raise RuntimeError(
                     "Training got interrupted. Model was not trained. Please investigate the error printed above."
                 )
             else:
-                RuntimeWarning(
+                logger.warning(
                     "Training got interrupted. Please investigate the error printed above.\n"
                     "Model got trained and will load the best checkpoint so far for testing.\n"
                     "If you don't want it, please try fit() again."
@@ -353,8 +358,8 @@ class CRLI(BaseNNClusterer):
 
     def fit(
         self,
-        train_set: Union[dict, str],
-        val_set: Optional[Union[dict, str]] = None,
+        train_set: dict | str,
+        val_set: dict | str | None = None,
         file_type: str = "hdf5",
     ) -> None:
         # Step 1: wrap the input data with classes Dataset and DataLoader
@@ -386,10 +391,10 @@ class CRLI(BaseNNClusterer):
     @torch.no_grad()
     def predict(
         self,
-        test_set: Union[dict, str],
+        test_set: dict | str,
         file_type: str = "hdf5",
         return_latent_vars: bool = False,
-        cluster_centers: Optional[np.ndarray] = None,
+        cluster_centers: np.ndarray | None = None,
     ) -> dict:
         """Make predictions for the input data with the trained model.
 

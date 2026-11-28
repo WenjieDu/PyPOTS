@@ -5,10 +5,13 @@ CLI command for data management operations (prepare, reconstruct, convert, split
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import os
 import json
+import os
 
 import click
+
+from .base import safe_print
+
 
 @click.group(
     name="data",
@@ -16,7 +19,6 @@ import click
 )
 def data():
     """Data management operations: prepare, reconstruct, convert, split, describe, load, list."""
-    pass
 
 
 @data.command(name="prepare", help="Convert CSV data to PyPOTS H5 format with proper data structure for model training")
@@ -284,40 +286,40 @@ def data_prepare(
         all_summaries.append(summary)
 
     # print summary
-    print(f"\n{'=' * 65}")
-    print(f"Data Preparation Complete — Task: {task}")
-    print(f"{'=' * 65}")
+    safe_print(f"\n{'=' * 65}")
+    safe_print(f"Data Preparation Complete — Task: {task}")
+    safe_print(f"{'=' * 65}")
     for s in all_summaries:
-        print(f"\n  [{s['set_type'].upper()}]")
-        print(f"    Samples:   {s['n_samples']}")
+        safe_print(f"\n  [{s['set_type'].upper()}]")
+        safe_print(f"    Samples:   {s['n_samples']}")
         n_windows = s.get("n_windows", s["n_samples"])
         if n_windows != s["n_samples"]:
-            print(f"    Windows:   {n_windows} (from sliding window)")
-        print(f"    Steps:     {s['n_steps']}")
-        print(f"    Features:  {s['n_features']}")
-        print(f"    Strategy:  {s.get('strategy', 'direct')}")
-        print(f"    Natural missing rate:  {s['natural_missing_rate']:.2%}")
-        print(f"    Actual missing rate:   {s['actual_missing_rate']:.2%}")
+            safe_print(f"    Windows:   {n_windows} (from sliding window)")
+        safe_print(f"    Steps:     {s['n_steps']}")
+        safe_print(f"    Features:  {s['n_features']}")
+        safe_print(f"    Strategy:  {s.get('strategy', 'direct')}")
+        safe_print(f"    Natural missing rate:  {s['natural_missing_rate']:.2%}")
+        safe_print(f"    Actual missing rate:   {s['actual_missing_rate']:.2%}")
         if s["has_labels"]:
-            print(f"    Labels:    yes ({s['n_classes']} classes)")
-        print(f"    H5 keys:   {s['keys_saved']}")
+            safe_print(f"    Labels:    yes ({s['n_classes']} classes)")
+        safe_print(f"    H5 keys:   {s['keys_saved']}")
         if s.get("registry_path"):
-            print(f"    Registry:  {s['registry_path']}")
+            safe_print(f"    Registry:  {s['registry_path']}")
 
     if batch_mode:
-        print(f"\n  Output directory: {output_dir}/")
+        safe_print(f"\n  Output directory: {output_dir}/")
 
     # print recommended next steps
-    print(f"\n{'=' * 65}")
-    print("Next steps:")
+    safe_print(f"\n{'=' * 65}")
+    safe_print("Next steps:")
     if batch_mode:
         desc_target = os.path.join(output_dir, "train.h5")
     else:
         desc_target = output_path
-    print(f"  1. Inspect: pypots-cli data describe --input {desc_target}")
-    print(f"  2. Recommend: pypots-cli recommend --task {task} --data {desc_target}")
-    print("  3. Train:   pypots-cli train --config <config.yaml>")
-    print(f"{'=' * 65}\n")
+    safe_print(f"  1. Inspect: pypots-cli data describe --input {desc_target}")
+    safe_print(f"  2. Recommend: pypots-cli recommend --task {task} --data {desc_target}")
+    safe_print("  3. Train:   pypots-cli train --config <config.yaml>")
+    safe_print(f"{'=' * 65}\n")
 
 
 def _require_source_bridge():
@@ -365,6 +367,7 @@ def _prepare_with_pipeline(
 ):
     """Prepare using ai4ts pipeline with windowing and registry support."""
     import inspect
+
     import numpy as np
 
     try:
@@ -407,12 +410,12 @@ def _prepare_with_pipeline(
                 "Installed AI4TS lacks the task-state bridge; install matching task workflow packages"
             )
         kwargs.update(task_state=task_state, n_pred_steps=n_pred_steps, target_features=target_features)
-    source_options = dict(
-        schema_mapping=schema_mapping,
-        allow_irregular=allow_irregular,
-        row_indices=row_indices,
-        split_info=split_info,
-    )
+    source_options = {
+        "schema_mapping": schema_mapping,
+        "allow_irregular": allow_irregular,
+        "row_indices": row_indices,
+        "split_info": split_info,
+    }
     if set(source_options).issubset(inspect.signature(prepare_for_pypots).parameters):
         kwargs.update(source_options)
     else:
@@ -547,8 +550,8 @@ def data_reconstruct(predictions, registry_path, output_path, key, source_csv):
     from ..utils.logging import logger
 
     try:
-        from ai4ts.data_protocols.registry import WindowRegistry
         from ai4ts.data_protocols.pipeline import reconstruct_from_predictions
+        from ai4ts.data_protocols.registry import WindowRegistry
     except ImportError:
         raise click.ClickException(
             "The 'ai4ts' package is required for data reconstruction. Install it with: pip install ai4ts"
@@ -581,9 +584,11 @@ def data_reconstruct(predictions, registry_path, output_path, key, source_csv):
 
     if source_csv:
         _require_source_bridge()
-        import h5py
         import tempfile
+
+        import h5py
         from ai4ts.data_protocols.pipeline import reconstruct_semantic_csv
+
         from .evaluate import load_imputation_ground_truth
 
         load_imputation_ground_truth(predictions)
@@ -632,15 +637,15 @@ def data_reconstruct(predictions, registry_path, output_path, key, source_csv):
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
     output_df.to_csv(output_path, index=False)
 
-    print(f"\n{'=' * 65}")
-    print("Reconstruction Complete")
-    print(f"{'=' * 65}")
-    print(f"  Samples:    {len(reconstructed)}")
+    safe_print(f"\n{'=' * 65}")
+    safe_print("Reconstruction Complete")
+    safe_print(f"{'=' * 65}")
+    safe_print(f"  Samples:    {len(reconstructed)}")
     total_steps = sum(arr.shape[0] for arr in reconstructed.values())
-    print(f"  Total rows: {total_steps}")
-    print(f"  Features:   {n_features}")
-    print(f"  Output:     {output_path}")
-    print(f"{'=' * 65}\n")
+    safe_print(f"  Total rows: {total_steps}")
+    safe_print(f"  Features:   {n_features}")
+    safe_print(f"  Output:     {output_path}")
+    safe_print(f"{'=' * 65}\n")
 
 
 @data.command(name="convert", help="Pack arrays into H5 or convert legacy PKL files")
@@ -856,44 +861,44 @@ def _describe_h5(input_path, json_output, logger):
     }
 
     if json_output:
-        print(json_mod.dumps(result, indent=2))
+        safe_print(json_mod.dumps(result, indent=2))
     else:
-        print(f"\n{'=' * 60}")
-        print(f"Dataset: {input_path}")
-        print(f"{'=' * 60}")
-        print(f"Number of keys: {len(loaded)}")
-        print(f"{'-' * 60}")
+        safe_print(f"\n{'=' * 60}")
+        safe_print(f"Dataset: {input_path}")
+        safe_print(f"{'=' * 60}")
+        safe_print(f"Number of keys: {len(loaded)}")
+        safe_print(f"{'-' * 60}")
 
         for key, value in loaded.items():
             if isinstance(value, np.ndarray):
-                print(f"\n  Key: '{key}'")
-                print(f"    dtype: {value.dtype}")
-                print(f"    shape: {value.shape}")
+                safe_print(f"\n  Key: '{key}'")
+                safe_print(f"    dtype: {value.dtype}")
+                safe_print(f"    shape: {value.shape}")
 
                 if np.issubdtype(value.dtype, np.number):
                     total_elements = value.size
                     nan_count = np.isnan(value).sum() if np.issubdtype(value.dtype, np.floating) else 0
                     missing_rate = nan_count / total_elements if total_elements > 0 else 0.0
 
-                    print(f"    min: {np.nanmin(value):.6g}")
-                    print(f"    max: {np.nanmax(value):.6g}")
-                    print(f"    mean: {np.nanmean(value):.6g}")
-                    print(f"    std: {np.nanstd(value):.6g}")
-                    print(f"    missing rate: {missing_rate:.4%} ({nan_count}/{total_elements})")
+                    safe_print(f"    min: {np.nanmin(value):.6g}")
+                    safe_print(f"    max: {np.nanmax(value):.6g}")
+                    safe_print(f"    mean: {np.nanmean(value):.6g}")
+                    safe_print(f"    std: {np.nanstd(value):.6g}")
+                    safe_print(f"    missing rate: {missing_rate:.4%} ({nan_count}/{total_elements})")
             else:
-                print(f"\n  Key: '{key}'")
-                print(f"    type: {type(value).__name__}")
-                print(f"    value: {value}")
+                safe_print(f"\n  Key: '{key}'")
+                safe_print(f"    type: {type(value).__name__}")
+                safe_print(f"    value: {value}")
 
-        print(f"\n{'-' * 60}")
-        print("Summary:")
+        safe_print(f"\n{'-' * 60}")
+        safe_print("Summary:")
         if n_samples is not None:
-            print(f"  Total samples: {n_samples}")
+            safe_print(f"  Total samples: {n_samples}")
         if seq_length is not None:
-            print(f"  Sequence length: {seq_length}")
+            safe_print(f"  Sequence length: {seq_length}")
         if n_features is not None:
-            print(f"  Number of features: {n_features}")
-        print(f"{'=' * 60}\n")
+            safe_print(f"  Number of features: {n_features}")
+        safe_print(f"{'=' * 60}\n")
 
 
 _BENCHMARK_PROCESSORS = {
@@ -922,11 +927,11 @@ def data_list():
     import tsdb
     from benchpots import datasets as processors
 
-    click.echo("Benchmark datasets")
+    safe_print("Benchmark datasets")
     for dataset in sorted(set(tsdb.list()) | _BENCHMARK_PROCESSORS.keys()):
         availability = "H5 loader" if callable(_benchmark_processor(dataset, processors)) else "catalog only"
-        click.echo(f"  {dataset} [{availability}]")
-    click.echo("Use 'pypots-cli data load --dataset NAME --output_dir DIR' for entries marked H5 loader.")
+        safe_print(f"  {dataset} [{availability}]")
+    safe_print("Use 'pypots-cli data load --dataset NAME --output_dir DIR' for entries marked H5 loader.")
 
 
 @data.command(name="load", help="Load a benchmark dataset and save as train/val/test H5 files")
@@ -1004,9 +1009,11 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern, preprocessing
 
     logger.info(f"Preprocessing with params: {kwargs}")
     if preprocessing:
-        from ..data.saving.h5 import _file_sha256
-        from ai4ts.data_protocols.preprocessing import scaler_state, state_sha256, training_sha256
         from importlib.metadata import version
+
+        from ai4ts.data_protocols.preprocessing import scaler_state, state_sha256, training_sha256
+
+        from ..data.saving.h5 import _file_sha256
 
         rng_state = np.random.get_state()
         try:
@@ -1059,8 +1066,8 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern, preprocessing
             metadata[key] = value
 
     if preprocessing:
-        from ai4ts.data_protocols.preprocessing import save_scaler
         import h5py
+        from ai4ts.data_protocols.preprocessing import save_scaler
 
         save_scaler(state, os.path.join(output_dir, "scaler.json"))
         with open(os.path.join(output_dir, "benchmark.json"), "w") as stream:
@@ -1097,18 +1104,18 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern, preprocessing
                 )
 
     # print dataset summary
-    print(f"\n{'=' * 60}")
-    print(f"Benchmark Dataset: {dataset_name}")
-    print(f"{'=' * 60}")
+    safe_print(f"\n{'=' * 60}")
+    safe_print(f"Benchmark Dataset: {dataset_name}")
+    safe_print(f"{'=' * 60}")
     if metadata:
         for k, v in metadata.items():
-            print(f"  {k}: {v}")
+            safe_print(f"  {k}: {v}")
     if train_data and "X" in train_data:
-        print(f"  Train samples: {train_data['X'].shape[0]}")
+        safe_print(f"  Train samples: {train_data['X'].shape[0]}")
     if val_data and "X" in val_data:
-        print(f"  Val samples: {val_data['X'].shape[0]}")
+        safe_print(f"  Val samples: {val_data['X'].shape[0]}")
     if test_data and "X" in test_data:
-        print(f"  Test samples: {test_data['X'].shape[0]}")
-    print(f"\n  Saved to: {output_dir}/")
-    print("    train.h5  val.h5  test.h5")
-    print(f"{'=' * 60}\n")
+        safe_print(f"  Test samples: {test_data['X'].shape[0]}")
+    safe_print(f"\n  Saved to: {output_dir}/")
+    safe_print("    train.h5  val.h5  test.h5")
+    safe_print(f"{'=' * 60}\n")

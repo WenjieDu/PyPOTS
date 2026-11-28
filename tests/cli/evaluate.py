@@ -84,8 +84,8 @@ class TestPyPOTSCLIEvaluate(unittest.TestCase):
 
 
 def test_imputation_masks_and_entry_consistency(tmp_path):
-    from pypots.cli.evaluate import _evaluate_imputation_forecasting
     from pypots.cli.benchmark import _compute_metrics
+    from pypots.cli.evaluate import _evaluate_imputation_forecasting
 
     target = np.array([[[1.0], [np.nan], [3.0], [np.nan]]])
     inputs = np.array([[[np.nan], [np.nan], [3.0], [np.nan]]])
@@ -113,10 +113,12 @@ if __name__ == "__main__":
 
 def test_dual_scale_metrics_share_masks_and_entry_points(tmp_path):
     import json
+
     import h5py
     from ai4ts.data_protocols.preprocessing import fit_scaler, state_sha256, transform_values
-    from pypots.cli.evaluate import _evaluate_imputation_forecasting, load_imputation_ground_truth
+
     from pypots.cli.benchmark import _compute_metrics
+    from pypots.cli.evaluate import _evaluate_imputation_forecasting, load_imputation_ground_truth
 
     state = fit_scaler([[0, 100], [2, 300]], ["small", "large"])
     target = np.array([[[0.0, 0.0], [1.0, np.nan], [np.nan, np.nan]]])

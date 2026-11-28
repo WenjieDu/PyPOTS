@@ -1,9 +1,7 @@
-""" """
+"""Implementation of pypots.nn.modules.moment.masking."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
-
-from typing import Optional
 
 import torch
 
@@ -13,7 +11,7 @@ class Masking:
         self,
         mask_ratio: float = 0.3,
         patch_size: int = 8,
-        stride: Optional[int] = None,
+        stride: int | None = None,
     ):
         """
         Indices with 0 mask are hidden, and with 1 are observed.
@@ -26,7 +24,7 @@ class Masking:
     def convert_seq_to_patch_view(
         mask: torch.Tensor,
         patch_size: int = 8,
-        stride: Optional[int] = None,
+        stride: int | None = None,
     ):
         """
         Input:
@@ -55,7 +53,7 @@ class Masking:
     def generate_mask(
         self,
         x: torch.Tensor,
-        input_mask: Optional[torch.Tensor] = None,
+        input_mask: torch.Tensor | None = None,
     ):
         """
         Input:
@@ -85,7 +83,9 @@ class Masking:
         n_observed_patches = input_mask.sum(dim=-1, keepdim=True)  # batch_size x 1
 
         batch_size, _, n_patches, _ = x.shape
-        len_keep = torch.ceil(n_observed_patches * (1 - self.mask_ratio)).long()
+        # cast to float before ceil: with an integral input_mask the product is an
+        # integer tensor, and ceil() has no kernel for integer dtypes on Ascend NPU
+        len_keep = torch.ceil(n_observed_patches.float() * (1 - self.mask_ratio)).long()
         noise = torch.rand(
             batch_size, n_patches, device=x.device
         )  # noise in [0, 1], batch_size x n_channels x n_patches

@@ -10,18 +10,18 @@ from pypots.clustering import CRLI
 
 def test_crli_saved_training_centers_and_legacy_default(tmp_path, monkeypatch):
     torch.set_num_threads(1)
-    params = dict(
-        n_steps=8,
-        n_features=2,
-        n_clusters=3,
-        n_generator_layers=1,
-        rnn_hidden_size=8,
-        decoder_fcn_output_dims=[4],
-        epochs=2,
-        batch_size=8,
-        device="cpu",
-        verbose=False,
-    )
+    params = {
+        "n_steps": 8,
+        "n_features": 2,
+        "n_clusters": 3,
+        "n_generator_layers": 1,
+        "rnn_hidden_size": 8,
+        "decoder_fcn_output_dims": [4],
+        "epochs": 2,
+        "batch_size": 8,
+        "device": "cpu",
+        "verbose": False,
+    }
     model = CRLI(**params)
     data = {"X": np.random.RandomState(2024).normal(size=(12, 8, 2)).astype(np.float32)}
     legacy = model.predict(data, return_latent_vars=True)

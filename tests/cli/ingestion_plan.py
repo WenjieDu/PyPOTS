@@ -1,10 +1,9 @@
 import json
 
 import h5py
-import pytest
+from ai4ts.cli.data_cmd import data as ai4ts_data
 from click.testing import CliRunner
 
-from ai4ts.cli.data_cmd import data as ai4ts_data
 from pypots.cli.data import data
 
 
@@ -16,7 +15,9 @@ def test_plan_prepare_and_clarification_do_not_train(tmp_path):
     runner = CliRunner()
     pending = tmp_path / "pending"
     response = runner.invoke(
-        ai4ts_data, ["plan", "--input", str(source), "--output", str(pending), "--task", "imputation"], catch_exceptions=False
+        ai4ts_data,
+        ["plan", "--input", str(source), "--output", str(pending), "--task", "imputation"],
+        catch_exceptions=False,
     )
     assert (
         response.exit_code == 0 and json.loads((pending / "plan.json").read_text())["status"] == "needs_clarification"

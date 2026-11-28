@@ -3,13 +3,13 @@
 import hashlib
 import importlib
 import json
-from pathlib import Path
 import shutil
 import subprocess
 import sys
+from pathlib import Path
 
-from click.testing import CliRunner
 import pytest
+from click.testing import CliRunner
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -123,7 +123,7 @@ p=get_model_profile('classification','GRUD')
 assert not any(k.startswith('pypots.classification') for k in sys.modules)
 print(json.dumps(p,allow_nan=False))
 """
-    process = subprocess.run(
+    process = subprocess.run(  # noqa: PLW1510 - the return code is asserted below
         [sys.executable, "-B", "-c", code],
         cwd=tmp_path,
         env={**__import__("os").environ, "PYTHONPATH": str(ROOT)},
@@ -159,7 +159,7 @@ def test_profile_cli_finite_json_and_exit(args, code, status):
 def test_cli_reports_stale_without_changing_evidence(tmp_path, monkeypatch):
     from pypots.cli.model import model
 
-    root, path = isolated_package(tmp_path, monkeypatch)
+    root, _path = isolated_package(tmp_path, monkeypatch)
     (root / "data/utils.py").write_text("changed")
     result = CliRunner().invoke(model, ["profile", "--task", "classification", "--name", "GRUD", "--json"])
     assert result.exit_code == 2

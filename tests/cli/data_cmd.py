@@ -294,8 +294,10 @@ class TestPyPOTSCLIData(unittest.TestCase):
 
 def test_source_bridge_batch_and_capability_check(tmp_path, monkeypatch):
     import json
+
     import h5py
     import pandas as pd
+
     from pypots.data.saving.h5 import load_dict_from_h5
 
     train, val = tmp_path / "train.csv", tmp_path / "val.csv"
@@ -334,6 +336,7 @@ def test_legacy_pipeline_signature_remains_usable(tmp_path, monkeypatch):
     import json
     from pathlib import Path
     from types import SimpleNamespace
+
     from ai4ts.data_protocols import pipeline
 
     current_prepare = pipeline.prepare_for_pypots
@@ -424,7 +427,9 @@ def test_prepared_split_statistics_exclude_padding_and_other_entities(tmp_path):
 
 def test_full_input_without_plan_uses_ai4ts_and_has_no_artificial_mask(tmp_path):
     import pandas as pd
+
     from pypots.data.saving.h5 import load_dict_from_h5
+
     source, output = tmp_path / "source.csv", tmp_path / "full.h5"
     pd.DataFrame({"x": [1.0, np.nan, 3.0, 4.0]}).to_csv(source, index=False)
     result = CliRunner().invoke(
@@ -476,7 +481,9 @@ def test_missing_ai4ts_pipeline_rejects_prepare_without_writing_h5(tmp_path, mon
 
 def test_semantic_export_and_legacy_keys(tmp_path):
     import json
+
     import pandas as pd
+
     from pypots.cli.data import _save_bound_predictions
     from pypots.data.saving.h5 import load_dict_from_h5
 
@@ -572,7 +579,9 @@ if __name__ == "__main__":
 
 def test_standard_bridge_scaler_bindings_and_inverse_csv(tmp_path):
     import json
+
     import h5py
+
     from pypots.cli.data import _prepare_with_pipeline, _save_bound_predictions, data_reconstruct
     from pypots.utils.logging import logger
 
@@ -623,13 +632,15 @@ def test_standard_bridge_scaler_bindings_and_inverse_csv(tmp_path):
 
 
 def test_standard_beijing_load_equivalent_to_reference(tmp_path, monkeypatch):
-    import benchpots.datasets as bpd
-    import tsdb
-    import pandas as pd
     import json
+
+    import benchpots.datasets as bpd
     import h5py
-    from pypots.data.saving.h5 import load_dict_from_h5
+    import pandas as pd
+    import tsdb
+
     from pypots.cli.data import data_load
+    from pypots.data.saving.h5 import load_dict_from_h5
 
     # Reference preparation is real; only dataset transport uses a small deterministic fixture.
     frames = []
@@ -673,7 +684,8 @@ def test_standard_beijing_load_equivalent_to_reference(tmp_path, monkeypatch):
 
 
 def test_standard_capability_missing_is_explicit(tmp_path, monkeypatch):
-    import ai4ts.data_protocols.pipeline as pipeline
+    from ai4ts.data_protocols import pipeline
+
     from pypots.cli.data import _prepare_with_pipeline
     from pypots.utils.logging import logger
 

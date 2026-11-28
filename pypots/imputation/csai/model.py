@@ -5,21 +5,19 @@ The implementation of CSAI
 # Created by Linglong Qian, Joseph Arul Raj <linglong.qian@kcl.ac.uk, joseph_arul_raj@kcl.ac.uk>
 # License: BSD-3-Clause
 
-from typing import Union, Optional
-
 import torch
 from torch.utils.data import DataLoader
 
-from .core import _BCSAI
-from .data import DatasetForCSAI
-from ..base import BaseNNImputer
 from ...data.checking import key_in_data_set
 from ...data.saving.h5 import load_dict_from_h5
 from ...nn.functional import gather_listed_dicts
-from ...nn.modules.loss import Criterion, MAE, MSE
+from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ...utils.logging import logger
+from ..base import BaseNNImputer
+from .core import _BCSAI
+from .data import DatasetForCSAI
 
 
 class CSAI(BaseNNImputer):
@@ -79,12 +77,12 @@ class CSAI(BaseNNImputer):
         `0` means data loading will be in the main process, i.e. there won't be subprocesses.
 
     device :
-        The device for the model to run on. It can be a string, a :class:`torch.device` object, or a list of them.
-        If not given, will try to use CUDA devices first (will use the default CUDA device if there are multiple),
-        then CPUs, considering CUDA and CPU are so far the main devices for people to train ML models.
-        If given a list of devices, e.g. ['cuda:0', 'cuda:1'], or [torch.device('cuda:0'), torch.device('cuda:1')] , the
-        model will be parallely trained on the multiple devices (so far only support parallel training on CUDA devices).
-        Other devices like Google TPU and Apple Silicon accelerator MPS may be added in the future.
+        The device for the model to run on, as a string, a :class:`torch.device` object, or a list of them.
+        If None, PyPOTS selects CUDA, then Ascend NPU, then CPU, depending on availability.
+        Use ``"cuda:0"``, ``"npu:0"``, or ``"cpu"`` to select a specific backend/device.
+        Ascend NPU requires a compatible torch-npu and CANN environment; model and operator support may vary.
+        For compatible neural-network models, a CUDA device list uses DataParallel; for DDP training,
+        pass a single device per process and use :func:`pypots.utils.distributed.run_ddp_fit`.
 
     saving_path :
         The path for automatically saving model checkpoints and tensorboard files (i.e. loss values recorded during
@@ -123,14 +121,14 @@ class CSAI(BaseNNImputer):
         step_channels: int,
         batch_size: int = 32,
         epochs: int = 100,
-        patience: Optional[int] = None,
-        training_loss: Union[Criterion, type] = MAE,
-        validation_metric: Union[Criterion, type] = MSE,
-        optimizer: Union[Optimizer, type] = Adam,
+        patience: int | None = None,
+        training_loss: Criterion | type = MAE,
+        validation_metric: Criterion | type = MSE,
+        optimizer: Optimizer | type = Adam,
         num_workers: int = 0,
-        device: Union[str, torch.device, list, None] = None,
-        saving_path: str = None,
-        model_saving_strategy: Optional[str] = "best",
+        device: str | torch.device | list | None = None,
+        saving_path: str | None = None,
+        model_saving_strategy: str | None = "best",
         verbose: bool = True,
     ):
         super().__init__(
@@ -315,7 +313,7 @@ class CSAI(BaseNNImputer):
     @torch.no_grad()
     def predict(
         self,
-        test_set: Union[dict, str],
+        test_set: dict | str,
         file_type: str = "hdf5",
     ) -> dict:
         self.model.eval()  # set the model to evaluation mode
