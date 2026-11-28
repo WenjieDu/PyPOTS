@@ -136,7 +136,7 @@
       "kind": "source",
       "path": "nn/modules/ts2vec/backbone.py",
       "symbol": "TS2VecEncoder",
-      "sha256": "fc25e5c38038e4515542259fb1a76092d31e2737468c0bf9e60fcc2c01ebe058"
+      "sha256": "1041cf00a490205dfb11f7012d9693e75bf02e206a23c894f5b65aa33cccf238"
     }
   },
   "sources": [

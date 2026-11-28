@@ -154,7 +154,7 @@
       "kind": "source",
       "path": "nn/modules/timemixer/backbone.py",
       "symbol": "BackboneTimeMixer",
-      "sha256": "3d30ef7131f2c51fbcdbd958c7d33a796291bd74e0c098be52700b9f041eca0e"
+      "sha256": "da4a8149ebe77251ccbb845b9cafc4f30b834a79e5cb57df37d4706762034c74"
     }
   },
   "sources": [
