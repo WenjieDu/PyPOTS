@@ -42,13 +42,15 @@ def test_block_forward_backward_and_eval(summary):
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(21)
         args = [torch.randn(*(evaluate(axis, dims) for axis in item["shape"])) for item in entry["inputs"]]
-        if "missing_mask" in [item["name"] for item in entry["inputs"]]:
-            observed = (args[1] > 0).to(args[0].dtype)
+        input_names = [item["name"] for item in entry["inputs"]]
+        if "missing_mask" in input_names:
+            mask_index = input_names.index("missing_mask")
+            observed = (args[mask_index] > 0).to(args[0].dtype)
             raw = args[0].masked_fill(observed == 0, float("nan"))
             assert raw.isnan().any() and observed.any()
-            args = [raw.nan_to_num(), observed]
+            args[0], args[mask_index] = raw.nan_to_num(), observed
 
-        args[0].requires_grad_()
+        differentiable = [arg.requires_grad_() for arg, key in zip(args, input_names) if key != "missing_mask"]
         block = blocks.build_block(name, dims, **params)
         output = block(*args)
         expected = blocks.infer_output_shape(name, dims, params)
@@ -59,7 +61,9 @@ def test_block_forward_backward_and_eval(summary):
         assert all(tensor.isfinite().all() for tensor in outputs)
 
         sum(tensor.square().mean() for tensor in outputs).backward()
-        assert args[0].grad.isfinite().all() and args[0].grad.count_nonzero()
+        input_grads = [arg.grad for arg in differentiable if arg.grad is not None]
+        assert all(grad.isfinite().all() for grad in input_grads)
+        assert any(grad.count_nonzero() for grad in input_grads)
         parameters = list(block.parameters())
         if parameters:
             gradients = [parameter.grad for parameter in parameters if parameter.grad is not None]
@@ -208,6 +212,11 @@ def _channel_lanes(tensor, layout, batch):
     # Folded layouts group each sample's channels in contiguous batch rows.
     if tensor.shape[0] != batch:
         return tensor[: tensor.shape[0] // batch].unbind()
+    if layout == "heads-time-first":
+        return tuple(lane for head in tensor[0].unbind(1) for lane in head.unbind(1))
+    if layout in {"heads-first", "head-channels-first"}:
+        axis = 1 if layout == "heads-first" else 0
+        return tuple(lane for head in tensor[0].unbind() for lane in head.unbind(axis))
     return tensor[0].unbind(1 if layout in {"time-first", "swap", "any"} else 0)
 
 
@@ -219,28 +228,37 @@ def test_mixes_channels_matches_behaviour(summary):
     with torch.random.fork_rng(devices=[]):
         torch.manual_seed(7)
         args = [torch.randn(*(evaluate(axis, dims) for axis in item["shape"])) for item in entry["inputs"]]
-        if len(args) == 2:
-            args[1] = torch.ones_like(args[1])
+        tested_inputs = []
+        for index, item in enumerate(entry["inputs"]):
+            if item["name"] == "missing_mask":
+                args[index].fill_(1)
+            else:
+                tested_inputs.append(index)
+
         block = blocks.build_block(name, dims, **params).eval()
+        layout = entry["layout"]
+        ports = entry["output"].get("ports")
+        port_specs = list(ports.values()) if ports else [entry["output"]]
+        changed = 0
         with torch.no_grad():
-            before = block(*args)
-            perturbed = args[0].clone()
-            layout = entry["layout"]
-            lane = _channel_lanes(perturbed, layout, dims["B"])[0]
-            lane.add_(torch.randn_like(lane))
-            after = block(perturbed, *args[1:])
-    port_specs = list(entry["output"]["ports"].values()) if "ports" in entry["output"] else [entry["output"]]
-    befores, afters = (before, after) if "ports" in entry["output"] else ((before,), (after,))
-    changed = 0
-    for spec, port_before, port_after in zip(port_specs, befores, afters, strict=True):
-        output_layout = spec.get("layout", layout)
-        if output_layout == "swap":
-            output_layout = "channel-first"
-        lanes = zip(
-            _channel_lanes(port_before, output_layout, dims["B"]),
-            _channel_lanes(port_after, output_layout, dims["B"]),
-            strict=True,
-        )
-        changed = max(changed, sum(bool((b - a).abs().max() > 1e-6) for b, a in lanes))
+            result = block(*args)
+            before = result if ports else (result,)
+            for index in tested_inputs:
+                perturbed = args.copy()
+                perturbed[index] = args[index].clone()
+                lane = _channel_lanes(perturbed[index], layout, dims["B"])[0]
+                lane.add_(torch.randn_like(lane))
+                result = block(*perturbed)
+                after = result if ports else (result,)
+                for spec, port_before, port_after in zip(port_specs, before, after, strict=True):
+                    output_layout = spec.get("layout", layout)
+                    if output_layout == "swap":
+                        output_layout = "channel-first"
+                    lanes = zip(
+                        _channel_lanes(port_before, output_layout, dims["B"]),
+                        _channel_lanes(port_after, output_layout, dims["B"]),
+                        strict=True,
+                    )
+                    changed = max(changed, sum(bool((b - a).abs().max() > 1e-6) for b, a in lanes))
     assert changed >= 1, f"{name}: perturbing one channel changed no output"
     assert (changed >= 2) == entry["mixes_channels"], f"{name}: {changed} output channels changed"
