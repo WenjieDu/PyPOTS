@@ -16,6 +16,7 @@ import click
 # command/group object.  Format: "cmd_name": ("module_path", "attr_name")
 _COMMAND_MAP = {
     "benchmark": ("pypots.cli.benchmark", "benchmark"),
+    "block": ("pypots.cli.block", "block"),
     "data": ("pypots.cli.data", "data"),
     "dev": ("pypots.cli.dev", "dev"),
     "doc": ("pypots.cli.doc", "doc"),

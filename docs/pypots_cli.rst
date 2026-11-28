@@ -84,6 +84,30 @@ inputs, time semantics, missingness, outputs, limitations, and claims linked to
 source evidence. When a cited implementation changes, review each affected
 claim before refreshing its source hash.
 
+Composable neural network blocks
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``block list`` for block names and applicable tasks and ``block describe``
+for a block's constructor parameters, input order, output shape, and mask
+requirements. These queries load only catalog metadata. A task filter with
+no matches returns an empty list in JSON mode. An unknown block name exits
+with code 1 and includes suggested names in the error.
+
+.. code-block:: bash
+
+   pypots-cli block list --task forecasting --json
+   pypots-cli block describe saits_embedding --json
+
+The Python API can infer a block's output shape before building it. For
+example, the SAITS embedding projects values and an observation mask of
+shape ``[3, 7, 5]`` to shape ``[3, 7, 8]``.
+
+.. code-block:: python
+
+   from pypots.nn.blocks import infer_output_shape
+
+   shape = infer_output_shape("saits_embedding", {"B": 3, "T": 7, "F": 5, "D": 8}, {})
+
 .. _pypots-cli-preparation:
 
 Prepare model data
