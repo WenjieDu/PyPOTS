@@ -10,7 +10,7 @@ import inspect
 import click
 
 from .compose import _SPEC_PATH, resolve_model_spec
-from .utils import SUPPORTED_TASKS, get_model_class, load_config
+from .utils import SUPPORTED_TASKS, get_model_class, load_config, load_user_model_class
 
 
 @click.command(name="predict", help="Run predictions with a trained PyPOTS model")
@@ -31,6 +31,13 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config
 @click.option("--model", default=None, type=str, help="Model class name override (read from config if not given)")
 @click.option("--model-spec", type=_SPEC_PATH, help="Validate against the forecasting spec in the composed checkpoint")
 @click.option(
+    "--model-class",
+    "model_class_ref",
+    default=None,
+    type=str,
+    help="Load a user-written model class, FILE.py:Class or package.module:Class (imports and runs that code)",
+)
+@click.option(
     "--output",
     default=None,
     type=str,
@@ -38,7 +45,7 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config
 )
 @click.option("--device", default=None, type=str, help="Device override (e.g. 'cpu', 'cuda:0')")
 @click.option("--file_type", default="hdf5", type=str, help="Input file type for the test set (default: hdf5)")
-def predict(model_path, test_set, config, task, model, model_spec, output, device, file_type):
+def predict(model_path, test_set, config, task, model, model_spec, model_class_ref, output, device, file_type):
     """Execute the predict command."""
     import numpy as np
 
@@ -53,7 +60,12 @@ def predict(model_path, test_set, config, task, model, model_spec, output, devic
     resolved_task = task or cfg.get("task")
     model_config = cfg.get("model", {})
     model_name = model or model_config.get("name")
-    if model_spec is not None:
+    if model_class_ref is not None:
+        if model_spec is not None or model_name is not None:
+            raise click.UsageError("--model-class cannot be combined with --model, --model-spec or model.name")
+        model_class = load_user_model_class(model_class_ref, resolved_task)
+        model_kwargs = dict(model_config)
+    elif model_spec is not None:
         model_class, model_kwargs = resolve_model_spec(model_spec, resolved_task, model_name, model_config)
     else:
         assert resolved_task is not None, "Task must be specified via --task or in the config file"

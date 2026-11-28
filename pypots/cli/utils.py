@@ -181,6 +181,57 @@ def get_optimizer_class(optimizer_name: str):
     return getattr(module, class_name)
 
 
+_TASK_BASES = {  # BaseNN* classes do not inherit the plain task bases, so accept either
+    "imputation": ("pypots.imputation.base", ("BaseImputer", "BaseNNImputer")),
+    "classification": ("pypots.classification.base", ("BaseClassifier", "BaseNNClassifier")),
+    "forecasting": ("pypots.forecasting.base", ("BaseForecaster", "BaseNNForecaster")),
+    "anomaly_detection": ("pypots.anomaly_detection.base", ("BaseDetector", "BaseNNDetector")),
+    "clustering": ("pypots.clustering.base", ("BaseClusterer", "BaseNNClusterer")),
+    "representation": ("pypots.representation.base", ("BaseRepresentor", "BaseNNRepresentor")),
+}
+
+
+def load_user_model_class(reference: str, task: str | None):
+    """Import a user-written model class named ``path/to/file.py:Class`` or ``package.module:Class``.
+
+    This imports and runs the user's code, so the CLI calls it only for an explicit ``--model-class``. The class must
+    subclass the task's PyPOTS base class, so it trains, predicts and saves through the standard machinery.
+    """
+    import hashlib
+    from pathlib import Path
+
+    import click
+
+    if task not in SUPPORTED_TASKS:
+        raise click.UsageError("--model-class requires --task or a task in --config")
+    source, separator, name = reference.rpartition(":")
+    if not separator or not source or not name.isidentifier():
+        raise click.BadParameter("expected FILE.py:Class or package.module:Class", param_hint="--model-class")
+    try:
+        if source.endswith(".py"):
+            path = Path(source).expanduser().resolve()
+            module_name = "pypots_user_model_" + hashlib.sha256(str(path).encode()).hexdigest()[:12]
+            spec = util.spec_from_file_location(module_name, path)
+            if spec is None or spec.loader is None or not path.is_file():
+                raise ImportError(f"no Python file at {path}")
+            module = util.module_from_spec(spec)
+            sys.modules[module_name] = module
+            spec.loader.exec_module(module)
+        else:
+            module = import_module(source)
+    except (ImportError, OSError, SyntaxError) as error:
+        raise click.ClickException(f"could not import {source!r} for --model-class: {error}") from error
+    model_class = getattr(module, name, None)
+    base_module, base_names = _TASK_BASES[task]
+    bases = tuple(getattr(import_module(base_module), base_name) for base_name in base_names)
+    if not (inspect.isclass(model_class) and issubclass(model_class, bases)):
+        raise click.ClickException(
+            f"{reference} is not a class derived from {' or '.join(base_names)} for task {task!r}"
+        )
+    _get_logger().warning(f"‼️ --model-class imports and runs user code from {source}")
+    return model_class
+
+
 def list_available_models(task: str | None = None) -> dict:
     """List available model names, optionally filtered by task.
 

@@ -299,6 +299,19 @@ Run training with the edited config. This example saves a checkpoint under
 
    pypots-cli train --config config.yaml --device cpu --saving_path artifacts
 
+To train your own model class instead of a built-in one, pass
+``--model-class`` as ``FILE.py:Class`` or ``package.module:Class``, together
+with ``--task`` (or ``task`` in the config). The class must derive from the
+task's PyPOTS base class, such as ``BaseNNForecaster``. The config's ``model``
+section supplies its constructor arguments and must not name a built-in
+model. This option imports and runs that code, so use it only with code you
+trust. Pass the same ``--model-class`` to ``predict``.
+
+.. code-block:: bash
+
+   pypots-cli train --config config.yaml --model-class my_models.py:MyForecaster \
+     --train_set prepared/train.h5 --device cpu --saving_path artifacts
+
 Predict and export
 ------------------
 

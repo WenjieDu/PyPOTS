@@ -15,6 +15,7 @@ from .utils import (
     get_model_class,
     get_optimizer_class,
     load_config,
+    load_user_model_class,
     merge_config_with_overrides,
 )
 
@@ -29,6 +30,13 @@ from .utils import (
 )
 @click.option("--model", default=None, type=str, help="Override the model name specified in the config file")
 @click.option("--model-spec", type=_SPEC_PATH, help="Use a declarative forecasting spec as the model architecture")
+@click.option(
+    "--model-class",
+    "model_class_ref",
+    default=None,
+    type=str,
+    help="Train a user-written model class, FILE.py:Class or package.module:Class (imports and runs that code)",
+)
 @click.option("--train_set", default=None, type=str, help="Override the path to training data (H5 file)")
 @click.option("--val_set", default=None, type=str, help="Override the path to validation data (H5 file)")
 @click.option("--epochs", default=None, type=int, help="Override the number of training epochs")
@@ -36,12 +44,14 @@ from .utils import (
 @click.option("--device", default=None, type=str, help="Override the device to use (e.g. 'cpu', 'cuda:0', 'mps')")
 @click.option("--saving_path", default=None, type=str, help="Override the model saving path")
 @click.option("--seed", default=None, type=int, help="Random seed for reproducibility")
-def train(config, task, model, model_spec, train_set, val_set, epochs, batch_size, device, saving_path, seed):
+def train(
+    config, task, model, model_spec, model_class_ref, train_set, val_set, epochs, batch_size, device, saving_path, seed
+):
     """Execute the training pipeline."""
     from ..utils.logging import logger
 
     # Step 1: Load configuration from file
-    if config is None and model_spec is None:
+    if config is None and model_spec is None and model_class_ref is None:
         raise click.UsageError("Missing option '--config'.")
     cfg = load_config(config) if config is not None else {}
     if config is not None:
@@ -62,7 +72,12 @@ def train(config, task, model, model_spec, train_set, val_set, epochs, batch_siz
     resolved_task = cfg.get("task")
     model_config = cfg.get("model", {})
     model_name = model if model is not None else model_config.get("name")
-    if model_spec is not None:
+    if model_class_ref is not None:
+        if model_spec is not None or model_name is not None:
+            raise click.UsageError("--model-class cannot be combined with --model, --model-spec or model.name")
+        model_class = load_user_model_class(model_class_ref, resolved_task)
+        model_name, model_kwargs = model_class.__name__, dict(model_config)
+    elif model_spec is not None:
         model_class, model_kwargs = resolve_model_spec(model_spec, resolved_task, model_name, model_config)
         resolved_task, model_name = "forecasting", model_class.__name__
     else:
