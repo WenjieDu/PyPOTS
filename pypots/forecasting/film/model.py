@@ -38,6 +38,10 @@ class FiLM(BaseNNForecaster):
     multiscale :
         A list including the multiscale factors for the HiPPO projection layers.
 
+    modes1 :
+        Number of Fourier modes requested per spectral convolution when ``mode_type`` is 1 or 2,
+        capped at half the input length. Values above 1000 select the per-index Fourier computation path.
+
     dropout :
         The dropout ratio for the HiPPO projection layers.
         It only works when mode_type == 1.

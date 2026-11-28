@@ -30,6 +30,36 @@ Use ``model inspect --path CHECKPOINT.pypots`` for a saved checkpoint.
    pypots-cli model list --task imputation
    pypots-cli model describe --task imputation --name SAITS
 
+Add ``--json`` to query documentation for the installed PyPOTS version.
+These commands can run offline and do not construct models or fetch weights.
+
+.. code-block:: bash
+
+   pypots-cli model list --json
+   pypots-cli model list --task imputation --json
+   pypots-cli model describe --task imputation --name SAITS --json
+
+The list is an array of ``task``, ``model``, and ``summary`` records. The
+description includes the model identity, class path, package version, summary,
+references, and constructor parameters in signature order. Each parameter
+records its name, type, default, whether it is required, its description, and
+whether it is documented. Types come from annotations or documented types
+when available. Unknown types and absent defaults are ``null``. Use
+``required`` to distinguish an absent default from an explicit ``None``.
+
+``io.fit`` gives ``train_keys`` and ``validation_keys``. ``io.predict`` gives
+``input_keys``, default ``output_keys``, and, where available, optional input
+keys and outputs for specific options. ``io.source`` is ``task_contract`` for
+task-level keys or ``profile`` when current profile facts refine them. A
+covered model also includes a ``profile`` reference with the task, model,
+and profile hash.
+
+In a source checkout, citation keys resolve against ``docs/references.bib``.
+When that file is absent, each reference contains the citation ``key`` and
+``"resolved": false``. An unknown model in JSON mode returns an error object
+and a nonzero exit code. Python callers can use ``pypots.model_docs.list_model_docs``
+and ``pypots.model_docs.describe_model``.
+
 .. _pypots-cli-model-profiles:
 
 Model capability profiles

@@ -23,7 +23,7 @@ class LOCF(BaseImputer):
 
     Parameters
     ----------
-    first_step_imputation : str, default='backward'
+    first_step_imputation : str, default='zero'
         With LOCF, the observed values are carried forward to impute the missing ones. But if the first value
         is missing, there is no value to carry forward. This parameter is used to determine the strategy to
         impute the missing values at the beginning of the time-series sequence after LOCF is applied.
@@ -37,6 +37,10 @@ class LOCF(BaseImputer):
         median values of features in the dataset.
         If `first_step_imputation` is not "nan", if missing values still exist (this is usually caused by whole feature
         missing) after applying `first_step_imputation`, they will be filled with 0.
+
+    device :
+        Device selection passed to the PyPOTS base class. Imputation itself runs in NumPy for a NumPy input
+        or on the input tensor's device for a PyTorch input.
 
     """
 

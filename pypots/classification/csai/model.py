@@ -23,39 +23,43 @@ class CSAI(BaseNNClassifier):
     The PyTorch implementation of the CSAI model.
 
     Parameters
+    ----------
 
     n_steps :
-    The number of time steps in the time-series data sample.
+        The number of time steps in the time-series data sample.
 
     n_features :
-    The number of features in the time-series data sample.
+        The number of features in the time-series data sample.
 
     rnn_hidden_size :
-    The size of the RNN hidden state.
+        The size of the RNN hidden state.
 
     imputation_weight :
-    The loss weight for the imputation task.
+        The loss weight for the imputation task.
 
     consistency_weight :
-    The loss weight for the consistency task.
+        The loss weight for the consistency task.
 
     classification_weight :
-    The loss weight for the classification task.
+        The loss weight for the classification task.
 
     n_classes :
-    The number of classes in the classification task.
+        The number of classes in the classification task.
 
     removal_percent :
-    The percentage of data to be removed during training for simulating missingness.
+        The percentage of data to be removed during training for simulating missingness.
 
     increase_factor :
-    The factor to increase the frequency of missing value occurrences.
+        The factor to increase the frequency of missing value occurrences.
 
     step_channels :
-    The number of step channels for the model.
+        The number of step channels for the model.
+
+    dropout :
+        Dropout probability applied to the forward and backward hidden states before classification.
 
     batch_size :
-    The batch size for training and evaluating the model.
+        The batch size for training and evaluating the model.
 
     epochs :
         The number of epochs for training the model.

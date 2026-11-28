@@ -20,9 +20,11 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
 
     Parameters
     ----------
-    n_steps, n_features : int
-        Input sequence length and feature count. Inputs use
+    n_steps : int
+        Number of time steps in each input sequence. Inputs use
         [n_samples, n_steps, n_features] with NaN for missing entries.
+    n_features : int
+        Number of feature channels per input time step.
     n_pred_steps : int
         Number of future steps. Forecasts have the same features as the input.
         X_pred is checked for API compatibility; the original training objective

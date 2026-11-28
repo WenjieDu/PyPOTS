@@ -101,6 +101,9 @@ class GPVAE(BaseNNImputer):
         The "better" strategy will automatically save the model during training whenever the model performs
         better than in previous epochs.
 
+    verbose : bool
+        Whether to emit informational PyPOTS logs. False sets the library logger to warning level.
+
     """
 
     def __init__(

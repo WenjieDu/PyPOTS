@@ -42,8 +42,8 @@ class StemGNN(BaseNNImputer):
     dropout :
         The dropout rate for the model.
 
-    leaky_rate ：
-        The leaky rate for the model.
+    leaky_rate :
+        Negative slope of the LeakyReLU used to compute graph attention scores.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

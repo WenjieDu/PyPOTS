@@ -70,6 +70,13 @@ class Koopa(BaseNNImputer):
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
 
+    training_loss :
+        Criterion for the observed reconstruction and masked imputation terms of the training objective.
+        Defaults to MAE.
+
+    validation_metric :
+        Criterion applied to the reconstruction at artificially masked validation entries. Defaults to MSE.
+
     optimizer :
         The optimizer for model training.
         If not given, will use a default Adam optimizer.

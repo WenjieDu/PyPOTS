@@ -79,8 +79,15 @@ def model_profile(ctx, task, name, json_output):
 
 @model.command(name="list", help="List available models, optionally filtered by task")
 @click.option("--task", default=None, type=click.Choice(TASK_CHOICES), help="Task type to filter models")
-def model_list(task):
+@click.option("--json", "json_output", is_flag=True, help="Emit a JSON array of model summaries")
+def model_list(task, json_output):
     """List available models, optionally filtered by task."""
+    if json_output:
+        from ..model_docs import list_model_docs
+
+        click.echo(json.dumps(list_model_docs(task), ensure_ascii=False, allow_nan=False))
+        return
+
     from .utils import SUPPORTED_TASKS, list_available_models
 
     models = list_available_models(task)
@@ -101,8 +108,21 @@ def model_list(task):
 @model.command(name="describe", help="Show detailed information about a specific model")
 @click.option("--name", required=True, type=str, help="Model class name (e.g. SAITS, BRITS)")
 @click.option("--task", required=True, type=click.Choice(TASK_CHOICES), help="Task type to specify the model")
-def model_describe(name, task):
+@click.option("--json", "json_output", is_flag=True, help="Emit machine-readable model documentation")
+@click.pass_context
+def model_describe(ctx, name, task, json_output):
     """Show detailed information about a specific model."""
+    if json_output:
+        from ..model_docs import describe_model
+
+        try:
+            value = describe_model(task, name)
+        except (ImportError, OSError, ValueError) as error:
+            click.echo(json.dumps({"status": "error", "error": str(error)}, ensure_ascii=False))
+            ctx.exit(1)
+        click.echo(json.dumps(value, ensure_ascii=False, allow_nan=False))
+        return
+
     from .utils import get_model_class, get_model_init_params
 
     model_class = get_model_class(task, name)

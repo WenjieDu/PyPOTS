@@ -20,28 +20,41 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNImputer):
 
     Parameters
     ----------
-    n_steps, n_features : int
-        Input sequence length and feature count. Inputs use
+    n_steps : int
+        Number of time steps in each input sequence. Inputs use
         [n_samples, n_steps, n_features] with NaN for missing entries.
+    n_features : int
+        Number of feature channels per input time step.
     d_latent : int, optional
         Latent dimension. Defaults to n_features for n_features <= 50,
         otherwise max(50, n_features // 2), rounding the half down.
-    d_model, n_heads, d_ffn : int
-        Hidden width, attention heads, and feed-forward width. Each head's
-        width (d_model / n_heads) must be even for rotary embeddings.
-    n_layers, n_inner_layers : int
-        Number of filter blocks and shared-weight applications per block.
+    d_model : int
+        Hidden width of the filter. It must be divisible by n_heads.
+    n_heads : int
+        Number of attention heads. Each head's width (d_model / n_heads)
+        must be even for rotary embeddings.
+    d_ffn : int
+        Hidden width of the feed-forward network in each filter block.
+    n_layers : int
+        Number of filter blocks.
+    n_inner_layers : int
+        Number of shared-weight applications per filter block.
     self_mask_rate : float
         Probability of hiding an observed entry for the auxiliary objective.
-    self_mask_weight, mask_weight : float
-        Weights for self-masked imputation and observation-mask prediction.
+    self_mask_weight : float
+        Weight of the self-masked imputation objective in the joint training loss.
+    mask_weight : float
+        Weight of the observation-mask distance in the forecast training objective.
     n_sampling_times_train : int
         Monte Carlo repetitions for the forecast training objective (default 1).
     lambda_enc : float
         Encoder calibration weight; this faithful default path supports 0 only.
-    batch_size, epochs, patience : int
-        Training batch size and epoch count. Original LIFTS runs all epochs;
-        patience is retained for API compatibility and does not stop training.
+    batch_size : int
+        Number of sequences per training batch.
+    epochs : int
+        Number of training epochs. Original LIFTS runs all of them.
+    patience : int, optional
+        Retained for API compatibility. The LIFTS training schedule ignores it.
     validation_metric : Criterion or type
         Retained for API compatibility; checkpoints follow original training loss.
     optimizer : Optimizer or type

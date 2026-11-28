@@ -5,13 +5,18 @@ Test cases for the CLI command `pypots.cli.model`.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import json
 import os
 import unittest
+from functools import wraps
 
 import pytest
 from click.testing import CliRunner
 
 from pypots.cli.model import model
+from pypots.cli.pypots_cli import cli
+from pypots.model_profiles import get_model_profile
+from pypots.version import __version__
 from tests.cli.config import PROJECT_ROOT_DIR
 
 
@@ -49,6 +54,95 @@ class TestPyPOTSCLIModel(unittest.TestCase):
             catch_exceptions=False,
         )
         assert result.exit_code == 0, result.output
+
+
+@pytest.mark.parametrize("task_args", [[], ["--task", "imputation"]])
+def test_model_list_json(task_args):
+    result = CliRunner().invoke(cli, ["model", "list", "--json", *task_args])
+
+    assert result.exit_code == 0, result.output
+    rows = json.loads(result.stdout)
+    assert {"task": "imputation", "model": "SAITS", "summary": "The PyTorch implementation of the SAITS model."} in rows
+    assert {row["task"] for row in rows} == (
+        {"imputation"}
+        if task_args
+        else {"imputation", "forecasting", "classification", "clustering", "anomaly_detection", "representation"}
+    )
+
+
+def test_model_describe_json_with_reference_and_profile(monkeypatch):
+    from pypots.imputation import SAITS
+
+    def fail_if_constructed(*args, **kwargs):
+        pytest.fail("The docs query must not construct a model")
+
+    monkeypatch.setattr(SAITS, "__init__", wraps(SAITS.__init__)(fail_if_constructed))
+    result = CliRunner().invoke(cli, ["model", "describe", "--task", "imputation", "--name", "SAITS", "--json"])
+
+    assert result.exit_code == 0, result.output
+    info = json.loads(result.stdout)
+    assert (info["task"], info["model"], info["class_path"], info["package_version"]) == (
+        "imputation",
+        "SAITS",
+        "pypots.imputation.saits.model.SAITS",
+        __version__,
+    )
+    assert info["summary"] == "The PyTorch implementation of the SAITS model."
+    assert info["references"] == [
+        {
+            "key": "du2023SAITS",
+            "title": "SAITS: Self-Attention-based Imputation for Time Series",
+            "authors": ["Wenjie Du", "David Cote", "Yan Liu"],
+            "year": "2023",
+            "venue": "Expert Systems with Applications",
+            "url": "https://arxiv.org/abs/2202.08516",
+        }
+    ]
+    assert info["parameters"][0] == {
+        "name": "n_steps",
+        "type": "int",
+        "required": True,
+        "default": None,
+        "description": "The number of time steps in the time-series data sample.",
+        "documented": True,
+    }
+    params = {param["name"]: param for param in info["parameters"]}
+    assert params["training_loss"]["type"] == "Criterion | type"
+    assert params["training_loss"]["default"] == "MAE"
+    assert params["patience"]["type"] == "int | None"
+    assert params["patience"]["required"] is False
+    assert "torch.device" in params["device"]["description"]
+    assert ":class:" not in params["device"]["description"]
+    assert info["profile"] == {
+        "task": "imputation",
+        "model": "SAITS",
+        "profile_sha256": get_model_profile("imputation", "SAITS")["profile_sha256"],
+    }
+    assert info["io"]["source"] == "profile"
+    assert info["io"]["fit"] == {"train_keys": ["X"], "validation_keys": ["X", "X_ori"]}
+    assert info["io"]["predict"]["input_keys"] == ["X"]
+    assert {"imputation", "reconstruction", "first_DMSA_attn_weights"} <= set(info["io"]["predict"]["output_keys"])
+
+
+def test_model_describe_json_without_profile():
+    result = CliRunner().invoke(cli, ["model", "describe", "--task", "forecasting", "--name", "DLinear", "--json"])
+
+    assert result.exit_code == 0, result.output
+    info = json.loads(result.stdout)
+    assert "profile" not in info
+    assert info["io"] == {
+        "source": "task_contract",
+        "fit": {"train_keys": ["X", "X_pred"], "validation_keys": ["X", "X_pred"]},
+        "predict": {"input_keys": ["X"], "output_keys": ["forecasting"]},
+    }
+
+
+@pytest.mark.parametrize("name", ["UnknownModel", "__all__"])
+def test_model_describe_json_unknown_model(name):
+    result = CliRunner().invoke(cli, ["model", "describe", "--task", "imputation", "--name", name, "--json"])
+
+    assert result.exit_code != 0
+    assert name in json.loads(result.stdout)["error"]
 
 
 if __name__ == "__main__":

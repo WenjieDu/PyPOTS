@@ -62,6 +62,9 @@ class PatchTST(BaseNNDetector):
     dropout :
         The dropout rate for the model.
 
+    attn_dropout :
+        Dropout probability applied to the scaled dot-product attention weights.
+
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
 
