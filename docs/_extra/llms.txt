@@ -8,6 +8,7 @@ Agents: read model facts from the installed package, not from these pages. The p
 - `pypots-cli model describe --task TASK --name MODEL --json`: parameters (type, default, required, description), references and data keys.
 - `pypots-cli model profile --task TASK --name MODEL --json`: time, missing-value and input facts, with evidence.
 - `pypots-cli block list --json`, `pypots-cli compose schema --json`, `pypots-cli compose validate SPEC --json` and `pypots-cli compose profile SPEC --json`: assemble a forecaster from catalog blocks.
+- `pypots-cli backtest select --help`, `backtest test --run DIR`, and `backtest verify --run DIR` cover validation selection, held-out evaluation, and artifact verification for forecasting.
 
 ## Docs
 

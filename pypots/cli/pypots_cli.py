@@ -79,7 +79,7 @@ Choose a model (agents: start here):
 Prepare data, train and evaluate:
   pypots-cli data prepare ...       CSV to model-ready H5 (with ai4ts-cli plans)
   pypots-cli recommend ...          hyperparameters from data properties
-  pypots-cli train / predict / evaluate / benchmark / tune
+  pypots-cli train / predict / evaluate / backtest / benchmark / tune
   pypots-cli backtest select ...    compare forecasts and baselines on validation
 
 \b

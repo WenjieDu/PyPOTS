@@ -346,6 +346,18 @@ the supplied H5 becomes ``data.train_set``. A sibling ``val.h5`` or
 If the input declares a split, it must be the training split. Review the
 suggested values and fill in any remaining placeholders.
 
+For forecasting, pass a training H5 with both ``X`` and ``X_pred``. The
+recommendation derives the target width and horizon from ``X_pred`` and
+validates each configuration with a forward and backward pass on a real
+training batch. The JSON summary includes the configuration status, parameter
+count and measured epoch estimate. Only configurations with status ``ok``
+are written. Use a comma-separated model list or ``all``.
+
+.. code-block:: bash
+
+   pypots-cli recommend --task forecasting --data prepared/train.h5 \
+     --models DLinear,TEFN,MixLinear --output_dir configs --device cpu --json
+
 For a short CPU run, edit these two fields inside the existing ``training``
 section in ``config.yaml``. Keep the other generated fields. For SAITS,
 ``patience`` must be smaller than ``epochs``.
@@ -430,6 +442,58 @@ results to compare candidates and reserve the test set for final evaluation.
 For classification and anomaly detection, PR-AUC integrates the
 precision–recall curve by the trapezoidal rule. Undefined metrics report
 null with a reason.
+
+Forecasting backtest
+--------------------
+
+Start with a ready AI4TS forecasting plan and the source CSV bound to that
+plan. ``select`` trains candidates using the plan's training and validation
+windows and ranks their raw-unit validation macro MAE against persistence
+and seasonal naive. Each entity has equal weight. When the plan includes
+covariates, the default also runs each candidate with target-only history.
+A day supplies the default seasonal period when the regular cadence divides
+one day. Otherwise, supply ``--seasonal_period`` in observation steps.
+
+.. code-block:: bash
+
+   pypots-cli backtest select --input source.csv --plan intake/plan.json \
+     --candidates DLinear,TEFN,MixLinear --device cpu --budget_seconds 1800 \
+     --max_epochs 5 --output_dir run --json
+
+   pypots-cli backtest test --run run --bootstrap 1000 --block 7d --json
+   pypots-cli backtest verify --run run
+
+Use ``--resume`` with the original inputs and settings to reuse completed
+candidates. Optional ``--tune_trials N`` selects the best trial for each
+candidate and input variant by the same validation macro MAE. Supply
+``--search_space space.yaml`` to override the defaults. The file maps model
+parameters or optimizer ``lr`` to Optuna distributions. This example searches
+learning rate and layer count.
+
+.. code-block:: yaml
+
+   lr: {type: float, low: 0.0001, high: 0.01, log: true}
+   n_layers: {type: int, low: 1, high: 3}
+
+The budget gate uses a timed training batch. If a running training job
+exhausts the shared budget, it stops after that epoch and retains its best
+checkpoint. Selection writes ``selection.json``, ``val_forecasts.csv``,
+candidate artifacts, and ``manifest.json``.
+
+``test`` records access before evaluating the frozen selection and both
+baselines. It writes ``test.json`` and ``test_forecasts.csv`` with test
+errors, skill and seeded paired moving-block bootstrap intervals. Use
+``--block`` as a duration on a regular plan or as a positive number of
+consecutive forecast origins. Test results for other trained candidates are
+listed separately, including prediction failures. Once access has been
+recorded, a second ``test`` or a
+resumed ``select`` requires ``--force_reevaluate``, including after an
+interrupted test. Resuming selection this way clears the active test result
+and preserves its access history.
+
+``verify`` checks the bound source and run artifact hashes and recomputes the
+scores from the raw-unit forecast CSVs and source truth. It exits nonzero at
+a mismatch. Keep the original source CSV accessible for test and verification.
 
 Python integration
 ------------------
