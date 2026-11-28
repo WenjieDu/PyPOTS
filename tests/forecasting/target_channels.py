@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import torch
 
-from pypots.forecasting import MICN, DLinear, ModernTCN, SegRNN, TimeMixer, TimeMixerPP
+from pypots.forecasting import FITS, MICN, TEFN, DLinear, MixLinear, ModernTCN, SegRNN, TimeMixer, TimeMixerPP
 from pypots.utils.random import set_random_seed
 
 N_STEPS, N_FEATURES, N_PRED_STEPS, N_TARGETS = 24, 3, 6, 1
@@ -56,6 +56,11 @@ SELECTING = {
         },
     ),
     "TimeMixerPP-CI": (TimeMixerPP, dict(MIXER, n_heads=2, n_kernels=2, channel_independence=True)),
+    "FITS": (FITS, {"cut_freq": 6, "individual": False}),
+    "TEFN": (TEFN, {"n_fod": 2}),
+    "MixLinear": (MixLinear, {"period_len": 6, "lpf": 1}),
+    "TimeMixer": (TimeMixer, dict(MIXER, channel_independence=False)),
+    "TimeMixer-CI": (TimeMixer, dict(MIXER, channel_independence=True)),
 }
 
 
@@ -83,14 +88,6 @@ def test_target_channels_are_selected_without_new_parameters(name):
     assert subset.predict({"X": X})["forecasting"].shape == (16, N_PRED_STEPS, N_TARGETS)
 
 
-def test_timemixer_channel_independent_mode_forecasts_fewer_targets():
-    rng = np.random.default_rng(0)
-    X = rng.normal(size=(16, N_STEPS, N_FEATURES)).astype("float32")
-    model = _build(TimeMixer, dict(MIXER, channel_independence=True), N_TARGETS)
-    model.fit({"X": X, "X_pred": rng.normal(size=(16, N_PRED_STEPS, N_TARGETS)).astype("float32")})
-    assert model.predict({"X": X})["forecasting"].shape == (16, N_PRED_STEPS, N_TARGETS)
-
-
 def test_timemixerpp_channel_mixing_output_keeps_time_and_channel_axes():
     model = _build(
         TimeMixerPP, dict(MIXER, n_heads=2, n_kernels=2, channel_independence=False, use_norm=False), N_FEATURES
@@ -103,3 +100,41 @@ def test_timemixerpp_channel_mixing_output_keeps_time_and_channel_axes():
     inputs = {"X": torch.randn(2, N_STEPS, N_FEATURES), "missing_mask": torch.ones(2, N_STEPS, N_FEATURES)}
     forecast = model.model(inputs)["forecasting"].detach()
     assert torch.equal(forecast, torch.arange(N_FEATURES, dtype=forecast.dtype).expand_as(forecast))
+
+
+# Whether the other input channels can change the target forecast, as each model's n_pred_features docstring states.
+CHANNEL_INDEPENDENT = {
+    "DLinear-individual": True,
+    "TEFN": True,
+    "TimeMixer-CI": True,
+    "DLinear": False,
+    "FITS": False,
+    "MixLinear": False,
+    "SegRNN": False,
+    "MICN": False,
+    "ModernTCN": False,
+    "TimeMixer": False,
+    "TimeMixerPP-CI": False,
+}
+
+
+@pytest.mark.parametrize("name", sorted(CHANNEL_INDEPENDENT))
+def test_documented_channel_independence(name):
+    model_class, params = SELECTING[name]
+    model = _build(model_class, params, N_TARGETS)
+    model.model.eval()
+    generator = torch.Generator().manual_seed(0)
+    X = torch.randn(4, N_STEPS, N_FEATURES, generator=generator)
+    perturbed = X.clone()
+    perturbed[:, :, N_TARGETS:] = torch.randn(4, N_STEPS, N_FEATURES - N_TARGETS, generator=generator)
+    mask = torch.ones_like(X)
+    with torch.no_grad():
+        change = (
+            (
+                model.model({"X": X, "missing_mask": mask})["forecasting"]
+                - model.model({"X": perturbed, "missing_mask": mask})["forecasting"]
+            )
+            .abs()
+            .max()
+        )
+    assert (float(change) == 0.0) == CHANNEL_INDEPENDENT[name], float(change)

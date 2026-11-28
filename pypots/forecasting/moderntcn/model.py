@@ -30,7 +30,10 @@ class ModernTCN(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. ModernTCN forecasts every input channel, as in its original
+        design, and returns the first ``n_pred_features`` of them, so the target features must be the first
+        columns of ``X``. Its cross-variable feed-forward layers mix channels, as in the original, so the other
+        input channels can affect the target forecasts.
 
     patch_size :
         The size of the patch for the patching mechanism.

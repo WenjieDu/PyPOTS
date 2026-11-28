@@ -30,7 +30,10 @@ class SegRNN(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. SegRNN forecasts every input channel, as in its original design,
+        and returns the first ``n_pred_features`` of them, so the target features must be the first columns of
+        ``X``. To read missing values, PyPOTS embeds the values and missing masks of all channels together
+        before the SegRNN backbone, so the other input channels can affect the target forecasts.
 
     seg_len :
         The segment length for input of RNN.
