@@ -28,7 +28,7 @@ def test_catalog_schema_and_independent_results():
 
 @pytest.mark.parametrize("layout", ["diagonal", []])
 def test_catalog_rejects_invalid_layout(monkeypatch, layout):
-    entry = blocks.CATALOG[0]
+    entry = next(entry for entry in blocks.CATALOG if entry["name"] == "feature_linear")
     monkeypatch.setitem(entry, "layout", layout)
     with pytest.raises(ValueError, match="feature_linear.*layout"):
         blocks.validate_catalog()
@@ -182,13 +182,11 @@ def test_evaluator_rejects_unsupported_expressions(expr, constraint):
         evaluate(expr, {"T": 7}, constraint=constraint)
 
 
-def _channel_lanes(shape, tensor, sample=0):
-    # One lane per channel of one sample; the axis follows the block's declared output layout.
-    if shape[0].startswith("B * "):
-        n_channels = tensor.shape[0] // 3  # test_dims use B = 3
-        return [tensor[sample * n_channels + c] for c in range(n_channels)]
-    axis = 0 if shape[1] not in {"L", "T", "out_len", "n_steps_forecast"} else 1
-    return list(tensor[sample].unbind(axis))
+def _channel_lanes(tensor, layout, batch):
+    # Folded layouts group each sample's channels in contiguous batch rows.
+    if tensor.shape[0] != batch:
+        return tensor[: tensor.shape[0] // batch].unbind()
+    return tensor[0].unbind(1 if layout in {"time-first", "swap"} else 0)
 
 
 @pytest.mark.parametrize("summary", blocks.list_blocks(), ids=lambda summary: summary["name"])
@@ -205,15 +203,15 @@ def test_mixes_channels_matches_behaviour(summary):
         with torch.no_grad():
             before = block(*args)
             perturbed = args[0].clone()
-            in_shape, out_shape = entry["inputs"][0]["shape"], entry["output"]["shape"]
-            if in_shape[0] == "B * D":
-                perturbed[0] += 1.0  # row 0 holds sample 0, channel 0
-            elif in_shape[1] in {"C", "D", "F"}:
-                perturbed[0, 0] += 1.0
-            else:
-                perturbed[0, :, 0] += 1.0
+            layout = entry["layout"]
+            _channel_lanes(perturbed, layout, dims["B"])[0].add_(1.0)
             after = block(perturbed, *args[1:])
-    lanes = zip(_channel_lanes(out_shape, before), _channel_lanes(out_shape, after), strict=True)
+    output_layout = entry["output"].get("layout", layout)
+    if output_layout == "swap":
+        output_layout = "channel-first"
+    lanes = zip(
+        _channel_lanes(before, output_layout, dims["B"]), _channel_lanes(after, output_layout, dims["B"]), strict=True
+    )
     changed = sum(bool((b - a).abs().max() > 1e-6) for b, a in lanes)
     assert changed >= 1, f"{name}: perturbing one channel changed no output"
     assert (changed >= 2) == entry["mixes_channels"], f"{name}: {changed} output channels changed"
