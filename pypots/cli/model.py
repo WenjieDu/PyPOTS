@@ -38,7 +38,7 @@ def _format_file_size(size_bytes: int) -> str:
     return f"{size_bytes:.2f} TB"
 
 
-@click.group(name="model", help="Model management operations: list, describe, inspect, config")
+@click.group(name="model", help="Model facts and management: list, describe, profile, inspect, config")
 def model():
     """Model management operations: list, describe, inspect, config."""
 

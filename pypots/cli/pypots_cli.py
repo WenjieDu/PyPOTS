@@ -49,8 +49,55 @@ class LazyGroup(click.Group):
         mod = importlib.import_module(module_path)
         return getattr(mod, attr_name)
 
+    def format_commands(self, ctx, formatter):
+        # Click shortens each command's help to about 45 characters; agents read this list, so keep it whole.
+        rows = []
+        for name in self.list_commands(ctx):
+            command = self.get_command(ctx, name)
+            if command is not None and not command.hidden:
+                rows.append((name, command.get_short_help_str(limit=100)))
+        if rows:
+            with formatter.section("Commands"):
+                formatter.write_dl(rows)
 
-@click.group(cls=LazyGroup, name="pypots-cli", help="PyPOTS Command-Line-Interface tool")
+
+_HELP = """PyPOTS: machine learning for partially observed time series.
+
+Imputation, forecasting, classification, clustering, anomaly detection and
+representation learning, with native support for missing values. Model facts
+come from the installed version, so prefer these commands over web docs.
+"""
+
+_EPILOG = """\b
+Choose a model (agents: start here):
+  pypots-cli model list --json                          models by task, with summaries
+  pypots-cli model describe --task T --name M --json    parameters, references, data keys
+  pypots-cli model profile --task T --name M --json     time, missing-value and input facts
+
+\b
+Prepare data, train and evaluate:
+  pypots-cli data prepare ...       CSV to model-ready H5 (with ai4ts-cli plans)
+  pypots-cli recommend ...          hyperparameters from data properties
+  pypots-cli train / predict / evaluate / benchmark / tune
+
+\b
+Assemble a network from blocks (forecasting, imputation):
+  pypots-cli block list --json            catalogued blocks and their contracts
+  pypots-cli compose schema --json        spec format
+  pypots-cli compose validate SPEC --json / compose profile SPEC --json
+  pypots-cli train --model-spec SPEC ...
+
+Run "pypots-cli COMMAND --help" for details. Docs: https://docs.pypots.com
+"""
+
+
+@click.group(
+    cls=LazyGroup,
+    name="pypots-cli",
+    help=_HELP,
+    epilog=_EPILOG,
+    context_settings={"max_content_width": 110},
+)
 def cli():
     """PyPOTS CLI — a command-line tool for managing PyPOTS models, data, training, and more."""
 
