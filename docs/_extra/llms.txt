@@ -1,0 +1,22 @@
+# PyPOTS
+
+> PyPOTS is a Python toolbox for partially observed time series. It provides imputation, forecasting, classification, clustering, anomaly detection and representation learning, with native missing-value support.
+
+Agents: read model facts from the installed package, not from these pages. The pages describe `latest`, which may differ from the installed version, and they are large. With the same Python that runs the analysis, use the commands below.
+
+- `pypots-cli model list --json`: every model with its task and a one-line summary.
+- `pypots-cli model describe --task TASK --name MODEL --json`: parameters (type, default, required, description), references and data keys.
+- `pypots-cli model profile --task TASK --name MODEL --json`: time, missing-value and input facts, with evidence.
+- `pypots-cli block list --json`, `pypots-cli compose schema --json`, `pypots-cli compose validate SPEC --json` and `pypots-cli compose profile SPEC --json`: assemble a forecaster from catalog blocks.
+
+## Docs
+
+- [Installation](https://docs.pypots.com/en/latest/install.html)
+- [PyPOTS CLI](https://docs.pypots.com/en/latest/pypots_cli.html): commands for data preparation, training, prediction, model facts and composition.
+- [Model API](https://docs.pypots.com/en/latest/model_api.html)
+- [Algorithm table](https://docs.pypots.com/en/latest/algo_table.html)
+
+## Optional
+
+- [Developer guide](https://docs.pypots.com/en/latest/dev_getting_started.html)
+- [Source code](https://github.com/WenjieDu/PyPOTS)
