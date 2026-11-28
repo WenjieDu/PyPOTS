@@ -36,6 +36,16 @@ class BackboneMICN(nn.Module):
             isometric_kernel=isometric_kernel,
         )
 
+    @classmethod
+    def with_two_scales(cls, n_steps, d_model, n_pred_features, n_layers, short_kernel, long_kernel):
+        """Build two convolution scales for the supplied embedding length."""
+        conv_kernel = [short_kernel, long_kernel]
+        decomp_kernel = [kernel + (1 - kernel % 2) for kernel in conv_kernel]
+        isometric_kernel = [(n_steps + 2 * (kernel // 2)) // kernel for kernel in conv_kernel]
+        return cls(
+            n_steps, d_model, n_steps, n_pred_features, n_layers, d_model, decomp_kernel, isometric_kernel, conv_kernel
+        )
+
     def forward(self, x):
         dec_out = self.conv_trans(x)
         return dec_out

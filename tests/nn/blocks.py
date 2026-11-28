@@ -133,6 +133,13 @@ def test_saits_position_table_matches_time_axis():
     assert blocks.infer_output_shape("saits_embedding", {**dims, "D": 3}, {"with_pos": False}) == [1, 1001, 3]
 
 
+def test_times_block_constant_series_excludes_dc():
+    from pypots.nn.modules.timesnet.layers import FFT_for_Period
+
+    periods, _ = FFT_for_Period(torch.ones(3, 8, 5), k=4)
+    assert sorted(periods) == [2, 2, 4, 8]
+
+
 def test_python_queries_and_shape_inference_stay_lightweight():
     program = """
 import sys

@@ -37,5 +37,10 @@ class BackboneTCN(nn.Module):
 
         self.network = nn.Sequential(*layers)
 
+    @classmethod
+    def with_uniform_channels(cls, num_inputs, num_outputs, n_layers, kernel_size, dropout):
+        """Build a dilated stack whose layers share one output width."""
+        return cls(num_inputs, [num_outputs] * n_layers, kernel_size, dropout)
+
     def forward(self, x):
         return self.network(x)
