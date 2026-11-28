@@ -204,7 +204,8 @@ def test_mixes_channels_matches_behaviour(summary):
             before = block(*args)
             perturbed = args[0].clone()
             layout = entry["layout"]
-            _channel_lanes(perturbed, layout, dims["B"])[0].add_(1.0)
+            lane = _channel_lanes(perturbed, layout, dims["B"])[0]
+            lane.add_(torch.randn_like(lane))
             after = block(perturbed, *args[1:])
     output_layout = entry["output"].get("layout", layout)
     if output_layout == "swap":
