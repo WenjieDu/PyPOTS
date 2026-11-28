@@ -108,6 +108,68 @@ shape ``[3, 7, 5]`` to shape ``[3, 7, 8]``.
 
    shape = infer_output_shape("saits_embedding", {"B": 3, "T": 7, "F": 5, "D": 8}, {})
 
+Train a declarative forecaster
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Save this forecasting composition as ``forecast.json``.
+
+.. code-block:: json
+
+   {
+     "spec_version": 1,
+     "task": "forecasting",
+     "dims": {"T": 24, "F": 3, "H": 6, "K": 1},
+     "stages": [
+       {"block": "saits_embedding", "dims": {"D": 16}},
+       {"block": "transformer_encoder", "params": {"n_layers": 1, "n_heads": 2, "d_ffn": 32}},
+       {"block": "time_linear", "params": {"out_len": "H"}},
+       {"block": "feature_linear", "params": {"d_out": "K"}}
+     ]
+   }
+
+``T`` and ``F`` are history length and feature count. ``H`` and ``K`` are
+forecast horizon and target feature count, with ``K <= F``. Batch size ``B``
+is symbolic. Each stage binds its input length ``L``, width ``D``, or patch
+count ``P`` from the preceding shape where possible. Set ``stages[].dims.D``
+when a stage introduces a width, as in ``saits_embedding`` above. Numeric
+parameters and stage ``D`` can use integer expressions over ``T``, ``F``,
+``H``, and ``K`` with ``+``, ``-``, ``*``, ``//``, and parentheses.
+
+Only the first stage can read history and its observation mask. Later stages
+receive one tensor, and the final output must be time-first ``[B, H, K]``.
+Use ``swap_axes`` to enter and leave a channel-first block such as TCN. A
+PatchTST encoder expects ``D`` folded channels per sample and emits a rank-four
+tensor. The v1 catalog has no rank-four-to-forecast projection.
+
+.. code-block:: bash
+
+   pypots-cli compose schema --json
+   pypots-cli compose validate forecast.json --json
+   pypots-cli compose validate forecast.json --count-params
+
+Validation reports each stage's input and output shapes and resolved
+constructor parameters. It builds blocks only with ``--count-params``.
+JSON validation errors exit with status 1 and contain ``valid: false`` and
+an ``error`` message. Stage errors identify the zero-based stage index,
+its block and field, and shape errors include the expected and actual shapes.
+
+For training, the HDF5 files contain ``X`` of shape ``[N, T, F]`` and
+``X_pred`` of shape ``[N, H, K]``. Prediction only needs ``X``. The standard
+forecaster uses observation masks for missing history and targets.
+
+.. code-block:: bash
+
+   pypots-cli train --model-spec forecast.json --train_set train.h5 \
+     --val_set val.h5 --epochs 2 --saving_path runs --device cpu
+   pypots-cli predict --model-spec forecast.json --model_path runs/RUN/ComposedForecaster.pypots \
+     --test_set test.h5 --output predictions.h5 --device cpu
+
+Use the checkpoint path printed by training. Prediction checks that the
+supplied spec matches the checkpoint spec. A YAML or JSON ``--config`` can
+provide data and training options when its model section is empty.
+In Python, use ``pypots.compose.ComposedForecaster`` to build the model and
+``pypots.compose.load_composed`` to restore it directly from the checkpoint.
+
 .. _pypots-cli-preparation:
 
 Prepare model data

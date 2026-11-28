@@ -9,6 +9,7 @@ import inspect
 
 import click
 
+from .compose import _SPEC_PATH, resolve_model_spec
 from .utils import (
     SUPPORTED_TASKS,
     get_model_class,
@@ -19,7 +20,7 @@ from .utils import (
 
 
 @click.command(name="train", help="Train a PyPOTS model from a YAML/JSON configuration file")
-@click.option("--config", required=True, type=click.Path(exists=True), help="Path to a YAML or JSON configuration file")
+@click.option("--config", type=click.Path(exists=True), help="Path to a YAML or JSON configuration file")
 @click.option(
     "--task",
     type=click.Choice(SUPPORTED_TASKS),
@@ -27,6 +28,7 @@ from .utils import (
     help="Override the task type specified in the config file",
 )
 @click.option("--model", default=None, type=str, help="Override the model name specified in the config file")
+@click.option("--model-spec", type=_SPEC_PATH, help="Use a declarative forecasting spec as the model architecture")
 @click.option("--train_set", default=None, type=str, help="Override the path to training data (H5 file)")
 @click.option("--val_set", default=None, type=str, help="Override the path to validation data (H5 file)")
 @click.option("--epochs", default=None, type=int, help="Override the number of training epochs")
@@ -34,13 +36,16 @@ from .utils import (
 @click.option("--device", default=None, type=str, help="Override the device to use (e.g. 'cpu', 'cuda:0', 'mps')")
 @click.option("--saving_path", default=None, type=str, help="Override the model saving path")
 @click.option("--seed", default=None, type=int, help="Random seed for reproducibility")
-def train(config, task, model, train_set, val_set, epochs, batch_size, device, saving_path, seed):
+def train(config, task, model, model_spec, train_set, val_set, epochs, batch_size, device, saving_path, seed):
     """Execute the training pipeline."""
     from ..utils.logging import logger
 
     # Step 1: Load configuration from file
-    cfg = load_config(config)
-    logger.info(f"Loaded configuration from '{config}'")
+    if config is None and model_spec is None:
+        raise click.UsageError("Missing option '--config'.")
+    cfg = load_config(config) if config is not None else {}
+    if config is not None:
+        logger.info(f"Loaded configuration from '{config}'")
 
     # Step 2: Merge CLI overrides into the config
     cfg = merge_config_with_overrides(cfg, {"task": task, "device": device, "seed": seed})
@@ -55,14 +60,17 @@ def train(config, task, model, train_set, val_set, epochs, batch_size, device, s
 
     # Step 4: Resolve task and model name
     resolved_task = cfg.get("task")
-    assert resolved_task is not None, "Task type must be specified in the config file or via --task"
-
     model_config = cfg.get("model", {})
     model_name = model if model is not None else model_config.get("name")
-    assert model_name is not None, "Model name must be specified in the config file or via --model"
-
-    logger.info(f"Resolving model class: task='{resolved_task}', model='{model_name}'")
-    model_class = get_model_class(resolved_task, model_name)
+    if model_spec is not None:
+        model_class, model_kwargs = resolve_model_spec(model_spec, resolved_task, model_name, model_config)
+        resolved_task, model_name = "forecasting", model_class.__name__
+    else:
+        assert resolved_task is not None, "Task type must be specified in the config file or via --task"
+        assert model_name is not None, "Model name must be specified in the config file or via --model"
+        logger.info(f"Resolving model class: task='{resolved_task}', model='{model_name}'")
+        model_class = get_model_class(resolved_task, model_name)
+        model_kwargs = {k: v for k, v in model_config.items() if k != "name"}
 
     # Step 5: Resolve optimizer if configured
     training_config = cfg.get("training", {})
@@ -77,9 +85,6 @@ def train(config, task, model, train_set, val_set, epochs, batch_size, device, s
         logger.info(f"Using optimizer: {optimizer_name}")
 
     # Step 6: Build model constructor kwargs from config
-    # Start with model architecture params (everything except 'name')
-    model_kwargs = {k: v for k, v in model_config.items() if k != "name"}
-
     # Apply training params
     training_key_mapping = [
         "epochs",
@@ -129,13 +134,20 @@ def train(config, task, model, train_set, val_set, epochs, batch_size, device, s
     data_config = cfg.get("data", {})
     resolved_train_set = train_set if train_set is not None else data_config.get("train_set")
     resolved_val_set = val_set if val_set is not None else data_config.get("val_set", None)
+    if model_spec is not None and resolved_train_set is None:
+        raise click.UsageError("--model-spec requires training data via --train_set or data.train_set in --config")
     assert resolved_train_set is not None, (
         "Training data path must be specified in the config file (data.train_set) or via --train_set"
     )
 
     # Step 10: Train the model
     logger.info(f"Starting training with train_set='{resolved_train_set}', val_set='{resolved_val_set}'")
-    model_instance.fit(train_set=resolved_train_set, val_set=resolved_val_set)
+    try:
+        model_instance.fit(train_set=resolved_train_set, val_set=resolved_val_set)
+    except (OSError, ValueError) as error:
+        if model_spec is not None:
+            raise click.ClickException(str(error)) from error
+        raise
 
     # Step 11: Log success
     logger.info(f"Training complete! Model '{model_name}' for task '{resolved_task}' has been trained successfully.")

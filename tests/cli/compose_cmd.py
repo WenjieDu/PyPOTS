@@ -1,0 +1,123 @@
+"""CLI validation and HDF5 train/predict for composed forecasters."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
+
+import json
+
+import h5py
+import numpy as np
+import pytest
+from click.testing import CliRunner
+
+from pypots.cli.pypots_cli import cli
+
+
+@pytest.fixture
+def spec_path(tmp_path):
+    spec = {
+        "spec_version": 1,
+        "task": "forecasting",
+        "dims": {"T": 5, "F": 3, "H": 2, "K": 1},
+        "stages": [
+            {"block": "time_linear", "params": {"out_len": "H"}},
+            {"block": "feature_linear", "params": {"d_out": "K"}},
+        ],
+    }
+    path = tmp_path / "spec.json"
+    path.write_text(json.dumps(spec), encoding="utf-8")
+    return path
+
+
+def test_compose_validate_and_count(spec_path):
+    runner = CliRunner()
+    args = ["compose", "validate", str(spec_path)]
+    result = runner.invoke(cli, [*args, "--json", "--count-params"])
+    assert result.exit_code == 0, result.output
+    value = json.loads(result.output)
+    assert value["valid"] and value["parameter_count"] == 16
+    assert value["stages"][-1]["output_shape"] == ["B", 2, 1]
+    human = runner.invoke(cli, args)
+    assert human.exit_code == 0 and "time_linear" in human.output
+
+
+def test_compose_validate_invalid_spec_and_json(spec_path):
+    runner = CliRunner()
+    spec = json.loads(spec_path.read_text(encoding="utf-8"))
+    spec["stages"][1]["params"] = {"d_in": 8, "d_out": 1}
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+    args = ["compose", "validate", str(spec_path), "--json"]
+    result = runner.invoke(cli, args)
+    assert result.exit_code == 1
+    report = json.loads(result.output)
+    assert not report["valid"] and "stage 1" in report["error"] and "d_in" in report["error"]
+    spec_path.write_text("{broken", encoding="utf-8")
+    result = runner.invoke(cli, args)
+    assert result.exit_code == 1 and not json.loads(result.output)["valid"]
+
+
+def test_compose_schema_cli():
+    result = CliRunner().invoke(cli, ["compose", "schema", "--json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output)["properties"]["task"]["const"] == "forecasting"
+
+
+def test_model_spec_cli_h5_train_and_predict(tmp_path, spec_path):
+    rng = np.random.default_rng(23)
+    path = tmp_path / "data.h5"
+    with h5py.File(path, "w") as file:
+        x = rng.normal(size=(6, 5, 3)).astype(np.float32)
+        x[0, 0, 0] = np.nan
+        file.create_dataset("X", data=x)
+        file.create_dataset("X_pred", data=rng.normal(size=(6, 2, 1)).astype(np.float32))
+    runner = CliRunner()
+    train = runner.invoke(
+        cli,
+        [
+            "train",
+            "--model-spec",
+            str(spec_path),
+            "--train_set",
+            str(path),
+            "--val_set",
+            str(path),
+            "--saving_path",
+            str(tmp_path / "runs"),
+            "--device",
+            "cpu",
+            "--epochs",
+            "1",
+        ],
+    )
+    assert train.exit_code == 0, (train.output, train.exception)
+    (checkpoint,) = (tmp_path / "runs").rglob("ComposedForecaster.pypots")
+    output = tmp_path / "predictions.h5"
+    args = [
+        "predict",
+        "--model-spec",
+        str(spec_path),
+        "--model_path",
+        str(checkpoint),
+        "--test_set",
+        str(path),
+        "--device",
+        "cpu",
+        "--output",
+        str(output),
+    ]
+    result = runner.invoke(cli, args)
+    assert result.exit_code == 0, (result.output, result.exception)
+    with h5py.File(output, "r") as file:
+        forecast = file["forecasting"][:]
+    assert forecast.shape == (6, 2, 1) and np.isfinite(forecast).all()
+
+    wrong = json.loads(spec_path.read_text(encoding="utf-8"))
+    wrong["dims"]["T"] = 6
+    spec_path.write_text(json.dumps(wrong), encoding="utf-8")
+    mismatch = runner.invoke(cli, args)
+    assert mismatch.exit_code == 1 and "spec" in mismatch.output and "match" in mismatch.output
+
+
+def test_train_model_spec_and_named_model_are_exclusive(spec_path):
+    result = CliRunner().invoke(cli, ["train", "--model-spec", str(spec_path), "--model", "TEFN"])
+    assert result.exit_code == 2 and "--model" in result.output
