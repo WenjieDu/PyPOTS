@@ -158,6 +158,10 @@ class MultiHeadAttention(nn.Module):
         self.attention_operator = attn_opt
         self.fc = nn.Linear(n_heads * d_v, d_model, bias=False)
 
+    @classmethod
+    def with_scaled_dot_product(cls, d_model, n_heads, d_k, d_v, attn_dropout):
+        return cls(ScaledDotProductAttention(d_k**0.5, attn_dropout), d_model, n_heads, d_k, d_v)
+
     def forward(
         self,
         q: torch.Tensor,

@@ -19,6 +19,10 @@ class FourierFilter(nn.Module):
         super().__init__()
         self.mask_spectrum = mask_spectrum
 
+    @classmethod
+    def with_low_modes(cls, invariant_bins):
+        return cls(list(range(invariant_bins)))
+
     def forward(self, x):
         xf = torch.fft.rfft(x, dim=1)
         mask = torch.ones_like(xf)
@@ -83,9 +87,10 @@ class KPLayer(nn.Module):
     A demonstration of finding one step transition of linear system by DMD iteratively
     """
 
-    def __init__(self):
+    def __init__(self, pred_len=1):
         super().__init__()
 
+        self.pred_len = pred_len
         self.K = None  # B E E
 
     def one_step_forward(self, z, return_rec=False, return_K=False):
@@ -106,7 +111,8 @@ class KPLayer(nn.Module):
 
         return z_pred
 
-    def forward(self, z, pred_len=1):
+    def forward(self, z, pred_len=None):
+        pred_len = getattr(self, "pred_len", 1) if pred_len is None else pred_len
         assert pred_len >= 1, "prediction length should not be less than 1"
         z_rec, z_pred = self.one_step_forward(z, return_rec=True)
         z_preds = [z_pred]
@@ -122,13 +128,15 @@ class KPLayerApprox(nn.Module):
     Find koopman transition of linear system by DMD with multistep K approximation
     """
 
-    def __init__(self):
+    def __init__(self, pred_len=1):
         super().__init__()
 
+        self.pred_len = pred_len
         self.K = None  # B E E
         self.K_step = None  # B E E
 
-    def forward(self, z, pred_len=1):
+    def forward(self, z, pred_len=None):
+        pred_len = getattr(self, "pred_len", 1) if pred_len is None else pred_len
         # z:       B L E, koopman invariance space representation
         # z_rec:   B L E, reconstructed representation
         # z_pred:  B S E, forecasting representation

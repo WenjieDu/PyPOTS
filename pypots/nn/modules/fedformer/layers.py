@@ -729,6 +729,10 @@ class FourierBlock(AttentionOperator):
 
 # ########## Fourier Cross Former ####################
 class FourierCrossAttention(AttentionOperator):
+    @classmethod
+    def with_low_modes(cls, **kwargs):
+        return cls(mode_select_method="low", **kwargs)
+
     def __init__(
         self,
         in_channels,
@@ -858,6 +862,10 @@ class SeriesDecompositionMultiBlock(nn.Module):
         super().__init__()
         self.moving_avg = [MovingAvgBlock(kernel, stride=1) for kernel in kernel_size]
         self.layer = torch.nn.Linear(1, len(kernel_size))
+
+    @classmethod
+    def with_two_windows(cls, short_window, long_window):
+        return cls([short_window, long_window])
 
     def forward(self, x):
         moving_mean = []

@@ -89,6 +89,10 @@ class Projector(nn.Module):
         layers += [nn.Linear(d_hidden[-1], d_output, bias=False)]
         self.backbone = nn.Sequential(*layers)
 
+    @classmethod
+    def with_uniform_hidden(cls, d_in, n_steps, d_hidden, n_hidden_layers, d_output):
+        return cls(d_in, n_steps, [d_hidden] * n_hidden_layers, n_hidden_layers, d_output)
+
     def forward(self, x, stats):
         # x:     B x S x E
         # stats: B x 1 x E
