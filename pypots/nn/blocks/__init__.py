@@ -169,7 +169,7 @@ def validate_catalog() -> None:
             factory = entry["factory"]
             if not isinstance(factory, str) or not re.fullmatch(r"[a-z][a-z0-9_]*", factory):
                 raise ValueError(f"{name}: invalid factory name")
-        if entry["layout"] not in (*_LAYOUTS, "swap"):
+        if entry["layout"] not in (*_LAYOUTS, "swap", "any"):
             raise ValueError(f"{name}: invalid input layout")
         if type(entry["mixes_channels"]) is not bool:
             raise ValueError(f"{name}: mixes_channels must be a boolean")
@@ -227,7 +227,7 @@ def validate_catalog() -> None:
             raise ValueError(f"{name}: duplicate input names")
         if not isinstance(output, dict) or output.keys() - {"layout"} != {"shape", "select"}:
             raise ValueError(f"{name}: invalid output")
-        if "layout" in output and (output["layout"] not in _LAYOUTS or entry["layout"] == "swap"):
+        if "layout" in output and (output["layout"] not in _LAYOUTS or entry["layout"] in ("swap", "any")):
             raise ValueError(f"{name}: invalid output layout")
         select = output["select"]
         if select is not None and (type(select) is not int or select < 0):

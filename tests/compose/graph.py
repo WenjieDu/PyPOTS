@@ -1,0 +1,144 @@
+"""Tests for graph wiring in composition specs: ids, named inputs, merge ops and the output stage."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
+
+import json
+
+import numpy as np
+import pytest
+
+from pypots.compose import ComposedForecaster, derive_profile, load_composed, validate_spec
+
+DIMS = {"T": 12, "F": 3, "H": 4, "K": 1}
+
+
+def _spec(stages, **extra):
+    return {"spec_version": 1, "task": "forecasting", "dims": dict(DIMS), "stages": stages, **extra}
+
+
+RESIDUAL = [
+    {"id": "emb", "block": "saits_embedding", "dims": {"D": 8}},
+    {"id": "enc", "block": "transformer_encoder", "params": {"n_layers": 1, "n_heads": 2, "d_ffn": 16}},
+    {"id": "res", "block": "add", "inputs": ["emb", "enc"]},
+    {"block": "time_linear", "params": {"out_len": "H"}},
+    {"block": "feature_linear", "params": {"d_out": "K"}},
+]
+# Two branches: a per-channel linear forecast of X, and a mask-aware encoder; joined by feature concatenation.
+TWO_BRANCH = [
+    {"id": "linear", "block": "time_linear", "inputs": ["X"], "params": {"out_len": "H"}},
+    {"id": "emb", "block": "saits_embedding", "inputs": ["X", "missing_mask"], "dims": {"D": 4}},
+    {"id": "emb_h", "block": "time_linear", "inputs": ["emb"], "params": {"out_len": "H"}},
+    {"id": "joined", "block": "concat_axis2", "inputs": ["linear", "emb_h"]},
+    {"id": "head", "block": "feature_linear", "inputs": ["joined"], "params": {"d_out": "K"}},
+]
+
+
+def _history(seed=0):
+    X = np.random.default_rng(seed).normal(size=(8, DIMS["T"], DIMS["F"]))
+    X[:, 2:4, 0] = np.nan
+    return X
+
+
+@pytest.mark.parametrize("stages", [RESIDUAL, TWO_BRANCH], ids=["residual", "two_branch"])
+def test_graph_specs_validate_train_and_reload(stages, tmp_path):
+    report = validate_spec(_spec(stages))
+    assert report["stages"][-1]["output_shape"] == ["B", 4, 1]
+    if stages is TWO_BRANCH:
+        assert report["stages"][3]["input_names"] == ["linear", "emb_h"]
+        assert report["stages"][3]["output_shape"] == ["B", 4, 7]
+    X = _history()
+    model = ComposedForecaster(_spec(stages), epochs=1, device="cpu", verbose=False)
+    model.fit({"X": X, "X_pred": np.random.default_rng(1).normal(size=(8, 4, 1))})
+    forecast = model.predict({"X": X})["forecasting"]
+    assert forecast.shape == (8, 4, 1) and np.isfinite(forecast).all()
+    model.save(str(tmp_path / "graph.pypots"))
+    restored = load_composed(str(tmp_path / "graph.pypots"), device="cpu")
+    np.testing.assert_array_equal(restored.predict({"X": X})["forecasting"], forecast)
+
+
+def test_output_field_selects_a_stage():
+    stages = [*RESIDUAL[:3], {"id": "late", "block": "time_linear", "inputs": ["res"], "params": {"out_len": "H"}}]
+    stages.append({"id": "head", "block": "feature_linear", "inputs": ["late"], "params": {"d_out": "K"}})
+    assert validate_spec(_spec(stages, output="head"))["output"] == "head"
+
+
+@pytest.mark.parametrize(
+    "stages,extra,message",
+    [
+        ([{"block": "time_linear", "inputs": ["nope"], "params": {"out_len": "H"}}], {}, r"inputs\[0\] 'nope'"),
+        (
+            [
+                {"id": "a", "block": "time_linear", "inputs": ["b"], "params": {"out_len": "H"}},
+                {"id": "b", "block": "feature_linear", "inputs": ["X"], "params": {"d_out": "K"}},
+            ],
+            {},
+            r"inputs\[0\] 'b' is not X, missing_mask or the id of an earlier stage",
+        ),
+        ([{"id": "X", "block": "time_linear", "params": {"out_len": "H"}}], {}, "id must be a new identifier"),
+        (
+            [
+                {"id": "a", "block": "time_linear", "params": {"out_len": "H"}},
+                {"id": "a", "block": "feature_linear", "params": {"d_out": "K"}},
+            ],
+            {},
+            "id must be a new identifier",
+        ),
+        (
+            [
+                {"id": "dead", "block": "feature_linear", "inputs": ["X"], "params": {"d_out": 5}},
+                {"id": "a", "block": "time_linear", "inputs": ["X"], "params": {"out_len": "H"}},
+                {"id": "b", "block": "feature_linear", "inputs": ["a"], "params": {"d_out": "K"}},
+            ],
+            {},
+            r"stage 0 \(dead\) do not reach the output",
+        ),
+        (RESIDUAL, {"output": "nope"}, "output must be the id of a stage"),
+        ([*RESIDUAL[:2], {"block": "add"}], {}, r"inputs must be listed: the block reads \['x', 'y'\]"),
+        ([*RESIDUAL[:2], {"block": "add", "inputs": ["emb"]}], {}, "inputs lists 1 names"),
+        (
+            [
+                {"id": "a", "block": "time_linear", "inputs": ["X"], "params": {"out_len": "H"}},
+                {"id": "sum", "block": "add", "inputs": ["a", "X"]},
+            ],
+            {},
+            r"sum: add\)\. inputs expected",
+        ),
+        (
+            [
+                {"id": "flip", "block": "swap_axes", "inputs": ["X"]},
+                {"id": "sum", "block": "add", "inputs": ["flip", "X"]},
+            ],
+            {},
+            "one layout",
+        ),
+    ],
+)
+def test_wiring_errors_name_the_stage(stages, extra, message):
+    with pytest.raises(ValueError, match=message):
+        validate_spec(_spec(stages, **extra))
+
+
+def test_profile_follows_graph_paths():
+    profile = derive_profile(_spec(TWO_BRANCH))
+    assert profile["claims"]["mask_aware"]["status"] == "supported"
+    assert "stage 1 (emb: saits_embedding)" in profile["claims"]["mask_aware"]["note"]
+    covariate = profile["claims"]["covariate_use"]
+    assert covariate["status"] == "supported" and "from stage 1 (emb: saits_embedding)" in covariate["note"]
+
+    late = [TWO_BRANCH[0], {"id": "head", "block": "feature_linear", "inputs": ["linear"], "params": {"d_out": "K"}}]
+    late_profile = derive_profile(_spec(late))
+    assert late_profile["claims"]["mask_aware"]["status"] == "unsupported"
+    assert "only through the final stage (head: feature_linear)" in late_profile["claims"]["covariate_use"]["note"]
+
+
+def test_linear_specs_are_unchanged_graphs():
+    linear = _spec(
+        [{"block": "time_linear", "params": {"out_len": "H"}}, {"block": "feature_linear", "params": {"d_out": "K"}}]
+    )
+    wired = json.loads(json.dumps(linear))
+    wired["stages"][0].update(id="a", inputs=["X"])
+    wired["stages"][1].update(id="b", inputs=["a"])
+    assert [s["output_shape"] for s in validate_spec(linear)["stages"]] == [
+        s["output_shape"] for s in validate_spec(wired)["stages"]
+    ]

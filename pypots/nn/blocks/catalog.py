@@ -2,9 +2,11 @@
 
 Task dimensions are B (batch), T (n_steps), F (n_features), H (n_pred_steps),
 and K (n_pred_features). Internal dimensions are C (channel count), D (hidden width),
-L (sequence length), and P (number of patches). Shapes list axes in tensor order.
+L (sequence length), and P (number of patches); E and M are a second width and length
+for two-input blocks. Shapes list axes in tensor order.
 Layout describes the input and, unless overridden on the output, the result.
 The swap layout accepts either rank-three series layout and flips it.
+The any layout accepts inputs that share one layout and keeps it.
 
 ``mixes_channels`` states whether one output value can depend on more than one
 channel (feature) of the series the block receives. Blocks that fold channels
@@ -29,6 +31,74 @@ _ENCODER_TEST_PARAMS = {"n_layers": 1, "n_heads": 2, "d_ffn": 16}
 _PATCH_COUNT = "(L + padding - patch_size) // patch_stride + 1"
 
 CATALOG = [
+    {
+        "name": "add",
+        "target": "pypots.nn.blocks.ops:Add",
+        "summary": "Add two same-shape inputs, e.g. to join branches or form a residual.",
+        "layout": "any",
+        "mixes_channels": False,
+        "tasks": _TASKS,
+        "params": {},
+        "derived_params": {},
+        "constraints": [],
+        "inputs": [{"name": "x", "shape": ["B", "L", "D"]}, {"name": "y", "shape": ["B", "L", "D"]}],
+        "call_kwargs": {},
+        "output": {"shape": ["B", "L", "D"], "select": None},
+        "notes": "Both inputs need the same shape and layout; the output keeps that layout.",
+        "test_dims": {"B": 3, "L": 7, "D": 5, "E": 4, "M": 6},
+        "test_params": {},
+    },
+    {
+        "name": "concat_axis1",
+        "target": "pypots.nn.blocks.ops:Concat",
+        "summary": "Concatenate two inputs along axis 1 (time in a time-first layout).",
+        "layout": "any",
+        "mixes_channels": False,
+        "tasks": _TASKS,
+        "params": {},
+        "derived_params": {"axis": 1},
+        "constraints": [],
+        "inputs": [{"name": "x", "shape": ["B", "L", "D"]}, {"name": "y", "shape": ["B", "M", "D"]}],
+        "call_kwargs": {},
+        "output": {"shape": ["B", "L + M", "D"], "select": None},
+        "notes": "Inputs share axes 0 and 2 and one layout; in a time-first layout this joins sequences in time.",
+        "test_dims": {"B": 3, "L": 7, "D": 5, "E": 4, "M": 6},
+        "test_params": {},
+    },
+    {
+        "name": "concat_axis2",
+        "target": "pypots.nn.blocks.ops:Concat",
+        "summary": "Concatenate two inputs along axis 2 (features in a time-first layout).",
+        "layout": "any",
+        "mixes_channels": False,
+        "tasks": _TASKS,
+        "params": {},
+        "derived_params": {"axis": 2},
+        "constraints": [],
+        "inputs": [{"name": "x", "shape": ["B", "L", "D"]}, {"name": "y", "shape": ["B", "L", "E"]}],
+        "call_kwargs": {},
+        "output": {"shape": ["B", "L", "D + E"], "select": None},
+        "notes": "Inputs share axes 0 and 1 and one layout; in a time-first layout this joins feature sets.",
+        "test_dims": {"B": 3, "L": 7, "D": 5, "E": 4, "M": 6},
+        "test_params": {},
+    },
+    {
+        "name": "multiply",
+        "target": "pypots.nn.blocks.ops:Multiply",
+        "summary": "Multiply two same-shape inputs element-wise, e.g. for gating.",
+        "layout": "any",
+        "mixes_channels": False,
+        "tasks": _TASKS,
+        "params": {},
+        "derived_params": {},
+        "constraints": [],
+        "inputs": [{"name": "x", "shape": ["B", "L", "D"]}, {"name": "y", "shape": ["B", "L", "D"]}],
+        "call_kwargs": {},
+        "output": {"shape": ["B", "L", "D"], "select": None},
+        "notes": "Both inputs need the same shape and layout; the output keeps that layout.",
+        "test_dims": {"B": 3, "L": 7, "D": 5, "E": 4, "M": 6},
+        "test_params": {},
+    },
     {
         "name": "autoformer_encoder",
         "layout": "time-first",

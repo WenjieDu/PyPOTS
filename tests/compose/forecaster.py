@@ -61,7 +61,7 @@ def test_static_report_and_schema(spec, monkeypatch):
         (0, {"dims": {}}, r"stage 0.*dims.D"),
         (1, {"params": {"n_heads": "F"}}, r"stage 1.*constraint.*n_heads"),
         (1, {"params": {"n_heads": "unknown"}}, r"stage 1.*params.n_heads.*unknown"),
-        (1, {"block": "saits_embedding", "params": {}}, r"stage 1.*inputs.*expected.*actual.*hint"),
+        (1, {"block": "saits_embedding", "params": {}}, r"stage 1.*inputs must be listed.*X.*missing_mask"),
         (1, {"block": "tcn_temporal_block", "params": {"n_outputs": 4}}, r"stage 1.*expected.*actual.*swap_axes"),
         (2, {"params": {"out_len": False}}, r"stage 2.*out_len.*int"),
         (3, {"params": {"d_out": 2}}, r"stage 3.*output.*expected.*actual"),

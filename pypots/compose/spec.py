@@ -1,7 +1,13 @@
-"""Compile v1 forecasting and imputation specs from the block catalog without allocating modules."""
+"""Compile v1 forecasting and imputation specs from the block catalog without allocating modules.
+
+Stages are listed in topological order. A stage without ``inputs`` reads the previous stage (stage 0 reads the task
+inputs its block declares), so a linear chain needs no wiring; ``id``/``inputs``/``output`` express graphs.
+"""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
+
+import re
 
 from ..nn.blocks import _resolve, build_block, get_block, list_blocks
 from ..nn.blocks.shapes import evaluate
@@ -46,46 +52,80 @@ def _mismatch(field, expected, actual, hint):
     return ValueError(f"{field} expected {expected}, actual {actual}. hint: {hint}")
 
 
-def _bind_input(entry, incoming, layout, patched, dims, stage_dims, location, first_stage):
-    name = entry["name"]
-    expected_shapes = [item["shape"] for item in entry["inputs"]]
-    inputs = [item["name"] for item in entry["inputs"]]
-    input_names = [_TASK_INPUTS.get(key) for key in inputs] if first_stage else []
-    actual_shapes = [incoming] * (len(inputs) if first_stage else 1)
-    field = f"{location}. inputs"
-    actual = [_reported_shape(shape) for shape in actual_shapes]
-    if (first_stage and None in input_names) or (not first_stage and len(inputs) != 1):
-        raise _mismatch(field, expected_shapes, actual, "only stage 0 can read X and missing_mask")
-    required_layout = entry["layout"]
-    if required_layout == "swap" and layout not in _SWAPPED_LAYOUTS:
-        raise _mismatch(field, expected_shapes, actual, "use swap_axes on a rank-three time or channel series")
-    if required_layout != "swap" and layout != required_layout:
-        raise _mismatch(field, f"{required_layout} {expected_shapes}", f"{layout} {actual}", "insert swap_axes")
+_ID = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}\Z")
+_BOUND_AXES = {"C", "D", "E", "L", "M", "P"}
+_PARAMETER_FREE = {"swap_axes", "add", "multiply", "concat_axis1", "concat_axis2"}
 
-    scope = {**dims, "B": 1 if name == "patchtst_encoder" else incoming[0]}
+
+def _bind_input(entry, values, dims, stage_dims, location, refs):
+    """Bind a block's declared inputs to incoming values; return its scope and the layout it produces."""
+    expected_shapes = [item["shape"] for item in entry["inputs"]]
+    field = f"{location}. inputs"
+    actual = [_reported_shape(value["shape"]) for value in values]
+    layouts = {value["layout"] for value in values}
+    required = entry["layout"]
+    if required == "swap":
+        if len(layouts) != 1 or next(iter(layouts)) not in _SWAPPED_LAYOUTS:
+            raise _mismatch(field, expected_shapes, actual, "use swap_axes on a rank-three time or channel series")
+        produced = _SWAPPED_LAYOUTS[next(iter(layouts))]
+    elif required == "any":
+        if len(layouts) != 1:
+            raise _mismatch(
+                field, f"one layout {expected_shapes}", f"{sorted(layouts)} {actual}", "align layouts first"
+            )
+        produced = next(iter(layouts))
+    else:
+        wrong = [ref for ref, value in zip(refs, values, strict=True) if value["layout"] != required]
+        if wrong:
+            given = ", ".join(value["layout"] for value in values)
+            raise _mismatch(field, f"{required} {expected_shapes}", f"{given} {actual}", "insert swap_axes")
+        produced = entry["output"].get("layout", required)
+
+    name = entry["name"]
+    scope = {**dims, "B": 1 if name == "patchtst_encoder" else values[0]["shape"][0]}
     if "D" in stage_dims:
         scope["D"] = stage_dims["D"]
-    for expected_shape, shape in zip(expected_shapes, actual_shapes, strict=True):
-        if len(expected_shape) != len(shape):
-            raise _mismatch(field, expected_shapes, actual, "use a block that accepts the previous stage's rank")
-        for axis, size in zip(expected_shape, shape, strict=True):
-            if axis in {"C", "D", "L", "P"}:
+    for expected_shape, value in zip(expected_shapes, values, strict=True):
+        if len(expected_shape) != len(value["shape"]):
+            raise _mismatch(field, expected_shapes, actual, "use a block that accepts the input's rank")
+        for axis, size in zip(expected_shape, value["shape"], strict=True):
+            if axis in _BOUND_AXES:
                 scope.setdefault(axis, size)
-    if name == "patchtst_encoder" and (not patched or incoming[0] != scope["D"]):
+    if name == "patchtst_encoder" and (not values[0]["patched"] or values[0]["shape"][0] != scope["D"]):
         raise _mismatch(
             field, expected_shapes, actual, "PatchTST encoder needs patches with exactly D channels per sample"
         )
-    for expected_shape, shape in zip(expected_shapes, actual_shapes, strict=True):
+    for expected_shape, value in zip(expected_shapes, values, strict=True):
         bound_shape = [evaluate(axis, scope) for axis in expected_shape]
-        if bound_shape != shape:
+        if bound_shape != value["shape"]:
             raise _mismatch(
-                field, _reported_shape(bound_shape), _reported_shape(shape), "check dims and predecessor output"
+                field, _reported_shape(bound_shape), _reported_shape(value["shape"]), "check dims and input shapes"
             )
-    return scope, input_names, actual
+    return scope, produced
+
+
+def _stage_refs(stage, entry, index, previous, location):
+    """Return the stage's input references, defaulting to a linear chain when ``inputs`` is omitted."""
+    declared = [item["name"] for item in entry["inputs"]]
+    if "inputs" not in stage:
+        if index == 0:
+            refs = [_TASK_INPUTS.get(key) for key in declared]
+            if None in refs:
+                raise ValueError(f"{location}. inputs must be listed: the block reads {declared}")
+            return refs
+        if len(declared) != 1:
+            raise ValueError(f"{location}. inputs must be listed: the block reads {declared}")
+        return [previous]
+    refs = stage["inputs"]
+    if type(refs) is not list or not all(type(ref) is str for ref in refs):
+        raise ValueError(f"{location}. inputs must be an array of names")
+    if len(refs) != len(declared):
+        raise ValueError(f"{location}. inputs lists {len(refs)} names, but the block reads {declared}")
+    return refs
 
 
 def _compile(spec):
-    _check_keys(spec, "spec", required=("spec_version", "task", "dims", "stages"))
+    _check_keys(spec, "spec", required=("spec_version", "task", "dims", "stages"), optional=("output",))
     if type(spec["spec_version"]) is not int or spec["spec_version"] != 1:
         raise ValueError("spec_version must be 1")
     task = spec["task"]
@@ -100,16 +140,19 @@ def _compile(spec):
     if type(spec["stages"]) is not list or not spec["stages"]:
         raise ValueError("stages must be a nonempty array")
 
-    incoming = [1, dims["T"], dims["F"]]
-    layout, patched = "time-first", False
-    report, plan = [], []
+    task_value = {"shape": [1, dims["T"], dims["F"]], "layout": "time-first", "patched": False}
+    values = {"X": task_value, "missing_mask": dict(task_value)}
+    report, plan, previous = [], [], None
     for index, stage in enumerate(spec["stages"]):
         location = f"stage {index}"
-        _check_keys(stage, location, required=("block",), optional=("params", "dims"))
+        _check_keys(stage, location, required=("block",), optional=("id", "inputs", "params", "dims"))
+        stage_id = stage.get("id", f"stage{index}")
+        if type(stage_id) is not str or not _ID.fullmatch(stage_id) or stage_id in values:
+            raise ValueError(f"{location}. id must be a new identifier other than X and missing_mask")
         name = stage["block"]
         if type(name) is not str or not name:
             raise ValueError(f"{location}. block must be a nonempty name")
-        location = f"{location} ({name})"
+        location = f"{location} ({stage_id}: {name})" if "id" in stage else f"{location} ({name})"
         try:
             entry = get_block(name)
         except KeyError as error:
@@ -133,44 +176,61 @@ def _compile(spec):
             else value
             for key, value in params.items()
         }
-        scope, input_names, inputs = _bind_input(
-            entry, incoming, layout, patched, dims, stage_dims, location, index == 0
-        )
+        refs = _stage_refs(stage, entry, index, previous, location)
+        for position, ref in enumerate(refs):
+            if ref not in values:
+                raise ValueError(
+                    f"{location}. inputs[{position}] {ref!r} is not X, missing_mask or the id of an earlier stage"
+                )
+        incoming = [values[ref] for ref in refs]
+        scope, layout = _bind_input(entry, incoming, dims, stage_dims, location, refs)
         if "D" not in scope and "D" in entry["output"]["shape"]:
             raise ValueError(f"{location}. dims.D is required because the width cannot be inferred from inputs")
         try:
-            resolved, incoming = _resolve(entry, scope, params)
+            resolved, shape = _resolve(entry, scope, params)
         except (TypeError, ValueError) as error:
             raise ValueError(f"{location}. params or constraint: {error}") from error
-        if entry["layout"] == "swap":
-            layout = _SWAPPED_LAYOUTS[layout]
-        else:
-            layout = entry["output"].get("layout", entry["layout"])
-        if name == "patchtst_embedding":
-            patched = True
-        elif name == "patchtst_encoder":
-            patched = False
-        plan.append((name, scope, params))
+        patched = name == "patchtst_embedding" or (name != "patchtst_encoder" and any(v["patched"] for v in incoming))
+        values[stage_id] = {"shape": shape, "layout": layout, "patched": patched}
+        plan.append({"id": stage_id, "block": name, "scope": scope, "params": params, "inputs": refs})
         report.append(
             {
                 "index": index,
+                "id": stage_id,
                 "block": name,
-                "input_names": input_names or ["previous"],
-                "input_shapes": inputs,
-                "output_shape": _reported_shape(incoming),
+                "input_names": refs,
+                "input_shapes": [_reported_shape(value["shape"]) for value in incoming],
+                "output_shape": _reported_shape(shape),
                 "resolved_params": resolved,
             }
         )
+        previous = stage_id
 
+    output = spec.get("output", previous)
+    stage_ids = [step["id"] for step in plan]
+    if type(output) is not str or output not in stage_ids:
+        raise ValueError("output must be the id of a stage")
+    location = f"stage {stage_ids.index(output)} ({output})"
     expected = [1, dims["H"], dims["K"]] if task == "forecasting" else [1, dims["T"], dims["F"]]
-    if incoming != expected or layout != "time-first" or patched:
+    final = values[output]
+    if final["shape"] != expected or final["layout"] != "time-first" or final["patched"]:
         raise _mismatch(
             f"{location}. output",
             f"time-first {_reported_shape(expected)}",
-            f"{layout} {_reported_shape(incoming)}",
+            f"{final['layout']} {_reported_shape(final['shape'])}",
             "finish with one time-first series per sample using swap_axes or the time and feature projections",
         )
-    if all(name == "swap_axes" for name, _, _ in plan):
+    needed, pending = set(), [output]
+    by_id = {step["id"]: step for step in plan}
+    while pending:
+        current = pending.pop()
+        if current in by_id and current not in needed:
+            needed.add(current)
+            pending.extend(by_id[current]["inputs"])
+    unused = [f"stage {index} ({step['id']})" for index, step in enumerate(plan) if step["id"] not in needed]
+    if unused:
+        raise ValueError(f"{', '.join(unused)} do not reach the output {output!r}; remove them or wire them in")
+    if all(step["block"] in _PARAMETER_FREE for step in plan):
         raise ValueError(f"{location}. block chain needs at least one trainable stage")
     return report, plan
 
@@ -189,8 +249,8 @@ def validate_spec(spec: dict, *, count_params: bool = False) -> dict:
         with random.fork_rng(devices=[]):
             parameter_count = sum(
                 parameter.numel()
-                for name, dims, params in plan
-                for parameter in build_block(name, dims, **params).parameters()
+                for step in plan
+                for parameter in build_block(step["block"], step["scope"], **step["params"]).parameters()
             )
     return {
         "valid": True,
@@ -198,6 +258,7 @@ def validate_spec(spec: dict, *, count_params: bool = False) -> dict:
         "task": spec["task"],
         "dims": spec["dims"].copy(),
         "stages": stages,
+        "output": plan[-1]["id"] if "output" not in spec else spec["output"],
         "parameter_count": parameter_count,
     }
 
@@ -242,6 +303,13 @@ def spec_json_schema(task: str = "forecasting") -> dict:
                 "required": stage_required,
                 "properties": {
                     "block": {"const": name},
+                    "id": {"type": "string", "pattern": "^" + _ID.pattern.replace("\\Z", "$")},
+                    "inputs": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "minItems": len(entry["inputs"]),
+                        "maxItems": len(entry["inputs"]),
+                    },
                     "dims": stage_dims,
                     "params": {
                         "type": "object",
@@ -268,5 +336,6 @@ def spec_json_schema(task: str = "forecasting") -> dict:
                 "properties": {key: natural.copy() for key in _TASK_DIMS[task]},
             },
             "stages": {"type": "array", "minItems": 1, "items": {"oneOf": stages}},
+            "output": {"type": "string", "description": "Id of the stage whose result is the model output"},
         },
     }

@@ -75,9 +75,10 @@ def derive_profile(spec: dict) -> dict:
     model = _MODEL[task]
     n_steps, n_features = dims["T"], dims["F"]
     n_pred_steps, n_pred_features = (dims["H"], dims["K"]) if task == "forecasting" else (n_steps, n_features)
-    names = [name for name, _, _ in plan]
+    names = [step["block"] for step in plan]
     entries = [get_block(name) for name in names]
     chain = " -> ".join(names)
+    labels = [f"{step['id']}: {step['block']}" for step in plan]
 
     fixed = {**_TASK_EVIDENCE[task], **_COMMON_EVIDENCE}
     evidence = {key: _source(module, symbol) for key, (module, symbol) in fixed.items()}
@@ -88,17 +89,28 @@ def derive_profile(spec: dict) -> dict:
         evidence[key] = _source(module, symbol)
         stage_keys.append(key)
 
-    mask_aware = "missing_mask" in [item["name"] for item in entries[0]["inputs"]]
-    first_mix = next((index for index, entry in enumerate(entries) if entry["mixes_channels"]), None)
+    # Every stage lies on a path to the output (the compiler rejects others), so graph facts follow from the wiring.
+    mask_readers = [index for index, step in enumerate(plan) if "missing_mask" in step["inputs"]]
+    mask_aware = bool(mask_readers)
+    from_x, first_mix = {"X": True, "missing_mask": False}, {"X": None, "missing_mask": None}
+    for index, (step, entry) in enumerate(zip(plan, entries, strict=True)):
+        from_x[step["id"]] = any(from_x[ref] for ref in step["inputs"])
+        earliest = [first_mix[ref] for ref in step["inputs"] if first_mix[ref] is not None]
+        if entry["mixes_channels"] and any(from_x[ref] for ref in step["inputs"]):
+            earliest.append(index)
+        first_mix[step["id"]] = min(earliest) if earliest else None
+    output_index = len(plan) - 1 if "output" not in spec else [step["id"] for step in plan].index(spec["output"])
+    first_mix = first_mix[plan[output_index]["id"]]
     if mask_aware:
+        readers = ", ".join(f"stage {index} ({labels[index]})" for index in mask_readers)
         missing_note = (
-            f"BaseDataset zero-fills missing values and supplies a mask; stage 0 ({names[0]}) reads both, so the model "
+            f"BaseDataset zero-fills missing values and supplies a mask; {readers} read the mask, so the model "
             "can tell missing values from observed zeros."
         )
     else:
         missing_note = (
-            f"BaseDataset zero-fills missing values; stage 0 ({names[0]}) reads values only, so missing values reach "
-            "the model as zeros it cannot tell apart from observed zeros."
+            "BaseDataset zero-fills missing values; no stage reads missing_mask, so missing values reach the model as "
+            "zeros it cannot tell apart from observed zeros."
         )
     if task == "imputation":
         cross_feature_key = "cross_feature_imputation"
@@ -112,7 +124,7 @@ def derive_profile(spec: dict) -> dict:
             cross_feature = _claim(
                 "supported",
                 f"Missing values of one feature can be imputed from other features, from stage {first_mix} "
-                f"({names[first_mix]}) on. This states what the architecture allows, not that it helps.",
+                f"({labels[first_mix]}) on. This states what the architecture allows, not that it helps.",
                 ["catalog", stage_keys[first_mix]],
             )
     elif n_pred_features == n_features:
@@ -135,9 +147,9 @@ def derive_profile(spec: dict) -> dict:
         )
     else:
         where = (
-            f"only through the final stage ({names[first_mix]}), i.e. late linear or MLP fusion"
-            if first_mix == len(names) - 1
-            else f"from stage {first_mix} ({names[first_mix]}) onwards"
+            f"only through the final stage ({labels[first_mix]}), i.e. late linear or MLP fusion"
+            if first_mix == output_index
+            else f"from stage {first_mix} ({labels[first_mix]}) onwards"
         )
         cross_feature_key, cross_feature = (
             "covariate_use",
@@ -197,7 +209,11 @@ def derive_profile(spec: dict) -> dict:
                 "supported", f"X must be [samples, {n_steps}, {n_features}].", ["compose_model", stage_keys[0]]
             ),
             "nan_input": _claim("supported", missing_note, ["dataset", stage_keys[0]]),
-            "mask_aware": _claim("supported" if mask_aware else "unsupported", missing_note, [stage_keys[0]]),
+            "mask_aware": _claim(
+                "supported" if mask_aware else "unsupported",
+                missing_note,
+                [stage_keys[index] for index in mask_readers] or [stage_keys[0]],
+            ),
             cross_feature_key: cross_feature,
             "physical_time_input": _claim(
                 "unsupported", "No catalog block consumes timestamps; positions are not elapsed time.", ["catalog"]

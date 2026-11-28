@@ -25,18 +25,35 @@ from ..optim.base import Optimizer
 from .spec import _compile, validate_spec
 
 
-class _ComposedCore(ModelCore):
-    def __init__(self, plan, input_names, training_loss, validation_metric):
+class _Graph(nn.Module):
+    """Run catalog blocks in topological order, wiring each stage to its named inputs."""
+
+    def __init__(self, plan, output):
         super().__init__()
-        self.stages = nn.ModuleList(build_block(name, dims, **params) for name, dims, params in plan)
-        self.input_names = input_names
+        self.stages = nn.ModuleList(build_block(step["block"], step["scope"], **step["params"]) for step in plan)
+        self.wiring = [(step["id"], tuple(step["inputs"])) for step in plan]
+        self.output = output
+
+    def forward(self, inputs):
+        values = {"X": inputs["X"], "missing_mask": inputs["missing_mask"]}
+        for stage, (stage_id, refs) in zip(self.stages, self.wiring, strict=True):
+            values[stage_id] = stage(*(values[ref] for ref in refs))
+        return values[self.output]
+
+
+def _output_id(spec, plan):
+    return spec.get("output", plan[-1]["id"])
+
+
+class _ComposedCore(ModelCore):
+    def __init__(self, plan, output, training_loss, validation_metric):
+        super().__init__()
+        self.graph = _Graph(plan, output)
         self.training_loss = training_loss
         self.validation_metric = training_loss if type(validation_metric) is Criterion else validation_metric
 
     def forward(self, inputs: dict, calc_criterion: bool = False) -> dict:
-        forecasting = self.stages[0](*(inputs[key] for key in self.input_names))
-        for index in range(1, len(self.stages)):
-            forecasting = self.stages[index](forecasting)
+        forecasting = self.graph(inputs)
         result = {"forecasting": forecasting}
         if calc_criterion:
             criterion = self.training_loss if self.training else self.validation_metric
@@ -93,7 +110,7 @@ class ComposedForecaster(BaseNNForecaster):
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
     ):
-        stages, plan = _compile(spec)
+        _, plan = _compile(spec)
         if spec["task"] != "forecasting":
             raise ValueError("ComposedForecaster needs a forecasting spec; use ComposedImputer for imputation")
         super().__init__(
@@ -114,7 +131,7 @@ class ComposedForecaster(BaseNNForecaster):
         self.n_steps, self.n_features, self.n_pred_steps, self.n_pred_features = (
             dims[key] for key in ("T", "F", "H", "K")
         )
-        self.model = _ComposedCore(plan, stages[0]["input_names"], self.training_loss, self.validation_metric)
+        self.model = _ComposedCore(plan, _output_id(spec, plan), self.training_loss, self.validation_metric)
         self._print_model_size()
         self._send_model_to_given_device()
         self.optimizer = optimizer if isinstance(optimizer, Optimizer) else optimizer()
@@ -183,18 +200,15 @@ class ComposedForecaster(BaseNNForecaster):
 
 
 class _ComposedImputerCore(ModelCore):
-    def __init__(self, plan, input_names, ORT_weight, MIT_weight, training_loss, validation_metric):
+    def __init__(self, plan, output, ORT_weight, MIT_weight, training_loss, validation_metric):
         super().__init__()
-        self.stages = nn.ModuleList(build_block(name, dims, **params) for name, dims, params in plan)
-        self.input_names = input_names
+        self.graph = _Graph(plan, output)
         self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)
         self.validation_metric = self.training_loss if type(validation_metric) is Criterion else validation_metric
 
     def forward(self, inputs: dict, calc_criterion: bool = False) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
-        reconstruction = self.stages[0](*(inputs[key] for key in self.input_names))
-        for index in range(1, len(self.stages)):
-            reconstruction = self.stages[index](reconstruction)
+        reconstruction = self.graph(inputs)
         result = {
             "imputation": missing_mask * X + (1 - missing_mask) * reconstruction,
             "reconstruction": reconstruction,
@@ -264,7 +278,7 @@ class ComposedImputer(BaseNNImputer):
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
     ):
-        stages, plan = _compile(spec)
+        _, plan = _compile(spec)
         if spec["task"] != "imputation":
             raise ValueError("ComposedImputer needs an imputation spec; use ComposedForecaster for forecasting")
         super().__init__(
@@ -284,7 +298,7 @@ class ComposedImputer(BaseNNImputer):
         self.n_steps, self.n_features = self.spec["dims"]["T"], self.spec["dims"]["F"]
         self.ORT_weight, self.MIT_weight = ORT_weight, MIT_weight
         self.model = _ComposedImputerCore(
-            plan, stages[0]["input_names"], ORT_weight, MIT_weight, self.training_loss, self.validation_metric
+            plan, _output_id(spec, plan), ORT_weight, MIT_weight, self.training_loss, self.validation_metric
         )
         self._print_model_size()
         self._send_model_to_given_device()

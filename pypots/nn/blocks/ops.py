@@ -3,6 +3,7 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import torch
 from torch import nn
 
 
@@ -36,6 +37,31 @@ class SwapAxes(nn.Module):
 
     def forward(self, x):
         return x.transpose(1, 2)
+
+
+class Add(nn.Module):
+    """Add two tensors of the same shape."""
+
+    def forward(self, x, y):
+        return x + y
+
+
+class Multiply(nn.Module):
+    """Multiply two tensors of the same shape element-wise."""
+
+    def forward(self, x, y):
+        return x * y
+
+
+class Concat(nn.Module):
+    """Concatenate two rank-three tensors along one axis."""
+
+    def __init__(self, axis: int):
+        super().__init__()
+        self.axis = axis
+
+    def forward(self, x, y):
+        return torch.cat([x, y], dim=self.axis)
 
 
 class _BlockAdapter(nn.Module):

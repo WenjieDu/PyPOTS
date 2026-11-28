@@ -229,6 +229,32 @@ timestamps are not used. It binds the exact architecture through
 baselines for that. ``ComposedForecaster.profile()`` returns the same record
 for a built or restored model.
 
+Wire stages as a graph
+~~~~~~~~~~~~~~~~~~~~~~
+
+Stages are listed in topological order. A stage without ``inputs`` reads the
+previous stage, and stage 0 reads the task inputs its block declares, so a
+linear chain needs no wiring. To branch, merge or add residuals, give stages
+an ``id`` and list ``inputs``: each entry is ``X``, ``missing_mask`` or the id
+of an earlier stage. ``output`` names the result stage and defaults to the
+last one. Every stage must lie on a path to the output. ``add``,
+``multiply``, ``concat_axis1`` and ``concat_axis2`` join two inputs that share
+one layout. A residual connection, for example:
+
+.. code-block:: json
+
+   {"stages": [
+     {"id": "emb", "block": "saits_embedding", "dims": {"D": 32}},
+     {"id": "enc", "block": "transformer_encoder"},
+     {"id": "res", "block": "add", "inputs": ["emb", "enc"]},
+     {"block": "time_linear", "params": {"out_len": "H"}},
+     {"block": "feature_linear", "params": {"d_out": "K"}}]}
+
+Wiring errors name the stage and the input reference at fault. The derived
+profile follows the graph: it lists the stages that read ``missing_mask``,
+and it reports covariate or cross-feature use from the earliest mixing stage
+on a path from ``X`` to the output.
+
 Compose an imputer
 ~~~~~~~~~~~~~~~~~~
 
