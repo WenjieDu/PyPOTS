@@ -238,6 +238,13 @@ class TimeInvKP(nn.Module):
         self.K = nn.Linear(self.dynamic_dim, self.dynamic_dim, bias=False)
         self.K.weight.data = torch.mm(U, V.t())
 
+    @classmethod
+    def with_mlp(cls, input_len, pred_len, dynamic_dim, d_hidden, n_hidden_layers):
+        """Build a shared per-channel encoder and decoder around the learned transition."""
+        encoder = MLP(input_len, dynamic_dim, d_hidden, n_hidden_layers, activation="relu")
+        decoder = MLP(dynamic_dim, pred_len, d_hidden, n_hidden_layers, activation="relu")
+        return cls(input_len, pred_len, dynamic_dim, encoder, decoder)
+
     def forward(self, x):
         # x: B L C
         res = x.transpose(1, 2)  # B C L
