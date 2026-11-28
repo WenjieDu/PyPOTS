@@ -62,7 +62,8 @@ class _SegRNN(nn.Module):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
         X = self.embedding(X, missing_mask)
-        forecasting_result = self.backbone(X)
+        # the original design forecasts every channel; X_pred holds the first n_pred_features of them (targets first)
+        forecasting_result = self.backbone(X)[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

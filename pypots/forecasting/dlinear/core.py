@@ -71,7 +71,8 @@ class _DLinear(nn.Module):
 
         output = seasonal_output + trend_output
 
-        forecasting_result = output[:, -self.pred_len :]
+        # the original design forecasts every channel; X_pred holds the first n_pred_features of them (targets first)
+        forecasting_result = output[:, -self.pred_len :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

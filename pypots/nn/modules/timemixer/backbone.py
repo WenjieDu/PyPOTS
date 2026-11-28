@@ -261,7 +261,7 @@ class BackboneTimeMixer(nn.Module):
                     dec_out = self.projection_layer(dec_out)
                 else:
                     dec_out = self.projection_layer(dec_out)
-                dec_out = dec_out.reshape(B, self.n_pred_features, self.n_pred_steps).permute(0, 2, 1).contiguous()
+                dec_out = dec_out.reshape(B, self.n_features, self.n_pred_steps).permute(0, 2, 1).contiguous()
                 dec_out_list.append(dec_out)
 
         else:

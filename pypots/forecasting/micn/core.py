@@ -61,7 +61,7 @@ class _MICN(nn.Module):
             n_steps,
             n_features,
             n_pred_steps,
-            n_pred_features,
+            n_features,  # as in the original, the seasonal output matches the trend's channels
             n_layers,
             d_model,
             decomp_kernel,
@@ -84,7 +84,8 @@ class _MICN(nn.Module):
         enc_out = self.backbone(enc_out)
         enc_out = enc_out + trend_init
 
-        forecasting_result = enc_out[:, -self.pred_len :]
+        # the original design forecasts every channel; X_pred holds the first n_pred_features of them (targets first)
+        forecasting_result = enc_out[:, -self.pred_len :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

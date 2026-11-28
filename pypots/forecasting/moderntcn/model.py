@@ -182,6 +182,7 @@ class ModernTCN(BaseNNForecaster):
             n_steps=n_steps,
             n_features=n_features,
             n_pred_steps=n_pred_steps,
+            n_pred_features=n_pred_features,
             patch_size=patch_size,
             patch_stride=patch_stride,
             downsampling_ratio=downsampling_ratio,
