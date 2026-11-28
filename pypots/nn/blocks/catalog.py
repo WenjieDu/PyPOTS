@@ -931,8 +931,7 @@ CATALOG = [
         },
         "notes": (
             "Reference ID.x for the normalized series and pass ID.stats to revin_denorm. The mask only selects the "
-            "values used for the statistics; it does not tell later stages which values were missing. PyPOTS RevIN "
-            "computes the masked scale as the root mean square of the observed values."
+            "values used for the statistics; it does not tell later stages which values were missing."
         ),
         "test_dims": {"B": 3, "L": 6, "C": 4},
         "test_params": {},
