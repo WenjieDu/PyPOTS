@@ -47,6 +47,16 @@ class PyraformerEncoder(nn.Module):
         )  # in the official code, they only use the naive pyramid attention
         self.conv_layers = Bottleneck_Construct(d_model, window_size, d_bottleneck)
 
+    @classmethod
+    def with_uniform_windows(
+        cls, n_steps, n_layers, d_model, n_heads, d_ffn, dropout, attn_dropout, window_size, inner_size
+    ):
+        """Build a three-level pyramid with the same window at each scale."""
+        encoder = cls(n_steps, n_layers, d_model, n_heads, d_ffn, dropout, attn_dropout, [window_size] * 3, inner_size)
+        # ScaledDotProductAttention expects True for positions it can attend to.
+        encoder.mask = ~encoder.mask
+        return encoder
+
     def forward(
         self,
         x: torch.Tensor,
