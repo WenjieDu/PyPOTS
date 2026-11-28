@@ -44,3 +44,21 @@ def block_describe(ctx, name, json_output):
         click.echo(json.dumps({"error": error.args[0]}))
         ctx.exit(1)
     click.echo(json.dumps(entry, indent=None if json_output else 2, allow_nan=False))
+
+
+@block.command(name="coverage", help="Report which nn.modules classes are catalogued, excluded or not yet triaged")
+@click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
+def block_coverage(json_output):
+    from ..nn.blocks.inventory import coverage
+
+    report = coverage()
+    if json_output:
+        click.echo(json.dumps(report, allow_nan=False))
+        return
+    counts = report["counts"]
+    click.echo(
+        f"{counts['total']} module classes: {counts['catalogued']} catalogued, {counts['excluded']} excluded, "
+        f"{counts['pending']} pending, {counts['unaccounted']} unaccounted"
+    )
+    for key, reason in report["excluded"].items():
+        click.echo(f"  excluded {key}: {reason}")

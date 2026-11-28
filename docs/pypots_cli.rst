@@ -128,6 +128,15 @@ with code 1 and includes suggested names in the error.
    pypots-cli block list --task forecasting --json
    pypots-cli block describe saits_embedding --json
 
+``block coverage`` reports every module class in ``pypots.nn.modules`` as
+catalogued, excluded (with the reason), or pending triage. A test keeps the
+inventory complete, so a class that is missing from the catalog is a recorded
+decision rather than an oversight.
+
+.. code-block:: bash
+
+   pypots-cli block coverage --json
+
 The Python API can infer a block's output shape before building it. For
 example, the SAITS embedding projects values and an observation mask of
 shape ``[3, 7, 5]`` to shape ``[3, 7, 8]``.
