@@ -25,6 +25,7 @@ _ENTRY_FIELDS = {
     "name",
     "target",
     "summary",
+    "layout",
     "mixes_channels",
     "tasks",
     "params",
@@ -38,6 +39,9 @@ _ENTRY_FIELDS = {
     "test_params",
 }
 _TASKS = {"forecasting", "imputation", "classification", "clustering", "anomaly_detection", "representation"}
+
+
+_LAYOUTS = ("time-first", "channel-first", "patch-encoded")
 
 
 def _get_entry(name):
@@ -159,6 +163,8 @@ def validate_catalog() -> None:
             r"pypots\.nn\.(?:modules(?:\.[a-zA-Z_]\w*)+|blocks\.ops):[a-zA-Z_]\w*", entry["target"]
         ):
             raise ValueError(f"{name}: invalid target import path")
+        if entry["layout"] not in (*_LAYOUTS, "swap"):
+            raise ValueError(f"{name}: invalid input layout")
         if type(entry["mixes_channels"]) is not bool:
             raise ValueError(f"{name}: mixes_channels must be a boolean")
         if any(not isinstance(entry[key], str) or not entry[key].strip() for key in ("summary", "notes")):
@@ -213,8 +219,10 @@ def validate_catalog() -> None:
             raise ValueError(f"{name}: invalid inputs")
         if len({item["name"] for item in inputs}) != len(inputs):
             raise ValueError(f"{name}: duplicate input names")
-        if not isinstance(output, dict) or output.keys() != {"shape", "select"}:
+        if not isinstance(output, dict) or output.keys() - {"layout"} != {"shape", "select"}:
             raise ValueError(f"{name}: invalid output")
+        if "layout" in output and (output["layout"] not in _LAYOUTS or entry["layout"] == "swap"):
+            raise ValueError(f"{name}: invalid output layout")
         select = output["select"]
         if select is not None and (type(select) is not int or select < 0):
             raise ValueError(f"{name}: invalid output selection")

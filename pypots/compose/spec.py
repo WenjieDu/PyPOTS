@@ -7,7 +7,7 @@ from ..nn.blocks import _resolve, build_block, get_block, list_blocks
 from ..nn.blocks.shapes import evaluate
 
 _TASK_DIMS = {"forecasting": ("T", "F", "H", "K"), "imputation": ("T", "F")}
-_CHANNEL_FIRST = {"tcn_temporal_block", "patchtst_embedding"}
+_SWAPPED_LAYOUTS = {"time-first": "channel-first", "channel-first": "time-first"}
 _TASK_INPUTS = {"X": "X", "x": "X", "missing_mask": "missing_mask"}
 
 
@@ -56,8 +56,10 @@ def _bind_input(entry, incoming, layout, patched, dims, stage_dims, location, fi
     actual = [_reported_shape(shape) for shape in actual_shapes]
     if (first_stage and None in input_names) or (not first_stage and len(inputs) != 1):
         raise _mismatch(field, expected_shapes, actual, "only stage 0 can read X and missing_mask")
-    required_layout = "channel-first" if name in _CHANNEL_FIRST else "time-first"
-    if name != "swap_axes" and layout != required_layout:
+    required_layout = entry["layout"]
+    if required_layout == "swap" and layout not in _SWAPPED_LAYOUTS:
+        raise _mismatch(field, expected_shapes, actual, "use swap_axes on a rank-three time or channel series")
+    if required_layout != "swap" and layout != required_layout:
         raise _mismatch(field, f"{required_layout} {expected_shapes}", f"{layout} {actual}", "insert swap_axes")
 
     scope = {**dims, "B": 1 if name == "patchtst_encoder" else incoming[0]}
@@ -140,10 +142,12 @@ def _compile(spec):
             resolved, incoming = _resolve(entry, scope, params)
         except (TypeError, ValueError) as error:
             raise ValueError(f"{location}. params or constraint: {error}") from error
-        if name == "swap_axes":
-            layout = "channel-first" if layout == "time-first" else "time-first"
-        elif name == "patchtst_embedding":
-            layout, patched = "time-first", True
+        if entry["layout"] == "swap":
+            layout = _SWAPPED_LAYOUTS[layout]
+        else:
+            layout = entry["output"].get("layout", entry["layout"])
+        if name == "patchtst_embedding":
+            patched = True
         elif name == "patchtst_encoder":
             patched = False
         plan.append((name, scope, params))

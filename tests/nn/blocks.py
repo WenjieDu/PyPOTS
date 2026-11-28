@@ -26,6 +26,14 @@ def test_catalog_schema_and_independent_results():
         blocks.get_block("transformer_encodr")
 
 
+@pytest.mark.parametrize("layout", ["diagonal", []])
+def test_catalog_rejects_invalid_layout(monkeypatch, layout):
+    entry = blocks.CATALOG[0]
+    monkeypatch.setitem(entry, "layout", layout)
+    with pytest.raises(ValueError, match="feature_linear.*layout"):
+        blocks.validate_catalog()
+
+
 @pytest.mark.parametrize("summary", blocks.list_blocks(), ids=lambda summary: summary["name"])
 def test_block_forward_backward_and_eval(summary):
     name = summary["name"]

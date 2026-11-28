@@ -3,6 +3,8 @@
 Task dimensions are B (batch), T (n_steps), F (n_features), H (n_pred_steps),
 and K (n_pred_features). Internal dimensions are C (channel count), D (hidden width),
 L (sequence length), and P (number of patches). Shapes list axes in tensor order.
+Layout describes the input and, unless overridden on the output, the result.
+The swap layout accepts either rank-three series layout and flips it.
 
 ``mixes_channels`` states whether one output value can depend on more than one
 channel (feature) of the series the block receives. Blocks that fold channels
@@ -29,6 +31,7 @@ _PATCH_COUNT = "(L + padding - patch_size) // patch_stride + 1"
 CATALOG = [
     {
         "name": "feature_linear",
+        "layout": "time-first",
         "target": "pypots.nn.blocks.ops:FeatureLinear",
         "summary": "Project the feature axis at every time step.",
         "mixes_channels": True,
@@ -45,6 +48,7 @@ CATALOG = [
     },
     {
         "name": "mlp",
+        "layout": "time-first",
         "target": "pypots.nn.blocks.ops:MLP",
         "summary": "Apply a one-hidden-layer MLP at each time step.",
         "mixes_channels": True,
@@ -66,6 +70,7 @@ CATALOG = [
     },
     {
         "name": "patchtst_embedding",
+        "layout": "channel-first",
         "target": "pypots.nn.modules.patchtst:PatchEmbedding",
         "summary": "Unfold each channel into overlapping patches and embed them.",
         "mixes_channels": False,
@@ -85,7 +90,7 @@ CATALOG = [
         ],
         "inputs": [{"name": "x", "shape": ["B", "C", "L"]}],
         "call_kwargs": {},
-        "output": {"shape": ["B * C", _PATCH_COUNT, "D"], "select": None},
+        "output": {"shape": ["B * C", _PATCH_COUNT, "D"], "select": None, "layout": "time-first"},
         "notes": (
             "Supply finite channel-first values with no mask. Padding repeats the last time step. "
             "Positional embeddings require even D and at most 1000 patches. "
@@ -96,6 +101,7 @@ CATALOG = [
     },
     {
         "name": "patchtst_encoder",
+        "layout": "time-first",
         "target": "pypots.nn.modules.patchtst:PatchtstEncoder",
         "summary": "Encode patches and restore the batch and latent-channel axes.",
         "mixes_channels": False,
@@ -105,7 +111,7 @@ CATALOG = [
         "constraints": ["d_model % n_heads == 0"],
         "inputs": [{"name": "x", "shape": ["B * D", "P", "D"]}],
         "call_kwargs": {},
-        "output": {"shape": ["B", "D", "D", "P"], "select": 0},
+        "output": {"shape": ["B", "D", "D", "P"], "select": 0, "layout": "patch-encoded"},
         "notes": (
             "Supply finite patch embeddings. The flattened first axis must hold D channels per sample, "
             "and the two output D axes are channel and embedding width, respectively. "
@@ -116,6 +122,7 @@ CATALOG = [
     },
     {
         "name": "patchtst_prediction_head",
+        "layout": "patch-encoded",
         "target": "pypots.nn.modules.patchtst:PredictionHead",
         "summary": "Flatten each channel's patch encodings and project them to the forecast horizon.",
         "mixes_channels": False,
@@ -128,7 +135,7 @@ CATALOG = [
         "constraints": [],
         "inputs": [{"name": "x", "shape": ["B", "D", "D", "P"]}],
         "call_kwargs": {},
-        "output": {"shape": ["B", "n_steps_forecast", "D"], "select": None},
+        "output": {"shape": ["B", "n_steps_forecast", "D"], "select": None, "layout": "time-first"},
         "notes": (
             "Follows patchtst_encoder. The second input axis holds the D folded channels and the third the embedding "
             "width; one linear layer is shared by all channels, so channels stay independent."
@@ -138,6 +145,7 @@ CATALOG = [
     },
     {
         "name": "saits_embedding",
+        "layout": "time-first",
         "target": "pypots.nn.modules.saits:SaitsEmbedding",
         "summary": "Project values and their observation mask into a hidden sequence.",
         "mixes_channels": True,
@@ -160,6 +168,7 @@ CATALOG = [
     },
     {
         "name": "swap_axes",
+        "layout": "swap",
         "target": "pypots.nn.blocks.ops:SwapAxes",
         "summary": "Swap the two non-batch axes of a rank-three tensor.",
         "mixes_channels": False,
@@ -176,6 +185,7 @@ CATALOG = [
     },
     {
         "name": "tcn_temporal_block",
+        "layout": "channel-first",
         "target": "pypots.nn.modules.tcn.layers:TemporalBlock",
         "summary": "Apply a length-preserving causal dilated convolution block.",
         "mixes_channels": True,
@@ -197,6 +207,7 @@ CATALOG = [
     },
     {
         "name": "tide_residual_block",
+        "layout": "time-first",
         "target": "pypots.nn.modules.tide:ResBlock",
         "summary": "Project each step with a residual MLP and layer normalization.",
         "mixes_channels": True,
@@ -218,6 +229,7 @@ CATALOG = [
     },
     {
         "name": "time_linear",
+        "layout": "time-first",
         "target": "pypots.nn.blocks.ops:TimeLinear",
         "summary": "Apply one shared linear projection along the time axis.",
         "mixes_channels": False,
@@ -234,6 +246,7 @@ CATALOG = [
     },
     {
         "name": "transformer_encoder",
+        "layout": "time-first",
         "target": "pypots.nn.modules.transformer:TransformerEncoder",
         "summary": "Encode a sequence with stacked self-attention layers.",
         "mixes_channels": True,

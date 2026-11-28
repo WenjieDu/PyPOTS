@@ -110,6 +110,14 @@ def test_swaps_bridge_tcn_and_reject_wrong_final_layout(spec):
         validate_spec(spec)
 
 
+def test_compiler_reads_layout_from_catalog(spec, monkeypatch):
+    entry = compiler.get_block("tcn_temporal_block")
+    monkeypatch.setattr(compiler, "get_block", lambda name: {**entry, "name": name})
+    spec["stages"] = [{"block": "another_convolution", "params": {"n_outputs": 3}}]
+    with pytest.raises(ValueError, match="another_convolution.*expected channel-first.*actual time-first"):
+        validate_spec(spec)
+
+
 def test_patch_encoder_requires_channel_count_to_match_width(spec):
     spec["stages"] = [
         {"block": "swap_axes"},
