@@ -6,37 +6,54 @@
 import numpy as np
 import pandas as pd
 from ai4ts.data_protocols.forecast_inputs import categorical_columns
-from ai4ts.data_protocols.pipeline import _read_source, prepare_for_pypots
+from ai4ts.data_protocols.pipeline import prepare_for_pypots
 from ai4ts.data_protocols.preprocessing import transform_targets
 
 
-def prepare_validation(source_path, plan):
-    """Prepare all three roles, exposing only train and validation to selection."""
-    params = plan["parameters"]
-    kwargs = {
-        "csv_path": source_path,
-        "task": "forecasting",
-        "preprocessing": "standard-v1",
-        "missing_rate": params["missing_rate"],
-        "seed": params["seed"],
-        "ingestion_plan": plan,
-    }
-    train = prepare_for_pypots(set_type="train", **kwargs)
-    kwargs.update(task_state=train["task_state"], scaler_state=train["scaler_state"])
-    val = prepare_for_pypots(set_type="val", **kwargs)
-    prepare_for_pypots(set_type="test", **kwargs)
+def read_forecast_source(source_path, plan, role):
+    """Read source rows in the order used by the forecasting registry."""
+    # AI4TS pipeline._read_source preserves literal identifiers and sorts exactly as forecast preparation does.
+    from ai4ts.data_protocols.pipeline import _read_source
 
+    params, roles = plan["parameters"], plan["roles"]
     raw, _ = _read_source(
         source_path,
         "forecasting",
-        plan["roles"],
+        roles,
         params["allow_irregular"],
-        categorical_columns(train["task_state"].get("covariates")),
+        categorical_columns(plan["request"].get("covariates")),
     )
-    columns = [name for name in (plan["roles"]["sample_id_col"], plan["roles"]["timestamp_col"]) if name]
+    columns = [name for name in (roles["sample_id_col"], roles["timestamp_col"]) if name]
     rows = plan["split"]["rows"]
-    available = raw.loc[raw.index.isin(rows["train"] + rows["val"]), columns + params["targets"]]
-    return train, val, available
+    available = rows["train"] + rows["val"] + (rows["test"] if role == "test" else [])
+    return raw.loc[raw.index.isin(available), columns + params["targets"]]
+
+
+def _prepare(source, plan, role, state=None):
+    params = plan["parameters"]
+    return prepare_for_pypots(
+        csv_path=source,
+        task="forecasting",
+        set_type=role,
+        preprocessing="standard-v1",
+        missing_rate=params["missing_rate"],
+        seed=params["seed"],
+        ingestion_plan=plan,
+        task_state=state,
+        scaler_state=state["scaler_state"] if state is not None else None,
+    )
+
+
+def prepare_validation(source, plan):
+    """Prepare only training and validation windows for model selection."""
+    train = _prepare(source, plan, "train")
+    val = _prepare(source, plan, "val", train["task_state"])
+    return train, val, read_forecast_source(source, plan, "val")
+
+
+def prepare_test(source, plan, state):
+    """Prepare held-out windows with the frozen training state."""
+    return _prepare(source, plan, "test", state), read_forecast_source(source, plan, "test")
 
 
 def model_data(prepared, variant):
@@ -82,6 +99,8 @@ def validation_baselines(raw, val, train_rows, period):
     targets = registry.target_features
     id_col, time_col = (registry.column_roles[key] for key in ("sample_id_col", "timestamp_col"))
     groups = raw.groupby(id_col, sort=False) if id_col else [(0, raw)]
+    global_means = raw.loc[raw.index.isin(train_rows), targets].mean().to_numpy()
+    cold_entities = set()
     rows = {}
     values = {}
     last_valid = {}
@@ -94,17 +113,24 @@ def validation_baselines(raw, val, train_rows, period):
             np.where(np.isfinite(series), np.arange(len(series))[:, None], -1), axis=0
         )
         train = series[group.index.isin(train_rows)]
-        count = np.isfinite(train).sum(axis=0)
-        means[entity] = np.divide(np.nansum(train, axis=0), count, out=np.full(len(targets), np.nan), where=count > 0)
+        if train.size:
+            count = np.isfinite(train).sum(axis=0)
+            means[entity] = np.divide(
+                np.nansum(train, axis=0), count, out=np.full(len(targets), np.nan), where=count > 0
+            )
+        else:
+            cold_entities.add(entity)
+            means[entity] = global_means
 
     offsets = np.array(
         [max(h - period * ((h + period - 1) // period), -len(raw)) for h in range(1, registry.n_pred_steps + 1)]
     )
     columns = np.arange(len(targets))
-    shape = val["X_pred"].shape
+    shape = (registry.n_windows, registry.n_pred_steps, len(targets))
     persistence, seasonal = np.full(shape, np.nan), np.full(shape, np.nan)
     persistence_fallback = np.zeros(shape, dtype=bool)
     seasonal_fallback = np.zeros(shape, dtype=bool)
+    cold_start = np.zeros(shape, dtype=bool)
     truth = np.full(shape, np.nan)
     metadata = []
     for entry in registry.entries:
@@ -112,10 +138,11 @@ def validation_baselines(raw, val, train_rows, period):
         origin_row = entry.row_indices[-1]
         origin = rows[entity][origin_row]
         if origin != entry.forecast_origin:
-            raise ValueError("Validation history includes excluded rows. Regenerate a chronological AI4TS split.")
+            raise ValueError("Forecast history includes excluded rows. Regenerate a chronological AI4TS split.")
         positions = last_valid[entity][origin]
         persistence[index] = np.where(positions >= 0, values[entity][positions, columns], means[entity])
         persistence_fallback[index] = positions < 0
+        cold_start[index] = (positions < 0) & (entity in cold_entities)
         positions = origin + offsets
         observed = values[entity][np.maximum(positions, 0)]
         available = (positions[:, None] >= 0) & np.isfinite(observed)
@@ -129,16 +156,16 @@ def validation_baselines(raw, val, train_rows, period):
             for target in targets:
                 metadata.append((entity, origin_row, target_row, origin_time, target_time, h, target))
 
-    mask = np.isfinite(truth) & np.isfinite(val["X_pred"]) & val["X_pred_valid_mask"]
+    mask = np.isfinite(truth) & val.get("X_pred_valid_mask", True)
     if not mask.any():
-        raise ValueError("No scorable validation targets. Generate a plan with observed validation truth.")
+        raise ValueError("No scorable forecast targets. Generate a plan with observed held-out truth.")
     if not np.isfinite(persistence[mask]).all():
         raise ValueError(
             "Persistence has no observed history or finite entity training mean at a scorable position. "
             "Use a split and target with observed training history for every validation entity."
         )
     if len(metadata) != truth.size:
-        raise ValueError("Validation contains unknown future rows. Generate a plan with complete validation windows.")
+        raise ValueError("The forecast registry contains unknown future rows. Use complete held-out windows.")
     frame = pd.DataFrame.from_records(
         metadata, columns=["entity", "origin_row", "target_row", "origin_time", "target_time", "horizon", "target"]
     )
@@ -148,12 +175,28 @@ def validation_baselines(raw, val, train_rows, period):
         frame["horizon_seconds"] = (target - origin).dt.total_seconds()
     frame["truth"] = np.where(mask, truth, np.nan).ravel()
     forecasts = {"persistence": persistence, "seasonal_naive": seasonal}
-    fallbacks = {"persistence": persistence_fallback, "seasonal_naive": seasonal_fallback}
+    fallbacks = {"persistence": persistence_fallback, "seasonal_naive": seasonal_fallback, "cold_start": cold_start}
     return frame, truth, mask, forecasts, fallbacks
 
 
-def validation_metrics(prediction, truth, mask, registry):
-    """Score raw-unit MAE over valid targets, equally weighting entities."""
+def fallback_counts(method, fallbacks, mask):
+    """Report fallback counts for all cells and for scorable cells."""
+    used = fallbacks[method]
+    result = {"fallback_count": int(used.sum()), "scored_fallback_count": int((used & mask).sum())}
+    if method == "persistence":
+        cold = fallbacks["cold_start"]
+        entity = used & ~cold
+        result.update(
+            cold_start_count=int(cold.sum()),
+            scored_cold_start_count=int((cold & mask).sum()),
+            entity_mean_count=int(entity.sum()),
+            scored_entity_mean_count=int((entity & mask).sum()),
+        )
+    return result
+
+
+def validation_metrics(prediction, truth, mask, registry, *, rmse=False):
+    """Score raw-unit errors over valid targets, equally weighting entities."""
     if prediction.shape != truth.shape or not np.isfinite(prediction[mask]).all():
         raise ValueError("Forecasts must match validation target shape and be finite at every scorable position.")
     errors = np.abs(prediction - truth)
@@ -162,16 +205,25 @@ def validation_metrics(prediction, truth, mask, registry):
         groups.setdefault(str(entry.original_sample_id), []).append(entry.window_id)
 
     def summarize(values):
-        return {"mae": float(values.mean()) if values.size else None, "scored_positions": int(values.size)}
+        result = {"mae": float(values.mean()) if values.size else None, "scored_positions": int(values.size)}
+        if rmse:
+            result["rmse"] = float(np.sqrt(np.square(values).mean())) if values.size else None
+        return result
 
     entities = {entity: summarize(errors[indices][mask[indices]]) for entity, indices in groups.items()}
     macro = [row["mae"] for row in entities.values() if row["scored_positions"]]
-    return {
+    result = {
         "macro_mae": float(np.mean(macro)),
         "micro_mae": float(errors[mask].mean()),
         "per_entity": entities,
         "per_horizon": {str(h + 1): summarize(errors[:, h, :][mask[:, h, :]]) for h in range(registry.n_pred_steps)},
     }
+    if rmse:
+        result.update(
+            macro_rmse=float(np.mean([row["rmse"] for row in entities.values() if row["scored_positions"]])),
+            micro_rmse=float(np.sqrt(np.square(errors[mask]).mean())),
+        )
+    return result
 
 
 def raw_forecasts(predictions, prepared):

@@ -35,17 +35,19 @@ def backtest():
 @click.option("--seed", type=click.IntRange(min=0, max=2**32 - 1), default=2024, show_default=True)
 @click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
 @click.option("--resume", is_flag=True, help="Reuse completed candidates from a matching run")
-@click.option("--tune_trials", type=int, help="Reserved for future tuning support")
+@click.option("--tune_trials", type=click.IntRange(min=1), help="Optuna trials per candidate and variant")
+@click.option(
+    "--search_space", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Optuna YAML/JSON search space"
+)
+@click.option("--force_reevaluate", "force", is_flag=True, help="Allow selection after recorded test access")
 @click.option("--json", "json_output", is_flag=True, help="Emit a short JSON summary")
 @click.pass_context
 def select(ctx, tune_trials, json_output, **options):
-    if tune_trials is not None:
-        raise click.UsageError("--tune_trials is not implemented yet. Remove it to run selection.")
     try:
         with redirect_stdout(sys.stderr) if json_output else nullcontext():
             from ..forecasting.backtest.selection import select as run_select
 
-            summary = run_select(command=ctx.meta["backtest_command"], **options)
+            summary = run_select(command=ctx.meta["backtest_command"], tune_trials=tune_trials or 0, **options)
     except ImportError as error:
         raise click.ClickException(f"{error}. Install the matching PyPOTS and AI4TS packages.") from error
     except (ValueError, OSError) as error:
@@ -59,3 +61,38 @@ def select(ctx, tune_trials, json_output, **options):
             message = f"  {row['message']}" if "message" in row else ""
             click.echo(f"{row['method']}  {row['status']}{value}{message}")
         click.echo(f"Results saved in {options['output']}")
+
+
+@backtest.command(name="test", help="Evaluate the frozen selection and baselines on test")
+@click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--bootstrap", "replicates", type=click.IntRange(min=1), default=1000, show_default=True)
+@click.option("--block", default="7d", show_default=True, help="Moving block duration or positive origin count")
+@click.option("--force_reevaluate", "force", is_flag=True, help="Record a new test access after a prior attempt")
+@click.option("--json", "json_output", is_flag=True, help="Emit a short JSON summary")
+@click.pass_context
+def test(ctx, output, replicates, block, force, json_output):
+    try:
+        with redirect_stdout(sys.stderr) if json_output else nullcontext():
+            from ..forecasting.backtest.heldout import test_run
+
+            result = test_run(output, replicates, block, force, ctx.meta["backtest_command"])
+    except (ValueError, OSError, KeyError, RuntimeError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo(json.dumps(result, allow_nan=False, indent=None if json_output else 2))
+
+
+@backtest.command(name="verify", help="Verify backtest hashes and recompute reported metrics")
+@click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--json", "json_output", is_flag=True, help="Emit a JSON summary")
+def verify(output, json_output):
+    from ..forecasting.backtest.verification import verify_run
+
+    try:
+        result = verify_run(output)
+    except (ValueError, OSError, KeyError, TypeError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo(
+        json.dumps(result, allow_nan=False)
+        if json_output
+        else f"Verified {result['artifacts']} artifacts and forecast metrics."
+    )

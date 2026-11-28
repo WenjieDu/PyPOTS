@@ -3,6 +3,8 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import hashlib
+import json
 import math
 import shutil
 from time import monotonic
@@ -14,14 +16,16 @@ from ai4ts.data_protocols.registry import file_sha256
 from ...cli.utils import list_available_models, load_config
 from ...utils.logging import logger
 from .artifacts import (
+    TEST_ARTIFACTS,
     artifact_hashes,
-    check_previous_manifest,
+    check_artifacts,
     lock_run,
     progress,
     read_candidate,
     read_json,
     recorded_budget,
     versions,
+    write_bytes,
     write_json,
     write_manifest,
     write_text,
@@ -35,6 +39,7 @@ from .candidates import (
     probe_candidate,
 )
 from .data import (
+    fallback_counts,
     model_data,
     prepare_validation,
     raw_forecasts,
@@ -42,6 +47,7 @@ from .data import (
     validation_baselines,
     validation_metrics,
 )
+from .tuning import default_space, replay_trial, search_options, study_for_seed, trial_config
 
 
 def select(
@@ -59,13 +65,20 @@ def select(
     output,
     resume,
     command,
+    force=False,
+    tune_trials=0,
+    search_space=None,
 ):
     """Compare forecasting methods on validation and save a source-bound choice."""
     started = monotonic()
     if not math.isfinite(budget_seconds) or budget_seconds <= 0:
         raise ValueError("Set --budget_seconds to a finite positive duration.")
     device = forecasting_device(device)
-    plan = read_json(plan_path)
+    if search_space and not tune_trials:
+        raise ValueError("--search_space requires --tune_trials.")
+    tuning_space = search_options(search_space) if search_space else None
+    plan_bytes = plan_path.read_bytes()
+    plan = json.loads(plan_bytes)
     try:
         validate_ingestion_plan(plan, source)
         if plan["request"]["task"] != "forecasting":
@@ -91,7 +104,7 @@ def select(
 
     identity = {
         "source_sha256": plan["source"]["sha256"],
-        "plan_sha256": file_sha256(plan_path),
+        "plan_sha256": hashlib.sha256(plan_bytes).hexdigest(),
         "versions": versions(),
         "device": device,
         "seed": seed,
@@ -99,9 +112,25 @@ def select(
         "seasonal_period": period,
         "budget_seconds": budget_seconds,
         "max_epochs": max_epochs,
+        "tune_trials": tune_trials,
+        "search_space_sha256": file_sha256(search_space) if search_space else None,
     }
     with lock_run(output, resume) as state_path:
-        state = read_json(state_path) if resume else {"identity": identity, "candidates": {}, "commands": []}
+        manifest_path = output / "manifest.json"
+        previous = read_json(manifest_path) if manifest_path.is_file() else None
+        access = previous.get("test_access", []) if previous is not None else []
+        if access and not force:
+            raise ValueError("Test was already accessed. Use --force_reevaluate to select again.")
+        state = (
+            read_json(state_path)
+            if resume
+            else {
+                "identity": identity,
+                "candidates": {},
+                "commands": [],
+                "source": str(source.resolve()),
+            }
+        )
         if state["identity"] != identity:
             raise ValueError(
                 "Run inputs or execution settings changed. Use the original settings or a new --output_dir."
@@ -115,7 +144,12 @@ def select(
                     f"{name} configuration changed. Restore the original configs or use a new --output_dir."
                 )
             state["candidates"][name] = hashes
-        check_previous_manifest(output)
+        if previous is not None and previous.get("selection_status") == "completed":
+            active = previous["active_test"]
+            interrupted_test = active is not None and access[active]["status"] == "incomplete"
+            check_artifacts(output, previous, ignore=TEST_ARTIFACTS if interrupted_test else ())
+        if previous is not None:
+            state["commands"] = previous["commands"]
         previously_spent = recorded_budget(output)
 
         def remaining():
@@ -125,14 +159,24 @@ def select(
             progress(output, event, method, budget_seconds_used=budget_seconds - remaining(), **details)
 
         state["commands"].append(list(command))
+        if previous is not None:
+            previous["selection_status"] = "incomplete"
+            write_json(manifest_path, previous)
+        state["source"] = str(source.resolve())
         write_json(state_path, state)
-        (output / "manifest.json").unlink(missing_ok=True)
+        write_bytes(output / "plan.json", plan_bytes)
+        for name in TEST_ARTIFACTS:
+            (output / name).unlink(missing_ok=True)
         (output / "candidates").mkdir(exist_ok=True)
-        for pending in (output / "candidates").glob("*/.*.pending"):
-            shutil.rmtree(pending)
+        if not tune_trials:
+            for pending in (output / "candidates").glob("*/.*.pending"):
+                shutil.rmtree(pending)
 
         train, val, raw = prepare_validation(source, plan)
         registry = val["registry"]
+        write_json(output / "val_registry.json", registry.to_dict())
+        write_json(output / "scaler.json", train["scaler_state"])
+        write_json(output / "task_state.json", train["task_state"])
         frame, truth, mask, forecasts, fallbacks = validation_baselines(
             raw, val, plan["split"]["rows"]["train"], period["steps"]
         )
@@ -144,8 +188,7 @@ def select(
                     "method": method,
                     "status": "evaluated",
                     "n_parameters": 0,
-                    "fallback_count": int(fallbacks[method].sum()),
-                    "scored_fallback_count": int((fallbacks[method] & mask).sum()),
+                    **fallback_counts(method, fallbacks, mask),
                     "validation": validation_metrics(prediction, truth, mask, registry),
                 }
             )
@@ -177,10 +220,16 @@ def select(
                         max_epochs,
                         remaining,
                         emit,
+                        tune_trials,
+                        tuning_space,
                     )
                 records.append(record)
                 if record["status"] == "trained":
                     frame[method] = np.load(directory / "predictions.npy", allow_pickle=False).ravel()
+                for trial in record.get("trials", []):
+                    if trial["status"] == "trained":
+                        predictions = directory / "trials" / str(trial["number"]) / "predictions.npy"
+                        frame[trial["forecast_column"]] = np.load(predictions, allow_pickle=False).ravel()
 
         trained = [record for record in records if record["status"] == "trained"]
         winner = min(
@@ -213,6 +262,7 @@ def select(
                 "seasonal_period": period,
                 "budget_seconds": budget_seconds,
                 "max_epochs": max_epochs,
+                "tune_trials": tune_trials,
                 "seed": seed,
                 "device": device,
             },
@@ -223,7 +273,7 @@ def select(
         write_text(output / "val_forecasts.csv", frame.to_csv(index=False))
         write_json(output / "selection.json", result)
         emit("selected", winner["method"], status=status)
-        write_manifest(output, state, plan.get("temporal_result"))
+        write_manifest(output, state, plan.get("temporal_result"), access)
 
     return {
         "status": status,
@@ -312,58 +362,205 @@ def _evaluate_candidate(
     max_epochs,
     remaining,
     emit,
+    tune_trials,
+    tuning_space,
 ):
     started = monotonic()
     emit("started", method)
     logger.info(f"Backtest candidate {method} started")
-    train_set, val_set = splits
-    record = {"method": method, "model": name, "variant": variant, "seed": seed, "epochs": 0}
+    record = {"method": method, "model": name, "variant": variant, "seed": seed, "epochs": 0, "budget_stopped": False}
     directory.parent.mkdir(exist_ok=True)
     staging = directory.with_name(f".{variant}.pending")
-    staging.mkdir()
-    config, model = None, None
+    staging.mkdir(exist_ok=True)
+    config = None
+    anchor_receipt = staging / "recommendation.json"
     try:
         proposed = _candidate_config(name, variant, properties, overrides, device)
         write_json(staging / "config.json", proposed)
         config = proposed
-        model = build_candidate(name, config, train_set, device, seed, max_epochs)
-        record["max_epochs"] = model.epochs
-        record.update(probe_candidate(model, train_set))
-    except Exception as error:  # noqa: BLE001 - isolate candidate configuration and probe failures
-        _record_error(record, "ineligible" if isinstance(error, IneligibleCandidate) else "invalid_config", error)
-    else:
-        estimate = record["seconds_per_epoch"] * model.epochs
-        record["estimated_seconds"] = estimate
-        if estimate > remaining():
+        if anchor_receipt.is_file():
+            record.update(read_json(anchor_receipt))
+        elif remaining() <= 0:
             record["status"] = "over_budget"
         else:
-            del model
-            model = None
-            try:
-                model = build_candidate(name, config, train_set, device, seed, max_epochs)
-                model._raise_on_training_error = True
-                emit("training", method, estimated_seconds=estimate)
-                logger.info(f"Backtest candidate {method} training")
-                model.fit(train_set=train_set, val_set=val_set)
-                record["epochs"] = model._epochs_completed
-                record["best_epoch"] = model.best_epoch
-                standardized = model.predict({"X": val_set["X"]})["forecasting"]
-                prediction = raw_forecasts(standardized, val)
-                record["validation"] = validation_metrics(prediction, truth, mask, val["registry"])
-                model.save(str(staging / "model.pypots"))
-                np.save(staging / "predictions.npy", prediction, allow_pickle=False)
-                record["status"] = "trained"
-            except Exception as error:  # noqa: BLE001 - isolate model training and prediction failures
-                record["epochs"] = getattr(model, "_epochs_completed", 0)
-                record.pop("validation", None)
-                (staging / "model.pypots").unlink(missing_ok=True)
-                (staging / "predictions.npy").unlink(missing_ok=True)
-                _record_error(record, "failed", error)
+            _measure(record, name, config, splits[0], device, seed, max_epochs)
+            if tune_trials:
+                write_json(
+                    anchor_receipt,
+                    {
+                        key: record[key]
+                        for key in ("max_epochs", "n_parameters", "seconds_per_epoch", "estimated_seconds")
+                    },
+                )
+    except Exception as error:  # noqa: BLE001 - isolate candidate configuration and probe failures
+        _record_error(record, "ineligible" if isinstance(error, IneligibleCandidate) else "invalid_config", error)
+
+    if "status" not in record:
+
+        def fit(target, trial_config, destination, trial=None):
+            _fit_candidate(
+                target,
+                name,
+                trial_config,
+                splits,
+                (val, truth, mask),
+                destination,
+                device,
+                seed,
+                max_epochs,
+                remaining,
+                emit,
+                method,
+                trial,
+            )
+
+        if tune_trials:
+            config = _tune_candidate(
+                record,
+                config,
+                tune_trials,
+                tuning_space,
+                name,
+                splits[0],
+                staging,
+                device,
+                seed,
+                max_epochs,
+                remaining,
+                fit,
+                emit,
+            )
+            write_json(staging / "config.json", config)
+        else:
+            fit(record, config, staging)
+    elif tune_trials:
+        record["trials"] = []
+
     record.update(elapsed_seconds=monotonic() - started, config=config)
     write_json(staging / "result.json", dict(record, artifact_hashes=artifact_hashes(staging)))
     staging.rename(directory)
     emit("completed", method, status=record["status"], elapsed_seconds=record["elapsed_seconds"])
     return record
+
+
+def _measure(record, name, config, train_set, device, seed, cap):
+    model = build_candidate(name, config, train_set, device, seed, cap)
+    record["max_epochs"] = model.epochs
+    record.update(probe_candidate(model, train_set))
+    record["estimated_seconds"] = record["seconds_per_epoch"] * model.epochs
+
+
+def _fit_candidate(record, name, config, splits, scoring, directory, device, seed, cap, remaining, emit, method, trial):
+    if record["estimated_seconds"] > remaining():
+        record["status"] = "over_budget"
+        return
+    model = None
+    train_set, val_set = splits
+    val, truth, mask = scoring
+    details = {} if trial is None else {"trial": trial}
+
+    def epoch_end(epoch):
+        stopped = remaining() <= 0
+        emit("epoch_completed", method, epoch=epoch, budget_stopped=stopped, **details)
+        record["budget_stopped"] = stopped
+        return stopped
+
+    try:
+        model = build_candidate(name, config, train_set, device, seed, cap)
+        model._raise_on_training_error = True
+        model._backtest_epoch_end = epoch_end
+        if remaining() <= 0:
+            record["status"] = "over_budget"
+            return
+        emit("training", method, estimated_seconds=record["estimated_seconds"], **details)
+        logger.info(f"Backtest candidate {method} training" + (f" trial {trial}" if trial is not None else ""))
+        model.fit(train_set=train_set, val_set=val_set)
+        record["epochs"] = model._epochs_completed
+        record["best_epoch"] = model.best_epoch
+        forecast = model.predict({"X": val_set["X"]})["forecasting"]
+        prediction = raw_forecasts(forecast, val)
+        record["validation"] = validation_metrics(prediction, truth, mask, val["registry"])
+        model.save(str(directory / "model.pypots"))
+        np.save(directory / "predictions.npy", prediction, allow_pickle=False)
+        record["status"] = "trained"
+    except Exception as error:  # noqa: BLE001 - isolate model training and prediction failures
+        record["epochs"] = getattr(model, "_epochs_completed", 0)
+        record.pop("validation", None)
+        (directory / "model.pypots").unlink(missing_ok=True)
+        (directory / "predictions.npy").unlink(missing_ok=True)
+        _record_error(record, "failed", error)
+
+
+def _tune_candidate(record, anchor, count, space, name, train, staging, device, seed, cap, remaining, fit, emit):
+    from optuna.trial import TrialState
+
+    study = study_for_seed(seed)
+    space = space or default_space(anchor)
+    trials = []
+    for _ in range(count):
+        trial = study.ask()
+        directory = staging / "trials" / str(trial.number)
+        if (directory / "result.json").is_file():
+            row = read_candidate(directory)
+            replay_trial(trial, space, row["params"])
+            emit("trial_reused", record["method"], trial=trial.number, status=row["status"])
+        else:
+            row = _run_trial(trial, space, anchor, name, train, directory, device, seed, cap, remaining, fit)
+            if row["status"] == "trained":
+                row["forecast_column"] = f"{record['method']}/trial-{trial.number}"
+            pending = directory.with_name(f".{trial.number}.pending")
+            write_json(pending / "result.json", dict(row, artifact_hashes=artifact_hashes(pending)))
+            pending.rename(directory)
+            emit("trial_completed", record["method"], trial=trial.number, status=row["status"])
+        if row["status"] == "trained":
+            study.tell(trial, row["validation"]["macro_mae"])
+        else:
+            study.tell(trial, state=TrialState.FAIL)
+        trials.append(row)
+
+    record["trials"] = trials
+    trained = [trial for trial in trials if trial["status"] == "trained"]
+    if not trained:
+        record["status"] = "over_budget" if any(t["status"] == "over_budget" for t in trials) else "failed"
+        record["message"] = "No tuning trial completed. Check trial errors or increase the budget."
+        return anchor
+
+    best = study.best_trial.number
+    record["best_trial"] = best
+    record.update(
+        {
+            key: value
+            for key, value in trials[best].items()
+            if key not in ("number", "params", "elapsed_seconds", "forecast_column")
+        }
+    )
+    record["budget_stopped"] = any(trial["budget_stopped"] for trial in trials)
+    winner = staging / "trials" / str(best)
+    for filename in ("model.pypots", "predictions.npy"):
+        shutil.copyfile(winner / filename, staging / filename)
+    return read_json(winner / "config.json")
+
+
+def _run_trial(trial, space, anchor, name, train, directory, device, seed, cap, remaining, fit):
+    pending = directory.with_name(f".{trial.number}.pending")
+    if pending.is_dir():
+        shutil.rmtree(pending)
+    pending.mkdir(parents=True)
+    row = {"number": trial.number, "epochs": 0, "budget_stopped": False}
+    started = monotonic()
+    if remaining() <= 0:
+        row["status"] = "over_budget"
+    else:
+        try:
+            config = trial_config(trial, space, anchor)
+            write_json(pending / "config.json", config)
+            _measure(row, name, config, train, device, seed, cap)
+        except Exception as error:  # noqa: BLE001 - one trial cannot abort the sweep
+            _record_error(row, "invalid_config", error)
+        else:
+            fit(row, config, pending, trial.number)
+    row.update(params=trial.params, elapsed_seconds=monotonic() - started)
+    return row
 
 
 def _record_error(record, status, error):
@@ -395,6 +592,6 @@ def _next_steps(available, tried, variants, properties, splits, device, seed, ma
             del model
     return {
         "untried_eligible_models": sorted(eligible, key=lambda row: row["estimated_seconds"]),
-        "tuning": "--tune_trials is not implemented yet.",
+        "tuning": "Use --tune_trials to optimize validation macro MAE.",
         "budget": "Increase --budget_seconds in a new run to try higher-cost configurations.",
     }

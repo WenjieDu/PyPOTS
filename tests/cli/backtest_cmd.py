@@ -5,6 +5,8 @@
 
 import hashlib
 import json
+import subprocess
+import sys
 
 import numpy as np
 import pandas as pd
@@ -251,13 +253,6 @@ def test_resume_keeps_completed_work_and_retries_interrupted(source_plan, tmp_pa
     assert "new --output_dir" in changed.output
 
 
-def test_tuning_is_explicitly_out_of_scope(source_plan, tmp_path):
-    source, plan, _ = source_plan
-    result = CliRunner().invoke(cli, _args(source, plan, tmp_path / "run", "--tune_trials", "1"))
-    assert result.exit_code != 0
-    assert "not implemented yet" in result.output
-
-
 def test_baselines_use_last_finite_entity_history_and_count_fallbacks():
     from ai4ts.data_protocols.registry import WindowEntry, WindowRegistry
 
@@ -411,7 +406,7 @@ def test_candidate_epochs_count_early_stopping(source_plan, tmp_path):
     assert (record["best_epoch"], record["epochs"], record["max_epochs"]) == (1, 2, 4)
 
 
-def test_entity_holdout_with_no_history_or_entity_training_mean_stops(source_plan, tmp_path):
+def test_entity_holdout_uses_global_training_mean_for_cold_start(source_plan, tmp_path):
     source, plan_path, _ = source_plan
     frame = pd.read_csv(source)
     third = frame.loc[frame.station == "a"].assign(station="c")
@@ -422,6 +417,221 @@ def test_entity_holdout_with_no_history_or_entity_training_mean_stops(source_pla
     frame.loc[validation[:6], "y"] = np.nan
     frame.to_csv(source, index=False)
     _plan(source, plan_path, split_policy="entity")
-    result = CliRunner().invoke(cli, _args(source, plan_path, tmp_path / "run"))
+    output = tmp_path / "run"
+    _invoke(_args(source, plan_path, output))
+    persistence = _read(output / "selection.json")["baselines"][0]
+    assert persistence["cold_start_count"] == 2
+    assert persistence["entity_mean_count"] == 0
+    frame_result = pd.read_csv(output / "val_forecasts.csv")
+    assert frame_result.persistence.iloc[:2].tolist() == [frame.loc[plan["split"]["rows"]["train"], "y"].mean()] * 2
+
+
+def _test_args(output, *extra):
+    return ["backtest", "test", "--run", str(output), "--bootstrap", "30", "--block", "2", "--json", *extra]
+
+
+def test_test_once_and_bootstrap_reproducibility(source_plan, tmp_path):
+    source, plan, _ = source_plan
+    output = tmp_path / "run"
+    select_args = _args(source, plan, output)
+    _invoke(select_args)
+    first = _invoke(_test_args(output))
+    assert first["status"] == "completed"
+    report = _read(output / "test.json")
+    assert set(report["baselines"]) == {"persistence", "seasonal_naive"}
+    assert report["selected"]["metrics"]["macro_rmse"] >= 0
+    assert report["non_selected_candidates"]
+    assert set(report["comparison"]) == {"persistence", "seasonal_naive"}
+    assert report["selected"]["negative_forecast_share"] is not None
+    for args in (_test_args(output), [*select_args, "--resume"]):
+        denied = CliRunner().invoke(cli, args)
+        assert denied.exit_code != 0
+        assert "--force_reevaluate" in denied.output
+    _invoke(_test_args(output, "--force_reevaluate"))
+    assert _read(output / "test.json") == report
+    assert [row["status"] for row in _read(output / "manifest.json")["test_access"]] == ["completed", "completed"]
+    _invoke([*select_args, "--resume", "--force_reevaluate"])
+    assert len(_read(output / "manifest.json")["test_access"]) == 2
+    assert not (output / "test.json").exists()
+    _invoke(["backtest", "verify", "--run", str(output), "--json"])
+
+
+def test_test_intent_survives_process_death(source_plan, tmp_path):
+    source, plan, _ = source_plan
+    output = tmp_path / "run"
+    _invoke(_args(source, plan, output))
+    script = """
+import os
+import sys
+
+from pypots.cli.pypots_cli import cli
+from pypots.forecasting.backtest import heldout
+
+heldout.prepare_test = lambda *args: os._exit(77)
+cli.main(args=sys.argv[1:])
+"""
+    interrupted = subprocess.run([sys.executable, "-c", script, *_test_args(output)], check=False)
+    assert interrupted.returncode == 77
+    assert _read(output / "manifest.json")["test_access"][-1]["status"] == "incomplete"
+    assert not (output / "test.json").exists()
+    assert CliRunner().invoke(cli, _test_args(output)).exit_code != 0
+    incomplete = CliRunner().invoke(cli, ["backtest", "verify", "--run", str(output)])
+    assert "incomplete" in incomplete.output
+    _invoke(_test_args(output, "--force_reevaluate"))
+    assert [row["status"] for row in _read(output / "manifest.json")["test_access"]] == ["incomplete", "completed"]
+
+
+def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
+    source, plan, _ = source_plan
+    output = tmp_path / "run"
+    _invoke(_args(source, plan, output))
+    _invoke(_test_args(output))
+    args = ["backtest", "verify", "--run", str(output), "--json"]
+    assert _invoke(args)["status"] == "verified"
+    forecasts = output / "val_forecasts.csv"
+    clean = forecasts.read_bytes()
+    table = pd.read_csv(forecasts)
+    table.loc[0, "persistence"] += 100
+    table.to_csv(forecasts, index=False)
+    assert "val_forecasts.csv" in CliRunner().invoke(cli, args).output
+    manifest_path = output / "manifest.json"
+    manifest = _read(manifest_path)
+    original_manifest = manifest_path.read_bytes()
+    manifest["artifacts"][forecasts.name] = hashlib.sha256(forecasts.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest))
+    mismatch = CliRunner().invoke(cli, args)
+    assert mismatch.exit_code != 0
+    assert "Baseline forecast mismatch in val_forecasts.csv column persistence" in mismatch.output
+    forecasts.write_bytes(clean)
+    manifest_path.write_bytes(original_manifest)
+    path = output / "test.json"
+    report = _read(path)
+    report["selected"]["metrics"]["macro_mae"] += 1
+    path.write_text(json.dumps(report))
+    manifest_path = output / "manifest.json"
+    manifest = _read(manifest_path)
+    manifest["artifacts"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(manifest))
+    result = CliRunner().invoke(cli, args)
     assert result.exit_code != 0
-    assert "no observed history or finite entity training mean" in result.output
+    assert "selected.metrics.macro_mae" in result.output
+
+
+def test_tune_trials_use_validation_and_are_verified(source_plan, tmp_path, monkeypatch):
+    from pypots.forecasting.backtest import data
+
+    real_prepare = data.prepare_for_pypots
+
+    def observe(**kwargs):
+        assert kwargs["set_type"] != "test"
+        return real_prepare(**kwargs)
+
+    monkeypatch.setattr(data, "prepare_for_pypots", observe)
+    source, plan, _ = source_plan
+    output = tmp_path / "run"
+    search = tmp_path / "search.yaml"
+    search.write_text("lr: {type: categorical, choices: [0.001, 0.005]}\n")
+    _invoke(
+        _args(
+            source,
+            plan,
+            output,
+            "--targets_only",
+            "off",
+            "--tune_trials",
+            "2",
+            "--search_space",
+            str(search),
+            candidates="MixLinear",
+        )
+    )
+    candidate = _read(output / "selection.json")["candidates"][0]
+    trials = candidate["trials"]
+    assert len(trials) == 2
+    assert all(trial["status"] == "trained" and trial["params"]["lr"] in (0.001, 0.005) for trial in trials)
+    assert candidate["validation"]["macro_mae"] == min(t["validation"]["macro_mae"] for t in trials)
+    _invoke(["backtest", "verify", "--run", str(output), "--json"])
+
+
+def test_hard_budget_settles_after_epoch_and_limits_trials(source_plan, tmp_path, monkeypatch):
+    from pypots.forecasting.backtest import selection
+
+    source, plan, _ = source_plan
+    output = tmp_path / "run"
+    now = [0.0]
+    monkeypatch.setattr(selection, "monotonic", lambda: now[0])
+    original = selection.progress
+
+    def advance(path, event, method, **details):
+        original(path, event, method, **details)
+        if event == "training":
+            now[0] = 11.0
+
+    monkeypatch.setattr(selection, "progress", advance)
+    monkeypatch.setattr(selection, "probe_candidate", lambda *args: {"seconds_per_epoch": 0.1, "n_parameters": 1})
+    _invoke(
+        _args(
+            source,
+            plan,
+            output,
+            "--targets_only",
+            "off",
+            "--budget_seconds",
+            "10",
+            "--tune_trials",
+            "3",
+            candidates="MixLinear",
+            max_epochs=3,
+        )
+    )
+    row = _read(output / "selection.json")["candidates"][0]
+    assert row["status"] == "trained"
+    assert row["budget_stopped"] and row["epochs"] == 1
+    assert [trial["status"] for trial in row["trials"]] == ["trained", "over_budget", "over_budget"]
+    assert (output / "candidates/MixLinear/full/model.pypots").is_file()
+
+
+def test_losing_candidate_failure_keeps_heldout_report_verifiable(source_plan, tmp_path, monkeypatch):
+    from pypots.forecasting.mixlinear import MixLinear
+
+    source, plan, _ = source_plan
+    output = tmp_path / "run"
+    selection = _invoke(_args(source, plan, output, "--targets_only", "off", candidates="MixLinear"))
+    assert selection["status"] == "baseline_selected"
+    original = MixLinear.predict
+
+    def nonfinite(model, *args, **kwargs):
+        results = original(model, *args, **kwargs)
+        results["forecasting"][:] = np.nan
+        return results
+
+    monkeypatch.setattr(MixLinear, "predict", nonfinite)
+    _invoke(_test_args(output))
+    report = _read(output / "test.json")
+    assert report["non_selected_candidates"]["MixLinear/full"]["status"] == "failed"
+    _invoke(["backtest", "verify", "--run", str(output), "--json"])
+
+
+def test_tuning_resume_reuses_completed_trials(source_plan, tmp_path, monkeypatch):
+    from pypots.forecasting.mixlinear import MixLinear
+
+    source, plan, _ = source_plan
+    output = tmp_path / "run"
+    args = _args(source, plan, output, "--targets_only", "off", "--tune_trials", "2", candidates="MixLinear")
+    first_fit = MixLinear.fit
+    fits = []
+
+    def interrupt(model, *args, **kwargs):
+        fits.append(True)
+        if len(fits) == 2:
+            raise KeyboardInterrupt
+        return first_fit(model, *args, **kwargs)
+
+    monkeypatch.setattr(MixLinear, "fit", interrupt)
+    assert CliRunner().invoke(cli, args).exit_code != 0
+    receipt = output / "candidates/MixLinear/.full.pending/trials/0/result.json"
+    original = receipt.read_bytes()
+    _invoke([*args, "--resume"])
+    assert len(fits) == 3
+    assert (output / "candidates/MixLinear/full/trials/0/result.json").read_bytes() == original
+    assert len(_read(output / "selection.json")["candidates"][0]["trials"]) == 2

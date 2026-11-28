@@ -23,10 +23,14 @@ def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def write_text(path, contents):
+def write_bytes(path, contents):
     pending = path.with_name(f".{path.name}.tmp")
-    pending.write_text(contents, encoding="utf-8")
+    pending.write_bytes(contents)
     os.replace(pending, path)
+
+
+def write_text(path, contents):
+    write_bytes(path, contents.encode("utf-8"))
 
 
 def write_json(path, value):
@@ -34,20 +38,26 @@ def write_json(path, value):
 
 
 @contextmanager
-def lock_run(output, resume):
-    """Serialize writers and require an explicit resume for existing runs."""
-    output.mkdir(parents=True, exist_ok=True)
-    lock_path = output / ".lock"
+def run_lock(output):
+    """Serialize selection, test access and verification of a run."""
     try:
-        with FileLock(lock_path, timeout=0):
-            state = output / "run.json"
-            if resume and not state.is_file():
-                raise ValueError("--resume needs an existing backtest run. Start with a new --output_dir.")
-            if not resume and any(path != lock_path for path in output.iterdir()):
-                raise ValueError("Use --resume for an existing run or choose a new --output_dir.")
-            yield state
+        with FileLock(output / ".lock", timeout=0):
+            yield
     except Timeout as error:
-        raise ValueError("Another select is writing this run. Wait for it or choose a new --output_dir.") from error
+        raise ValueError("Another backtest command is using this run. Wait for it to finish.") from error
+
+
+@contextmanager
+def lock_run(output, resume):
+    """Require an explicit resume for existing runs."""
+    output.mkdir(parents=True, exist_ok=True)
+    with run_lock(output):
+        state = output / "run.json"
+        if resume and not state.is_file():
+            raise ValueError("--resume needs an existing backtest run. Start with a new --output_dir.")
+        if not resume and any(path.name != ".lock" for path in output.iterdir()):
+            raise ValueError("Use --resume for an existing run or choose a new --output_dir.")
+        yield state
 
 
 def progress(output, event, method, **details):
@@ -70,7 +80,9 @@ def artifact_hashes(directory, excluded=()):
     files = sorted(
         path
         for path in directory.rglob("*")
-        if path.is_file() and path.name not in excluded and not path.name.startswith(".")
+        if path.is_file()
+        and path.relative_to(directory).as_posix() not in excluded
+        and not any(part.startswith(".") for part in path.relative_to(directory).parts)
     )
     return {path.relative_to(directory).as_posix(): file_sha256(path) for path in files}
 
@@ -82,10 +94,31 @@ def read_candidate(directory):
     return record
 
 
-def check_previous_manifest(output):
-    path = output / "manifest.json"
-    if path.is_file() and read_json(path)["artifacts"] != artifact_hashes(output, ("manifest.json",)):
-        raise ValueError("Run artifacts changed. Restore them or choose a new --output_dir.")
+TEST_ARTIFACTS = ("test.json", "test_forecasts.csv", "test_registry.json")
+
+
+def check_artifacts(output, manifest, *, ignore=()):
+    expected = {name: digest for name, digest in manifest["artifacts"].items() if name not in ignore}
+    actual = artifact_hashes(output, ("manifest.json", *ignore))
+    for name in sorted(expected.keys() | actual.keys()):
+        if expected.get(name) != actual.get(name):
+            raise ValueError(f"Artifact hash mismatch for {name}. Restore the run artifacts or use a new run.")
+
+
+def read_run(output):
+    """Load a Phase B run and authenticate its source and plan before using them."""
+    manifest = read_json(output / "manifest.json")
+    if manifest.get("version") != 2:
+        raise ValueError("This run predates test access tracking. Run backtest select in a new directory.")
+    if manifest.get("selection_status") != "completed":
+        raise ValueError("Selection is incomplete. Resume backtest select before using this run.")
+    state = read_json(output / "run.json")
+    source = Path(state["source"])
+    if file_sha256(source) != manifest["source_sha256"]:
+        raise ValueError("Source SHA-256 mismatch. Restore the original source CSV.")
+    if file_sha256(output / "plan.json") != manifest["plan_sha256"]:
+        raise ValueError("Plan SHA-256 mismatch. Restore the bound plan.json.")
+    return manifest, source, read_json(output / "plan.json")
 
 
 def versions():
@@ -98,11 +131,14 @@ def versions():
     }
 
 
-def write_manifest(output: Path, state, temporal_result):
+def write_manifest(output: Path, state, temporal_result, access):
     """Hash run artifacts, excluding the manifest itself."""
     identity = state["identity"]
     manifest = {
-        "version": 1,
+        "version": 2,
+        "selection_status": "completed",
+        "test_access": access,
+        "active_test": None,
         "commands": state["commands"],
         "versions": identity["versions"],
         "device": identity["device"],

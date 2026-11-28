@@ -75,8 +75,6 @@ def build_candidate(name, config, data, device, seed, max_epochs=None):
         raise IneligibleCandidate("CSDI returns sampled forecasts. Choose a model with native point forecasts.")
     steps, features = data["X"].shape[1:]
     horizon, targets = data["X_pred"].shape[1:]
-    if features != targets and name in ("DLinear", "SegRNN"):
-        raise IneligibleCandidate(f"{name} forecasts every input feature. Try target-only inputs.")
 
     params = dict(config["model"], **config["training"])
     params.pop("name", None)
@@ -122,18 +120,20 @@ def probe_candidate(model, data):
     if module is not None:
         module.synchronize(model.device)
     started = perf_counter()
+    expected = probe_data["X_pred"].shape
+    width = probe_data["X"].shape[-1]
     with torch.autocast(model._autocast_device_type, enabled=model.amp_enabled):
-        result = model.model(inputs, calc_criterion=True)
+        try:
+            result = model.model(inputs, calc_criterion=True)
+        except (AssertionError, RuntimeError, ValueError):
+            # Some training criteria raise before returning a mismatched forecast.
+            if width != expected[-1]:
+                with torch.no_grad():
+                    forecast = model.model(inputs).get("forecasting")
+                _check_probe_shape(forecast, expected, width)
+            raise
         forecast = result.get("forecasting")
-        if forecast is not None and tuple(forecast.shape) != probe_data["X_pred"].shape:
-            actual, expected = tuple(forecast.shape), probe_data["X_pred"].shape
-            if actual[-1] == data["X"].shape[-1] and actual[-1] != expected[-1]:
-                raise IneligibleCandidate(
-                    f"Forecasts every input feature (shape {actual}, expected {expected}). Try target-only inputs."
-                )
-            raise ValueError(
-                f"Forecast shape {actual} does not match target shape {expected}. Review the model configuration."
-            )
+        _check_probe_shape(forecast, expected, width)
         loss = result["loss"].sum()
         loss.backward()
     if module is not None:
@@ -147,3 +147,14 @@ def probe_candidate(model, data):
         "n_parameters": sum(parameter.numel() for parameter in model.model.parameters()),
         "seconds_per_epoch": elapsed * math.ceil(count / model.batch_size),
     }
+
+
+def _check_probe_shape(forecast, expected, input_width):
+    if forecast is None or tuple(forecast.shape) == expected:
+        return
+    actual = tuple(forecast.shape)
+    if actual[-1] == input_width and actual[-1] != expected[-1]:
+        raise IneligibleCandidate(
+            f"Forecasts every input feature (shape {actual}, expected {expected}). Try target-only inputs."
+        )
+    raise ValueError(f"Forecast shape {actual} does not match target shape {expected}. Review the configuration.")
