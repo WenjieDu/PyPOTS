@@ -31,6 +31,13 @@ class MLP(nn.Sequential):
         super().__init__(nn.Linear(d_in, d_hidden), activation_cls(), nn.Dropout(dropout), nn.Linear(d_hidden, d_out))
 
 
+class SwapAxes(nn.Module):
+    """Exchange the time and feature axes of a rank-three tensor."""
+
+    def forward(self, x):
+        return x.transpose(1, 2)
+
+
 class _BlockAdapter(nn.Module):
     """Expose the declared positional inputs and a single tensor output."""
 

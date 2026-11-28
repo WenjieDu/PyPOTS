@@ -16,7 +16,7 @@ from pypots.nn.blocks.shapes import evaluate
 def test_catalog_schema_and_independent_results():
     blocks.validate_catalog()
     summaries = blocks.list_blocks()
-    assert len(summaries) >= 9
+    assert any(summary["name"] == "swap_axes" for summary in summaries)
     summaries[0]["tasks"].clear()
     entry = blocks.get_block("saits_embedding")
     entry["inputs"][0]["shape"].clear()
@@ -40,6 +40,7 @@ def test_block_forward_backward_and_eval(summary):
             assert raw.isnan().any() and observed.any()
             args = [raw.nan_to_num(), observed]
 
+        args[0].requires_grad_()
         block = blocks.build_block(name, dims, **params)
         output = block(*args)
         assert isinstance(output, torch.Tensor)
@@ -47,9 +48,12 @@ def test_block_forward_backward_and_eval(summary):
         assert output.isfinite().all()
 
         output.square().mean().backward()
-        gradients = [parameter.grad for parameter in block.parameters() if parameter.grad is not None]
-        assert all(grad.isfinite().all() for grad in gradients)
-        assert any(grad.count_nonzero() for grad in gradients)
+        assert args[0].grad.isfinite().all() and args[0].grad.count_nonzero()
+        parameters = list(block.parameters())
+        if parameters:
+            gradients = [parameter.grad for parameter in parameters if parameter.grad is not None]
+            assert all(grad.isfinite().all() for grad in gradients)
+            assert any(grad.count_nonzero() for grad in gradients)
 
         block.eval()
         with torch.no_grad():
@@ -63,9 +67,10 @@ def test_block_rejects_unknown_and_derived_params(summary):
     dims, params = entry["test_dims"], entry["test_params"]
     with pytest.raises(ValueError, match="unknown parameter.*extra"):
         blocks.build_block(name, dims, **params, extra=1)
-    derived = next(iter(entry["derived_params"]))
-    with pytest.raises(ValueError, match=rf"{derived}.*derived"):
-        blocks.build_block(name, dims, **params, **{derived: 1})
+    if entry["derived_params"]:
+        derived = next(iter(entry["derived_params"]))
+        with pytest.raises(ValueError, match=rf"{derived}.*derived"):
+            blocks.build_block(name, dims, **params, **{derived: 1})
 
 
 @pytest.mark.parametrize(
