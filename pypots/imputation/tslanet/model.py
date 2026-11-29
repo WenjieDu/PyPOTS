@@ -55,6 +55,10 @@ class TSLANet(BaseNNImputer):
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
 
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     optimizer :
         The optimizer for model training.
         If not given, will use a default Adam optimizer.
@@ -99,6 +103,7 @@ class TSLANet(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         optimizer: Optimizer | type = Adam,
         num_workers: int = 0,
         device: str | torch.device | list | None = None,
@@ -112,6 +117,7 @@ class TSLANet(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

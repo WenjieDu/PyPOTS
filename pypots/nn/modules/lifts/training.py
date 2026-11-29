@@ -16,6 +16,7 @@ Checkpoint selection uses the training joint loss.
 # Created by Sanyou Wu <sw4180@cumc.columbia.edu>
 # License: BSD-3-Clause
 
+import time
 from copy import deepcopy
 
 import numpy as np
@@ -77,6 +78,9 @@ class ReferenceTrainingMixin:
         self.best_loss = float("inf")
         self.best_epoch = -1
         self.training_history_ = []
+        self.training_time_exceeded = False
+        training_started = time.monotonic()
+        lowest = (float("inf"), -1, None)  # used only if the time limit ends training before an eligible epoch
         step = 0
         data_parallel = isinstance(self.model, torch.nn.DataParallel)
         for epoch in range(self.epochs):
@@ -134,5 +138,20 @@ class ReferenceTrainingMixin:
                 confirm_saving=improved and self.model_saving_strategy == "better",
                 saving_name=f"LIFTS_epoch{epoch + 1}_joint_loss{mean_loss:.6f}",
             )
+            if self.training_time_limit is not None and mean_loss < lowest[0]:
+                lowest = (mean_loss, epoch + 1, deepcopy(self.model.state_dict()))
+            if self._training_time_is_up(training_started):
+                self.training_time_exceeded = True
+                logger.info(
+                    f"Reached the training time limit of {self.training_time_limit} seconds after epoch {epoch + 1}. "
+                    "Terminating LIFTS training and keeping the best checkpoint so far..."
+                )
+                if self.best_model_dict is None:
+                    logger.warning(
+                        "The time limit ended LIFTS training before its first eligible checkpoint epoch; "
+                        "keeping the lowest-loss epoch so far instead."
+                    )
+                    self.best_loss, self.best_epoch, self.best_model_dict = lowest
+                break
         if self.best_model_dict is None:
             raise ValueError("No eligible LIFTS checkpoint was produced.")
