@@ -644,3 +644,47 @@ def test_probe_marks_models_that_forecast_every_input_feature_as_ineligible():
         _check_probe_shape(np.zeros((2, 3, 4)), (2, 3, 1), 4)
     with pytest.raises(ValueError, match="does not match target shape"):
         _check_probe_shape(np.zeros((2, 5, 1)), (2, 3, 1), 4)
+
+
+def test_candidates_default_to_100_epochs_with_patience_10_unless_overridden(tmp_path):
+    from pypots.forecasting.backtest.selection import _candidate_config
+
+    properties = {"full": {"n_steps": 8, "n_features": 2, "n_pred_steps": 2, "n_pred_features": 1, "n_samples": 32}}
+    config = _candidate_config("DLinear", "full", properties, [], "cpu")
+    assert (config["training"]["epochs"], config["training"]["patience"]) == (100, 10)
+    override = tmp_path / "DLinear.yaml"
+    override.write_text("training:\n  epochs: 5\n")
+    config = _candidate_config("DLinear", "full", properties, [override], "cpu")
+    assert (config["training"]["epochs"], config["training"]["patience"]) == (5, 5)
+
+
+def test_each_candidate_gets_a_fair_time_share(source_plan, tmp_path):
+    source, plan_path, _ = source_plan
+    output = tmp_path / "run"
+    _invoke(_args(source, plan_path, output, "--budget_seconds", "600"))
+    records = _read(output / "selection.json")["candidates"]
+    # two candidates x two variants share the budget; the first gets a quarter of it
+    assert records[0]["time_share_seconds"] == pytest.approx(150, rel=0.05)
+    assert all(0 < row["time_share_seconds"] <= 600 for row in records)
+
+
+def test_only_a_candidate_that_cannot_finish_one_epoch_is_over_budget():
+    from pypots.forecasting.backtest.selection import _fit_candidate
+
+    record = {"seconds_per_epoch": 5.0, "estimated_seconds": 500.0}
+    _fit_candidate(
+        record,
+        "DLinear",
+        {},
+        (None, None),
+        (None, None, None),
+        None,
+        "cpu",
+        0,
+        None,
+        lambda: 4.0,
+        None,
+        "DLinear/full",
+        None,
+    )
+    assert record["status"] == "over_budget"

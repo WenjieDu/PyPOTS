@@ -49,6 +49,9 @@ from .data import (
 )
 from .tuning import default_space, replay_trial, search_options, study_for_seed, trial_config
 
+DEFAULT_EPOCHS = 100
+DEFAULT_PATIENCE = 10
+
 
 def select(
     *,
@@ -196,6 +199,7 @@ def select(
         splits = {variant: (model_data(train, variant), model_data(val, variant)) for variant in variants}
         properties = {variant: forecast_properties(splits[variant][0]) for variant in variants}
         records = []
+        pending = [(name, variant) for name in names for variant in variants]
         for name in names:
             for variant in variants:
                 directory = output / "candidates" / name / variant
@@ -204,6 +208,14 @@ def select(
                     record = read_candidate(directory)
                     emit("reused", method, status=record["status"])
                 else:
+                    left = sum(not (output / "candidates" / n / v / "result.json").is_file() for n, v in pending)
+                    share = max(remaining(), 0.0) / max(left, 1)
+                    deadline = monotonic() + share
+
+                    def scoped(deadline=deadline):
+                        return min(remaining(), deadline - monotonic())
+
+                    scoped.share = share
                     record = _evaluate_candidate(
                         directory,
                         name,
@@ -218,7 +230,7 @@ def select(
                         device,
                         seed,
                         max_epochs,
-                        remaining,
+                        scoped,
                         emit,
                         tune_trials,
                         tuning_space,
@@ -314,7 +326,7 @@ def _candidate_config(name, variant, properties, overrides, device):
     config.pop("data")
     config["device"] = device
     seen = set()
-    supplied_patience = False
+    supplied_patience = supplied_epochs = False
     for path in overrides:
         scope = path.stem
         if scope in seen:
@@ -339,9 +351,12 @@ def _candidate_config(name, variant, properties, overrides, device):
                 options.pop("n_features")
             config[section].update(options)
             supplied_patience |= section == "training" and "patience" in options
-    epochs, patience = config["training"].get("epochs"), config["training"].get("patience")
-    if not supplied_patience and type(epochs) is int and patience is not None:
-        config["training"]["patience"] = min(epochs, patience)
+            supplied_epochs |= section == "training" and "epochs" in options
+    # Backtest defaults: up to 100 epochs with early stopping after 10 epochs without validation improvement.
+    if not supplied_epochs:
+        config["training"]["epochs"] = DEFAULT_EPOCHS
+    if not supplied_patience:
+        config["training"]["patience"] = min(config["training"]["epochs"], DEFAULT_PATIENCE)
     config["training"].update(saving_path=None, model_saving_strategy=None)
     return config
 
@@ -369,6 +384,7 @@ def _evaluate_candidate(
     emit("started", method)
     logger.info(f"Backtest candidate {method} started")
     record = {"method": method, "model": name, "variant": variant, "seed": seed, "epochs": 0, "budget_stopped": False}
+    record["time_share_seconds"] = getattr(remaining, "share", None)
     directory.parent.mkdir(exist_ok=True)
     staging = directory.with_name(f".{variant}.pending")
     staging.mkdir(exist_ok=True)
@@ -451,7 +467,7 @@ def _measure(record, name, config, train_set, device, seed, cap):
 
 
 def _fit_candidate(record, name, config, splits, scoring, directory, device, seed, cap, remaining, emit, method, trial):
-    if record["estimated_seconds"] > remaining():
+    if record["seconds_per_epoch"] > remaining():  # not even one epoch fits this candidate's time share
         record["status"] = "over_budget"
         return
     model = None

@@ -29,8 +29,20 @@ def backtest():
 @click.option("--configs", type=click.Path(exists=True, file_okay=False, path_type=Path), help="YAML/JSON overrides")
 @click.option("--seasonal_period", "period", help="Season length in observation steps or as a duration, such as 24h")
 @click.option("--targets_only", type=click.Choice(["auto", "on", "off"]), default="auto", show_default=True)
-@click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800, show_default=True)
-@click.option("--max_epochs", type=click.IntRange(min=1), help="Per-candidate cap on configured epochs")
+@click.option(
+    "--budget_seconds",
+    type=click.FloatRange(min=0, min_open=True),
+    default=1800,
+    show_default=True,
+    help="Total wall-clock budget, split evenly across the remaining candidates and variants. A candidate stops at "
+    "the end of the epoch in which its share runs out and keeps its best validation checkpoint.",
+)
+@click.option(
+    "--max_epochs",
+    type=click.IntRange(min=1),
+    help="Per-candidate cap on epochs. Without --configs, candidates train up to 100 epochs and stop early after "
+    "10 epochs without validation improvement (patience).",
+)
 @click.option("--device", default="cpu", show_default=True)
 @click.option("--seed", type=click.IntRange(min=0, max=2**32 - 1), default=2024, show_default=True)
 @click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))

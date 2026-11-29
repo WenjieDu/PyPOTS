@@ -475,9 +475,16 @@ learning rate and layer count.
    lr: {type: float, low: 0.0001, high: 0.01, log: true}
    n_layers: {type: int, low: 1, high: 3}
 
-The budget gate uses a timed training batch. If a running training job
-exhausts the shared budget, it stops after that epoch and retains its best
-checkpoint. Selection writes ``selection.json``, ``val_forecasts.csv``,
+Training defaults to at most 100 epochs with early stopping: training ends
+after ``patience`` = 10 epochs without a better validation loss, and the best
+epoch's weights are kept. ``--configs`` can set other ``epochs`` or
+``patience``. ``--budget_seconds`` (default 1800) is split evenly: each
+candidate and input variant gets the remaining budget divided by the number of
+candidates still to run. A timed training batch estimates one epoch first; a
+candidate whose single epoch does not fit its share is skipped as
+``over_budget``. Otherwise it trains until early stopping or until its share
+runs out, stops at the end of that epoch (``budget_stopped``), and is scored
+with its best checkpoint so far. Selection writes ``selection.json``, ``val_forecasts.csv``,
 candidate artifacts, and ``manifest.json``.
 
 ``test`` records access before evaluating the frozen selection and both
