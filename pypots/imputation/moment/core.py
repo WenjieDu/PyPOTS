@@ -11,8 +11,9 @@ import torch
 
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
-from ...nn.modules.moment import MOMENT_SMALL_CHECKPOINT, BackboneMOMENT, CheckpointMOMENT
+from ...nn.modules.moment import MOMENT_CHECKPOINTS, BackboneMOMENT, CheckpointMOMENT
 from ...nn.modules.saits import SaitsEmbedding
+from ...utils.logging import logger
 
 
 class _MOMENT(ModelCore):
@@ -49,8 +50,13 @@ class _MOMENT(ModelCore):
         else:
             self.validation_metric = validation_metric
 
-        if transformer_backbone == MOMENT_SMALL_CHECKPOINT:
+        if transformer_backbone in MOMENT_CHECKPOINTS:
+            logger.info(
+                f"Loading the {transformer_backbone} checkpoint: its context length, patch size and encoder "
+                "dimensions replace the architecture arguments of this model."
+            )
             self.backbone = CheckpointMOMENT.from_pretrained(
+                transformer_backbone,
                 head_dropout=head_dropout,
                 finetuning_mode=finetuning_mode,
             )

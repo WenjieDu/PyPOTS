@@ -11,7 +11,7 @@ from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
 from ...nn.modules.loss import MAE, MSE, Criterion
-from ...nn.modules.moment import MOMENT_SMALL_CHECKPOINT
+from ...nn.modules.moment import MOMENT_CHECKPOINTS
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ..base import BaseNNImputer
@@ -36,9 +36,11 @@ class MOMENT(BaseNNImputer):
         The stride for patch embedding.
 
     transformer_backbone :
-        Use "AutonLab/MOMENT-1-small" to load the cached time-series checkpoint and its 512-step context,
-        8-step patches and encoder dimensions. A T5 or FLAN-T5 identifier selects the legacy architecture
-        and uses the supplied architectural arguments.
+        "AutonLab/MOMENT-1-small", "AutonLab/MOMENT-1-base" or "AutonLab/MOMENT-1-large" loads that pretrained
+        MOMENT checkpoint, as the official ``MOMENTPipeline`` does. Its 512-step context, 8-step patches and encoder
+        dimensions then replace the architecture arguments, and every channel is processed independently. A T5
+        or FLAN-T5 identifier keeps the legacy architecture: a T5 encoder with newly initialized time-series
+        layers, built from the supplied architecture arguments.
 
     transformer_type :
         The type of the transformer model. It has to be one of ["encoder_only","decoder_only","encoder_decoder"].
@@ -268,7 +270,7 @@ class MOMENT(BaseNNImputer):
         val_set: dict | str | None = None,
         file_type: str = "hdf5",
     ) -> None:
-        if self.transformer_backbone == MOMENT_SMALL_CHECKPOINT:
+        if self.transformer_backbone in MOMENT_CHECKPOINTS:
             if self.finetuning_mode == "zero-shot":
                 raise ValueError("Use predict() for zero-shot MOMENT reconstruction, or select a fine-tuning mode.")
             patch_size = getattr(self.model, "module", self.model).backbone.patch_size

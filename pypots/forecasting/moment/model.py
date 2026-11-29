@@ -44,9 +44,11 @@ class MOMENT(BaseNNForecaster):
         The stride for patch embedding.
 
     transformer_backbone :
-        Use "AutonLab/MOMENT-1-small" to load the cached time-series checkpoint and its 512-step context,
-        8-step patches and encoder dimensions. A T5 or FLAN-T5 identifier selects the legacy architecture
-        and uses the supplied architectural arguments.
+        "AutonLab/MOMENT-1-small", "AutonLab/MOMENT-1-base" or "AutonLab/MOMENT-1-large" loads that pretrained
+        MOMENT checkpoint, as the official ``MOMENTPipeline`` does. Its 512-step context, 8-step patches and encoder
+        dimensions then replace the architecture arguments, and every channel is processed independently. A T5
+        or FLAN-T5 identifier keeps the legacy architecture: a T5 encoder with newly initialized time-series
+        layers, built from the supplied architecture arguments.
 
     transformer_type :
         The type of the transformer model. It has to be one of ["encoder_only","decoder_only","encoder_decoder"].

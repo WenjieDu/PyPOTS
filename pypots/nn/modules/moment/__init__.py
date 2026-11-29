@@ -18,10 +18,10 @@ https://github.com/moment-timeseries-foundation-model/moment-research
 # License: BSD-3-Clause
 
 from .backbone import SUPPORTED_HUGGINGFACE_MODELS, BackboneMOMENT
-from .checkpoint import MOMENT_SMALL_CHECKPOINT, CheckpointMOMENT
+from .checkpoint import MOMENT_CHECKPOINTS, CheckpointMOMENT
 
 __all__ = [
-    "MOMENT_SMALL_CHECKPOINT",
+    "MOMENT_CHECKPOINTS",
     "SUPPORTED_HUGGINGFACE_MODELS",
     "BackboneMOMENT",
     "CheckpointMOMENT",

@@ -1,4 +1,9 @@
-"""Exercise the MOMENT checkpoint path with a tiny, offline fixture."""
+"""
+Test cases for MOMENT checkpoint loading, mostly with a tiny offline fixture.
+"""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
 
 import json
 
@@ -198,3 +203,87 @@ def test_public_imputer_preserves_observations_and_trains_reconstruction_head(sn
     imputed = model.predict({"X": X})["imputation"]
     assert np.isfinite(imputed).all()
     np.testing.assert_array_equal(imputed[np.isfinite(X)], X[np.isfinite(X)])
+
+
+def test_rejects_unknown_checkpoints():
+    with pytest.raises(ValueError, match="Unknown MOMENT checkpoint"):
+        CheckpointMOMENT.from_pretrained("AutonLab/MOMENT-2-tiny")
+
+
+def test_legacy_long_term_forecast_encodes_the_history_only(monkeypatch):
+    import numpy as np
+    from transformers import T5Config, T5EncoderModel
+
+    from pypots.forecasting import MOMENT
+
+    tiny = T5EncoderModel(T5Config.from_dict(CONFIG["t5_config"]))
+    monkeypatch.setattr(T5EncoderModel, "from_pretrained", lambda *args, **kwargs: tiny)
+    model = MOMENT(
+        n_steps=8,
+        n_features=2,
+        n_pred_steps=3,
+        n_pred_features=2,
+        term="long",
+        patch_size=4,
+        patch_stride=4,
+        n_layers=1,
+        d_ffn=16,
+        dropout=0.0,
+        d_model=8,
+        transformer_backbone="t5-small",
+        transformer_type="encoder_only",
+        head_dropout=0.0,
+        finetuning_mode="linear-probing",
+        revin_affine=False,
+        add_positional_embedding=True,
+        value_embedding_bias=False,
+        orth_gain=1.41,
+        mask_ratio=0,
+        epochs=1,
+        batch_size=2,
+        device="cpu",
+    )
+    rng = np.random.default_rng(2024)
+    X = rng.normal(size=(4, 8, 2)).astype("float32")
+    model.fit({"X": X, "X_pred": rng.normal(size=(4, 3, 2)).astype("float32")})
+    assert model.predict({"X": X})["forecasting"].shape == (4, 3, 2)
+
+
+def test_matches_the_official_pipeline_when_available():
+    momentfm = pytest.importorskip("momentfm")
+    from huggingface_hub import snapshot_download
+    from torch.nn import functional as F
+
+    try:
+        snapshot_download("AutonLab/MOMENT-1-small", local_files_only=True)
+    except Exception:  # noqa: BLE001 - the weights are optional for this parity check
+        pytest.skip("AutonLab/MOMENT-1-small is not in the local Hugging Face cache")
+    reference = momentfm.MOMENTPipeline.from_pretrained("AutonLab/MOMENT-1-small", local_files_only=True).eval()
+    model = CheckpointMOMENT.from_pretrained("AutonLab/MOMENT-1-small").eval()
+    for key, value in model.state_dict().items():
+        official = key.replace("position_embedding.pos_table", "position_embedding.pe")
+        torch.testing.assert_close(value, reference.state_dict()[official], rtol=0, atol=0)
+
+    torch.manual_seed(2024)
+    X = torch.randn(2, 64, 3)
+    observed = torch.rand(2, 64, 3) > 0.1
+    n, t, c = X.shape
+    values = X.masked_fill(~observed, torch.nan).transpose(1, 2).reshape(n * c, 1, t)
+    pad = (512 - t, 0)
+    presence = F.pad(torch.ones(n * c, t), pad)
+    mask = F.pad(observed.transpose(1, 2).reshape(n * c, t).float(), pad)
+    with torch.no_grad():
+        expected = reference.reconstruct(x_enc=F.pad(values.nan_to_num(nan=0), pad), input_mask=presence, mask=mask)
+        expected = expected.reconstruction[..., -t:].reshape(n, c, t).transpose(1, 2)
+        torch.testing.assert_close(model(X.masked_fill(~observed, 0), observed), expected, rtol=1e-6, atol=1e-6)
+
+    reference.config.forecast_horizon = 24
+    reference.new_task_name = "forecasting"
+    reference.init()
+    reference.eval()
+    forecaster = CheckpointMOMENT.from_pretrained("AutonLab/MOMENT-1-small", forecast_horizon=24).eval()
+    forecaster.head.load_state_dict(reference.head.state_dict())
+    with torch.no_grad():
+        expected = reference.forecast(x_enc=F.pad(values, pad), input_mask=presence).forecast
+        expected = expected.reshape(n, c, 24).transpose(1, 2)
+        torch.testing.assert_close(forecaster(X.masked_fill(~observed, 0), observed), expected, rtol=1e-6, atol=1e-6)

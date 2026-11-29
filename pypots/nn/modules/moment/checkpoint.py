@@ -1,5 +1,8 @@
-"""MOMENT-1-small with its pretrained time-series modules."""
+"""
+Pretrained MOMENT-1 checkpoints with their time-series modules, as loaded by the official MOMENTPipeline.
+"""
 
+# Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
 import json
@@ -13,7 +16,7 @@ from ..transformer import PositionalEncoding
 from .masking import Masking
 from .modules import ForecastingHead, PatchEmbedding, Patching, PretrainHead, RevIN
 
-MOMENT_SMALL_CHECKPOINT = "AutonLab/MOMENT-1-small"
+MOMENT_CHECKPOINTS = ("AutonLab/MOMENT-1-small", "AutonLab/MOMENT-1-base", "AutonLab/MOMENT-1-large")
 
 
 class CheckpointMOMENT(nn.Module):
@@ -47,20 +50,26 @@ class CheckpointMOMENT(nn.Module):
     @classmethod
     def from_pretrained(
         cls,
+        checkpoint: str = MOMENT_CHECKPOINTS[0],
         *,
         forecast_horizon: int | None = None,
         head_dropout: float = 0.1,
         finetuning_mode: str = "linear-probing",
     ):
-        """Load the cached MOMENT-1-small checkpoint before selecting the task head."""
+        """Load a MOMENT-1 checkpoint strictly, then select the task head.
+
+        Set ``HF_HUB_OFFLINE=1`` to use only the local Hugging Face cache.
+        """
         from huggingface_hub import snapshot_download
         from safetensors.torch import load_file
 
+        if checkpoint not in MOMENT_CHECKPOINTS:
+            raise ValueError(f"Unknown MOMENT checkpoint {checkpoint!r}; choose one of {MOMENT_CHECKPOINTS}.")
         if finetuning_mode not in {"linear-probing", "end-to-end", "zero-shot"}:
             raise ValueError(f"Unsupported MOMENT fine-tuning mode {finetuning_mode!r}.")
         if forecast_horizon is not None and finetuning_mode == "zero-shot":
             raise ValueError("The pretrained reconstruction head does not provide a trained forecasting head.")
-        snapshot = Path(snapshot_download(MOMENT_SMALL_CHECKPOINT, local_files_only=True))
+        snapshot = Path(snapshot_download(checkpoint, allow_patterns=["config.json", "model.safetensors"]))
         config = json.loads((snapshot / "config.json").read_text())
         model = cls(config, head_dropout=head_dropout)
         state = load_file(snapshot / "model.safetensors")

@@ -12,8 +12,9 @@ from torch import nn
 
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
-from ...nn.modules.moment import MOMENT_SMALL_CHECKPOINT, BackboneMOMENT, CheckpointMOMENT
+from ...nn.modules.moment import MOMENT_CHECKPOINTS, BackboneMOMENT, CheckpointMOMENT
 from ...nn.modules.saits import SaitsEmbedding
+from ...utils.logging import logger
 
 
 class _MOMENT(ModelCore):
@@ -47,6 +48,7 @@ class _MOMENT(ModelCore):
         assert term in ["long", "short"], "forecasting term should be either 'long' or 'short'"
 
         self.n_steps = n_steps
+        self.term = term
         self.n_pred_steps = n_pred_steps
         self.n_pred_features = n_pred_features
         self.training_loss = training_loss
@@ -57,10 +59,15 @@ class _MOMENT(ModelCore):
         else:
             self.validation_metric = validation_metric
 
-        if transformer_backbone == MOMENT_SMALL_CHECKPOINT:
+        if transformer_backbone in MOMENT_CHECKPOINTS:
             if term != "long":
-                raise ValueError("Use term='long' to fine-tune the MOMENT-1-small forecasting head.")
+                raise ValueError("Use term='long' to fine-tune the forecasting head of a MOMENT checkpoint.")
+            logger.info(
+                f"Loading the {transformer_backbone} checkpoint: its context length, patch size and encoder "
+                "dimensions replace the architecture arguments of this model."
+            )
             self.backbone = CheckpointMOMENT.from_pretrained(
+                transformer_backbone,
                 forecast_horizon=n_pred_steps,
                 head_dropout=head_dropout,
                 finetuning_mode=finetuning_mode,
@@ -109,9 +116,11 @@ class _MOMENT(ModelCore):
         else:
             input_X = self.saits_embedding(X, missing_mask)
             batch_size = X.shape[0]
-            input_mask = torch.ones([batch_size, self.n_steps + self.n_pred_steps], device=X.device)
+            # the official long-horizon forecast encodes the history alone; only the short-term path appends the horizon
+            horizon = self.n_pred_steps if self.term == "short" else 0
+            input_mask = torch.ones([batch_size, self.n_steps + horizon], device=X.device)
             input_mask[:, self.n_steps :] = 0
-            input_X = nn.functional.pad(input_X, (0, 0, 0, self.n_pred_steps), "constant", 0)
+            input_X = nn.functional.pad(input_X, (0, 0, 0, horizon), "constant", 0)
             # missing_mask = nn.functional.pad(missing_mask, (0, 0, 0, self.n_pred_steps), "constant", 0)
             input_X = input_X.permute(0, 2, 1)
 
