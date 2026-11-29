@@ -4,6 +4,8 @@
 # License: BSD-3-Clause
 
 import math
+from copy import deepcopy
+from statistics import median
 from time import perf_counter
 
 import numpy as np
@@ -109,43 +111,51 @@ def build_candidate(name, config, data, device, seed, max_epochs=None):
 
 
 def probe_candidate(model, data):
-    """Measure one forward/backward pass at training batch size, without updating weights."""
+    """Extrapolate three warmed batch timings on an isolated copy of the training core."""
     count = len(data["X"])
     probe_data = {key: value[: model.batch_size] for key, value in data.items()}
     dataset = BaseDataset(probe_data, return_X_ori=False, return_X_pred=True, return_y=False)
-    batch = next(iter(DataLoader(dataset, batch_size=model.batch_size)))
-    model.model.train()
-    inputs = model._assemble_input_for_training(batch)
     module = device_module(model.device.type)
-    if module is not None:
-        module.synchronize(model.device)
-    started = perf_counter()
     expected = probe_data["X_pred"].shape
     width = probe_data["X"].shape[-1]
-    with torch.autocast(model._autocast_device_type, enabled=model.amp_enabled):
-        try:
-            result = model.model(inputs, calc_criterion=True)
-        except (AssertionError, RuntimeError, ValueError):
-            # Some training criteria raise before returning a mismatched forecast.
-            if width != expected[-1]:
-                with torch.no_grad():
-                    forecast = model.model(inputs).get("forecasting")
+    devices = [] if module is None else [model.device]
+    timings = []
+    with torch.random.fork_rng(devices=devices, device_type=model.device.type if devices else "cuda"):
+        batch = next(iter(DataLoader(dataset, batch_size=model.batch_size)))
+        inputs = model._assemble_input_for_training(batch)
+        # A forward pass can change buffers and model-specific caches even without an optimizer step.
+        core = deepcopy(model.model).train()
+        for _ in range(4):
+            core.zero_grad(set_to_none=True)
+            if module is not None:
+                module.synchronize(model.device)
+            started = perf_counter()
+            with torch.autocast(model._autocast_device_type, enabled=model.amp_enabled):
+                try:
+                    result = core(inputs, calc_criterion=True)
+                except (AssertionError, RuntimeError, ValueError):
+                    # Some training criteria raise before returning a mismatched forecast.
+                    if width != expected[-1]:
+                        with torch.no_grad():
+                            forecast = core(inputs).get("forecasting")
+                        _check_probe_shape(forecast, expected, width)
+                    raise
+                forecast = result.get("forecasting")
                 _check_probe_shape(forecast, expected, width)
-            raise
-        forecast = result.get("forecasting")
-        _check_probe_shape(forecast, expected, width)
-        loss = result["loss"].sum()
-        loss.backward()
-    if module is not None:
-        module.synchronize(model.device)
-    elapsed = perf_counter() - started
-    if not torch.isfinite(loss).item() or (forecast is not None and not torch.isfinite(forecast).all().item()):
-        raise ValueError(
-            "The training batch produced a non-finite loss or forecast. Review the data and configuration."
-        )
+                loss = result["loss"].sum()
+                loss.backward()
+            if module is not None:
+                module.synchronize(model.device)
+            timings.append(perf_counter() - started)
+            if not torch.isfinite(loss).item() or (forecast is not None and not torch.isfinite(forecast).all().item()):
+                raise ValueError(
+                    "The training batch produced a non-finite loss or forecast. Review the data and configuration."
+                )
+    timed = timings[1:]
     return {
         "n_parameters": sum(parameter.numel() for parameter in model.model.parameters()),
-        "seconds_per_epoch": elapsed * math.ceil(count / model.batch_size),
+        "seconds_per_epoch": median(timed) * math.ceil(count / model.batch_size),
+        "probe_batches": len(timed),
     }
 
 

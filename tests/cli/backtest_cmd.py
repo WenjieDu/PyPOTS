@@ -7,6 +7,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -462,6 +463,7 @@ def test_test_intent_survives_process_death(source_plan, tmp_path):
     script = """
 import os
 import sys
+from types import SimpleNamespace
 
 from pypots.cli.pypots_cli import cli
 from pypots.forecasting.backtest import heldout
@@ -648,6 +650,52 @@ def test_probe_marks_models_that_forecast_every_input_feature_as_ineligible():
         _check_probe_shape(np.zeros((2, 3, 4)), (2, 3, 1), 4)
     with pytest.raises(ValueError, match="does not match target shape"):
         _check_probe_shape(np.zeros((2, 5, 1)), (2, 3, 1), 4)
+
+
+@pytest.mark.parametrize("invalid", [False, True])
+def test_probe_ignores_cold_pass_and_preserves_model(monkeypatch, invalid):
+    import torch
+
+    from pypots.forecasting.backtest import candidates
+
+    class Core(torch.nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.weight = torch.nn.Parameter(torch.ones(()))
+            self.register_buffer("count", torch.zeros(()), persistent=False)
+
+        def forward(self, inputs, calc_criterion):
+            assert calc_criterion and self.training
+            self.count.add_(1)
+            self.cache = torch.rand(())
+            loss = self.weight * self.cache
+            return {"loss": loss * float("nan") if invalid else loss, "forecasting": inputs[-1]}
+
+    clock = iter([0, 99, 99, 101, 101, 105, 105, 108])
+    monkeypatch.setattr(candidates, "perf_counter", lambda: next(clock))
+    core = Core().eval()
+    core.weight.grad = torch.tensor(7.0)
+    original_grad = core.weight.grad
+    model = SimpleNamespace(
+        model=core,
+        batch_size=2,
+        device=torch.device("cpu"),
+        amp_enabled=False,
+        _autocast_device_type="cpu",
+        _assemble_input_for_training=lambda batch: batch,
+    )
+    data = {"X": np.zeros((5, 4, 1)), "X_pred": np.zeros((5, 2, 1))}
+    original_rng = torch.get_rng_state()
+    if invalid:
+        with pytest.raises(ValueError, match="non-finite"):
+            candidates.probe_candidate(model, data)
+    else:
+        cost = candidates.probe_candidate(model, data)
+        assert cost == {"seconds_per_epoch": 9, "n_parameters": 1, "probe_batches": 3}
+    assert not core.training and core.count.item() == 0 and core.weight.item() == 1
+    assert core.weight.grad is original_grad and original_grad.item() == 7
+    assert not hasattr(core, "cache")
+    assert torch.equal(torch.get_rng_state(), original_rng)
 
 
 def test_candidates_default_to_100_epochs_with_patience_10_unless_overridden(tmp_path):
