@@ -14,13 +14,14 @@ from pypots.classification import Autoformer
 from pypots.nn.functional import calc_binary_classification_metrics
 from pypots.optim import Adam
 from pypots.utils.logging import logger
+from pypots.utils.random import set_random_seed
 from tests.global_test_config import (
     DATA,
     DEVICE,
-    EPOCHS,
     GENERAL_H5_TEST_SET_PATH,
     GENERAL_H5_TRAIN_SET_PATH,
     GENERAL_H5_VAL_SET_PATH,
+    RANDOM_SEED,
     RESULT_SAVING_DIR_FOR_CLASSIFICATION,
     TEST_SET,
     TRAIN_SET,
@@ -39,6 +40,9 @@ class TestAutoformer(unittest.TestCase):
     # initialize an Adam optimizer
     optimizer = Adam(lr=0.001, weight_decay=1e-5)
 
+    # Two epochs leave Autoformer at chance level, where ROC-AUC >= 0.5 depends on the seed and test order (#982);
+    # five epochs reach 0.71-0.83 across seeds. Seed construction and fitting so other tests cannot shift them.
+    set_random_seed(RANDOM_SEED)
     # initialize a Autoformer model
     autoformer = Autoformer(
         DATA["n_steps"],
@@ -51,7 +55,7 @@ class TestAutoformer(unittest.TestCase):
         factor=3,
         moving_avg_window_size=3,
         dropout=0,
-        epochs=EPOCHS,
+        epochs=5,
         saving_path=saving_path,
         optimizer=optimizer,
         device=DEVICE,
@@ -59,6 +63,7 @@ class TestAutoformer(unittest.TestCase):
 
     @pytest.mark.xdist_group(name="classification-autoformer")
     def test_0_fit(self):
+        set_random_seed(RANDOM_SEED)
         self.autoformer.fit(TRAIN_SET, VAL_SET)
 
     @pytest.mark.xdist_group(name="classification-autoformer")
