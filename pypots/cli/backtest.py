@@ -28,7 +28,13 @@ def backtest():
 @click.option("--candidates", required=True, help="Comma-separated installed forecasting model names")
 @click.option("--configs", type=click.Path(exists=True, file_okay=False, path_type=Path), help="YAML/JSON overrides")
 @click.option("--seasonal_period", "period", help="Season length in observation steps or as a duration, such as 24h")
-@click.option("--targets_only", type=click.Choice(["auto", "on", "off"]), default="auto", show_default=True)
+@click.option(
+    "--targets_only",
+    type=click.Choice(["auto", "on", "off", "only"]),
+    default="auto",
+    show_default=True,
+    help="Use auto for covariate plans, on for both variants, off for full, or only for target-only history",
+)
 @click.option(
     "--budget_seconds",
     type=click.FloatRange(min=0, min_open=True),
@@ -46,6 +52,7 @@ def backtest():
 @click.option("--device", default="cpu", show_default=True)
 @click.option("--seed", type=click.IntRange(min=0, max=2**32 - 1), default=2024, show_default=True)
 @click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
+@click.option("--estimate_only", is_flag=True, help="Probe candidates and write estimate.json without training")
 @click.option("--resume", is_flag=True, help="Reuse completed candidates from a matching run")
 @click.option("--tune_trials", type=click.IntRange(min=1), help="Optuna trials per candidate and variant")
 @click.option(
@@ -66,6 +73,20 @@ def select(ctx, tune_trials, json_output, **options):
         raise click.ClickException(str(error)) from error
     if json_output:
         click.echo(json.dumps(summary, allow_nan=False))
+    elif options["estimate_only"]:
+        click.echo(f"{'Candidate':<24} {'Variant':<13} {'Est. s/epoch':>12} {'Share (s)':>10} {'Epochs':>11}  Outcome")
+        for row in summary["candidates"]:
+            allowed, maximum = row["epochs_allowed"], row["max_epochs"]
+            epochs = f"{allowed}/{maximum}" if allowed is not None else "-"
+            outcome = row["predicted_outcome"] or f"{row['status']} ({row['message']})"
+            click.echo(
+                f"{row['model']:<24} {row['variant']:<13} {_seconds(row['seconds_per_epoch']):>12} "
+                f"{row['time_share_seconds']:>10.2f} {epochs:>11}  {outcome}"
+            )
+        click.echo(
+            f"Estimated at max epochs {summary['estimated_seconds']:.2f} s / budget {summary['budget_seconds']:g} s"
+        )
+        click.echo(f"Estimate saved in {options['output'] / 'estimate.json'}")
     else:
         click.echo(f"{summary['status']} — {summary['selected_method']}")
         for row in summary["validation"]:
@@ -73,6 +94,10 @@ def select(ctx, tune_trials, json_output, **options):
             message = f"  {row['message']}" if "message" in row else ""
             click.echo(f"{row['method']}  {row['status']}{value}{message}")
         click.echo(f"Results saved in {options['output']}")
+
+
+def _seconds(value):
+    return "-" if value is None else f"{value:.3f}"
 
 
 @backtest.command(name="test", help="Evaluate the frozen selection and baselines on test")

@@ -698,6 +698,59 @@ def test_probe_ignores_cold_pass_and_preserves_model(monkeypatch, invalid):
     assert torch.equal(torch.get_rng_state(), original_rng)
 
 
+def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, monkeypatch):
+    from pypots.forecasting.backtest import data, selection
+    from pypots.forecasting.dlinear import DLinear
+    from pypots.forecasting.mixlinear import MixLinear
+
+    def check_preparation(source, plan, role, state=None):
+        assert role in ("train", "val")
+        return prepare(source, plan, role, state)
+
+    def probe(model, train):
+        width = train["X"].shape[-1]
+        cost = {(DLinear, 2): 9, (DLinear, 1): 20, (MixLinear, 2): 40, (MixLinear, 1): 10}
+        return {"seconds_per_epoch": cost[type(model), width], "n_parameters": 1, "probe_batches": 3}
+
+    def no_fit(*args, **kwargs):
+        pytest.fail("estimate-only attempted training")
+
+    source, plan, _ = source_plan
+    configs = tmp_path / "configs"
+    configs.mkdir()
+    (configs / "MixLinear.yaml").write_text("model: {n_features: 2}\ntraining: {epochs: 2}\n")
+    output = tmp_path / "run"
+    args = _args(source, plan, output, "--configs", str(configs), "--budget_seconds", "120", max_epochs=3)
+    prepare = data._prepare
+    monkeypatch.setattr(data, "_prepare", check_preparation)
+    monkeypatch.setattr(selection, "monotonic", lambda: 0.0)
+    monkeypatch.setattr(selection, "probe_candidate", probe)
+    with monkeypatch.context() as estimate_only:
+        estimate_only.setattr(DLinear, "fit", no_fit)
+        estimate_only.setattr(MixLinear, "fit", no_fit)
+        table = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"] + ["--estimate_only"])
+        assert table.exit_code == 0, (table.output, table.exception)
+        assert "likely_budget_stopped" in table.output and "DLinear" in table.output
+        estimate = _invoke([*args, "--estimate_only"])
+    assert estimate == _read(output / "estimate.json")
+    assert {path.name for path in output.iterdir()} == {".lock", "estimate.json"}
+    assert estimate["budget_seconds"] == 120
+    assert estimate["estimated_seconds"] == 187
+    entries = estimate["candidates"]
+    assert [
+        (row["max_epochs"], row["epochs_allowed"], row["predicted_outcome"], row["time_share_seconds"])
+        for row in entries
+    ] == [(3, 3, "fits", 30), (3, 1, "likely_budget_stopped", 30), (2, 0, "over_budget", 30), (2, 2, "fits", 30)]
+    _invoke(args)
+    report = _read(output / "selection.json")
+    keys = ("method", "seconds_per_epoch", "probe_batches", "max_epochs")
+    assert [[row[key] for key in keys] for row in report["candidates"]] == [
+        [row[key] for key in keys] for row in entries
+    ]
+    assert report["candidates"][0]["time_share_seconds"] == entries[0]["time_share_seconds"]
+    _invoke(["backtest", "verify", "--run", str(output), "--json"])
+
+
 def test_candidates_default_to_100_epochs_with_patience_10_unless_overridden(tmp_path):
     from pypots.forecasting.backtest.selection import _candidate_config
 

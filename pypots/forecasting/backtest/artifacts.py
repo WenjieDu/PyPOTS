@@ -55,7 +55,7 @@ def lock_run(output, resume):
         state = output / "run.json"
         if resume and not state.is_file():
             raise ValueError("--resume needs an existing backtest run. Start with a new --output_dir.")
-        if not resume and any(path.name != ".lock" for path in output.iterdir()):
+        if not resume and any(path.name not in (".lock", "estimate.json") for path in output.iterdir()):
             raise ValueError("Use --resume for an existing run or choose a new --output_dir.")
         yield state
 

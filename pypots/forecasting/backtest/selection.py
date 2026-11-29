@@ -71,11 +71,14 @@ def select(
     force=False,
     tune_trials=0,
     search_space=None,
+    estimate_only=False,
 ):
     """Compare forecasting methods on validation and save a source-bound choice."""
     started = monotonic()
     if not math.isfinite(budget_seconds) or budget_seconds <= 0:
         raise ValueError("Set --budget_seconds to a finite positive duration.")
+    if estimate_only and (resume or force):
+        raise ValueError("--estimate_only cannot be combined with --resume or --force_reevaluate.")
     device = forecasting_device(device)
     if search_space and not tune_trials:
         raise ValueError("--search_space requires --tune_trials.")
@@ -101,8 +104,8 @@ def select(
     if len(names) != len(set(names)) or any(name not in available for name in names):
         raise ValueError("Use unique --candidates names from pypots-cli model list --task forecasting.")
     has_covariates = plan["preview"]["train"]["X_shape"][-1] != len(plan["parameters"]["targets"])
-    variants = ["full"]
-    if targets_only == "on" or (targets_only == "auto" and has_covariates):
+    variants = [] if targets_only == "only" else ["full"]
+    if targets_only in ("on", "only") or (targets_only == "auto" and has_covariates):
         variants.append("targets_only")
 
     identity = {
@@ -119,6 +122,22 @@ def select(
         "search_space_sha256": file_sha256(search_space) if search_space else None,
     }
     with lock_run(output, resume) as state_path:
+        if estimate_only:
+            train, val, _ = prepare_validation(source, plan)
+            splits, properties = _candidate_inputs(train, val, variants)
+            share = _time_share(budget_seconds - (monotonic() - started), len(names) * len(variants))
+            estimate = _estimate_candidates(
+                names, variants, configs, splits, properties, device, seed, max_epochs, share
+            )
+            result = {
+                "status": "estimated",
+                "budget_seconds": budget_seconds,
+                "estimated_seconds": sum(row.get("estimated_seconds", 0) for row in estimate),
+                "candidates": estimate,
+            }
+            write_json(output / "estimate.json", result)
+            return result
+
         manifest_path = output / "manifest.json"
         previous = read_json(manifest_path) if manifest_path.is_file() else None
         access = previous.get("test_access", []) if previous is not None else []
@@ -196,8 +215,7 @@ def select(
                 }
             )
 
-        splits = {variant: (model_data(train, variant), model_data(val, variant)) for variant in variants}
-        properties = {variant: forecast_properties(splits[variant][0]) for variant in variants}
+        splits, properties = _candidate_inputs(train, val, variants)
         records = []
         pending = [(name, variant) for name in names for variant in variants]
         for name in names:
@@ -209,7 +227,7 @@ def select(
                     emit("reused", method, status=record["status"])
                 else:
                     left = sum(not (output / "candidates" / n / v / "result.json").is_file() for n, v in pending)
-                    share = max(remaining(), 0.0) / max(left, 1)
+                    share = _time_share(remaining(), left)
                     deadline = monotonic() + share
 
                     def scoped(deadline=deadline):
@@ -301,6 +319,47 @@ def select(
         ],
         "next_steps": next_steps,
     }
+
+
+def _candidate_inputs(train, val, variants):
+    splits = {variant: (model_data(train, variant), model_data(val, variant)) for variant in variants}
+    properties = {variant: forecast_properties(split[0]) for variant, split in splits.items()}
+    if "full" not in properties:
+        properties["full"] = forecast_properties(model_data(train, "full"))
+    return splits, properties
+
+
+def _time_share(seconds_left, candidates_left):
+    return max(seconds_left, 0.0) / candidates_left
+
+
+def _estimate_candidates(names, variants, configs, splits, properties, device, seed, cap, share):
+    rows = []
+    for name in names:
+        paths = _override_paths(configs, name, variants)
+        for variant in variants:
+            row = {
+                "method": f"{name}/{variant}",
+                "model": name,
+                "variant": variant,
+                "time_share_seconds": share,
+                "seconds_per_epoch": None,
+                "epochs_allowed": None,
+                "max_epochs": None,
+                "predicted_outcome": None,
+            }
+            try:
+                config = _candidate_config(name, variant, properties, paths[variant], device)
+                _measure(row, name, config, splits[variant][0], device, seed, cap)
+            except Exception as error:  # noqa: BLE001 - isolate candidate configuration and probe failures
+                _record_probe_error(row, error)
+            else:
+                cost, epochs = row["seconds_per_epoch"], row["max_epochs"]
+                allowed = epochs if row["estimated_seconds"] <= share else math.floor(share / cost)
+                outcome = "fits" if allowed == epochs else "likely_budget_stopped" if allowed else "over_budget"
+                row.update(epochs_allowed=allowed, predicted_outcome=outcome)
+            rows.append(row)
+    return rows
 
 
 def _feature_names(prepared, variant):
@@ -409,7 +468,7 @@ def _evaluate_candidate(
                     },
                 )
     except Exception as error:  # noqa: BLE001 - isolate candidate configuration and probe failures
-        _record_error(record, "ineligible" if isinstance(error, IneligibleCandidate) else "invalid_config", error)
+        _record_probe_error(record, error)
 
     if "status" not in record:
 
@@ -573,6 +632,10 @@ def _run_trial(trial, space, anchor, name, train, directory, device, seed, cap, 
             fit(row, config, pending, trial.number)
     row.update(params=trial.params, elapsed_seconds=monotonic() - started)
     return row
+
+
+def _record_probe_error(record, error):
+    _record_error(record, "ineligible" if isinstance(error, IneligibleCandidate) else "invalid_config", error)
 
 
 def _record_error(record, status, error):

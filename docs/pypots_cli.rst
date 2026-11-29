@@ -458,6 +458,10 @@ one day. Otherwise, supply ``--seasonal_period`` in observation steps.
 
    pypots-cli backtest select --input source.csv --plan intake/plan.json \
      --candidates DLinear,TEFN,MixLinear --device cpu --budget_seconds 1800 \
+     --max_epochs 5 --output_dir run --estimate_only
+
+   pypots-cli backtest select --input source.csv --plan intake/plan.json \
+     --candidates DLinear,TEFN,MixLinear --device cpu --budget_seconds 1800 \
      --max_epochs 5 --output_dir run --json
 
    pypots-cli backtest test --run run --bootstrap 1000 --block 7d --json
@@ -480,14 +484,38 @@ after ``patience`` = 10 epochs without a better validation loss, and the best
 epoch's weights are kept. ``--configs`` can set other ``epochs`` or
 ``patience``. ``--budget_seconds`` (default 1800) is split evenly: each
 candidate and input variant gets the remaining budget divided by the number of
-candidates still to run. A timed training batch estimates one epoch first; a
-candidate whose single epoch does not fit its share is skipped as
+candidates still to run. To estimate one epoch, the probe runs a warm-up
+pass and three timed forward/backward passes on the same training batch.
+It multiplies the median time by the number of training batches.
+``probe_batches`` is the number of timed passes. The probe runs on a copy of
+the model core and makes no optimizer updates. A candidate whose single
+estimated epoch does not fit its share is skipped as
 ``over_budget``. Otherwise it trains until early stopping or until its share
 runs out, stops at the end of that epoch (``budget_stopped``), and is scored
 with its best checkpoint so far. The share reaches the model as its
 ``training_time_limit``, which every PyPOTS neural-network model also accepts
 directly in Python. Selection writes ``selection.json``, ``val_forecasts.csv``,
 candidate artifacts, and ``manifest.json``.
+
+``--estimate_only`` probes the same candidate configurations and input
+variants without training, writing model artifacts, or preparing test data.
+It writes ``estimate.json`` and prints a table, or emits JSON with ``--json``.
+Each row shows its estimated seconds per epoch, initial fair share, number of
+epochs that fit the share, and configured cap. Outcomes are ``fits`` when
+the share covers the cap, ``likely_budget_stopped`` when it covers at least
+one epoch, and ``over_budget`` otherwise. Ineligible candidates and probe
+errors have no predicted outcome. The total adds the estimates at the cap
+for all successful probes. With tuning enabled, these are the recommended
+or overridden configurations before trial sampling.
+
+The initial share divides the budget left after input preparation evenly.
+Training recomputes the share from the remaining wall-clock budget when each
+candidate starts, so later candidates can receive time left unused by earlier
+ones. The estimate covers forward/backward compute. Dataset iteration,
+optimizer steps, and validation can make measured epochs longer. A later
+``select`` can use the estimate directory. Use ``--targets_only only`` to run
+just the target-only variant and ``--targets_only off`` to run just the full
+variant.
 
 ``test`` records access before evaluating the frozen selection and both
 baselines. It writes ``test.json`` and ``test_forecasts.csv`` with test
