@@ -64,7 +64,18 @@ def bootstrap_comparisons(predictions, selected, baselines, truth, mask, registr
 
 
 def test_report(
-    predictions, selected, baselines, raw, train_rows, truth, mask, registry, fallbacks, bootstrap, failures
+    predictions,
+    selected,
+    baselines,
+    raw,
+    train_rows,
+    truth,
+    mask,
+    registry,
+    fallbacks,
+    bootstrap,
+    failures,
+    selected_candidate=None,
 ):
     """Score all frozen point forecasts and keep comparison candidates separate."""
     training = raw.loc[raw.index.isin(train_rows), registry.target_features]
@@ -79,6 +90,10 @@ def test_report(
         }
         if method in baselines:
             reports[method].update(fallback_counts(method, fallbacks, mask))
+    if selected_candidate is not None:
+        reports[selected].update(
+            {key: selected_candidate[key] for key in ("stop_reason", "still_improving") if key in selected_candidate}
+        )
     picked = reports[selected]["metrics"]
     intervals = bootstrap_comparisons(
         predictions,

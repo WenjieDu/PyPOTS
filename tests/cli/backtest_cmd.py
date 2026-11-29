@@ -5,6 +5,7 @@
 
 import hashlib
 import json
+import shlex
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -100,6 +101,12 @@ def test_select_artifacts_and_registry_alignment(source_plan, tmp_path):
         assert records[method]["status"] == "trained", records[method]
         assert records[method]["epochs"] == 1
         assert records[method]["elapsed_seconds"] > 0
+        assert records[method]["stop_reason"] == "max_epochs"
+        assert records[method]["still_improving"] is False
+        assert records[method]["probe_batches"] == 3
+        assert records[method]["estimate_ratio"] == pytest.approx(
+            records[method]["actual_seconds_per_epoch"] / records[method]["seconds_per_epoch"]
+        )
         directory = output / "candidates" / method
         assert (directory / "model.pypots").is_file()
         assert (directory / "predictions.npy").is_file()
@@ -190,24 +197,30 @@ def test_select_budget_and_invalid_override(source_plan, tmp_path, monkeypatch):
         lambda model, data: probe_candidate(model, data) if type(model).__name__ == "FITS" else probe(model, data),
     )
     output = tmp_path / "run"
-    _invoke(
-        _args(
-            source,
-            plan,
-            output,
-            "--configs",
-            str(configs),
-            "--budget_seconds",
-            "10",
-            "--targets_only",
-            "off",
-            candidates="FITS,MixLinear",
-        )
+    args = _args(
+        source,
+        plan,
+        output,
+        "--configs",
+        str(configs),
+        "--budget_seconds",
+        "10",
+        "--targets_only",
+        "off",
+        candidates="FITS,MixLinear",
     )
+    estimate = _invoke([*args, "--estimate_only"])
+    fit, mix = estimate["candidates"]
+    assert fit["status"] == "invalid_config" and fit["predicted_outcome"] is None
+    assert mix["predicted_outcome"] == "over_budget"
+    _invoke(args)
     fit, mix = _read(output / "selection.json")["candidates"]
     assert fit["status"] == "invalid_config"
+    assert fit["stop_reason"] == "failed"
     assert "cut frequency" in fit["message"]
     assert mix["status"] == "over_budget"
+    assert mix["stop_reason"] == "over_budget"
+    assert mix["estimate_ratio"] is None
     assert mix["estimated_seconds"] == 10
     assert not (output / "candidates/MixLinear/full/model.pypots").exists()
 
@@ -307,6 +320,8 @@ def test_candidate_fit_failure_is_recorded_and_the_run_continues(source_plan, tm
     failed, trained = _read(output / "selection.json")["candidates"]
     assert (failed["status"], failed["error_type"], failed["message"]) == ("failed", "RuntimeError", "test fit failure")
     assert trained["status"] == "trained"
+    assert failed["stop_reason"] == "failed"
+    assert failed["training_seconds"] >= 0
     assert not (output / "candidates/MixLinear/full/model.pypots").exists()
 
 
@@ -404,6 +419,8 @@ def test_candidate_epochs_count_early_stopping(source_plan, tmp_path):
     record = _read(output / "selection.json")["candidates"][0]
     assert record["status"] == "trained", record
     assert (record["best_epoch"], record["epochs"], record["max_epochs"]) == (1, 2, 4)
+    assert record["stop_reason"] == "patience"
+    assert record["still_improving"] is False
 
 
 def test_entity_holdout_uses_global_training_mean_for_cold_start(source_plan, tmp_path):
@@ -463,7 +480,6 @@ def test_test_intent_survives_process_death(source_plan, tmp_path):
     script = """
 import os
 import sys
-from types import SimpleNamespace
 
 from pypots.cli.pypots_cli import cli
 from pypots.forecasting.backtest import heldout
@@ -748,7 +764,74 @@ def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, m
         [row[key] for key in keys] for row in entries
     ]
     assert report["candidates"][0]["time_share_seconds"] == entries[0]["time_share_seconds"]
+    assert report["budget"]["stop_reasons"] == {
+        "patience": 0,
+        "max_epochs": 4,
+        "budget": 0,
+        "over_budget": 0,
+        "failed": 0,
+    }
     _invoke(["backtest", "verify", "--run", str(output), "--json"])
+
+
+def test_budget_stop_metadata_and_exact_variant_retry(source_plan, tmp_path, monkeypatch):
+    from pypots.base import BaseNNModel
+    from pypots.forecasting.mixlinear import MixLinear
+
+    def predict_trend(model, dataset):
+        x = dataset["X"][..., :1]
+        last = x[:, -1:, :]
+        return {"forecasting": last + (last - x[:, -2:-1, :]) * np.arange(1, 3)[None, :, None]}
+
+    source, plan, _ = source_plan
+    frame = pd.read_csv(source)
+    frame["y"] = frame.groupby("station").cumcount().astype(float)
+    frame.to_csv(source, index=False)
+    _plan(source, plan)
+    monkeypatch.setattr(BaseNNModel, "_training_time_is_up", lambda self, started: True)
+    monkeypatch.setattr(MixLinear, "predict", predict_trend)
+    output = tmp_path / "original run"
+    args = _args(
+        source, plan, output, "--targets_only", "only", "--budget_seconds", "20", candidates="MixLinear", max_epochs=4
+    )
+    table = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"])
+    assert table.exit_code == 0, (table.output, table.exception)
+    assert "Still improving" in table.output and "targets_only" in table.output
+    report = _read(output / "selection.json")
+    row = report["candidates"][0]
+    assert report["selected_method"] == row["method"] == "MixLinear/targets_only"
+    assert row["budget_stopped"] and row["epochs"] == row["best_epoch"] == 1
+    assert row["stop_reason"] == "budget" and row["still_improving"] is True
+    assert report["budget"]["training_seconds_used"] == row["training_seconds"]
+    assert report["budget"]["seconds_remaining"] < 20
+    assert report["budget"]["stop_reasons"]["budget"] == 1
+    suggestion = report["next_steps"]["inconclusive_candidates"][0]
+    assert "inconclusive" in suggestion["message"]
+    retry = shlex.split(suggestion["command"])
+    assert retry[0] == "pypots-cli"
+    retry_dir = output.parent / "original run-MixLinear-targets_only-retry"
+    assert retry[retry.index("--output_dir") + 1] == str(retry_dir)
+    _invoke([*retry[1:], "--json"])
+    second = _read(retry_dir / "selection.json")
+    assert [row["method"] for row in second["candidates"]] == ["MixLinear/targets_only"]
+    assert second["protocol"]["budget_seconds"] == 40
+    _invoke(_test_args(output))
+    selected = _read(output / "test.json")["selected"]
+    assert selected["stop_reason"] == "budget" and selected["still_improving"] is True
+    _invoke(["backtest", "verify", "--run", str(output), "--json"])
+
+
+@pytest.mark.parametrize(
+    "epochs,improving,reason", [(4, True, "budget"), (5, False, "budget"), (6, False, "max_epochs")]
+)
+def test_legacy_cost_report_uses_completed_epoch_and_best_epoch(epochs, improving, reason):
+    from pypots.forecasting.backtest.selection import _record_cost
+
+    record = {"status": "trained", "epochs": epochs, "best_epoch": 2, "max_epochs": 6, "budget_stopped": True}
+    _record_cost(record)
+    assert record["stop_reason"] == reason
+    assert record["still_improving"] is improving
+    assert record["actual_seconds_per_epoch"] is record["estimate_ratio"] is None
 
 
 def test_candidates_default_to_100_epochs_with_patience_10_unless_overridden(tmp_path):

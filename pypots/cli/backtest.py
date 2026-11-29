@@ -93,6 +93,20 @@ def select(ctx, tune_trials, json_output, **options):
             value = f"  {row['macro_mae']:.6g} MAE" if row["macro_mae"] is not None else ""
             message = f"  {row['message']}" if "message" in row else ""
             click.echo(f"{row['method']}  {row['status']}{value}{message}")
+        click.echo(
+            f"{'Candidate':<24} {'Variant':<13} {'Est. s/epoch':>12} {'Act. s/epoch':>12} "
+            f"{'Epochs':>6} {'Best':>5}  {'Stop reason':<12} Still improving"
+        )
+        for row in summary["costs"]:
+            improving = "yes" if row["still_improving"] else "no"
+            click.echo(
+                f"{row['model']:<24} {row['variant']:<13} {_seconds(row['seconds_per_epoch']):>12} "
+                f"{_seconds(row['actual_seconds_per_epoch']):>12} {row['epochs']:>6} "
+                f"{row['best_epoch'] or '-':>5}  {row['stop_reason']:<12} {improving}"
+            )
+        for suggestion in summary["next_steps"].get("inconclusive_candidates", ()):
+            click.echo(f"{suggestion['method']}  {suggestion['message']}")
+            click.echo(suggestion["command"])
         click.echo(f"Results saved in {options['output']}")
 
 

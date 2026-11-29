@@ -152,6 +152,7 @@ def verify_run(output):
                     fallbacks,
                     bootstrap,
                     failures,
+                    winner,
                 ),
                 "test",
             )

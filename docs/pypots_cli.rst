@@ -517,10 +517,31 @@ optimizer steps, and validation can make measured epochs longer. A later
 just the target-only variant and ``--targets_only off`` to run just the full
 variant.
 
+``selection.json`` records each candidate's ``stop_reason`` as ``patience``,
+``max_epochs``, ``budget``, ``over_budget``, or ``failed``. A completed
+epoch cap counts as ``max_epochs`` when it coincides with the time limit.
+``still_improving`` flags a budget stop when the best validation epoch was
+the last completed epoch or one of the previous two. The CLI prints those
+fields beside the estimated and actual seconds per epoch, completed epochs,
+and best epoch. Actual seconds per epoch is wall time in ``fit()`` divided by
+completed epochs. ``estimate_ratio`` divides that actual time by the estimate
+when both are available. For tuning, the candidate row describes the best
+trial's stop and epoch timings.
+
+The top-level ``budget`` records the total wall-clock budget, the sum of
+recorded fit times (including all trials), the wall-clock time charged to
+selection, the remaining wall-clock time, and counts by stop reason.
+Resumed older receipts can lack measured fit times and contribute only
+measurements that are available. For still-improving budget stops,
+``next_steps`` marks the comparisons inconclusive and gives a command to
+retry just the affected variant in a new directory with a bigger budget.
+
 ``test`` records access before evaluating the frozen selection and both
 baselines. It writes ``test.json`` and ``test_forecasts.csv`` with test
-errors, skill and seeded paired moving-block bootstrap intervals. Use
-``--block`` as a duration on a regular plan or as a positive number of
+errors, skill and seeded paired moving-block bootstrap intervals. The
+selected candidate's ``stop_reason`` and ``still_improving`` are copied
+into the test report when available. Use ``--block`` as a duration on a regular
+plan or as a positive number of
 consecutive forecast origins. Test results for other trained candidates are
 listed separately, including prediction failures. Once access has been
 recorded, a second ``test`` or a

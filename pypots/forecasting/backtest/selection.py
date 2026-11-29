@@ -6,7 +6,9 @@
 import hashlib
 import json
 import math
+import shlex
 import shutil
+from collections import Counter
 from time import monotonic
 
 import numpy as np
@@ -51,6 +53,7 @@ from .tuning import default_space, replay_trial, search_options, study_for_seed,
 
 DEFAULT_EPOCHS = 100
 DEFAULT_PATIENCE = 10
+STOP_REASONS = ("patience", "max_epochs", "budget", "over_budget", "failed")
 
 
 def select(
@@ -224,6 +227,7 @@ def select(
                 method = f"{name}/{variant}"
                 if (directory / "result.json").is_file():
                     record = read_candidate(directory)
+                    _record_cost(record)
                     emit("reused", method, status=record["status"])
                 else:
                     left = sum(not (output / "candidates" / n / v / "result.json").is_file() for n, v in pending)
@@ -272,6 +276,20 @@ def select(
             if status == "baseline_selected"
             else {}
         )
+        if any(row["still_improving"] for row in records):
+            options = {
+                "input": source.resolve(),
+                "plan": plan_path.resolve(),
+                "configs": configs.resolve() if configs else None,
+                "seasonal_period": period["value"] if period["source"] == "user" else None,
+                "budget_seconds": budget_seconds * 2,
+                "max_epochs": max_epochs,
+                "device": device,
+                "seed": seed,
+                "tune_trials": tune_trials or None,
+                "search_space": search_space.resolve() if search_space else None,
+            }
+            next_steps["inconclusive_candidates"] = _inconclusive_candidates(records, options, output.resolve())
         result = {
             "status": status,
             "selected_method": winner["method"],
@@ -301,8 +319,20 @@ def select(
             "next_steps": next_steps,
         }
         write_text(output / "val_forecasts.csv", frame.to_csv(index=False))
+        seconds_left = remaining()
+        counts = Counter(row["stop_reason"] for row in records)
+        budget = {
+            "budget_seconds": budget_seconds,
+            "training_seconds_used": sum(
+                trial.get("training_seconds", 0.0) for row in records for trial in row.get("trials", (row,))
+            ),
+            "budget_seconds_used": budget_seconds - seconds_left,
+            "seconds_remaining": max(seconds_left, 0.0),
+            "stop_reasons": {reason: counts[reason] for reason in STOP_REASONS},
+        }
+        result["budget"] = budget
         write_json(output / "selection.json", result)
-        emit("selected", winner["method"], status=status)
+        progress(output, "selected", winner["method"], budget_seconds_used=budget["budget_seconds_used"], status=status)
         write_manifest(output, state, plan.get("temporal_result"), access)
 
     return {
@@ -316,6 +346,23 @@ def select(
                 **({"message": row["message"]} if "message" in row else {}),
             }
             for row in [*baselines, *records]
+        ],
+        "budget": budget,
+        "costs": [
+            {
+                key: row.get(key)
+                for key in (
+                    "model",
+                    "variant",
+                    "seconds_per_epoch",
+                    "actual_seconds_per_epoch",
+                    "epochs",
+                    "best_epoch",
+                    "stop_reason",
+                    "still_improving",
+                )
+            }
+            for row in records
         ],
         "next_steps": next_steps,
     }
@@ -360,6 +407,33 @@ def _estimate_candidates(names, variants, configs, splits, properties, device, s
                 row.update(epochs_allowed=allowed, predicted_outcome=outcome)
             rows.append(row)
     return rows
+
+
+def _inconclusive_candidates(records, options, output):
+    args = ["pypots-cli", "backtest", "select"]
+    for key, value in options.items():
+        if value is not None:
+            args.extend((f"--{key}", str(value)))
+    suggestions = []
+    for row in records:
+        if not row["still_improving"]:
+            continue
+        name, variant = row["model"], row["variant"]
+        destination = output.with_name(f"{output.name}-{name}-{variant}-retry")
+        suffix = 2
+        while destination.exists():
+            destination = output.with_name(f"{output.name}-{name}-{variant}-retry-{suffix}")
+            suffix += 1
+        retry = ["--candidates", name, "--targets_only", "only" if variant == "targets_only" else "off"]
+        retry.extend(("--output_dir", str(destination)))
+        suggestions.append(
+            {
+                "method": row["method"],
+                "message": "Comparison is inconclusive because the budget stopped training near its best epoch.",
+                "command": shlex.join([*args, *retry]),
+            }
+        )
+    return suggestions
 
 
 def _feature_names(prepared, variant):
@@ -464,7 +538,14 @@ def _evaluate_candidate(
                     anchor_receipt,
                     {
                         key: record[key]
-                        for key in ("max_epochs", "n_parameters", "seconds_per_epoch", "estimated_seconds")
+                        for key in (
+                            "max_epochs",
+                            "n_parameters",
+                            "seconds_per_epoch",
+                            "estimated_seconds",
+                            "probe_batches",
+                        )
+                        if key in record
                     },
                 )
     except Exception as error:  # noqa: BLE001 - isolate candidate configuration and probe failures
@@ -511,6 +592,7 @@ def _evaluate_candidate(
     elif tune_trials:
         record["trials"] = []
 
+    _record_cost(record)
     record.update(elapsed_seconds=monotonic() - started, config=config)
     write_json(staging / "result.json", dict(record, artifact_hashes=artifact_hashes(staging)))
     staging.rename(directory)
@@ -544,7 +626,11 @@ def _fit_candidate(record, name, config, splits, scoring, directory, device, see
             return
         emit("training", method, estimated_seconds=record["estimated_seconds"], **details)
         logger.info(f"Backtest candidate {method} training" + (f" trial {trial}" if trial is not None else ""))
-        model.fit(train_set=train_set, val_set=val_set)
+        fit_started = monotonic()
+        try:
+            model.fit(train_set=train_set, val_set=val_set)
+        finally:
+            record["training_seconds"] = monotonic() - fit_started
         record["budget_stopped"] = model.training_time_exceeded
         record["epochs"] = model._epochs_completed
         record["best_epoch"] = model.best_epoch
@@ -554,6 +640,8 @@ def _fit_candidate(record, name, config, splits, scoring, directory, device, see
         model.save(str(directory / "model.pypots"))
         np.save(directory / "predictions.npy", prediction, allow_pickle=False)
         record["status"] = "trained"
+        if model.patience == 0:
+            record["stop_reason"] = "patience"
     except Exception as error:  # noqa: BLE001 - isolate model training and prediction failures
         record["epochs"] = getattr(model, "_epochs_completed", 0)
         record.pop("validation", None)
@@ -573,6 +661,7 @@ def _tune_candidate(record, anchor, count, space, name, train, staging, device, 
         directory = staging / "trials" / str(trial.number)
         if (directory / "result.json").is_file():
             row = read_candidate(directory)
+            _record_cost(row)
             replay_trial(trial, space, row["params"])
             emit("trial_reused", record["method"], trial=trial.number, status=row["status"])
         else:
@@ -630,8 +719,33 @@ def _run_trial(trial, space, anchor, name, train, directory, device, seed, cap, 
             _record_error(row, "invalid_config", error)
         else:
             fit(row, config, pending, trial.number)
+    _record_cost(row)
     row.update(params=trial.params, elapsed_seconds=monotonic() - started)
     return row
+
+
+def _record_cost(record):
+    if record["status"] == "trained":
+        run = record["trials"][record["best_trial"]] if "best_trial" in record else record
+        reason = run.get("stop_reason")
+        if reason is None:
+            if run["epochs"] >= run["max_epochs"]:
+                reason = "max_epochs"
+            else:
+                reason = "budget" if run["budget_stopped"] else "patience"
+    else:
+        reason = "over_budget" if record["status"] == "over_budget" else "failed"
+    epochs, best = record["epochs"], record.get("best_epoch")
+    still_improving = reason == "budget" and best is not None and 0 <= epochs - best <= 2
+    estimated = record.get("seconds_per_epoch")
+    training_seconds = record.get("training_seconds")
+    actual = training_seconds / epochs if training_seconds is not None and epochs else None
+    record.update(
+        stop_reason=reason,
+        still_improving=still_improving,
+        actual_seconds_per_epoch=actual,
+        estimate_ratio=actual / estimated if actual is not None and estimated else None,
+    )
 
 
 def _record_probe_error(record, error):

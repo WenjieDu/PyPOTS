@@ -62,10 +62,13 @@ def test_run(output, replicates, block, force, command):
         )
         baselines = list(predictions)
         failures = {}
+        selected_candidate = None
         for candidate in selection["candidates"]:
             if candidate["status"] != "trained":
                 continue
             method = candidate["method"]
+            if method == selected:
+                selected_candidate = candidate
             try:
                 prediction = _candidate_forecast(output, manifest["device"], candidate, prepared)
                 if prediction.shape != truth.shape or not np.isfinite(prediction[mask]).all():
@@ -78,7 +81,18 @@ def test_run(output, replicates, block, force, command):
                 predictions[method] = prediction
 
         report = test_report(
-            predictions, selected, baselines, raw, train_rows, truth, mask, registry, fallbacks, bootstrap, failures
+            predictions,
+            selected,
+            baselines,
+            raw,
+            train_rows,
+            truth,
+            mask,
+            registry,
+            fallbacks,
+            bootstrap,
+            failures,
+            selected_candidate,
         )
         for method, prediction in predictions.items():
             frame[method] = prediction.ravel()
