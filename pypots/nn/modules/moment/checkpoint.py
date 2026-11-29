@@ -66,6 +66,8 @@ class CheckpointMOMENT(nn.Module):
         state = load_file(snapshot / "model.safetensors")
         state["patch_embedding.position_embedding.pos_table"] = state.pop("patch_embedding.position_embedding.pe")
         model.load_state_dict(state, strict=True)
+        # The time-series patch embeddings bypass T5's language token lookup.
+        model.encoder.embed_tokens.requires_grad_(False)
         if forecast_horizon is not None:
             model.forecast_horizon = forecast_horizon
             head_width = (model.seq_len // model.patch_size) * model.d_model
@@ -76,6 +78,17 @@ class CheckpointMOMENT(nn.Module):
         elif finetuning_mode == "zero-shot":
             model.requires_grad_(False)
         return model
+
+    def mask_observations(self, observations: torch.Tensor, mask_ratio: float) -> torch.Tensor:
+        """Retain randomly selected complete patches in each observed channel."""
+        batch, steps, channels = observations.shape
+        if not 0 < steps <= self.seq_len:
+            raise ValueError(f"MOMENT expects between 1 and {self.seq_len} history steps; got {steps}.")
+        folded = observations.transpose(1, 2).reshape(batch * channels, steps)
+        padded = F.pad(folded, (self.seq_len - steps, 0))
+        masking = Masking(mask_ratio=mask_ratio, patch_size=self.patch_size)
+        retained = masking.generate_mask(padded.unsqueeze(1), input_mask=padded)
+        return retained[:, -steps:].reshape(batch, channels, steps).transpose(1, 2).bool()
 
     def forward(self, X: torch.Tensor, missing_mask: torch.Tensor) -> torch.Tensor:
         batch, steps, channels = X.shape

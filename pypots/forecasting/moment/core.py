@@ -12,7 +12,7 @@ from torch import nn
 
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
-from ...nn.modules.moment import BackboneMOMENT
+from ...nn.modules.moment import MOMENT_SMALL_CHECKPOINT, BackboneMOMENT, CheckpointMOMENT
 from ...nn.modules.saits import SaitsEmbedding
 
 
@@ -57,6 +57,16 @@ class _MOMENT(ModelCore):
         else:
             self.validation_metric = validation_metric
 
+        if transformer_backbone == MOMENT_SMALL_CHECKPOINT:
+            if term != "long":
+                raise ValueError("Use term='long' to fine-tune the MOMENT-1-small forecasting head.")
+            self.backbone = CheckpointMOMENT.from_pretrained(
+                forecast_horizon=n_pred_steps,
+                head_dropout=head_dropout,
+                finetuning_mode=finetuning_mode,
+            )
+            return
+
         configs = {
             "task_name": term + "_term_forecasting",
             "seq_len": n_steps,
@@ -93,18 +103,24 @@ class _MOMENT(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        input_X = self.saits_embedding(X, missing_mask)
-        batch_size = X.shape[0]
-        input_mask = torch.ones([batch_size, self.n_steps + self.n_pred_steps], device=X.device)
-        input_mask[:, self.n_steps :] = 0
-        input_X = nn.functional.pad(input_X, (0, 0, 0, self.n_pred_steps), "constant", 0)
-        # missing_mask = nn.functional.pad(missing_mask, (0, 0, 0, self.n_pred_steps), "constant", 0)
-        input_X = input_X.permute(0, 2, 1)
+        if isinstance(self.backbone, CheckpointMOMENT):
+            target = slice(None, self.n_pred_features)
+            forecasting_result = self.backbone(X[:, :, target], missing_mask[:, :, target])
+        else:
+            input_X = self.saits_embedding(X, missing_mask)
+            batch_size = X.shape[0]
+            input_mask = torch.ones([batch_size, self.n_steps + self.n_pred_steps], device=X.device)
+            input_mask[:, self.n_steps :] = 0
+            input_X = nn.functional.pad(input_X, (0, 0, 0, self.n_pred_steps), "constant", 0)
+            # missing_mask = nn.functional.pad(missing_mask, (0, 0, 0, self.n_pred_steps), "constant", 0)
+            input_X = input_X.permute(0, 2, 1)
 
-        # MOMENT backbone processing
-        forecasting_result = self.backbone(input_X, input_mask=input_mask, forecast_horizon=self.n_pred_steps).forecast
-        forecasting_result = forecasting_result.permute(0, 2, 1)
-        forecasting_result = forecasting_result[:, :, : self.n_pred_features]
+            # MOMENT backbone processing
+            forecasting_result = self.backbone(
+                input_X, input_mask=input_mask, forecast_horizon=self.n_pred_steps
+            ).forecast
+            forecasting_result = forecasting_result.permute(0, 2, 1)
+            forecasting_result = forecasting_result[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

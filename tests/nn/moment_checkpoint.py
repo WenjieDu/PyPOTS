@@ -45,6 +45,10 @@ def test_loads_the_reconstructor_and_replaces_only_the_forecast_head(snapshot, m
             torch.testing.assert_close(forecast.state_dict()[key], value)
     assert forecast.head.linear.in_features == 4 * 8
     assert forecast.head.linear.out_features == 3
+    full = CheckpointMOMENT.from_pretrained(forecast_horizon=3, finetuning_mode="end-to-end")
+    assert not full.encoder.embed_tokens.weight.requires_grad
+    assert next(full.encoder.block.parameters()).requires_grad
+
     assert {name for name, parameter in forecast.named_parameters() if parameter.requires_grad} == {
         "head.linear.weight",
         "head.linear.bias",
@@ -93,3 +97,104 @@ def test_rejects_overlong_context():
     x = torch.ones(1, 17, 1)
     with pytest.raises(ValueError, match="16"):
         model(x, x.bool())
+
+
+def test_random_patch_mask_hides_only_patch_aligned_observations():
+    torch.manual_seed(2024)
+    model = CheckpointMOMENT(CONFIG)
+    observed = torch.ones(2, 8, 2, dtype=torch.bool)
+    retained = model.mask_observations(observed, mask_ratio=0.5)
+    assert (retained.sum(dim=1) == 4).all()
+    assert ((retained.unfold(1, 4, 4).sum(dim=-1) % 4) == 0).all()
+
+
+def test_public_forecaster_uses_real_target_channels(snapshot, monkeypatch, tmp_path):
+    import numpy as np
+
+    from pypots.forecasting import MOMENT
+
+    path, _ = snapshot
+    monkeypatch.setattr("huggingface_hub.snapshot_download", lambda *args, **kwargs: str(path))
+    settings = {
+        "n_steps": 8,
+        "n_features": 3,
+        "n_pred_steps": 3,
+        "n_pred_features": 1,
+        "term": "long",
+        "transformer_backbone": "AutonLab/MOMENT-1-small",
+        "transformer_type": "encoder_only",
+        "patch_size": 4,
+        "patch_stride": 4,
+        "n_layers": 1,
+        "d_ffn": 16,
+        "d_model": 8,
+        "dropout": 0.0,
+        "head_dropout": 0.0,
+        "finetuning_mode": "linear-probing",
+        "revin_affine": False,
+        "add_positional_embedding": True,
+        "value_embedding_bias": False,
+        "orth_gain": 1.41,
+        "batch_size": 2,
+        "epochs": 1,
+        "device": "cpu",
+    }
+    with pytest.raises(ValueError, match="term='long'"):
+        MOMENT(**(settings | {"term": "short"}))
+    model = MOMENT(**settings)
+    rng = np.random.default_rng(2024)
+    X = rng.normal(size=(4, 8, 3)).astype("float32")
+    future = rng.normal(size=(4, 3, 1)).astype("float32")
+    model.fit({"X": X, "X_pred": future})
+    expected = model.predict({"X": X})["forecasting"]
+    assert expected.shape == (4, 3, 1)
+    X[:, :, 1:] = np.nan
+    np.testing.assert_array_equal(model.predict({"X": X})["forecasting"], expected)
+    checkpoint = str(tmp_path / "forecast.pypots")
+    model.save(checkpoint)
+    restored = MOMENT(**settings)
+    restored.load(checkpoint)
+    np.testing.assert_array_equal(restored.predict({"X": X})["forecasting"], expected)
+
+
+def test_public_imputer_preserves_observations_and_trains_reconstruction_head(snapshot, monkeypatch):
+    import numpy as np
+
+    from pypots.imputation import MOMENT
+
+    path, _ = snapshot
+    monkeypatch.setattr("huggingface_hub.snapshot_download", lambda *args, **kwargs: str(path))
+    settings = {
+        "n_steps": 8,
+        "n_features": 2,
+        "transformer_backbone": "AutonLab/MOMENT-1-small",
+        "transformer_type": "encoder_only",
+        "patch_size": 4,
+        "patch_stride": 4,
+        "n_layers": 1,
+        "d_ffn": 16,
+        "d_model": 8,
+        "dropout": 0.0,
+        "head_dropout": 0.0,
+        "finetuning_mode": "linear-probing",
+        "revin_affine": False,
+        "add_positional_embedding": True,
+        "value_embedding_bias": False,
+        "orth_gain": 1.41,
+        "mask_ratio": 0.5,
+        "batch_size": 2,
+        "epochs": 1,
+        "device": "cpu",
+    }
+    model = MOMENT(**settings)
+    rng = np.random.default_rng(2024)
+    X = rng.normal(size=(4, 8, 2)).astype("float32")
+    with pytest.raises(ValueError, match="hides a complete patch"):
+        MOMENT(**(settings | {"mask_ratio": 0.3})).fit({"X": X})
+    weight = model.model.backbone.head.linear.weight.detach().clone()
+    model.fit({"X": X})
+    assert not torch.equal(weight, model.model.backbone.head.linear.weight)
+    X[:, 2:5, 0] = np.nan
+    imputed = model.predict({"X": X})["imputation"]
+    assert np.isfinite(imputed).all()
+    np.testing.assert_array_equal(imputed[np.isfinite(X)], X[np.isfinite(X)])

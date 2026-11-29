@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
 from ...nn.modules.loss import MAE, MSE, Criterion
+from ...nn.modules.moment import MOMENT_SMALL_CHECKPOINT
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ..base import BaseNNImputer
@@ -35,8 +36,9 @@ class MOMENT(BaseNNImputer):
         The stride for patch embedding.
 
     transformer_backbone :
-        The backbone of the transformer model. It has to be one of ["t5-small","t5-base","t5-large","t5-3b","t5-11b",
-        "google/flan-t5-small","google/flan-t5-base","google/flan-t5-large","google/flan-t5-xl","google/flan-t5-xxl"].
+        Use "AutonLab/MOMENT-1-small" to load the cached time-series checkpoint and its 512-step context,
+        8-step patches and encoder dimensions. A T5 or FLAN-T5 identifier selects the legacy architecture
+        and uses the supplied architectural arguments.
 
     transformer_type :
         The type of the transformer model. It has to be one of ["encoder_only","decoder_only","encoder_decoder"].
@@ -266,6 +268,15 @@ class MOMENT(BaseNNImputer):
         val_set: dict | str | None = None,
         file_type: str = "hdf5",
     ) -> None:
+        if self.transformer_backbone == MOMENT_SMALL_CHECKPOINT:
+            if self.finetuning_mode == "zero-shot":
+                raise ValueError("Use predict() for zero-shot MOMENT reconstruction, or select a fine-tuning mode.")
+            patch_size = getattr(self.model, "module", self.model).backbone.patch_size
+            if not 0 < self.mask_ratio <= 1 or self.mask_ratio * (self.n_steps // patch_size) < 1:
+                raise ValueError(
+                    "MOMENT fine-tuning requires enough history and a mask_ratio that hides a complete patch."
+                )
+
         # Step 1: wrap the input data with classes Dataset and DataLoader
         train_dataset = DatasetForSAITS(train_set, return_X_ori=False, return_y=False, file_type=file_type)
         train_dataloader = DataLoader(

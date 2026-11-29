@@ -30,11 +30,12 @@ class MOMENT(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of forecast target features. MOMENT forecasts every input channel and returns the first
-        ``n_pred_features`` of them, so the target features must be the first columns of ``X``.
+        The number of forecast features. Put the forecast targets first in the input columns when using
+        the MOMENT time-series checkpoint.
 
     term :
-        The forecasting term, which can be either 'long' or 'short'.
+        The forecasting term. Use 'long' with the time-series checkpoint to train its forecast head.
+        The legacy path also accepts 'short'.
 
     patch_size :
         The patch length for patch embedding.
@@ -43,8 +44,9 @@ class MOMENT(BaseNNForecaster):
         The stride for patch embedding.
 
     transformer_backbone :
-        The backbone of the transformer model. It has to be one of ["t5-small","t5-base","t5-large","t5-3b","t5-11b",
-        "google/flan-t5-small","google/flan-t5-base","google/flan-t5-large","google/flan-t5-xl","google/flan-t5-xxl"].
+        Use "AutonLab/MOMENT-1-small" to load the cached time-series checkpoint and its 512-step context,
+        8-step patches and encoder dimensions. A T5 or FLAN-T5 identifier selects the legacy architecture
+        and uses the supplied architectural arguments.
 
     transformer_type :
         The type of the transformer model. It has to be one of ["encoder_only","decoder_only","encoder_decoder"].
@@ -68,7 +70,7 @@ class MOMENT(BaseNNForecaster):
         The dropout rate for the head of the model.
 
     finetuning_mode :
-        The fine-tuning mode for the model. It has to be one of ["linear-probing","end-to-end","zero-shot"].
+        Use "linear-probing" or "end-to-end" with the time-series checkpoint. The legacy path also accepts "zero-shot".
 
     revin_affine :
         Whether to use affine transformation in the RevIn module.
