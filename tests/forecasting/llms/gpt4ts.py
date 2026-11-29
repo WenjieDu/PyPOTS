@@ -29,6 +29,7 @@ from tests.global_test_config import (
     RESULT_SAVING_DIR_FOR_FORECASTING,
     check_tb_and_model_checkpoints_existence,
 )
+from tests.tiny_llms import GPT4TS_WIDTH, tiny_gpt2
 
 
 class TestGPT4TS(unittest.TestCase):
@@ -42,24 +43,25 @@ class TestGPT4TS(unittest.TestCase):
     optimizer = Adam(lr=0.001, weight_decay=1e-5)
 
     # initialize a GPT4TS model
-    gpt4ts = GPT4TS(
-        n_steps=DATA["n_steps"] - N_PRED_STEPS,
-        n_features=DATA["n_features"],
-        n_pred_steps=N_PRED_STEPS,
-        n_pred_features=DATA["n_features"],
-        term="short",
-        patch_size=DATA["n_steps"],
-        patch_stride=8,
-        n_layers=2,
-        train_gpt_mlp=True,
-        d_ffn=128,
-        dropout=0.1,
-        batch_size=8,
-        epochs=EPOCHS,
-        saving_path=saving_path,
-        optimizer=optimizer,
-        device=DEVICE,
-    )
+    with tiny_gpt2(GPT4TS_WIDTH):
+        gpt4ts = GPT4TS(
+            n_steps=DATA["n_steps"] - N_PRED_STEPS,
+            n_features=DATA["n_features"],
+            n_pred_steps=N_PRED_STEPS,
+            n_pred_features=DATA["n_features"],
+            term="short",
+            patch_size=DATA["n_steps"],
+            patch_stride=8,
+            n_layers=2,
+            train_gpt_mlp=True,
+            d_ffn=128,
+            dropout=0.1,
+            batch_size=8,
+            epochs=EPOCHS,
+            saving_path=saving_path,
+            optimizer=optimizer,
+            device=DEVICE,
+        )
 
     @pytest.mark.xdist_group(name="forecasting-gpt4ts")
     def test_0_fit(self):

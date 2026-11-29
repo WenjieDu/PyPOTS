@@ -29,6 +29,7 @@ from tests.global_test_config import (
     RESULT_SAVING_DIR_FOR_FORECASTING,
     check_tb_and_model_checkpoints_existence,
 )
+from tests.tiny_llms import TINY_LLM_WIDTH, tiny_gpt2
 
 
 class TestTimeLLM(unittest.TestCase):
@@ -42,29 +43,30 @@ class TestTimeLLM(unittest.TestCase):
     optimizer = Adam(lr=0.001, weight_decay=1e-5)
 
     # initialize a TimeLLM model
-    timellm = TimeLLM(
-        n_steps=DATA["n_steps"] - N_PRED_STEPS,
-        n_features=DATA["n_features"],
-        n_pred_steps=N_PRED_STEPS,
-        n_pred_features=DATA["n_features"],
-        term="short",
-        n_layers=32,
-        patch_size=2,
-        patch_stride=2,
-        d_model=32,
-        d_ffn=128,
-        d_llm=768,
-        n_heads=8,
-        llm_model_type="GPT2",
-        dropout=0.1,
-        domain_prompt_content="The next value in a random walk is a modification of the previous value in the "
-        f"sequence. This dataset contains {DATA['n_steps']} steps of a random walk with {DATA['n_features']} features.",
-        batch_size=8,
-        epochs=EPOCHS,
-        saving_path=saving_path,
-        optimizer=optimizer,
-        device=DEVICE,
-    )
+    with tiny_gpt2(TINY_LLM_WIDTH, tokenizer=True):
+        timellm = TimeLLM(
+            n_steps=DATA["n_steps"] - N_PRED_STEPS,
+            n_features=DATA["n_features"],
+            n_pred_steps=N_PRED_STEPS,
+            n_pred_features=DATA["n_features"],
+            term="short",
+            n_layers=1,
+            patch_size=2,
+            patch_stride=2,
+            d_model=32,
+            d_ffn=TINY_LLM_WIDTH,  # TimeLLM keeps the first d_ffn LLM channels, so d_ffn <= d_llm
+            d_llm=TINY_LLM_WIDTH,
+            n_heads=8,
+            llm_model_type="GPT2",
+            dropout=0.1,
+            domain_prompt_content="The next value in a random walk is a modification of the previous value in the "
+            f"sequence. This dataset contains {DATA['n_steps']} steps of a random walk with {DATA['n_features']} features.",
+            batch_size=8,
+            epochs=EPOCHS,
+            saving_path=saving_path,
+            optimizer=optimizer,
+            device=DEVICE,
+        )
 
     @pytest.mark.xdist_group(name="forecasting-timellm")
     def test_0_fit(self):

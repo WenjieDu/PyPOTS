@@ -90,7 +90,7 @@ jobs:
               if: inputs.suite == 'full'
               run: |
                   python tests/global_test_config.py
-                  python -m pytest -rA -s tests/*/* -n 1 --dist=loadgroup --cov=pypots \
+                  python -m pytest -rA -s tests/*/*.py tests/*/llms/*.py -n 1 --dist=loadgroup --cov=pypots \
                       --cov-config=.coveragerc --cov-report=term --cov-report=lcov:"$RUNNER_TEMP/pypots-ci/coverage.lcov" \
                       --cov-report=xml:"$RUNNER_TEMP/pypots-ci/coverage.xml" \
                       --junitxml="$RUNNER_TEMP/pypots-ci/pytest.xml"
