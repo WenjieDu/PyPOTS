@@ -73,3 +73,17 @@ def test_nonstationary_norm_raises_when_nan_and_mask_both_given() -> None:
 
     with pytest.raises(ValueError, match="missing_mask is given but X still contains nan values"):
         nonstationary_norm(X, missing_mask)
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_nonstationary_norm_treats_statistics_as_constants(masked: bool) -> None:
+    torch.manual_seed(0)
+    mask = (torch.rand(2, 6, 3) > 0.3).to(torch.float64)
+    X = (torch.randn(2, 6, 3, dtype=torch.float64) * mask).requires_grad_()
+
+    X_enc, means, stdev = nonstationary_norm(X, mask if masked else None)
+    assert not means.requires_grad and not stdev.requires_grad
+    X_enc.sum().backward()  # used to fail in the masked branch after the in-place division
+
+    expected = (mask if masked else torch.ones_like(mask)) / stdev
+    torch.testing.assert_close(X.grad, expected.expand_as(X))
