@@ -475,22 +475,18 @@ def _fit_candidate(record, name, config, splits, scoring, directory, device, see
     val, truth, mask = scoring
     details = {} if trial is None else {"trial": trial}
 
-    def epoch_end(epoch):
-        stopped = remaining() <= 0
-        emit("epoch_completed", method, epoch=epoch, budget_stopped=stopped, **details)
-        record["budget_stopped"] = stopped
-        return stopped
-
     try:
-        model = build_candidate(name, config, train_set, device, seed, cap)
+        # the candidate's time share becomes the model's own training_time_limit (whole seconds, at least one)
+        limited = {**config, "training": {**config["training"], "training_time_limit": max(1, int(remaining()))}}
+        model = build_candidate(name, limited, train_set, device, seed, cap)
         model._raise_on_training_error = True
-        model._backtest_epoch_end = epoch_end
         if remaining() <= 0:
             record["status"] = "over_budget"
             return
         emit("training", method, estimated_seconds=record["estimated_seconds"], **details)
         logger.info(f"Backtest candidate {method} training" + (f" trial {trial}" if trial is not None else ""))
         model.fit(train_set=train_set, val_set=val_set)
+        record["budget_stopped"] = model.training_time_exceeded
         record["epochs"] = model._epochs_completed
         record["best_epoch"] = model.best_epoch
         forecast = model.predict({"X": val_set["X"]})["forecasting"]

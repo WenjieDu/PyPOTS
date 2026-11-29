@@ -112,7 +112,7 @@
       "kind": "source",
       "path": "classification/seft/model.py",
       "symbol": "SeFT",
-      "sha256": "a4a678d3d3803d335f65f9dbbcfbc915c5822d394d380841a951130bc01bc3ee"
+      "sha256": "42cc8e59216cc9dc239404497fe53d0f04bc0c185a68ab70d26ea5e0e6b1e192"
     },
     "dataset": {
       "kind": "source",
@@ -124,7 +124,7 @@
       "kind": "source",
       "path": "classification/base.py",
       "symbol": "BaseNNClassifier",
-      "sha256": "f50398939b1b7bafb071f83277f31628f97ecf7b39da7a9b4335a3ff38cee038"
+      "sha256": "109e8dd8744f4b9c396b2482b6d3c4631d5e2c264002a6707c88be655f795e42"
     },
     "core": {
       "kind": "source",

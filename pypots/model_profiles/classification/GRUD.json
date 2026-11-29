@@ -118,7 +118,7 @@
       "kind": "source",
       "path": "classification/grud/model.py",
       "symbol": "GRUD",
-      "sha256": "ca504b8227bf66113bda91a0431a77b850f51f8362a91ec7d9e4c26cd368e87d"
+      "sha256": "f115d72e075141d97f7090d53496e48ced02370f70bd3ea9338a08769f63f55b"
     },
     "dataset": {
       "kind": "source",
@@ -130,7 +130,7 @@
       "kind": "source",
       "path": "classification/base.py",
       "symbol": "BaseNNClassifier",
-      "sha256": "f50398939b1b7bafb071f83277f31628f97ecf7b39da7a9b4335a3ff38cee038"
+      "sha256": "109e8dd8744f4b9c396b2482b6d3c4631d5e2c264002a6707c88be655f795e42"
     },
     "core": {
       "kind": "source",

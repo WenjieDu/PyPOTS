@@ -568,6 +568,10 @@ def test_hard_budget_settles_after_epoch_and_limits_trials(source_plan, tmp_path
 
     monkeypatch.setattr(selection, "progress", advance)
     monkeypatch.setattr(selection, "probe_candidate", lambda *args: {"seconds_per_epoch": 0.1, "n_parameters": 1})
+    # the candidate's share reaches the model as training_time_limit; report it as reached after the first epoch
+    from pypots.base import BaseNNModel
+
+    monkeypatch.setattr(BaseNNModel, "_training_time_is_up", lambda self, started: True)
     _invoke(
         _args(
             source,

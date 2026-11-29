@@ -80,6 +80,8 @@ class ComposedForecaster(BaseNNForecaster):
         Maximum training epochs.
     patience : int or None
         Early-stopping patience.
+    training_time_limit : int or None
+        Wall-clock training limit in seconds, checked after every epoch; the best model so far is kept.
     training_loss, validation_metric : Criterion or type
         Mask-aware training and validation criteria.
     optimizer : Optimizer or type
@@ -104,6 +106,7 @@ class ComposedForecaster(BaseNNForecaster):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MSE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -123,6 +126,7 @@ class ComposedForecaster(BaseNNForecaster):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             enable_amp=enable_amp,
@@ -246,6 +250,8 @@ class ComposedImputer(BaseNNImputer):
         Maximum training epochs.
     patience : int or None
         Early-stopping patience.
+    training_time_limit : int or None
+        Wall-clock training limit in seconds, checked after every epoch; the best model so far is kept.
     training_loss, validation_metric : Criterion or type
         Mask-aware training and validation criteria.
     optimizer : Optimizer or type
@@ -272,6 +278,7 @@ class ComposedImputer(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -291,6 +298,7 @@ class ComposedImputer(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             enable_amp=enable_amp,

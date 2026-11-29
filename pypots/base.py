@@ -971,9 +971,6 @@ class BaseNNModel(BaseModel):
                         raise optuna.TrialPruned()
 
                 self._epochs_completed = epoch
-                epoch_end = getattr(self, "_backtest_epoch_end", None)
-                if epoch_end is not None and epoch_end(epoch):
-                    break
                 if self.patience == 0:
                     logger.info("Exceeded the training patience. Terminating the training procedure...")
                     break

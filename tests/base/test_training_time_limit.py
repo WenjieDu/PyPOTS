@@ -7,7 +7,7 @@ Test cases for the training_time_limit option of neural-network models.
 
 import importlib
 import inspect
-import pkgutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -19,15 +19,18 @@ from pypots.forecasting import DLinear
 
 def _nn_model_classes():
     classes = {}
-    for module in pkgutil.walk_packages(pypots.__path__, "pypots."):
-        if not module.name.endswith(".model") or ".template." in module.name:
+    root = Path(pypots.__file__).parent
+    for path in sorted(root.rglob("model.py")):
+        parts = path.relative_to(root).parts
+        if "template" in parts or any(part.endswith("_indev") for part in parts):  # skip templates and WIP modules
             continue
+        name = ".".join(("pypots", *parts[:-1], "model"))
         try:
-            imported = importlib.import_module(module.name)
+            imported = importlib.import_module(name)
         except ImportError:  # optional dependencies
             continue
         for _, cls in inspect.getmembers(imported, inspect.isclass):
-            if issubclass(cls, BaseNNModel) and not inspect.isabstract(cls) and cls.__module__ == module.name:
+            if issubclass(cls, BaseNNModel) and not inspect.isabstract(cls) and cls.__module__ == name:
                 classes[f"{cls.__module__}.{cls.__name__}"] = cls
     return classes
 
