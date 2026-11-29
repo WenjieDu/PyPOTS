@@ -46,6 +46,9 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     batch_size, epochs, patience : int
         Training batch size and epoch count. Original LIFTS runs all epochs;
         patience is retained for API compatibility and does not stop training.
+    training_time_limit : int, optional
+        Wall-clock training limit in seconds, checked after every epoch. Once reached, training stops and the
+        best eligible checkpoint so far is kept (or the lowest-loss epoch if none is eligible yet). None disables it.
     validation_metric : Criterion or type
         Retained for API compatibility; checkpoints follow original training loss.
     optimizer : Optimizer or type
