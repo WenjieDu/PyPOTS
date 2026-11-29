@@ -484,7 +484,9 @@ candidates still to run. A timed training batch estimates one epoch first; a
 candidate whose single epoch does not fit its share is skipped as
 ``over_budget``. Otherwise it trains until early stopping or until its share
 runs out, stops at the end of that epoch (``budget_stopped``), and is scored
-with its best checkpoint so far. Selection writes ``selection.json``, ``val_forecasts.csv``,
+with its best checkpoint so far. The share reaches the model as its
+``training_time_limit``, which every PyPOTS neural-network model also accepts
+directly in Python. Selection writes ``selection.json``, ``val_forecasts.csv``,
 candidate artifacts, and ``manifest.json``.
 
 ``test`` records access before evaluating the frozen selection and both
