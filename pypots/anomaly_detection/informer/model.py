@@ -64,6 +64,10 @@ class Informer(BaseNNDetector):
     patience : int, optional
         Number of epochs to wait for early stopping if no improvement. If None, early stopping is disabled.
 
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     training_loss : Criterion or type, optional
         Loss function used during training. Defaults to MAE.
 
@@ -105,6 +109,7 @@ class Informer(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -122,6 +127,7 @@ class Informer(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,
