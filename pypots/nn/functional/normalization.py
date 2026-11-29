@@ -50,11 +50,12 @@ def nonstationary_norm(
         # for data contain missing values, add a small number to avoid dividing by 0
         X_masked = X.masked_fill(missing_mask == 0, 0)
         missing_sum = torch.sum(missing_mask == 1, dim=1, keepdim=True) + 1e-9
-        means = torch.sum(X_masked, dim=1, keepdim=True) / missing_sum
+        # the statistics are constants for the model, as in the unmasked branch and the original implementation
+        means = (torch.sum(X_masked, dim=1, keepdim=True) / missing_sum).detach()
         X_enc = X_masked - means
         X_enc = X_enc.masked_fill(missing_mask == 0, 0)
         variance = torch.sum(X_enc * X_enc, dim=1, keepdim=True) + 1e-9
-        stdev = torch.sqrt(variance / missing_sum)
+        stdev = torch.sqrt(variance / missing_sum).detach()
 
     X_enc /= stdev
     return X_enc, means, stdev
