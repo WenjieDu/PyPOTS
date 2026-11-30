@@ -8,8 +8,8 @@ import json
 import math
 import shlex
 import shutil
-from contextlib import nullcontext
 from collections import Counter
+from contextlib import nullcontext
 from time import monotonic
 
 import numpy as np
@@ -57,11 +57,15 @@ DEFAULT_PATIENCE = 10
 STOP_REASONS = ("patience", "max_epochs", "budget", "over_budget", "failed")
 
 
+class SelectionUsageError(ValueError):
+    """The requested selection mode conflicts with the supplied options."""
+
+
 def select(
     *,
     source,
     plan_path,
-    candidates,
+    candidates=None,
     configs,
     period,
     targets_only,
@@ -76,11 +80,21 @@ def select(
     tune_trials=0,
     search_space=None,
     estimate_only=False,
+    baselines_only=False,
     diagnostics=None,
     on_candidate=None,
 ):
-    """Compare forecasting methods on validation and save a source-bound choice."""
+    """Compare forecasting methods on validation and save a source-bound choice.
+
+    Set baselines_only=True and omit candidates to evaluate persistence and seasonal naive only.
+    """
     started = monotonic()
+    if baselines_only and candidates is not None:
+        raise SelectionUsageError("--baselines_only and --candidates are mutually exclusive.")
+    if baselines_only and estimate_only:
+        raise SelectionUsageError("Drop --estimate_only with --baselines_only. There are no models to probe.")
+    if not baselines_only and candidates is None:
+        raise SelectionUsageError("Supply --candidates or use --baselines_only.")
     if not math.isfinite(budget_seconds) or budget_seconds <= 0:
         raise ValueError("Set --budget_seconds to a finite positive duration.")
     if estimate_only and (resume or force):
@@ -107,8 +121,8 @@ def select(
             "for the same --input and split if needed, or correct --seasonal_period."
         ) from error
 
-    available = list_available_models("forecasting")["forecasting"]
-    names = [name.strip() for name in candidates.split(",")]
+    available = [] if baselines_only else list_available_models("forecasting")["forecasting"]
+    names = [] if baselines_only else [name.strip() for name in candidates.split(",")]
     if len(names) != len(set(names)) or any(name not in available for name in names):
         raise ValueError("Use unique --candidates names from pypots-cli model list --task forecasting.")
     has_covariates = plan["preview"]["train"]["X_shape"][-1] != len(plan["parameters"]["targets"])
@@ -166,6 +180,8 @@ def select(
             raise ValueError(
                 "Run inputs or execution settings changed. Use the original settings or a new --output_dir."
             )
+        if baselines_only and state["candidates"]:
+            raise ValueError("This run already has candidates. Use a new --output_dir for --baselines_only.")
         names = list(dict.fromkeys([*state["candidates"], *names]))
         paths = {name: _override_paths(configs, name, variants) for name in names}
         for name, options in paths.items():
@@ -225,7 +241,8 @@ def select(
                 }
             )
 
-        splits, properties = _candidate_inputs(train, val, variants)
+        if names:
+            splits, properties = _candidate_inputs(train, val, variants)
         records = []
         pending = [(name, variant) for name in names for variant in variants]
         for name in names:
@@ -282,26 +299,41 @@ def select(
         status = "baseline_selected" if winner in baselines else "model_selected"
         next_steps = (
             _next_steps(available, names, variants, properties, splits, device, seed, max_epochs, remaining)
-            if status == "baseline_selected"
+            if status == "baseline_selected" and not baselines_only
             else {}
         )
-        if any(row["still_improving"] for row in records):
+        if baselines_only or any(row["still_improving"] for row in records):
             options = {
                 "input": source.resolve(),
                 "plan": plan_path.resolve(),
                 "configs": configs.resolve() if configs else None,
                 "seasonal_period": period["value"] if period["source"] == "user" else None,
-                "budget_seconds": budget_seconds * 2,
+                "budget_seconds": budget_seconds if baselines_only else budget_seconds * 2,
                 "max_epochs": max_epochs,
                 "device": device,
                 "seed": seed,
                 "tune_trials": tune_trials or None,
                 "search_space": search_space.resolve() if search_space else None,
             }
-            next_steps["inconclusive_candidates"] = _inconclusive_candidates(records, options, output.resolve())
+            args = ["pypots-cli", "backtest", "select"]
+            for key, value in options.items():
+                if value is not None:
+                    args.extend((f"--{key}", str(value)))
+            if baselines_only:
+                args.extend(("--candidates", "DLinear", "--targets_only", targets_only))
+                args.extend(("--output_dir", str(output.resolve()), "--resume"))
+                if access:
+                    args.append("--force_reevaluate")
+                next_steps.update(
+                    message="No trained model took part. Adding candidates after test access requires --force_reevaluate.",
+                    add_candidates=shlex.join(args),
+                )
+            else:
+                next_steps["inconclusive_candidates"] = _inconclusive_candidates(records, args, output.resolve())
         result = {
             "status": status,
             "selected_method": winner["method"],
+            **({"baselines_only": True} if baselines_only else {}),
             "protocol": {
                 "phase": "select",
                 "task": "forecasting",
@@ -347,6 +379,7 @@ def select(
     return {
         "status": status,
         "selected_method": winner["method"],
+        **({"baselines_only": True} if baselines_only else {}),
         "validation": [
             {
                 "method": row["method"],
@@ -425,11 +458,7 @@ def _estimate_candidates(names, variants, configs, splits, properties, device, s
     return rows
 
 
-def _inconclusive_candidates(records, options, output):
-    args = ["pypots-cli", "backtest", "select"]
-    for key, value in options.items():
-        if value is not None:
-            args.extend((f"--{key}", str(value)))
+def _inconclusive_candidates(records, args, output):
     suggestions = []
     for row in records:
         if not row["still_improving"]:

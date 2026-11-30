@@ -46,6 +46,7 @@ def _selection_summary(output, summary):
     return {
         "status": summary["status"],
         "selected_method": winner,
+        **({"baselines_only": True} if summary.get("baselines_only") else {}),
         "validation": [{k: row[k] for k in ("method", "status", "macro_mae")} for row in preview],
         "validation_total": len(rows),
         "budget": summary["budget"],
@@ -68,7 +69,8 @@ def backtest():
 @backtest.command(name="select", help="Select a forecasting model or baseline on validation")
 @click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--plan", "plan_path", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--candidates", required=True, help="Comma-separated installed forecasting model names")
+@click.option("--candidates", help="Comma-separated forecasting models (required unless --baselines_only)")
+@click.option("--baselines_only", is_flag=True, help="Evaluate persistence and seasonal naive without models")
 @click.option("--configs", type=click.Path(exists=True, file_okay=False, path_type=Path), help="YAML/JSON overrides")
 @click.option("--seasonal_period", "period", help="Season length in observation steps or as a duration, such as 24h")
 @click.option(
@@ -107,16 +109,20 @@ def backtest():
 def select(ctx, tune_trials, json_output, **options):
     output = options["output"]
     console = sys.stdout
-    if not json_output and not options["estimate_only"]:
+    if not json_output and not options["estimate_only"] and not options["baselines_only"]:
         options.update(
             diagnostics=training_log(output, filename=".training.log", console=console),
             on_candidate=lambda method: safe_print(f"Evaluating {method}", file=console, flush=True),
         )
     try:
         with redirect_stdout(sys.stderr):
+            from ..forecasting.backtest.selection import SelectionUsageError
             from ..forecasting.backtest.selection import select as run_select
 
-            summary = run_select(command=ctx.meta["backtest_command"], tune_trials=tune_trials or 0, **options)
+            try:
+                summary = run_select(command=ctx.meta["backtest_command"], tune_trials=tune_trials or 0, **options)
+            except SelectionUsageError as error:
+                raise click.UsageError(str(error)) from error
     except ImportError as error:
         raise click.ClickException(f"{error}. Install the matching PyPOTS and AI4TS packages.") from error
     except (ValueError, OSError) as error:
@@ -142,6 +148,9 @@ def select(ctx, tune_trials, json_output, **options):
         click.echo("Drop --estimate_only and choose an adequate --budget_seconds to select.")
     else:
         click.echo(f"{summary['status']} — {summary['selected_method']}")
+        if summary.get("baselines_only"):
+            click.echo(summary["next_steps"]["message"])
+            click.echo(summary["next_steps"]["add_candidates"])
         for row in summary["validation"][:10]:
             value = f"  {row['macro_mae']:.6g} MAE" if row["macro_mae"] is not None else ""
             message = f"  {row['message']}" if "message" in row else ""

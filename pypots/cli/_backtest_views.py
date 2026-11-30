@@ -71,7 +71,7 @@ def _read_receipts(run, *, selection=False, test=False):
 
 
 def next_steps_view(steps, *, offset=0, commands=False):
-    result = {key: steps[key] for key in ("budget", "tuning") if key in steps}
+    result = {key: steps[key] for key in ("budget", "tuning", "message", "add_candidates") if key in steps}
     for key, limit, columns in (
         ("untried_eligible_models", 8, ("method", "estimated_seconds")),
         (
@@ -148,6 +148,7 @@ def show_run(run, section, offset):
         return {
             "status": selected["status"],
             "selected_method": selected["selected_method"],
+            **({"baselines_only": True} if selected.get("baselines_only") else {}),
             "budget": selected["budget"],
             "next_steps": next_steps_view(selected["next_steps"], offset=offset, commands=True),
         }

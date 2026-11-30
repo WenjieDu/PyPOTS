@@ -66,8 +66,7 @@ def _args(source, plan, output, *args, candidates="DLinear,MixLinear", max_epoch
         str(source),
         "--plan",
         str(plan),
-        "--candidates",
-        candidates,
+        *(["--candidates", candidates] if candidates is not None else []),
         "--output_dir",
         str(output),
         "--max_epochs",
@@ -451,6 +450,108 @@ def test_entity_holdout_uses_global_training_mean_for_cold_start(source_plan, tm
 
 def _test_args(output, *extra):
     return ["backtest", "test", "--run", str(output), "--bootstrap", "30", "--block", "2", "--json", *extra]
+
+
+@pytest.mark.parametrize(
+    "candidates,flags,message",
+    [
+        (None, [], "--candidates"),
+        ("DLinear", ["--baselines_only"], "mutually exclusive"),
+        (None, ["--baselines_only", "--estimate_only"], "--estimate_only"),
+    ],
+)
+def test_baselines_only_usage(source_plan, tmp_path, candidates, flags, message):
+    source, plan, _ = source_plan
+    run = tmp_path / "run"
+    result = CliRunner().invoke(cli, _args(source, plan, run, *flags, candidates=candidates))
+    assert result.exit_code == 2 and message in result.output
+    assert not run.exists()
+
+
+def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
+    from pypots.forecasting.backtest import selection
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Baselines-only selection prepared or probed a model")
+
+    monkeypatch.setattr(selection, "_candidate_inputs", unexpected)
+    monkeypatch.setattr(selection, "build_candidate", unexpected)
+    source, plan, _ = source_plan
+    run = tmp_path / "baseline run"
+    args = _args(source, plan, run, "--baselines_only", candidates=None)
+    summary = _invoke(args)
+    receipt = _read(run / "selection.json")
+    assert summary["status"] == "baseline_selected" and summary["baselines_only"] is True
+    assert receipt["baselines_only"] is True and receipt["candidates"] == []
+    assert {row["method"] for row in summary["validation"]} == {"persistence", "seasonal_naive"}
+    assert summary["budget"]["training_seconds_used"] == 0
+    assert "No trained model took part" in summary["next_steps"]["message"]
+    assert not _read(run / "manifest.json")["test_access"]
+
+    resumed = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"] + ["--resume"])
+    assert resumed.exit_code == 0 and "No trained model took part" in resumed.stdout
+    assert _read(run / "selection.json")["baselines"] == receipt["baselines"]
+    show = ["backtest", "show", "--run", str(run), "--section"]
+    shown = _invoke([*show, "summary", "--json"])
+    assert shown["baselines_only"] is True
+    assert shown["next_steps"]["add_candidates"] == summary["next_steps"]["add_candidates"]
+    assert len(_invoke([*show, "validation", "--json"])["rows"]) == 2
+    assert _invoke([*show, "cost", "--json"])["rows"] == []
+    for section in ("test", "entities"):
+        assert _invoke([*show, section, "--json"])["status"] == "not_tested"
+
+    tested = _invoke(_test_args(run))
+    assert tested["selected_method"] == summary["selected_method"]
+    assert _invoke([*show, "test", "--json"])["status"] == "completed"
+    assert _invoke([*show, "entities", "--json"])["rows"]
+    assert _invoke(["backtest", "verify", "--run", str(run), "--json"])["test"]
+    assert _invoke(["backtest", "status", "--run", str(run), "--json"])["status"] == "finished"
+    report = ["backtest", "report", "--run", str(run), "--output", str(tmp_path / "report.md")]
+    assert CliRunner().invoke(cli, report).exit_code == 0
+    assert CliRunner().invoke(cli, [*report, "--check"]).exit_code == 0
+
+    add_candidates = shlex.split(summary["next_steps"]["add_candidates"])[1:]
+    denied = CliRunner().invoke(cli, add_candidates)
+    assert denied.exit_code != 0 and "--force_reevaluate" in denied.output
+    assert len(_read(run / "manifest.json")["test_access"]) == 1
+
+
+def test_baselines_only_resume_can_add_candidates(source_plan, tmp_path):
+    from pypots.forecasting.backtest.selection import select
+
+    source, plan, _ = source_plan
+    run = tmp_path / "baseline run"
+    summary = select(
+        source=source,
+        plan_path=plan,
+        output=run,
+        baselines_only=True,
+        configs=None,
+        period="4",
+        targets_only="off",
+        budget_seconds=60,
+        max_epochs=1,
+        device="cpu",
+        seed=42,
+        resume=False,
+        command=["test-baselines-only"],
+    )
+    assert summary["costs"] == []
+    original = _read(run / "selection.json")
+    registry = (run / "val_registry.json").read_bytes()
+    add_candidates = shlex.split(summary["next_steps"]["add_candidates"])[1:]
+    assert "--resume" in add_candidates
+    _invoke([*add_candidates, "--json"])
+    updated = _read(run / "selection.json")
+    assert updated["baselines"] == original["baselines"]
+    assert (run / "val_registry.json").read_bytes() == registry
+    assert updated.get("baselines_only", False) is False
+    assert [row["status"] for row in updated["candidates"]] == ["trained"]
+    candidate_option = add_candidates.index("--candidates")
+    add_candidates[candidate_option : candidate_option + 2] = ["--baselines_only"]
+    denied = CliRunner().invoke(cli, add_candidates)
+    assert denied.exit_code != 0 and "new --output_dir" in denied.output
+    assert _read(run / "selection.json") == updated
 
 
 def test_test_once_and_bootstrap_reproducibility(source_plan, tmp_path):

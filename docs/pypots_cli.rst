@@ -471,6 +471,14 @@ one day. Otherwise, supply ``--seasonal_period`` in observation steps.
    pypots-cli backtest report --run run --output report-backtest.md
    pypots-cli backtest report --run run --output report-backtest.md --check
 
+Use ``--baselines_only`` in place of ``--candidates`` to score persistence and
+seasonal naive on the same validation windows without training or probing.
+This mode cannot be combined with ``--estimate_only``. The selection summary
+includes a command to add a candidate with ``--resume`` and the original
+settings. After held-out test access, changing the selection in the same run
+requires ``--force_reevaluate``. To keep the existing test receipt, use a new
+``--output_dir`` for the candidate run.
+
 Text-mode selection prints one progress line per candidate and writes training
 diagnostics to ``--output_dir/.training.log``. The log is separate from the
 sealed receipts. Use ``backtest status --run run`` for live epoch progress and
