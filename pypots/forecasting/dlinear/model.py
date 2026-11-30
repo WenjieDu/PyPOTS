@@ -101,7 +101,7 @@ class DLinear(BaseNNForecaster):
 
     Notes
     -----
-    The backbone returns n_steps positions; n_pred_steps must not exceed n_steps for the requested horizon.
+    The seasonal and trend maps project the history directly to ``n_pred_steps`` positions.
 
     Capabilities
     ------------

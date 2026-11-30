@@ -30,7 +30,7 @@ class _DLinear(ModelCore):
         self.n_steps = n_steps
         self.n_features = n_features
         self.series_decomp = SeriesDecompositionBlock(moving_avg_window_size)
-        self.backbone = BackboneDLinear(n_steps, n_features, individual, d_model=n_features)
+        self.backbone = BackboneDLinear(n_steps, n_features, individual)
 
         self.seasonal_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
         self.trend_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)

@@ -70,6 +70,26 @@ def _build(model_class, params, n_pred_features):
     return model_class(**SHARED, **params, n_pred_features=n_pred_features)
 
 
+@pytest.mark.parametrize("individual", [False, True])
+def test_dlinear_maps_history_directly_to_a_longer_horizon(individual):
+    model = DLinear(
+        n_steps=6,
+        n_features=3,
+        n_pred_steps=8,
+        n_pred_features=2,
+        moving_avg_window_size=3,
+        individual=individual,
+        device="cpu",
+    )
+    for maps in (model.model.backbone.linear_seasonal, model.model.backbone.linear_trend):
+        for layer in maps if individual else (maps,):
+            assert layer.weight.shape == (8, 6)
+            torch.testing.assert_close(layer.weight, torch.full_like(layer.weight, 1 / 6), rtol=0, atol=0)
+
+    X = np.ones((2, 6, 3), dtype=np.float32)
+    assert model.predict({"X": X})["forecasting"].shape == (2, 8, 2)
+
+
 @pytest.mark.parametrize("name", sorted(SELECTING))
 def test_target_channels_are_selected_without_new_parameters(name):
     model_class, params = SELECTING[name]

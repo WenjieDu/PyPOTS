@@ -26,11 +26,10 @@ class _DLinear(nn.Module):
         super().__init__()
 
         self.seq_len = n_steps
-        self.pred_len = n_pred_steps
         self.n_pred_features = n_pred_features
 
         self.series_decomp = SeriesDecompositionBlock(moving_avg_window_size)
-        self.backbone = BackboneDLinear(n_steps, n_features, individual, d_model=n_features)
+        self.backbone = BackboneDLinear(n_steps, n_features, individual, n_pred_steps=n_pred_steps)
 
         self.seasonal_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
         self.trend_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
@@ -61,7 +60,7 @@ class _DLinear(nn.Module):
         output = seasonal_output + trend_output
 
         # the original design forecasts every channel; X_pred holds the first n_pred_features of them (targets first)
-        forecasting_result = output[:, -self.pred_len :, : self.n_pred_features]
+        forecasting_result = output[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

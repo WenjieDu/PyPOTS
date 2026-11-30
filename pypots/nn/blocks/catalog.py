@@ -138,7 +138,7 @@ CATALOG = [
         "mixes_channels": False,
         "tasks": _TASKS,
         "params": {"individual": {"type": "bool", "default": False}},
-        "derived_params": {"n_steps": "L", "n_features": "D", "d_model": "D"},
+        "derived_params": {"n_steps": "L", "n_features": "D"},
         "constraints": [],
         "inputs": [{"name": "seasonal", "shape": ["B", "L", "D"]}, {"name": "trend", "shape": ["B", "L", "D"]}],
         "call_kwargs": {},
