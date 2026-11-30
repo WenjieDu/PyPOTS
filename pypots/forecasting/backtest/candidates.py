@@ -71,11 +71,12 @@ def build_candidate(name, config, data, device, seed, max_epochs=None):
     model_class = get_model_class("forecasting", name)
     if not issubclass(model_class, BaseNNForecaster) or name == "LIFTS":
         raise IneligibleCandidate(
-            f"{name} does not support the required validation-based training and checkpoint selection."
+            f"{name} does not support the required validation-based training and checkpoint selection. "
+            "Use DLinear for a point-forecast candidate with validation checkpointing."
         )
 
     if name == "CSDI":
-        raise IneligibleCandidate("CSDI returns sampled forecasts. Choose a model with native point forecasts.")
+        raise IneligibleCandidate("CSDI returns sampled forecasts. Use DLinear for a native point forecast.")
     steps, features = data["X"].shape[1:]
     horizon, targets = data["X_pred"].shape[1:]
 
@@ -88,7 +89,9 @@ def build_candidate(name, config, data, device, seed, max_epochs=None):
         "n_pred_features": targets,
     }.items():
         if key in params and params[key] != actual:
-            raise ValueError(f"{key}={params[key]} conflicts with the prepared tensor size {actual}. Fix the override.")
+            raise ValueError(
+                f"{key}={params[key]} conflicts with the prepared tensor size. Remove the override or set {key} to {actual}."
+            )
     for key in ("epochs", "batch_size"):
         if key in params and (type(params[key]) is not int or params[key] < 1):
             raise ValueError(f"{key} must be a positive integer. Fix the override.")
@@ -161,7 +164,10 @@ def _probe_epoch(model, core, optimizer, data, *, training):
         timings.append(perf_counter() - started)
         forecast = result.get("forecasting")
         if not math.isfinite(scalar) or (forecast is not None and not torch.isfinite(forecast).all().item()):
-            raise ValueError("A probe batch produced a non-finite loss, validation metric, or forecast.")
+            raise ValueError(
+                "A probe batch produced a non-finite loss, validation metric, or forecast. "
+                "Inspect training inputs and model overrides for non-finite values."
+            )
     return median(timings[1:]) * math.ceil(count / batch_size)
 
 
@@ -186,6 +192,10 @@ def _check_probe_shape(forecast, expected, input_width):
     actual = tuple(forecast.shape)
     if actual[-1] == input_width and actual[-1] != expected[-1]:
         raise IneligibleCandidate(
-            f"Forecasts every input feature (shape {actual}, expected {expected}). Try target-only inputs."
+            f"Forecasts every input feature (shape {actual}, expected {expected}). "
+            "Try target-only inputs with backtest select --targets_only only, or supply a target-only training H5 to recommend."
         )
-    raise ValueError(f"Forecast shape {actual} does not match target shape {expected}. Review the configuration.")
+    raise ValueError(
+        f"Forecast shape {actual} does not match target shape {expected}. "
+        "Inspect the prepared target horizon and feature count against the model's output."
+    )

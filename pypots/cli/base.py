@@ -9,6 +9,29 @@ import io
 import os
 import subprocess
 import sys
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
+from pathlib import Path
+
+import click
+
+
+@contextmanager
+def training_log(directory, *, filename="training.log", console=None):
+    """Keep training diagnostics in one UTF-8 file for the life of the CLI operation."""
+    from ..utils.logging import logger_creator
+
+    directory = Path(directory)
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / filename
+    handler = logger_creator.stream_handler
+    with path.open("a", encoding="utf-8", buffering=1, errors="backslashreplace") as stream:
+        click.echo(f"Training log: {path}", file=console)
+        previous = handler.setStream(stream)
+        try:
+            with redirect_stdout(stream), redirect_stderr(stream):
+                yield
+        finally:
+            handler.setStream(previous)
 
 
 def safe_print(*values, sep: str = " ", end: str = "\n", file=None, flush: bool = False) -> None:
@@ -133,8 +156,8 @@ def check_if_under_root_dir(strict: bool = True):
 
     if strict and not check_result:
         raise RuntimeError(
-            "Command `pypots-cli dev` can only be run under the root directory of project PyPOTS, "
-            f"but you're running it under the path {os.getcwd()}. Please make a check."
+            f"Current directory {os.getcwd()} is missing PyPOTS checkout files. "
+            "Change to the PyPOTS root containing pyproject.toml, pypots/, docs/ and .github/, then retry."
         )
 
     return check_result

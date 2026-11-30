@@ -6,6 +6,7 @@
 import json
 import os
 import platform
+import shlex
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,7 +45,10 @@ def run_lock(output):
         with FileLock(output / ".lock", timeout=0):
             yield
     except Timeout as error:
-        raise ValueError("Another backtest command is using this run. Wait for it to finish.") from error
+        inspect = shlex.join(["pypots-cli", "backtest", "status", "--run", str(output)])
+        raise ValueError(
+            f"Another backtest command is using this run. Check {inspect} and retry after it finishes."
+        ) from error
 
 
 @contextmanager
@@ -55,7 +59,9 @@ def lock_run(output, resume):
         state = output / "run.json"
         if resume and not state.is_file():
             raise ValueError("--resume needs an existing backtest run. Start with a new --output_dir.")
-        if not resume and any(path.name not in (".lock", "estimate.json") for path in output.iterdir()):
+        if not resume and any(
+            path.name not in (".lock", ".training.log", "estimate.json") for path in output.iterdir()
+        ):
             raise ValueError("Use --resume for an existing run or choose a new --output_dir.")
         yield state
 
@@ -107,11 +113,17 @@ def check_artifacts(output, manifest, *, ignore=()):
 
 def read_run(output):
     """Load a Phase B run and authenticate its source and plan before using them."""
-    manifest = read_json(output / "manifest.json")
+    try:
+        manifest = read_json(output / "manifest.json")
+    except FileNotFoundError as error:
+        inspect = shlex.join(["pypots-cli", "backtest", "status", "--run", str(output)])
+        raise ValueError(
+            f"Missing manifest.json. Run {inspect}; resume selection with --resume if interrupted."
+        ) from error
     if manifest.get("version") != 2:
         raise ValueError("This run predates test access tracking. Run backtest select in a new directory.")
     if manifest.get("selection_status") != "completed":
-        raise ValueError("Selection is incomplete. Resume backtest select before using this run.")
+        raise ValueError("Selection is incomplete. Repeat the original backtest select command with --resume.")
     state = read_json(output / "run.json")
     source = Path(state["source"])
     if file_sha256(source) != manifest["source_sha256"]:

@@ -7,6 +7,7 @@ CLI command for data management operations (prepare, reconstruct, convert, split
 
 import json
 import os
+import shlex
 
 import click
 
@@ -186,7 +187,9 @@ def data_prepare(
         except ImportError as error:
             raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages") from error
         if task is not None and task != ingestion_plan["request"]["task"]:
-            raise click.UsageError("Plan/task override conflict")
+            raise click.UsageError(
+                f"Plan/task override conflict. Drop --task or set --task {ingestion_plan['request']['task']}."
+            )
         task = ingestion_plan["request"]["task"]
         preprocessing = preprocessing or "standard-v1"
     if task is None:
@@ -285,41 +288,26 @@ def data_prepare(
         )
         all_summaries.append(summary)
 
-    # print summary
-    safe_print(f"\n{'=' * 65}")
-    safe_print(f"Data Preparation Complete — Task: {task}")
-    safe_print(f"{'=' * 65}")
+    safe_print(f"Data preparation complete — {task}")
     for s in all_summaries:
-        safe_print(f"\n  [{s['set_type'].upper()}]")
-        safe_print(f"    Samples:   {s['n_samples']}")
         n_windows = s.get("n_windows", s["n_samples"])
-        if n_windows != s["n_samples"]:
-            safe_print(f"    Windows:   {n_windows} (from sliding window)")
-        safe_print(f"    Steps:     {s['n_steps']}")
-        safe_print(f"    Features:  {s['n_features']}")
-        safe_print(f"    Strategy:  {s.get('strategy', 'direct')}")
-        safe_print(f"    Natural missing rate:  {s['natural_missing_rate']:.2%}")
-        safe_print(f"    Actual missing rate:   {s['actual_missing_rate']:.2%}")
-        if s["has_labels"]:
-            safe_print(f"    Labels:    yes ({s['n_classes']} classes)")
-        safe_print(f"    H5 keys:   {s['keys_saved']}")
+        safe_print(
+            f"[{s['set_type'].upper()}] {s['n_samples']} samples, {n_windows} windows, "
+            f"{s['n_steps']} steps × {s['n_features']} features, {s.get('strategy', 'direct')}"
+        )
+        labels = f", {s['n_classes']} classes" if s["has_labels"] else ""
+        safe_print(f"  Missing: {s['natural_missing_rate']:.2%} natural, {s['actual_missing_rate']:.2%} actual{labels}")
         if s.get("registry_path"):
-            safe_print(f"    Registry:  {s['registry_path']}")
+            safe_print(f"  Registry: {s['registry_path']}")
 
     if batch_mode:
         safe_print(f"\n  Output directory: {output_dir}/")
 
-    # print recommended next steps
-    safe_print(f"\n{'=' * 65}")
-    safe_print("Next steps:")
-    if batch_mode:
-        desc_target = os.path.join(output_dir, "train.h5")
-    else:
-        desc_target = output_path
-    safe_print(f"  1. Inspect: pypots-cli data describe --input {desc_target}")
-    safe_print(f"  2. Recommend: pypots-cli recommend --task {task} --data {desc_target}")
-    safe_print("  3. Train:   pypots-cli train --config <config.yaml>")
-    safe_print(f"{'=' * 65}\n")
+    role = all_summaries[0]["set_type"]
+    desc_target = shlex.quote(os.path.join(output_dir, f"{role}.h5") if batch_mode else output_path)
+    safe_print(f"  pypots-cli data describe --input {desc_target}")
+    if role == "train":
+        safe_print(f"  pypots-cli recommend --task {task} --data {desc_target}")
 
 
 def _require_source_bridge():
@@ -373,7 +361,9 @@ def _prepare_with_pipeline(
     try:
         from ai4ts.data_protocols.pipeline import prepare_for_pypots
     except ImportError as error:
-        raise click.ClickException("The AI4TS pipeline is required for data prepare.") from error
+        raise click.ClickException(
+            f"The AI4TS pipeline is required for data prepare ({error}). Install it with python -m pip install ai4ts."
+        ) from error
 
     if preprocessing or scaler_state is not None:
         if not {"preprocessing", "scaler_state"}.issubset(inspect.signature(prepare_for_pypots).parameters):
@@ -563,7 +553,9 @@ def data_reconstruct(predictions, registry_path, output_path, key, source_csv):
     loaded = load_dict_from_h5(predictions)
     registry = WindowRegistry.from_json(registry_path)
     if os.path.lexists(output_path):
-        raise click.ClickException("Output already exists; choose a new file to preserve source and previous results.")
+        raise click.ClickException(
+            f"{output_path} already exists. Set --output to a new file to preserve existing data."
+        )
     if key is None:
         if registry.task_type in loaded:
             key = registry.task_type
@@ -575,7 +567,7 @@ def data_reconstruct(predictions, registry_path, output_path, key, source_csv):
                 raise click.ClickException("Cannot uniquely determine prediction key; specify --key.")
             key = candidates[0]
     if key not in loaded:
-        raise click.ClickException(f"Key '{key}' not found in {predictions}. Available keys: {list(loaded.keys())}")
+        raise click.ClickException(f"Key '{key}' not found in {predictions}. Set --key to one of {list(loaded)}.")
     pred_array = loaded[key]
     logger.info(f"Predictions shape: {pred_array.shape}")
 
@@ -666,7 +658,8 @@ def data_convert(input_path, output_path):
         if input_ext == ".npz":
             raise click.UsageError("Use ai4ts-cli data convert INPUT --key KEY --output OUTPUT.")
         if input_ext == ".npy":
-            raise click.UsageError("Use a file copy for NPY to NPY.")
+            copy = shlex.join(["cp", "-n", input_path, output_path])
+            raise click.UsageError(f"Use {copy} for NPY to NPY.")
 
     logger.info(f"Converting {input_path} ({input_ext}) -> {output_path} ({output_ext})")
 
@@ -729,7 +722,8 @@ def data_split(input_path, output_dir, train_ratio, val_ratio, test_ratio, seed)
     if abs(ratio_sum - 1.0) > 1e-6:
         raise click.BadParameter(
             f"Train/val/test ratios must sum to 1.0, but got {ratio_sum:.6f} "
-            f"({train_ratio} + {val_ratio} + {test_ratio})."
+            f"({train_ratio} + {val_ratio} + {test_ratio}). "
+            "Use --train_ratio 0.7 --val_ratio 0.1 --test_ratio 0.2 or another triplet that sums to 1."
         )
 
     binding_attrs = {"pypots_binding", "ingestion_plan_sha256", "ingestion_execution_sha256", "input_sha256"}
@@ -966,9 +960,14 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern, preprocessing
     dataset_name = dataset
     if preprocessing:
         if dataset != "beijing_air_quality" or pattern != "point" or not 0 <= rate < 1:
-            raise click.UsageError("standard-v1 benchmark supports Beijing imputation with point masking only")
+            raise click.UsageError(
+                "standard-v1 benchmark supports Beijing imputation with point masking only. "
+                "Use --dataset beijing_air_quality --pattern point --rate 0.1, or choose a rate in [0, 1)."
+            )
         if os.path.lexists(output_dir):
-            raise click.UsageError("Standard benchmark output already exists; choose a new directory")
+            raise click.UsageError(
+                f"Standard benchmark output already exists: {output_dir}. Set --output_dir to a new directory."
+            )
         n_steps = n_steps or 24
     logger.info(f"Loading benchmark dataset: {dataset_name}")
 

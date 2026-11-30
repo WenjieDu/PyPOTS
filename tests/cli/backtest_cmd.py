@@ -965,6 +965,8 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     show = ["backtest", "show", "--run", str(run), "--section"]
     report = ["backtest", "report", "--run", str(run), "--output", str(tmp_path / "report.md")]
     manifest = (run / "manifest.json").read_bytes()
+    inside = CliRunner().invoke(cli, [*report[:-1], str(run / "report.md")])
+    assert inside.exit_code == 1 and "Set --output to a Markdown path outside --run" in inside.output
 
     # The views work without the underlying data, even if an unreceipted test file is present.
     unavailable = source.with_suffix(".hidden")
@@ -1015,6 +1017,7 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     generated.write_text(original.replace(str(view["rows"][0]["macro_rmse"]), "99999"))
     mismatch = CliRunner().invoke(cli, [*report, "--check"])
     assert mismatch.exit_code != 0 and "differs" in mismatch.output
+    assert f"pypots-cli backtest report --run {run} --output {generated}" in mismatch.output
     assert (run / "manifest.json").read_bytes() == manifest
     assert _invoke(["backtest", "status", "--run", str(run), "--json"])["status"] == "finished"
 
@@ -1097,3 +1100,42 @@ def test_test_and_verify_json_are_quiet(tmp_path, monkeypatch):
         assert result.exit_code == 0, result.output
         assert f"{command} diagnostic" in result.stderr
         assert json.loads(result.stdout)["status"] == status
+
+
+def test_text_select_logs_epochs_and_names_next_command(source_plan, tmp_path):
+    source, plan, _ = source_plan
+    run = tmp_path / "run with spaces"
+    args = _args(source, plan, run, max_epochs=4)
+    args.remove("--json")
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code == 0, result.output
+    assert len(result.output.splitlines()) <= 30
+    assert result.stdout.count("Evaluating DLinear/full") == 1
+    assert "Epoch 001" not in result.output
+    log = run / ".training.log"
+    assert str(log) in result.stdout
+    assert "Epoch 001" in log.read_text()
+    assert log.name not in _read(run / "manifest.json")["artifacts"]
+    assert _invoke(["backtest", "verify", "--run", str(run), "--json"])["status"] == "verified"
+    scored = CliRunner().invoke(cli, ["backtest", "test", "--run", str(run), "--bootstrap", "3"])
+    assert scored.exit_code == 0, scored.output
+    assert len(scored.output.splitlines()) <= 30
+    assert f"pypots-cli backtest show --run '{run}' --section test" in scored.stdout
+
+
+def test_failed_backtest_remedies(source_plan, tmp_path):
+    source, plan, _ = source_plan
+    run = tmp_path / "empty run"
+    run.mkdir()
+    runner = CliRunner()
+    space = tmp_path / "space.json"
+    space.write_text("{}")
+    for args, remedy in (
+        (["backtest", "show", "--run", str(run)], f"pypots-cli backtest status --run '{run}'"),
+        (["backtest", "test", "--run", str(run)], f"pypots-cli backtest status --run '{run}'"),
+        (_args(source, plan, run, "--estimate_only", "--resume"), "Drop --resume"),
+        (_args(source, plan, run, "--search_space", str(space)), "Add --tune_trials 10 or drop --search_space"),
+    ):
+        result = runner.invoke(cli, args)
+        assert result.exit_code == 1
+        assert remedy in result.output

@@ -471,6 +471,17 @@ one day. Otherwise, supply ``--seasonal_period`` in observation steps.
    pypots-cli backtest report --run run --output report-backtest.md
    pypots-cli backtest report --run run --output report-backtest.md --check
 
+Text-mode selection prints one progress line per candidate and writes training
+diagnostics to ``--output_dir/.training.log``. The log is separate from the
+sealed receipts. Use ``backtest status --run run`` for live epoch progress and
+``backtest show --run run --section validation`` for candidate diagnostics.
+The text summary from ``backtest test`` links to the full test view.
+
+The ``train``, ``tune``, and ``benchmark`` commands write epoch diagnostics to
+``training.log`` and print its path. The log follows the training save
+directory or benchmark artifact directory when one is provided. Otherwise it
+is written next to the output file or configuration.
+
 Use ``--resume`` with the original inputs and settings to reuse completed
 candidates. Optional ``--tune_trials N`` selects the best trial for each
 candidate and input variant by the same validation macro MAE. Supply

@@ -7,6 +7,7 @@ CLI command to recommend model hyperparameters based on data properties.
 
 import json
 import os
+import shlex
 import sys
 from contextlib import nullcontext, redirect_stdout
 from pathlib import Path
@@ -29,7 +30,10 @@ def _get_data_properties(data_path):
             if isinstance(split_role, bytes):
                 split_role = split_role.decode()
             if split_role != "train":
-                raise click.BadParameter(f"training H5 required, got the {split_role} split", param_hint="--data")
+                raise click.BadParameter(
+                    f"training H5 required, got the {split_role} split. Set --data to the prepared train.h5.",
+                    param_hint="--data",
+                )
             dataset = handle.get("X")
             if (
                 not isinstance(dataset, h5py.Dataset)
@@ -49,7 +53,10 @@ def _get_data_properties(data_path):
             else:
                 n_classes = None
     except OSError as error:
-        raise click.BadParameter("could not open the training H5 file", param_hint="--data") from error
+        raise click.BadParameter(
+            f"could not open the training H5 file {data_path}: {error}. Check that the file is readable HDF5.",
+            param_hint="--data",
+        ) from error
     n_samples, n_steps, n_features = X.shape
     return {
         "n_samples": n_samples,
@@ -142,7 +149,8 @@ def recommend(
                     if record["config_path"]:
                         safe_print(f"  Config saved to: {record['config_path']}")
                     else:
-                        safe_print(json.dumps(record["config"], indent=2))
+                        safe_print(json.dumps(record["config"]))
+                        safe_print("  To save this configuration, repeat the command with --output config.yaml.")
         return
 
     # resolve model name
@@ -186,38 +194,22 @@ def recommend(
         click.echo(json.dumps(config, allow_nan=False))
         return
 
-    # print recommendation
-    safe_print(f"\n{'=' * 65}")
     safe_print(f"Recommended Configuration: {model_name} for {task}")
-    safe_print(f"{'=' * 65}")
-
-    safe_print("\n  Data properties:")
-    safe_print(f"    n_samples:    {n_samples}")
-    safe_print(f"    n_steps:      {n_steps}")
-    safe_print(f"    n_features:   {n_features}")
-    safe_print(f"    missing_rate: {missing_rate:.2%}")
-    if n_classes:
-        safe_print(f"    n_classes:    {n_classes}")
-
-    safe_print("\n  Model hyperparameters:")
-    for k, v in config["model"].items():
-        if k != "name":
-            safe_print(f"    {k}: {v}")
-
-    safe_print("\n  Training parameters:")
-    for k, v in config["training"].items():
-        safe_print(f"    {k}: {v}")
+    classes = f", n_classes: {n_classes}" if n_classes else ""
+    safe_print(
+        f"  n_samples: {n_samples}, n_steps: {n_steps}, n_features: {n_features}, missing_rate: {missing_rate:.2%}{classes}"
+    )
+    safe_print("  Model: " + ", ".join(f"{key}: {value}" for key, value in config["model"].items() if key != "name"))
+    safe_print("  Training: " + ", ".join(f"{key}: {value}" for key, value in config["training"].items()))
 
     if output_path:
         safe_print(f"\n  Config saved to: {output_path}")
-        safe_print(f"\n  After reviewing the config: pypots-cli train --config {output_path}")
-    else:
+        training_data = "" if data_path else " --train_set TRAIN.h5"
         safe_print(
-            f"\n  To save: pypots-cli recommend --task {task} --model {model_name} "
-            f"(--data TRAIN.h5 or --n_steps STEPS --n_features FEATURES) --output config.yaml"
+            f"  After reviewing the config: pypots-cli train --config {shlex.quote(str(output_path))}{training_data}"
         )
-
-    safe_print(f"{'=' * 65}\n")
+    else:
+        safe_print("  To save this configuration, repeat the command with --output config.yaml.")
 
 
 def _bind_config_data(config, data_path):
@@ -267,10 +259,10 @@ def _validate_forecasting(data_path, model_name, models, output_path, output_dir
             "Provide unique installed forecasting names from pypots-cli model list --task forecasting."
         )
     if Path(data_path).suffix.lower() not in (".h5", ".hdf5"):
-        raise click.BadParameter("provide a prepared forecasting training H5", param_hint="--data")
+        raise click.BadParameter("set --data to prepared forecasting train.h5 or train.hdf5", param_hint="--data")
     with h5py.File(data_path) as handle:
         if handle.attrs.get("split_role", "train") not in ("train", b"train"):
-            raise click.BadParameter("provide the train split prepared by data prepare", param_hint="--data")
+            raise click.BadParameter("set --data to train.h5 from pypots-cli data prepare", param_hint="--data")
         data = {}
         for key in ("X", "X_pred"):
             dataset = handle.get(key)
@@ -287,13 +279,14 @@ def _validate_forecasting(data_path, model_name, models, output_path, output_dir
             data[key] = dataset[()]
         if len(data["X"]) != len(data["X_pred"]):
             raise click.BadParameter(
-                "X and X_pred must have the same number of windows. Prepare the train split again.", param_hint="--data"
+                "X and X_pred must have the same number of windows. Regenerate train.h5 with pypots-cli data prepare.",
+                param_hint="--data",
             )
         if "X_pred_valid_mask" in handle:
             valid = handle["X_pred_valid_mask"][()]
             if valid.shape != data["X_pred"].shape or not np.isin(valid, (0, 1)).all():
                 raise click.BadParameter(
-                    "invalid X_pred_valid_mask. Prepare the train split again.", param_hint="--data"
+                    "invalid X_pred_valid_mask. Regenerate train.h5 with pypots-cli data prepare.", param_hint="--data"
                 )
             data["X_pred"] = np.where(valid, data["X_pred"], np.nan)
         task_state = json.loads(handle.attrs.get("task_state", "{}"))
@@ -302,7 +295,8 @@ def _validate_forecasting(data_path, model_name, models, output_path, output_dir
             or task_state.get("n_pred_steps", data["X_pred"].shape[1]) != data["X_pred"].shape[1]
         ):
             raise click.BadParameter(
-                "task state does not match X_pred. Prepare the train split again.", param_hint="--data"
+                "task state does not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
+                param_hint="--data",
             )
         targets = task_state.get("target_features")
         if targets is not None and (
@@ -312,7 +306,8 @@ def _validate_forecasting(data_path, model_name, models, output_path, output_dir
             or len(set(targets)) != len(targets)
         ):
             raise click.BadParameter(
-                "target_features do not match X_pred. Prepare the train split again.", param_hint="--data"
+                "target_features do not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
+                param_hint="--data",
             )
 
     properties = forecast_properties(data)

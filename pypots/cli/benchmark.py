@@ -11,7 +11,7 @@ from pathlib import Path
 
 import click
 
-from .base import safe_print
+from .base import safe_print, training_log
 from .utils import (
     filter_model_kwargs,
     get_model_class,
@@ -247,7 +247,7 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
     artifact_root = Path(artifacts_dir or cfg["artifacts_dir"]) if artifacts_dir or cfg.get("artifacts_dir") else None
     if artifact_root:
         if len({entry["name"] for entry in models_cfg}) != len(models_cfg):
-            raise ValueError("Candidate names must be unique")
+            raise ValueError("Candidate names must be unique. List each models[].name once in --config.")
         artifact_root.mkdir(parents=True, exist_ok=False)
 
     for model_entry in models_cfg:
@@ -270,7 +270,9 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
 
             if task != "imputation" or isinstance(model, BaseNNModel):
                 logger.info(f"Training model {model_name}...")
-                model.fit(train_set=train_set, val_set=val_set)
+                log_dir = artifact_root or Path(output_path or config).parent
+                with training_log(log_dir):
+                    model.fit(train_set=train_set, val_set=val_set)
             logger.info(f"Predicting with model {model_name}...")
             results = model.predict(test_set)
             model_metrics = _compute_metrics(task, results, test_set, metrics_list)
@@ -298,7 +300,7 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
                 if isinstance(model, BaseNNModel):
                     model.save(str(candidate / "model.pypots"))
                     if not (candidate / "model.pypots").is_file():
-                        raise RuntimeError("Model checkpoint was not saved")
+                        raise RuntimeError(f"Model checkpoint was not saved. Inspect write access to {candidate}.")
             all_results[model_name] = model_metrics
             logger.info(f"Model {model_name} metrics: {model_metrics}")
         except Exception as error:

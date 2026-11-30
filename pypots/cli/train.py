@@ -6,9 +6,11 @@ CLI command to train PyPOTS models.
 # License: BSD-3-Clause
 
 import inspect
+from pathlib import Path
 
 import click
 
+from .base import training_log
 from .compose import _SPEC_PATH, resolve_model_spec
 from .utils import (
     SUPPORTED_TASKS,
@@ -76,7 +78,10 @@ def train(
     model_name = model if model is not None else model_config.get("name")
     if model_class_ref is not None:
         if model_spec is not None or model_name is not None:
-            raise click.UsageError("--model-class cannot be combined with --model, --model-spec or model.name")
+            raise click.UsageError(
+                "--model-class cannot be combined with those options. "
+                "To use --model-class, drop --model and --model-spec and remove model.name from --config."
+            )
         model_class = load_user_model_class(model_class_ref, resolved_task)
         model_name, model_kwargs = model_class.__name__, dict(model_config)
     elif model_spec is not None:
@@ -160,7 +165,8 @@ def train(
     # Step 10: Train the model
     logger.info(f"Starting training with train_set='{resolved_train_set}', val_set='{resolved_val_set}'")
     try:
-        model_instance.fit(train_set=resolved_train_set, val_set=resolved_val_set)
+        with training_log(model_kwargs.get("saving_path") or Path(config).parent):
+            model_instance.fit(train_set=resolved_train_set, val_set=resolved_val_set)
     except (OSError, ValueError) as error:
         if model_spec is not None:
             raise click.ClickException(str(error)) from error

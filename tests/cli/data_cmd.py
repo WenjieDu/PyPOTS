@@ -476,6 +476,7 @@ def test_missing_ai4ts_pipeline_rejects_prepare_without_writing_h5(tmp_path, mon
     )
     assert result.exit_code == 1
     assert "The AI4TS pipeline is required for data prepare" in result.stderr
+    assert "python -m pip install ai4ts" in result.stderr
     assert not output.exists()
 
 
@@ -528,6 +529,9 @@ def test_semantic_export_and_legacy_keys(tmp_path):
     original = source.read_bytes()
     failed = runner.invoke(data, args[:-1] + [str(source), "--source_csv", str(source)])
     assert failed.exit_code != 0 and source.read_bytes() == original
+    assert "Set --output to a new file" in failed.output
+    wrong_key = runner.invoke(data, [*args[:-1], str(tmp_path / "other.csv"), "--key", "bogus"])
+    assert wrong_key.exit_code != 0 and "Set --key to one of ['imputation']" in wrong_key.output
     bad = json.loads(reg.read_text())
     bad["ordering"] = "unrelated"
     other = tmp_path / "other.json"

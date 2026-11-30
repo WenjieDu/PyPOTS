@@ -84,10 +84,14 @@ def seasonal_period(plan, value):
             multiple = pd.Timedelta(value).total_seconds() / step if step else 0
         except (ValueError, OverflowError) as error:
             raise ValueError("Use --seasonal_period 24h or a positive number of observation steps.") from error
+        if step is None:
+            raise ValueError(
+                "For a plan without a regular interval, set --seasonal_period to positive observation steps."
+            )
         if multiple <= 0 or not multiple.is_integer():
             raise ValueError(
                 "Set --seasonal_period to a positive number of observation steps or an exact multiple "
-                "of the plan's regular interval."
+                f"of the plan's regular interval ({step:g} seconds)."
             )
         steps = int(multiple)
     return {"steps": steps, "source": "user", "value": value}

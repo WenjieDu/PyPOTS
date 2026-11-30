@@ -66,7 +66,10 @@ def predict(model_path, test_set, config, task, model, model_spec, model_class_r
     model_name = model or model_config.get("name")
     if model_class_ref is not None:
         if model_spec is not None or model_name is not None:
-            raise click.UsageError("--model-class cannot be combined with --model, --model-spec or model.name")
+            raise click.UsageError(
+                "--model-class cannot be combined with those options. "
+                "To use --model-class, drop --model and --model-spec and remove model.name from --config."
+            )
         model_class = load_user_model_class(model_class_ref, resolved_task)
         model_kwargs = dict(model_config)
     elif model_spec is not None:

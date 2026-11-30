@@ -6,6 +6,7 @@
 import csv
 import hashlib
 import json
+import shlex
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -38,14 +39,22 @@ def _read(path):
 def _receipt(run, name, digest):
     raw = (run / name).read_bytes()
     if hashlib.sha256(raw).hexdigest() != digest:
-        raise ValueError(f"Artifact hash mismatch for {name}.")
+        raise ValueError(f"Artifact hash mismatch for {name}. Restore the original {name} listed in manifest.json.")
     return json.loads(raw)
 
 
 def _read_receipts(run, *, selection=False, test=False):
-    manifest = _read(run / "manifest.json")
-    if manifest.get("version") != 2 or manifest.get("selection_status") != "completed":
-        raise ValueError("A completed backtest selection receipt is required.")
+    try:
+        manifest = _read(run / "manifest.json")
+    except FileNotFoundError as error:
+        inspect = shlex.join(["pypots-cli", "backtest", "status", "--run", str(run)])
+        raise ValueError(
+            f"Missing manifest.json. Run {inspect}; resume selection with --resume if interrupted."
+        ) from error
+    if manifest.get("version") != 2:
+        raise ValueError("A version 2 selection receipt is required. Run backtest select with a new --output_dir.")
+    if manifest.get("selection_status") != "completed":
+        raise ValueError("Selection is incomplete. Repeat the original backtest select command with --resume.")
     hashes = manifest["artifacts"]
     selected = _receipt(run, "selection.json", hashes["selection.json"]) if selection else None
     tested = None
@@ -56,7 +65,7 @@ def _read_receipts(run, *, selection=False, test=False):
             if attempt["selection_sha256"] != hashes["selection.json"] or (
                 attempt["artifacts"]["test.json"] != hashes["test.json"]
             ):
-                raise ValueError("Test receipt does not match the selection and test artifacts.")
+                raise ValueError("Test receipt does not match the selection and test artifacts. Inspect manifest.json.")
             tested = _receipt(run, "test.json", hashes["test.json"])
     return selected, tested, hashes
 
@@ -85,7 +94,11 @@ def _metrics_row(method, metrics, section):
 
 def _validation_rows(selection):
     return [
-        {**_metrics_row(row["method"], row.get("validation", {}), "validation"), "status": row["status"]}
+        {
+            **_metrics_row(row["method"], row.get("validation", {}), "validation"),
+            "status": row["status"],
+            **({"message": row["message"][:300]} if row.get("message") else {}),
+        }
         for row in [*selection["baselines"], *selection["candidates"]]
     ]
 

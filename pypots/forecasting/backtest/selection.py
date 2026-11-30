@@ -8,6 +8,7 @@ import json
 import math
 import shlex
 import shutil
+from contextlib import nullcontext
 from collections import Counter
 from time import monotonic
 
@@ -75,23 +76,26 @@ def select(
     tune_trials=0,
     search_space=None,
     estimate_only=False,
+    diagnostics=None,
+    on_candidate=None,
 ):
     """Compare forecasting methods on validation and save a source-bound choice."""
     started = monotonic()
     if not math.isfinite(budget_seconds) or budget_seconds <= 0:
         raise ValueError("Set --budget_seconds to a finite positive duration.")
     if estimate_only and (resume or force):
-        raise ValueError("--estimate_only cannot be combined with --resume or --force_reevaluate.")
+        conflicting = " and ".join(flag for flag, used in (("--resume", resume), ("--force_reevaluate", force)) if used)
+        raise ValueError(f"--estimate_only cannot be combined with {conflicting}. Drop {conflicting} to probe only.")
     device = forecasting_device(device)
     if search_space and not tune_trials:
-        raise ValueError("--search_space requires --tune_trials.")
+        raise ValueError("--search_space requires --tune_trials. Add --tune_trials 10 or drop --search_space.")
     tuning_space = search_options(search_space) if search_space else None
     plan_bytes = plan_path.read_bytes()
     plan = json.loads(plan_bytes)
     try:
         validate_ingestion_plan(plan, source)
         if plan["request"]["task"] != "forecasting":
-            raise ValueError("select needs a forecasting plan.")
+            raise ValueError("Run ai4ts-cli data plan --task forecasting with your original input and split options.")
         if plan["version"] == 2:
             from ...model_profiles import check_model_context
 
@@ -99,7 +103,8 @@ def select(
         period = seasonal_period(plan, period)
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(
-            f"{error} Supply a ready AI4TS forecasting plan for --input and check --seasonal_period."
+            f"{error} Check errors and unresolved in --plan. Regenerate with ai4ts-cli data plan --task forecasting "
+            "for the same --input and split if needed, or correct --seasonal_period."
         ) from error
 
     available = list_available_models("forecasting")["forecasting"]
@@ -124,7 +129,7 @@ def select(
         "tune_trials": tune_trials,
         "search_space_sha256": file_sha256(search_space) if search_space else None,
     }
-    with lock_run(output, resume) as state_path:
+    with lock_run(output, resume) as state_path, diagnostics if diagnostics is not None else nullcontext():
         if estimate_only:
             train, val, _ = prepare_validation(source, plan)
             splits, properties = _candidate_inputs(train, val, variants)
@@ -232,6 +237,8 @@ def select(
                     _record_cost(record)
                     emit("reused", method, status=record["status"], message=record.get("message", "")[:300])
                 else:
+                    if on_candidate is not None:
+                        on_candidate(method)
                     left = sum(not (output / "candidates" / n / v / "result.json").is_file() for n, v in pending)
                     share = _time_share(remaining(), left)
                     deadline = monotonic() + share
@@ -806,6 +813,6 @@ def _next_steps(available, tried, variants, properties, splits, device, seed, ma
             del model
     return {
         "untried_eligible_models": sorted(eligible, key=lambda row: row["estimated_seconds"]),
-        "tuning": "Use --tune_trials to optimize validation macro MAE.",
+        "tuning": "Use --tune_trials 10 in a new --output_dir to optimize validation macro MAE.",
         "budget": "Increase --budget_seconds in a new run to try higher-cost configurations.",
     }

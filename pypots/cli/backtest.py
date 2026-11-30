@@ -4,13 +4,15 @@
 # License: BSD-3-Clause
 
 import json
+import shlex
 import sys
-from contextlib import nullcontext, redirect_stdout
+from contextlib import redirect_stdout
 from pathlib import Path
 
 import click
 
 from . import _backtest_views as views
+from .base import safe_print, training_log
 
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
 _JSON = click.option("--json", "json_output", is_flag=True, help="Emit only a compact JSON object on stdout")
@@ -20,15 +22,21 @@ def _json(value):
     click.echo(json.dumps(value, allow_nan=False, separators=(",", ":")))
 
 
+def _show_command(output, section):
+    return shlex.join(["pypots-cli", "backtest", "show", "--run", str(output), "--section", section])
+
+
 def _selection_summary(output, summary):
     if summary["status"] == "estimated":
         rows = summary["candidates"]
         return {
             **summary,
-            "candidates": [{k: v for k, v in row.items() if k != "message"} for row in rows[:6]],
+            "candidates": [
+                {**row, **({"message": row["message"][:300]} if row.get("message") else {})} for row in rows[:6]
+            ],
             "candidates_total": len(rows),
             "paths": {"estimate": str(output / "estimate.json")},
-            "next_steps": {},
+            "next_steps": {"retry": "Drop --estimate_only and choose an adequate --budget_seconds to select."},
         }
     rows = summary["validation"]
     winner = summary["selected_method"]
@@ -42,7 +50,7 @@ def _selection_summary(output, summary):
         "validation_total": len(rows),
         "budget": summary["budget"],
         "paths": {"selection": str(output / "selection.json")},
-        "next_steps": views.next_steps_view(summary["next_steps"]),
+        "next_steps": {**views.next_steps_view(summary["next_steps"]), "command": _show_command(output, "summary")},
     }
 
 
@@ -97,8 +105,15 @@ def backtest():
 @_JSON
 @click.pass_context
 def select(ctx, tune_trials, json_output, **options):
+    output = options["output"]
+    console = sys.stdout
+    if not json_output and not options["estimate_only"]:
+        options.update(
+            diagnostics=training_log(output, filename=".training.log", console=console),
+            on_candidate=lambda method: safe_print(f"Evaluating {method}", file=console, flush=True),
+        )
     try:
-        with redirect_stdout(sys.stderr) if json_output else nullcontext():
+        with redirect_stdout(sys.stderr):
             from ..forecasting.backtest.selection import select as run_select
 
             summary = run_select(command=ctx.meta["backtest_command"], tune_trials=tune_trials or 0, **options)
@@ -124,9 +139,10 @@ def select(ctx, tune_trials, json_output, **options):
             f"Estimated at max epochs {summary['estimated_seconds']:.2f} s / budget {summary['budget_seconds']:g} s"
         )
         click.echo(f"Estimate saved in {options['output'] / 'estimate.json'}")
+        click.echo("Drop --estimate_only and choose an adequate --budget_seconds to select.")
     else:
         click.echo(f"{summary['status']} — {summary['selected_method']}")
-        for row in summary["validation"]:
+        for row in summary["validation"][:10]:
             value = f"  {row['macro_mae']:.6g} MAE" if row["macro_mae"] is not None else ""
             message = f"  {row['message']}" if "message" in row else ""
             click.echo(f"{row['method']}  {row['status']}{value}{message}")
@@ -134,17 +150,18 @@ def select(ctx, tune_trials, json_output, **options):
             f"{'Candidate':<24} {'Variant':<13} {'Est. s/epoch':>12} {'Act. s/epoch':>12} "
             f"{'Epochs':>6} {'Best':>5}  {'Stop reason':<12} Still improving"
         )
-        for row in summary["costs"]:
+        for row in summary["costs"][:10]:
             improving = "yes" if row["still_improving"] else "no"
             click.echo(
                 f"{row['model']:<24} {row['variant']:<13} {_seconds(row['seconds_per_epoch']):>12} "
                 f"{_seconds(row['actual_seconds_per_epoch']):>12} {row['epochs']:>6} "
                 f"{row['best_epoch'] or '-':>5}  {row['stop_reason']:<12} {improving}"
             )
-        for suggestion in summary["next_steps"].get("inconclusive_candidates", ()):
+        for suggestion in summary["next_steps"].get("inconclusive_candidates", ())[:1]:
             click.echo(f"{suggestion['method']}  {suggestion['message']}")
             click.echo(suggestion["command"])
-        click.echo(f"Results saved in {options['output']}")
+        click.echo(f"Results saved in {output}")
+        click.echo(_show_command(output, "summary"))
 
 
 def _seconds(value):
@@ -160,7 +177,7 @@ def _seconds(value):
 @click.pass_context
 def test(ctx, output, replicates, block, force, json_output):
     try:
-        with redirect_stdout(sys.stderr) if json_output else nullcontext():
+        with redirect_stdout(sys.stderr):
             from ..forecasting.backtest.heldout import test_run
 
             result = test_run(output, replicates, block, force, ctx.meta["backtest_command"])
@@ -178,11 +195,14 @@ def test(ctx, output, replicates, block, force, json_output):
                     for name, row in result["comparison"].items()
                 },
                 "paths": {"test": str(output.resolve() / "test.json")},
-                "next_steps": {"show_section": "test"},
+                "next_steps": {"show_section": "test", "command": _show_command(output, "test")},
             }
         )
     else:
-        click.echo(json.dumps(result, allow_nan=False, indent=2))
+        click.echo(f"{result['status']} — {result['selected_method']}")
+        for name, value in result["metrics"].items():
+            click.echo(f"{name}: {value:.6g}")
+        click.echo(_show_command(output, "test"))
 
 
 @backtest.command(name="verify", help="Verify backtest hashes and recompute reported metrics")
@@ -190,18 +210,19 @@ def test(ctx, output, replicates, block, force, json_output):
 @_JSON
 def verify(output, json_output):
     try:
-        with redirect_stdout(sys.stderr) if json_output else nullcontext():
+        with redirect_stdout(sys.stderr):
             from ..forecasting.backtest.verification import verify_run
 
             result = verify_run(output)
     except (ValueError, OSError, KeyError, TypeError) as error:
         raise click.ClickException(str(error)) from error
+    section = "test" if result["test"] else "validation"
     if json_output:
         _json(
             {
                 **result,
                 "paths": {"manifest": str(output.resolve() / "manifest.json")},
-                "next_steps": {"show_section": "test" if result["test"] else "validation"},
+                "next_steps": {"show_section": section, "command": _show_command(output, section)},
             }
         )
     else:
@@ -218,6 +239,10 @@ def show(output, section, offset, json_output):
         result = views.show_run(output, section, offset)
     except (ValueError, OSError, KeyError) as error:
         raise click.ClickException(str(error)) from error
+    if result.get("status") == "not_tested":
+        result["next_steps"] = {
+            "command": shlex.join(["pypots-cli", "backtest", "test", "--run", str(output)]),
+        }
     if json_output:
         _json(result)
     elif section == "summary":
@@ -235,8 +260,13 @@ def show(output, section, offset, json_output):
                 click.echo(f"{key}: {value}")
     elif result.get("status") == "not_tested":
         click.echo("No completed test receipt.")
+        click.echo(result["next_steps"]["command"])
     else:
         click.echo(views.table(section, result["rows"]))
+        if section == "validation":
+            for row in result["rows"]:
+                if row.get("message"):
+                    click.echo(f"{row['method']}: {row['message']}")
         if "comparisons" in result:
             click.echo("\n" + views.table("comparisons", result["comparisons"]))
         if "csv" in result:
@@ -259,11 +289,14 @@ def report(output, path, check):
     run, path = output.resolve(), path.resolve()
     try:
         if path.is_relative_to(run):
-            raise ValueError("Keep the report outside the sealed run directory.")
+            raise ValueError("Set --output to a Markdown path outside --run to preserve the seal.")
         contents = views.render_report(run)
         if check:
-            if path.read_bytes() != contents.encode("utf-8"):
-                raise ValueError(f"Report differs from the run artifacts: {path}")
+            if not path.is_file() or path.read_bytes() != contents.encode("utf-8"):
+                command = shlex.join(["pypots-cli", "backtest", "report", "--run", str(output), "--output", str(path)])
+                raise ValueError(
+                    f"Report differs from the run artifacts or is missing: {path}. Regenerate with {command}"
+                )
         else:
             with click.open_file(path, mode="wb", atomic=True) as stream:
                 stream.write(contents.encode("utf-8"))

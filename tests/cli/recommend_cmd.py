@@ -56,6 +56,7 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
         assert "Recommended Configuration" in result.output
         assert "n_steps: 24" in result.output
         assert "n_features: 10" in result.output
+        assert len(result.output.splitlines()) <= 20
 
     @pytest.mark.xdist_group(name="cli-recommend")
     def test_1_recommend_from_h5(self):
@@ -132,6 +133,7 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
         result = self.runner.invoke(recommend, ["--task", "imputation", "--data", h5_path])
         assert result.exit_code == 2
         assert "test split" in result.output
+        assert "Set --data to the prepared train.h5" in result.output
 
     @pytest.mark.xdist_group(name="cli-recommend")
     def test_3_recommend_default_model(self):

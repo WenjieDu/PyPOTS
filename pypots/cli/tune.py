@@ -6,9 +6,12 @@ CLI command for hyperparameter optimization with Optuna.
 # License: BSD-3-Clause
 
 import inspect
+import sys
+from pathlib import Path
 
 import click
 
+from .base import safe_print, training_log
 from .utils import (
     SUPPORTED_TASKS,
     get_model_class,
@@ -113,7 +116,8 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None, **sampl
             else:
                 raise ValueError(
                     f"GridSampler only supports categorical search spaces, "
-                    f"but parameter '{pname}' has type '{pcfg['type']}'"
+                    f"but parameter '{pname}' has type '{pcfg['type']}'. "
+                    f"Set search_space.{pname}.type to categorical with choices, or set tuner.sampler to TPE."
                 )
         return sampler_cls(grid, **sampler_options)
     return sampler_cls(**sampler_options)
@@ -251,7 +255,7 @@ def tune(config, task, model, n_trials, device):
         raise ValueError(
             f"Search space contains parameters not accepted by {model_name}.__init__(): "
             f"{sorted(invalid_params)}. "
-            f"Valid parameters: {sorted(model_param_names)}"
+            f"Remove those keys from search_space or use supported parameters: {sorted(model_param_names)}"
         )
     logger.info(f"Search space parameters validated: {sorted(search_param_names)}")
 
@@ -405,9 +409,14 @@ def tune(config, task, model, n_trials, device):
     # Step 9: Run optimization
     # ------------------------------------------------------------------
     logger.info(f"Starting Optuna optimization ({resolved_n_trials} trials)...")
-    study.optimize(objective, n_trials=resolved_n_trials, timeout=timeout)
+    console = sys.stdout
 
-    # ------------------------------------------------------------------
-    # Step 10: Print results summary
-    # ------------------------------------------------------------------
-    _print_results(study)
+    def progress(_study, trial):
+        if (trial.number + 1) % 10 == 0:
+            safe_print(f"Finished {trial.number + 1}/{resolved_n_trials} trials", file=console, flush=True)
+
+    with training_log(fixed_model_kwargs.get("saving_path") or Path(config).parent):
+        study.optimize(objective, n_trials=resolved_n_trials, timeout=timeout, callbacks=[progress])
+        _print_results(study)
+    best = study.best_trial
+    safe_print(f"Best trial {best.number}: {best.value:g}  {best.params}")
