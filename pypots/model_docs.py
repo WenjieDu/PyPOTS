@@ -145,7 +145,7 @@ def _model_io(task, profile):
 def describe_model(task: str, name: str) -> dict:
     """Describe a registered model without constructing it."""
     if name not in list_available_models(task)[task]:
-        raise ValueError(f"Model '{name}' not found in task '{task}'")
+        raise ValueError(f"Model '{name}' not found in task '{task}'. Run pypots-cli model list --task {task}.")
     model_class = get_model_class(task, name)
     doc = parse_model_docstring(model_class.__doc__)
     bibliography = load_references() if doc["citation_keys"] else {}

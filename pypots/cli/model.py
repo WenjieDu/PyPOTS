@@ -221,7 +221,9 @@ def model_inspect(path):
     except Exception as e:  # noqa: BLE001 - report checkpoint inspection failures at the CLI boundary
         from ..utils.logging import logger
 
-        logger.error(f"Failed to inspect model file '{path}': {e}")
+        logger.error(
+            f"Failed to inspect model file '{path}': {e}. Check that --path points to a readable PyPOTS checkpoint."
+        )
 
 
 @model.command(name="config", help="Generate a template configuration file for a model")

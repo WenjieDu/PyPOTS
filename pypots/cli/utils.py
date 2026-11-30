@@ -28,7 +28,7 @@ def resolve_criterion_params(params):
             from ..nn.modules.loss import MAE, MSE
 
             if result[key] not in ("MAE", "MSE"):
-                raise ValueError(f"Unsupported portable criterion: {result[key]}")
+                raise ValueError(f"Unsupported portable criterion: {result[key]}. Set {key} to MAE or MSE.")
             result[key] = {"MAE": MAE, "MSE": MSE}[result[key]]
     return result
 
@@ -43,7 +43,8 @@ def filter_model_kwargs(model_class, kwargs, *, strict=False):
     if skipped:
         if strict:
             raise ValueError(
-                f"Unknown {model_class.__name__} constructor options: {', '.join(sorted(skipped))}. Fix the configuration."
+                f"Unknown {model_class.__name__} constructor options: {', '.join(sorted(skipped))}. "
+                "Remove these keys from the model or training configuration."
             )
         _get_logger().warning(f"Skipping parameters not accepted by {model_class.__name__}: {skipped}")
     return filtered
@@ -241,13 +242,16 @@ def load_user_model_class(reference: str, task: str | None):
         else:
             module = import_module(source)
     except (ImportError, OSError, SyntaxError) as error:
-        raise click.ClickException(f"could not import {source!r} for --model-class: {error}") from error
+        raise click.ClickException(
+            f"could not import {source!r} for --model-class: {error}. Check the source path, imports and syntax."
+        ) from error
     model_class = getattr(module, name, None)
     base_module, base_names = _TASK_BASES[task]
     bases = tuple(getattr(import_module(base_module), base_name) for base_name in base_names)
     if not (inspect.isclass(model_class) and issubclass(model_class, bases)):
         raise click.ClickException(
-            f"{reference} is not a class derived from {' or '.join(base_names)} for task {task!r}"
+            f"{reference} is not a class derived from {' or '.join(base_names)} for task {task!r}. "
+            f"Set --model-class to an existing subclass for --task {task}."
         )
     _get_logger().warning(f"‼️ --model-class imports and runs user code from {source}")
     return model_class

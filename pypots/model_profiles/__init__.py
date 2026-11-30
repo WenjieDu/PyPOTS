@@ -26,7 +26,7 @@ def _identifier(value):
 
 def _task(value):
     if _identifier(value) not in _TASKS:
-        raise ValueError("Unknown task")
+        raise ValueError(f"Unknown task {value!r}. Set --task to one of {sorted(_TASKS)}.")
     return value
 
 

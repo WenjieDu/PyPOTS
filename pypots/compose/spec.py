@@ -158,7 +158,7 @@ def _compile(spec):
         except KeyError as error:
             raise ValueError(f"{location}. block: {error.args[0]}") from error
         if task not in entry["tasks"]:
-            raise ValueError(f"{location}. block does not support {task}")
+            raise ValueError(f"{location}. block does not support {task}. Run pypots-cli block list --task {task}.")
         stage_dims = stage.get("dims", {})
         _check_keys(stage_dims, f"{location}. dims", optional=("D",))
         stage_dims = {
@@ -169,7 +169,7 @@ def _compile(spec):
         _check_keys(params, f"{location}. params", optional=(*entry["params"], *entry["derived_params"]))
         if params.keys() & entry["derived_params"].keys():
             derived = sorted(params.keys() & entry["derived_params"].keys())
-            raise ValueError(f"{location}. params {derived} are derived")
+            raise ValueError(f"{location}. params {derived} are derived. Remove those keys from params.")
         params = {
             key: _expression(value, dims, f"{location}. params.{key}")
             if entry["params"][key]["type"] in {"int", "float"}
@@ -246,7 +246,9 @@ def _compile(spec):
     if unused:
         raise ValueError(f"{', '.join(unused)} do not reach the output {output!r}; remove them or wire them in")
     if all(step["block"] in _PARAMETER_FREE for step in plan):
-        raise ValueError(f"{location}. block chain needs at least one trainable stage")
+        raise ValueError(
+            f"{location}. block chain needs at least one trainable stage. Add a trainable block to the output path."
+        )
     return report, plan
 
 

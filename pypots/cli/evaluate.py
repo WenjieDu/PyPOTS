@@ -69,7 +69,9 @@ def imputation_scoring_mask(gt_data):
     else:
         mask = eligible
     if not mask.any():
-        raise ValueError("No valid artificially masked positions to evaluate")
+        raise ValueError(
+            "No valid artificially masked positions to evaluate. Use the prepared held-out imputation H5 as --ground_truth."
+        )
     return mask
 
 
@@ -154,7 +156,10 @@ def _evaluate_forecasting(pred_data, gt_data, metrics_to_compute):
     import numpy as np
 
     if "X_pred" not in gt_data:
-        raise ValueError("Forecast evaluation requires future X_pred; historical X_ori is not a target")
+        raise ValueError(
+            "Forecast evaluation requires future X_pred; historical X_ori is not a target. "
+            "Set --ground_truth to the forecasting H5 used as --test_set in pypots-cli predict."
+        )
     values, target = np.asarray(pred_data["forecasting"]), np.asarray(gt_data["X_pred"])
     if values.shape != target.shape or target.ndim != 3 or any(n == 0 for n in target.shape):
         raise ValueError("Forecast prediction/future target shapes differ or are empty")
@@ -300,7 +305,10 @@ def _evaluate_classification(pred_data, gt_data, metrics_to_compute):
             raise ValueError("Hard classes disagree with probability columns")
     else:
         if {"roc_auc", "pr_auc"}.intersection(metrics_to_compute):
-            raise ValueError("Probability metrics require classification_proba; hard classes are not probabilities")
+            raise ValueError(
+                "Probability metrics require classification_proba; hard classes are not probabilities. "
+                "Set --predictions to an H5 with classification_proba from the same held-out set."
+            )
         predicted = np.asarray(pred_data["classification"])
         if (
             predicted.shape != targets.shape
@@ -419,7 +427,10 @@ def _evaluate_clustering(pred_data, gt_data, metrics_to_compute):
             or geometry.shape[1] < 1
             or not np.isfinite(geometry).all()
         ):
-            raise ValueError("Internal clustering metrics require explicit finite 2D z geometry")
+            raise ValueError(
+                "Internal clustering metrics require explicit finite 2D z geometry. "
+                "Set --predictions to an H5 with one finite z vector per prediction."
+            )
         result["internal_geometry"] = geometry_key
         for name in requested_internal:
             reason = None
@@ -604,16 +615,21 @@ def evaluate(predictions, ground_truth, task, metrics, output):
 
     logger.info(f"Computing metrics for task '{task}': {metrics_to_compute}")
 
-    if task in ("imputation", "forecasting"):
-        results = _evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_compute)
-    elif task == "classification":
-        results = _evaluate_classification(pred_data, gt_data, metrics_to_compute)
-    elif task == "anomaly_detection":
-        results = _evaluate_anomaly(pred_data, gt_data, metrics_to_compute)
-    elif task == "clustering":
-        results = _evaluate_clustering(pred_data, gt_data, metrics_to_compute)
-    else:
-        raise ValueError(f"Unknown task type: {task}")
+    try:
+        if task in ("imputation", "forecasting"):
+            results = _evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_compute)
+        elif task == "classification":
+            results = _evaluate_classification(pred_data, gt_data, metrics_to_compute)
+        elif task == "anomaly_detection":
+            results = _evaluate_anomaly(pred_data, gt_data, metrics_to_compute)
+        elif task == "clustering":
+            results = _evaluate_clustering(pred_data, gt_data, metrics_to_compute)
+        else:
+            raise ValueError(f"Unknown task type: {task}")
+    except (ValueError, KeyError) as error:
+        raise click.ClickException(
+            f"{error}. Inspect --predictions {predictions!r} and --ground_truth {ground_truth!r} for task {task}."
+        ) from error
 
     _print_results(task, results)
 

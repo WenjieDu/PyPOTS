@@ -218,7 +218,7 @@ def save_bound_predictions(predictions, output_path, input_path):
     if os.path.abspath(output_path) == os.path.abspath(input_path) or (
         os.path.exists(output_path) and os.path.samefile(output_path, input_path)
     ):
-        raise ValueError("Prediction output must not overwrite its input dataset")
+        raise ValueError("Prediction output must not overwrite its input dataset. Set --output to a separate H5 file.")
 
     save_dict_into_h5(predictions, str(output_path))
     with h5py.File(input_path, "r") as source, h5py.File(output_path, "a") as target:
@@ -268,8 +268,12 @@ def validate_bound_predictions(prediction_path, input_path):
 
     with h5py.File(prediction_path) as predicted, h5py.File(input_path) as inputs:
         if "input_sha256" in predicted.attrs and predicted.attrs["input_sha256"] != _file_sha256(input_path):
-            raise ValueError("Prediction input fingerprint mismatch")
+            raise ValueError(
+                "Prediction input fingerprint mismatch. Set --ground_truth to the exact H5 used for prediction."
+            )
         if "pypots_binding" in predicted.attrs and predicted.attrs["pypots_binding"] != inputs.attrs.get(
             "pypots_binding"
         ):
-            raise ValueError("Prediction/source/registry binding mismatch")
+            raise ValueError(
+                "Prediction/source/registry binding mismatch. Use --predictions and --ground_truth from the same prepared H5."
+            )

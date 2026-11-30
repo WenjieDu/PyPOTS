@@ -51,6 +51,7 @@ def test_compose_validate_invalid_spec_and_json(spec_path):
     assert result.exit_code == 1
     report = json.loads(result.output)
     assert not report["valid"] and "stage 1" in report["error"] and "d_in" in report["error"]
+    assert "Remove those keys from params" in report["error"]
     spec_path.write_text("{broken", encoding="utf-8")
     result = runner.invoke(cli, args)
     assert result.exit_code == 1 and not json.loads(result.output)["valid"]
@@ -116,8 +117,13 @@ def test_model_spec_cli_h5_train_and_predict(tmp_path, spec_path):
     spec_path.write_text(json.dumps(wrong), encoding="utf-8")
     mismatch = runner.invoke(cli, args)
     assert mismatch.exit_code == 1 and "spec" in mismatch.output and "match" in mismatch.output
+    assert "Set --model-spec to the spec used to train it" in mismatch.output
 
 
 def test_train_model_spec_and_named_model_are_exclusive(spec_path):
     result = CliRunner().invoke(cli, ["train", "--model-spec", str(spec_path), "--model", "TEFN"])
     assert result.exit_code == 2 and "--model" in result.output
+    assert "drop --model and remove the model section from --config" in result.output
+
+    result = CliRunner().invoke(cli, ["train", "--model-spec", str(spec_path), "--task", "imputation"])
+    assert result.exit_code == 2 and "Set --task forecasting" in result.output

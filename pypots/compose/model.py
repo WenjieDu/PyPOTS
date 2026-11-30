@@ -203,7 +203,9 @@ class ComposedForecaster(BaseNNForecaster):
         spec, state = _read_checkpoint(path)
         validate_spec(spec)
         if spec != self.spec:
-            raise ValueError("checkpoint spec does not match the requested spec")
+            raise ValueError(
+                "checkpoint spec does not match the requested spec. Set --model-spec to the spec used to train it."
+            )
         self._restore(state)
 
 
