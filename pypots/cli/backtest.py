@@ -74,6 +74,8 @@ def select(ctx, tune_trials, json_output, **options):
     if json_output:
         click.echo(json.dumps(summary, allow_nan=False))
     elif options["estimate_only"]:
+        if summary["estimate_scope"] == "anchor_configurations":
+            click.echo("Estimates cover the anchor configuration for each candidate and variant before trial sampling.")
         click.echo(f"{'Candidate':<24} {'Variant':<13} {'Est. s/epoch':>12} {'Share (s)':>10} {'Epochs':>11}  Outcome")
         for row in summary["candidates"]:
             allowed, maximum = row["epochs_allowed"], row["max_epochs"]

@@ -747,16 +747,19 @@ def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, m
         table = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"] + ["--estimate_only"])
         assert table.exit_code == 0, (table.output, table.exception)
         assert "likely_budget_stopped" in table.output and "DLinear" in table.output
+        tuned = _invoke([*args, "--estimate_only", "--tune_trials", "2"])
+        assert tuned["estimate_scope"] == "anchor_configurations"
         estimate = _invoke([*args, "--estimate_only"])
     assert estimate == _read(output / "estimate.json")
     assert {path.name for path in output.iterdir()} == {".lock", "estimate.json"}
     assert estimate["budget_seconds"] == 120
+    assert estimate["estimate_scope"] == "candidate_configurations"
     assert estimate["estimated_seconds"] == 187
     entries = estimate["candidates"]
     assert [
         (row["max_epochs"], row["epochs_allowed"], row["predicted_outcome"], row["time_share_seconds"])
         for row in entries
-    ] == [(3, 3, "fits", 30), (3, 1, "likely_budget_stopped", 30), (2, 0, "over_budget", 30), (2, 2, "fits", 30)]
+    ] == [(3, 3, "fits", 30), (3, 1, "likely_budget_stopped", 31), (2, 0, "over_budget", 26.5), (2, 2, "fits", 53)]
     _invoke(args)
     report = _read(output / "selection.json")
     keys = ("method", "seconds_per_epoch", "probe_batches", "max_epochs")

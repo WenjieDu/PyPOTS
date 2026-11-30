@@ -499,20 +499,24 @@ candidate artifacts, and ``manifest.json``.
 
 ``--estimate_only`` probes the same candidate configurations and input
 variants without training, writing model artifacts, or preparing test data.
+AI4TS validates the split previews against the pooled source CSV.
 It writes ``estimate.json`` and prints a table, or emits JSON with ``--json``.
-Each row shows its estimated seconds per epoch, initial fair share, number of
+Each row shows its estimated seconds per epoch, projected fair share, number of
 epochs that fit the share, and configured cap. Outcomes are ``fits`` when
 the share covers the cap, ``likely_budget_stopped`` when it covers at least
 one epoch, and ``over_budget`` otherwise. Ineligible candidates and probe
 errors have no predicted outcome. The total adds the estimates at the cap
-for all successful probes. With tuning enabled, these are the recommended
-or overridden configurations before trial sampling.
+for all successful probes. With tuning enabled, the table and
+``estimate_scope`` identify the recommended or overridden anchor
+configurations estimated before trial sampling.
 
-The initial share divides the budget left after input preparation evenly.
-Training recomputes the share from the remaining wall-clock budget when each
-candidate starts, so later candidates can receive time left unused by earlier
-ones. The estimate covers forward/backward compute. Dataset iteration,
-optimizer steps, and validation can make measured epochs longer. A later
+Both commands divide the remaining budget by the number of remaining
+candidate variants. After input preparation, estimate-only projects this
+allocation in order using the measured batch costs, the epoch cap, and
+epoch-boundary stopping. It assumes no patience stops. Training uses the
+live wall clock, so it can pass on different amounts of unused time.
+The estimate covers forward/backward compute. Dataset iteration, optimizer
+steps, and validation can make measured epochs longer. A later
 ``select`` can use the estimate directory. Use ``--targets_only only`` to run
 just the target-only variant and ``--targets_only off`` to run just the full
 variant.
@@ -528,11 +532,11 @@ completed epochs. ``estimate_ratio`` divides that actual time by the estimate
 when both are available. For tuning, the candidate row describes the best
 trial's stop and epoch timings.
 
-The top-level ``budget`` records the total wall-clock budget, the sum of
-recorded fit times (including all trials), the wall-clock time charged to
-selection, the remaining wall-clock time, and counts by stop reason.
-Resumed older receipts can lack measured fit times and contribute only
-measurements that are available. For still-improving budget stops,
+The top-level ``budget`` records the total wall-clock budget, the sum of fit
+times in completed receipts (including trials), the wall-clock time charged
+to selection, the remaining wall-clock time, and counts by stop reason.
+Older or interrupted attempts may have no recorded fit time.
+For still-improving budget stops,
 ``next_steps`` marks the comparisons inconclusive and gives a command to
 retry just the affected variant in a new directory with a bigger budget.
 

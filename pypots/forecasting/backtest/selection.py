@@ -128,14 +128,15 @@ def select(
         if estimate_only:
             train, val, _ = prepare_validation(source, plan)
             splits, properties = _candidate_inputs(train, val, variants)
-            share = _time_share(budget_seconds - (monotonic() - started), len(names) * len(variants))
+            seconds_left = budget_seconds - (monotonic() - started)
             estimate = _estimate_candidates(
-                names, variants, configs, splits, properties, device, seed, max_epochs, share
+                names, variants, configs, splits, properties, device, seed, max_epochs, seconds_left
             )
             result = {
                 "status": "estimated",
                 "budget_seconds": budget_seconds,
                 "estimated_seconds": sum(row.get("estimated_seconds", 0) for row in estimate),
+                "estimate_scope": "anchor_configurations" if tune_trials else "candidate_configurations",
                 "candidates": estimate,
             }
             write_json(output / "estimate.json", result)
@@ -380,11 +381,13 @@ def _time_share(seconds_left, candidates_left):
     return max(seconds_left, 0.0) / candidates_left
 
 
-def _estimate_candidates(names, variants, configs, splits, properties, device, seed, cap, share):
+def _estimate_candidates(names, variants, configs, splits, properties, device, seed, cap, seconds_left):
     rows = []
+    total = len(names) * len(variants)
     for name in names:
         paths = _override_paths(configs, name, variants)
         for variant in variants:
+            share = _time_share(seconds_left, total - len(rows))
             row = {
                 "method": f"{name}/{variant}",
                 "model": name,
@@ -405,6 +408,11 @@ def _estimate_candidates(names, variants, configs, splits, properties, device, s
                 allowed = epochs if row["estimated_seconds"] <= share else math.floor(share / cost)
                 outcome = "fits" if allowed == epochs else "likely_budget_stopped" if allowed else "over_budget"
                 row.update(epochs_allowed=allowed, predicted_outcome=outcome)
+                if outcome == "fits":
+                    seconds_left -= row["estimated_seconds"]
+                elif allowed:
+                    # Selection charges the epoch during which the deadline is reached.
+                    seconds_left -= math.ceil(share / cost) * cost
             rows.append(row)
     return rows
 
