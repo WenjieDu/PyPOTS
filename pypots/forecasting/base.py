@@ -369,36 +369,12 @@ class BaseNNForecaster(BaseNNModel):
 
         """
         # Step 1: wrap the input data with classes Dataset and DataLoader
-        train_dataset = BaseDataset(
-            train_set,
-            return_X_ori=False,
-            return_X_pred=True,
-            return_y=False,
-            file_type=file_type,
-        )
-        train_dataloader = DataLoader(
-            train_dataset,
-            batch_size=self.batch_size,
-            shuffle=True,
-            num_workers=self.num_workers,
-        )
+        train_dataloader = self._forecast_dataloader(train_set, shuffle=True, file_type=file_type)
         val_dataloader = None
         if val_set is not None:
             if not key_in_data_set("X_pred", val_set):
                 raise ValueError("val_set must contain 'X_pred' for model validation.")
-            val_dataset = BaseDataset(
-                val_set,
-                return_X_ori=False,
-                return_X_pred=True,
-                return_y=False,
-                file_type=file_type,
-            )
-            val_dataloader = DataLoader(
-                val_dataset,
-                batch_size=self.batch_size,
-                shuffle=False,
-                num_workers=self.num_workers,
-            )
+            val_dataloader = self._forecast_dataloader(val_set, shuffle=False, file_type=file_type)
 
         # Step 2: train the model and freeze it
         self._train_model(train_dataloader, val_dataloader)
@@ -406,6 +382,10 @@ class BaseNNForecaster(BaseNNModel):
 
         # Step 3: save the model if necessary
         self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
+
+    def _forecast_dataloader(self, data, *, shuffle, file_type="hdf5"):
+        dataset = BaseDataset(data, return_X_ori=False, return_X_pred=True, return_y=False, file_type=file_type)
+        return DataLoader(dataset, batch_size=self.batch_size, shuffle=shuffle, num_workers=self.num_workers)
 
     @torch.no_grad()
     def predict(
