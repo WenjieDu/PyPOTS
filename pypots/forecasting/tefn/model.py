@@ -147,6 +147,26 @@ class TEFN(BaseNNForecaster):
 
         Evidence: none
 
+    channel_mixing : unsupported, source_inspected
+        The embedding acts on each channel's time axis; both evidence kernels retain the channel index and sum only
+        over FOD.
+
+        Evidence: ``core=forecasting/tefn/core.py::_TEFN``, ``backbone=nn/modules/tefn/backbone.py::BackboneTEFN``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
+        ``kernel=nn/modules/tefn/layers.py::EvidenceMachineKernel``,
+        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
+        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+
+    covariate_use : unsupported, source_inspected
+        Forecasts retain the leading target channels; other historical channels cannot influence them at inference
+        with fixed weights.
+
+        Evidence: ``core=forecasting/tefn/core.py::_TEFN``, ``backbone=nn/modules/tefn/backbone.py::BackboneTEFN``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
+        ``kernel=nn/modules/tefn/layers.py::EvidenceMachineKernel``,
+        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
+        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+
     """
 
     def __init__(

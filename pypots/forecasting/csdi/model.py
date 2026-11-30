@@ -118,6 +118,96 @@ class CSDI(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    input_shape : supported, source_inspected
+        X is [samples, steps, features]; the constructor requires n_pred_features == n_features.
+
+        Evidence: ``api=forecasting/csdi/model.py::CSDI``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``task_dataset=forecasting/csdi/data.py::DatasetForCSDI``,
+        ``test_dataset=forecasting/csdi/data.py::TestDatasetForCSDI``, ``core=forecasting/csdi/core.py::_CSDI``,
+        ``backbone=nn/modules/csdi/backbone.py::BackboneCSDI``,
+        ``residual=nn/modules/csdi/layers.py::CsdiResidualBlock``
+
+    nan_input : supported, source_inspected
+        Datasets zero-fill NaNs and construct conditioning/indicating masks; the diffusion core uses the mask and
+        feature/time side information.
+
+        Evidence: ``api=forecasting/csdi/model.py::CSDI``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``task_dataset=forecasting/csdi/data.py::DatasetForCSDI``,
+        ``test_dataset=forecasting/csdi/data.py::TestDatasetForCSDI``, ``core=forecasting/csdi/core.py::_CSDI``,
+        ``backbone=nn/modules/csdi/backbone.py::BackboneCSDI``,
+        ``residual=nn/modules/csdi/layers.py::CsdiResidualBlock``
+
+    physical_time_input : unsupported, source_inspected
+        Both task datasets construct observed_tp using torch.arange over history plus horizon, not supplied physical
+        timestamps.
+
+        Evidence: ``api=forecasting/csdi/model.py::CSDI``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``task_dataset=forecasting/csdi/data.py::DatasetForCSDI``,
+        ``test_dataset=forecasting/csdi/data.py::TestDatasetForCSDI``, ``core=forecasting/csdi/core.py::_CSDI``,
+        ``backbone=nn/modules/csdi/backbone.py::BackboneCSDI``,
+        ``residual=nn/modules/csdi/layers.py::CsdiResidualBlock``
+
+    time_delta : unsupported, source_inspected
+        The generated time embedding uses record positions, not user-provided elapsed-time units.
+
+        Evidence: ``api=forecasting/csdi/model.py::CSDI``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``task_dataset=forecasting/csdi/data.py::DatasetForCSDI``,
+        ``test_dataset=forecasting/csdi/data.py::TestDatasetForCSDI``, ``core=forecasting/csdi/core.py::_CSDI``,
+        ``backbone=nn/modules/csdi/backbone.py::BackboneCSDI``,
+        ``residual=nn/modules/csdi/layers.py::CsdiResidualBlock``
+
+    all_empty_window : unknown, documented
+        No numerical verification for entirely unobserved histories.
+
+        Evidence: none
+
+    variable_length_padding : unknown, documented
+        Diffusion masks are not a verified ragged-length interface.
+
+        Evidence: none
+
+    quality_on_irregular_data : unknown, documented
+        No irregular-sampling quality evaluation was performed.
+
+        Evidence: none
+
+    channel_mixing : supported, source_inspected
+        Residual blocks apply feature attention over K channels at each record position; the diffusion forecast
+        couples them.
+
+        Evidence: ``api=forecasting/csdi/model.py::CSDI``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``task_dataset=forecasting/csdi/data.py::DatasetForCSDI``,
+        ``test_dataset=forecasting/csdi/data.py::TestDatasetForCSDI``, ``core=forecasting/csdi/core.py::_CSDI``,
+        ``backbone=nn/modules/csdi/backbone.py::BackboneCSDI``,
+        ``residual=nn/modules/csdi/layers.py::CsdiResidualBlock``
+
+    covariate_use : unsupported, source_inspected
+        All input features must be forecast targets; no distinct non-target subset or future covariate interface is
+        provided.
+
+        Evidence: ``api=forecasting/csdi/model.py::CSDI``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``task_dataset=forecasting/csdi/data.py::DatasetForCSDI``,
+        ``test_dataset=forecasting/csdi/data.py::TestDatasetForCSDI``, ``core=forecasting/csdi/core.py::_CSDI``,
+        ``backbone=nn/modules/csdi/backbone.py::BackboneCSDI``,
+        ``residual=nn/modules/csdi/layers.py::CsdiResidualBlock``
+
+    Profile details
+    ---------------
+    inputs.targets
+        "X_pred [samples, n_pred_steps, n_features] for fitting/validation; TestDatasetForCSDI also inherits
+        return_X_pred=True."
+
+    outputs.description
+        "forecasting: [samples, n_sampling_times, n_pred_steps, n_features]"
+
+    limitations.add
+        ["Prediction constructs TestDatasetForCSDI whose parent requires X_pred although prediction appends zero
+        placeholders instead of using its target values.", "Historical masking can use for_pattern_mask or the
+        previous sample's missingness pattern."]
+
     """
 
     def __init__(

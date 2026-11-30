@@ -106,6 +106,74 @@ class MixLinear(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    input_shape : supported, source_inspected
+        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
+        during fit.
+
+        Evidence: ``api=forecasting/mixlinear/model.py::MixLinear``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/mixlinear/core.py::_MixLinear``
+
+    nan_input : supported, source_inspected
+        BaseDataset zero-fills NaNs; the SAITS embedding consumes observed masks and values before
+        temporal/frequency processing.
+
+        Evidence: ``api=forecasting/mixlinear/model.py::MixLinear``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/mixlinear/core.py::_MixLinear``,
+        ``backbone=nn/modules/mixlinear/backbone.py::BackboneMixLinear``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
+    physical_time_input : unsupported, source_inspected
+        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
+        positions.
+
+        Evidence: ``api=forecasting/mixlinear/model.py::MixLinear``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/mixlinear/core.py::_MixLinear``,
+        ``backbone=nn/modules/mixlinear/backbone.py::BackboneMixLinear``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
+    time_delta : unsupported, source_inspected
+        No user-supplied physical elapsed-time input is assembled for this model.
+
+        Evidence: ``api=forecasting/mixlinear/model.py::MixLinear``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/mixlinear/core.py::_MixLinear``,
+        ``backbone=nn/modules/mixlinear/backbone.py::BackboneMixLinear``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
+    all_empty_window : unknown, documented
+        No numerical verification of entirely unobserved histories.
+
+        Evidence: none
+
+    variable_length_padding : unknown, documented
+        The public model configures a history length; missingness masks do not establish ragged-length support.
+
+        Evidence: none
+
+    quality_on_irregular_data : unknown, documented
+        No irregular-sampling quality evaluation was performed.
+
+        Evidence: none
+
+    channel_mixing : supported, source_inspected
+        The dense SAITS embedding mixes features before the backbone's per-channel time and frequency maps.
+
+        Evidence: ``api=forecasting/mixlinear/model.py::MixLinear``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/mixlinear/core.py::_MixLinear``,
+        ``backbone=nn/modules/mixlinear/backbone.py::BackboneMixLinear``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
+    covariate_use : supported, source_inspected
+        Historical non-target channels can influence the leading targets through the embedding; no separate future
+        covariate input.
+
+        Evidence: ``api=forecasting/mixlinear/model.py::MixLinear``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/mixlinear/core.py::_MixLinear``,
+        ``backbone=nn/modules/mixlinear/backbone.py::BackboneMixLinear``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
     """
 
     def __init__(

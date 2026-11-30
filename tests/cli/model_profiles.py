@@ -4,6 +4,7 @@ import ast
 import hashlib
 import importlib
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -22,13 +23,40 @@ def reader():
 
 def test_profiles_cover_task_specific_interfaces():
     profiles = reader().list_profiles()
-    assert len(profiles["profiles"]) == 12
+    assert len(profiles["profiles"]) == 30
+    forecasting = {item["model"] for item in profiles["profiles"] if item["task"] == "forecasting"}
+    assert forecasting == {
+        "BTTF",
+        "CSDI",
+        "DLinear",
+        "FiLM",
+        "FITS",
+        "GPT4TS",
+        "LIFTS",
+        "MICN",
+        "MixLinear",
+        "ModernTCN",
+        "MOMENT",
+        "SegRNN",
+        "TEFN",
+        "TimeLLM",
+        "TimeMixer",
+        "TimeMixerPP",
+        "TimesNet",
+        "Transformer",
+        "TSICL",
+    }
     for item in profiles["profiles"]:
         profile = reader().get_model_profile(item["task"], item["model"])
         assert profile["status"] == "profiled" and profile["evidence_state"] == "current"
         assert profile["package_version"] and len(profile["profile_sha256"]) == 64
         assert profile["claims"]["physical_time_input"]["status"] == "unsupported"
-        assert profile["claims"]["all_empty_window"]["status"] == "unknown"
+        if item["model"] == "TSICL" and item["task"] == "forecasting":
+            assert profile["claims"]["all_empty_window"]["status"] == "supported"
+        else:
+            assert profile["claims"]["all_empty_window"]["status"] == "unknown"
+        if item["task"] == "forecasting":
+            assert {"channel_mixing", "covariate_use"} <= profile["claims"].keys()
         assert all(e["state"] == "current" for e in profile["evidence"].values())
     assert reader().get_model_profile("forecasting", "SAITS")["status"] == "not_profiled"
     assert reader().get_model_profile("classification", "iTransformer")["status"] == "not_profiled"
@@ -217,6 +245,18 @@ def test_generator_detects_and_repairs_drift(tmp_path):
         source.read_text().replace("The PyTorch implementation of the TEFN", "An implementation of the TEFN", 1)
     )
     assert output in generate(root, check=True)
+    assert output.read_bytes() == before
+    env = dict(os.environ, PYTHONPATH=str(root.parent))
+    result = subprocess.run(
+        [sys.executable, "-m", "pypots.model_profiles.generate", "--check"],
+        cwd=root.parent,
+        env=env,
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 1, result.stderr
+    assert "model_profiles/forecasting/TEFN.json" in result.stdout
     assert output.read_bytes() == before
     assert output in generate(root)
     assert output.read_bytes() != before

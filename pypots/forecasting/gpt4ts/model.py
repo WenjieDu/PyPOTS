@@ -113,6 +113,100 @@ class GPT4TS(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    input_shape : supported, source_inspected
+        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
+        during fit.
+
+        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``
+
+    nan_input : unknown, source_inspected
+        BaseDataset zero-fills NaNs, but the core passes missing_mask as x_mark_enc to temporal embedding, not as a
+        missingness mask.
+
+        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
+        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
+        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
+        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
+        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
+
+    physical_time_input : unsupported, source_inspected
+        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
+        positions.
+
+        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
+        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
+        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
+        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
+        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
+
+    time_delta : unsupported, source_inspected
+        No user-supplied physical elapsed-time input is assembled for this model.
+
+        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
+        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
+        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
+        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
+        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
+
+    all_empty_window : unknown, documented
+        No numerical verification of entirely unobserved histories.
+
+        Evidence: none
+
+    variable_length_padding : unknown, documented
+        The public model configures a history length; missingness masks do not establish ragged-length support.
+
+        Evidence: none
+
+    quality_on_irregular_data : unknown, documented
+        No irregular-sampling quality evaluation was performed.
+
+        Evidence: none
+
+    channel_mixing : supported, source_inspected
+        The value embedding convolves across input channels and a dense GPT-2 output map projects to
+        n_pred_features.
+
+        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
+        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
+        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
+        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
+        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
+
+    covariate_use : supported, source_inspected
+        Historical channels feed the joint value embedding; there is no separate future covariate API. Width
+        compatibility is limited.
+
+        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
+        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
+        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
+        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
+        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
+
+    Profile details
+    ---------------
+    inputs.targets
+        "X_pred [samples, n_pred_steps, n_pred_features]; projected targets are denormalized using input-channel
+        statistics."
+
+    limitations.omit
+        [3]
+
+    limitations.add
+        ["Loads a pretrained GPT-2 backbone; local weight availability is required offline.", "The mask occupies the
+        temporal-feature argument; fixed temporal embedding indexes at least four columns (five for freq='t'). Other
+        embedding modes have their own width requirements.", "Denormalization multiplies the projected output by all
+        input-channel statistics; unequal widths may fail or broadcast."]
+
     """
 
     def __init__(

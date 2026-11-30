@@ -97,6 +97,84 @@ class FITS(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    input_shape : supported, source_inspected
+        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
+        during fit.
+
+        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``
+
+    nan_input : supported, source_inspected
+        BaseDataset zero-fills NaNs; SAITS embeds values and masks, with optional mask-aware per-channel
+        normalization.
+
+        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
+        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
+        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
+        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+
+    physical_time_input : unsupported, source_inspected
+        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
+        positions.
+
+        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
+        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
+        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
+        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+
+    time_delta : unsupported, source_inspected
+        No user-supplied physical elapsed-time input is assembled for this model.
+
+        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
+        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
+        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
+        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+
+    all_empty_window : unknown, documented
+        No numerical verification of entirely unobserved histories.
+
+        Evidence: none
+
+    variable_length_padding : unknown, documented
+        The public model configures a history length; missingness masks do not establish ragged-length support.
+
+        Evidence: none
+
+    quality_on_irregular_data : unknown, documented
+        No irregular-sampling quality evaluation was performed.
+
+        Evidence: none
+
+    channel_mixing : supported, source_inspected
+        SAITS projects concatenated values/masks across features even when the Fourier upsampler is individual.
+
+        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
+        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
+        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
+        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+
+    covariate_use : supported, source_inspected
+        Historical non-target channels can influence the leading targets through the embedding; future covariates
+        are not assembled.
+
+        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
+        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
+        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
+        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+
     """
 
     def __init__(

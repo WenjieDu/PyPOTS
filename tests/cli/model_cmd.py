@@ -126,15 +126,15 @@ def test_model_describe_json_with_reference_and_profile(monkeypatch):
 
 
 def test_model_describe_json_without_profile():
-    result = CliRunner().invoke(cli, ["model", "describe", "--task", "forecasting", "--name", "DLinear", "--json"])
+    result = CliRunner().invoke(cli, ["model", "describe", "--task", "imputation", "--name", "BRITS", "--json"])
 
     assert result.exit_code == 0, result.output
     info = json.loads(result.stdout)
     assert "profile" not in info
     assert info["io"] == {
         "source": "task_contract",
-        "fit": {"train_keys": ["X", "X_pred"], "validation_keys": ["X", "X_pred"]},
-        "predict": {"input_keys": ["X"], "output_keys": ["forecasting"]},
+        "fit": {"train_keys": ["X"], "validation_keys": ["X"]},
+        "predict": {"input_keys": ["X"], "output_keys": ["imputation"]},
     }
 
 

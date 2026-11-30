@@ -1,0 +1,165 @@
+{
+  "claims": {
+    "all_empty_window": {
+      "evidence": [],
+      "evidence_level": "documented",
+      "note": "No numerical verification for entirely unobserved tensors.",
+      "status": "unknown"
+    },
+    "channel_mixing": {
+      "evidence": [
+        "api",
+        "core",
+        "initial",
+        "partial"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "Joint low-rank tensor factors share temporal information across features and across sample rows.",
+      "status": "supported"
+    },
+    "covariate_use": {
+      "evidence": [
+        "api",
+        "core",
+        "initial",
+        "partial"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "All channels are factorized jointly and returned; there is no separate target subset or future covariate API.",
+      "status": "unsupported"
+    },
+    "input_shape": {
+      "evidence": [
+        "api",
+        "core",
+        "initial",
+        "partial"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "The dictionary X is transposed from [samples, steps, features] to a three-way tensor before factorization.",
+      "status": "supported"
+    },
+    "nan_input": {
+      "evidence": [
+        "api",
+        "core",
+        "initial",
+        "partial"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "The factorizer masks NaNs and sets them to zero; if no NaN occurs, zero values instead denote missing entries.",
+      "status": "supported"
+    },
+    "physical_time_input": {
+      "evidence": [
+        "api",
+        "core",
+        "initial",
+        "partial"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "Factorization operates over the ordered time-axis index and integer lag positions.",
+      "status": "unsupported"
+    },
+    "quality_on_irregular_data": {
+      "evidence": [],
+      "evidence_level": "documented",
+      "note": "No irregular-sampling quality evaluation was performed.",
+      "status": "unknown"
+    },
+    "time_delta": {
+      "evidence": [
+        "api",
+        "core",
+        "initial",
+        "partial"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "time_lags selects record offsets in the autoregression; it does not encode supplied physical elapsed times.",
+      "status": "unsupported"
+    },
+    "variable_length_padding": {
+      "evidence": [],
+      "evidence_level": "documented",
+      "note": "No ragged-batch contract is established for the dense NumPy tensor.",
+      "status": "unknown"
+    }
+  },
+  "evidence": {
+    "api": {
+      "kind": "source",
+      "path": "forecasting/bttf/model.py",
+      "sha256": "3b5628162d875adea44862f4cbabf6444c3d2d661399851383e76d01c158110f",
+      "symbol": "BTTF"
+    },
+    "core": {
+      "kind": "source",
+      "path": "forecasting/bttf/core.py",
+      "sha256": "600cec360ef65acac9ffcc513bfaab9f7d283fef64c6039325d7d3b105048dd2",
+      "symbol": "BTTF_forecast"
+    },
+    "initial": {
+      "kind": "source",
+      "path": "forecasting/bttf/core.py",
+      "sha256": "600cec360ef65acac9ffcc513bfaab9f7d283fef64c6039325d7d3b105048dd2",
+      "symbol": "_BTTF"
+    },
+    "partial": {
+      "kind": "source",
+      "path": "forecasting/bttf/core.py",
+      "sha256": "600cec360ef65acac9ffcc513bfaab9f7d283fef64c6039325d7d3b105048dd2",
+      "symbol": "_BTTF_partial"
+    }
+  },
+  "implementation": "pypots.forecasting.bttf.BTTF",
+  "inputs": {
+    "X": "[samples, steps, features]",
+    "container": "dict containing a NumPy array X; file paths are rejected.",
+    "ordered_features": "Semantic feature identity/order must be established outside the tensor API.",
+    "sequence_length": "Input length minus pred_step must be at least max(time_lags); factorization uses actual X length.",
+    "targets": "No supervised X_pred or fit step; predict uses a rolling held-out tail of the supplied X."
+  },
+  "limitations": [
+    "Identity equality is not scientific verification or production qualification.",
+    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
+    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
+    "No pretrained foundation-model checkpoint is involved (not_applicable).",
+    "This is not an exclusively future-beyond-X forecast: BTTF_forecast starts at T - pred_step and updates with observed tail records.",
+    "The returned horizon is rounded up to a multiple of multi_step; no final truncation is applied.",
+    "Zero is treated as missing when a factorization input contains no NaN. Negative predictions are clipped in the initial factorization."
+  ],
+  "missingness": {
+    "all_empty_window": "unknown",
+    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately.",
+    "nan_input": "supported",
+    "padding": "unknown",
+    "processing": "The factorizer masks NaNs and sets them to zero; if no NaN occurs, zero values instead denote missing entries."
+  },
+  "model": "BTTF",
+  "outputs": {
+    "description": "forecasting: [samples, ceil(pred_step / multi_step) * multi_step, features]",
+    "time_meaning": "Rolling predictions for the supplied window's final pred_step positions; later rounds consume earlier observed tail values."
+  },
+  "preprocessing": [
+    "Preserve entity boundaries and source lineage; split before overlapping windows and fit external transforms on training scope only.",
+    "The factorizer masks NaNs and sets them to zero; if no NaN occurs, zero values instead denote missing entries.",
+    "External feature scaling/regularization is not supplied by this profile query."
+  ],
+  "schema_version": 1,
+  "sources": [
+    "Package source forecasting/bttf/model.py::BTTF",
+    "Package source forecasting/bttf/core.py::BTTF_forecast",
+    "Package source forecasting/bttf/core.py::_BTTF",
+    "Package source forecasting/bttf/core.py::_BTTF_partial"
+  ],
+  "summary": "The implementation of the BTTF model :cite:`chen2021BTMF`.",
+  "task": "forecasting",
+  "time": {
+    "basis": "observation_index",
+    "delta_unit": "not_applicable",
+    "horizon_unit": "record_steps",
+    "physical_time_input": "unsupported",
+    "position_source": "Factorization operates over the ordered time-axis index and integer lag positions.",
+    "timestamp_parameters": []
+  }
+}

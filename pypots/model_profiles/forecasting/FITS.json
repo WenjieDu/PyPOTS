@@ -1,0 +1,211 @@
+{
+  "claims": {
+    "all_empty_window": {
+      "evidence": [],
+      "evidence_level": "documented",
+      "note": "No numerical verification of entirely unobserved histories.",
+      "status": "unknown"
+    },
+    "channel_mixing": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "normalization",
+        "denormalization"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "SAITS projects concatenated values/masks across features even when the Fourier upsampler is individual.",
+      "status": "supported"
+    },
+    "covariate_use": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "normalization",
+        "denormalization"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "Historical non-target channels can influence the leading targets through the embedding; future covariates are not assembled.",
+      "status": "supported"
+    },
+    "input_shape": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets during fit.",
+      "status": "supported"
+    },
+    "nan_input": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "normalization",
+        "denormalization"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "BaseDataset zero-fills NaNs; SAITS embeds values and masks, with optional mask-aware per-channel normalization.",
+      "status": "supported"
+    },
+    "physical_time_input": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "normalization",
+        "denormalization"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record positions.",
+      "status": "unsupported"
+    },
+    "quality_on_irregular_data": {
+      "evidence": [],
+      "evidence_level": "documented",
+      "note": "No irregular-sampling quality evaluation was performed.",
+      "status": "unknown"
+    },
+    "time_delta": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "normalization",
+        "denormalization"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "No user-supplied physical elapsed-time input is assembled for this model.",
+      "status": "unsupported"
+    },
+    "variable_length_padding": {
+      "evidence": [],
+      "evidence_level": "documented",
+      "note": "The public model configures a history length; missingness masks do not establish ragged-length support.",
+      "status": "unknown"
+    }
+  },
+  "evidence": {
+    "api": {
+      "kind": "source",
+      "path": "forecasting/fits/model.py",
+      "sha256": "d236700704cb650e3e34f1aae4229ea4813f3ec29b9850f5a6daea9070503b68",
+      "symbol": "FITS"
+    },
+    "backbone": {
+      "kind": "source",
+      "path": "nn/modules/fits/backbone.py",
+      "sha256": "2f2d98140c028cfcd049c4ee13a9f60ea5a89be536ee612b276953bdb31e6eb3",
+      "symbol": "BackboneFITS"
+    },
+    "base": {
+      "kind": "source",
+      "path": "forecasting/base.py",
+      "sha256": "02262e81b33641bb8a6a2cfb6702c5253886c9c557f971bb833f6c0daeb45b76",
+      "symbol": "BaseNNForecaster"
+    },
+    "core": {
+      "kind": "source",
+      "path": "forecasting/fits/core.py",
+      "sha256": "cbfcfcbea392eee5f3b5bcecfdba86af5e27e7fda71b82951d0d3523dd635fcc",
+      "symbol": "_FITS"
+    },
+    "dataset": {
+      "kind": "source",
+      "path": "data/dataset/base.py",
+      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c",
+      "symbol": "BaseDataset"
+    },
+    "denormalization": {
+      "kind": "source",
+      "path": "nn/functional/normalization.py",
+      "sha256": "8877b8fdae336af4ed435e1b25410af29bec2993285d0d79a4f8fb8fa397b08a",
+      "symbol": "nonstationary_denorm"
+    },
+    "embedding": {
+      "kind": "source",
+      "path": "nn/modules/saits/embedding.py",
+      "sha256": "8f307e2ee795a9ad28ef8de0ebc1e80fc15cf13acc3043f22e1853941dd4a622",
+      "symbol": "SaitsEmbedding"
+    },
+    "normalization": {
+      "kind": "source",
+      "path": "nn/functional/normalization.py",
+      "sha256": "8877b8fdae336af4ed435e1b25410af29bec2993285d0d79a4f8fb8fa397b08a",
+      "symbol": "nonstationary_norm"
+    }
+  },
+  "implementation": "pypots.forecasting.fits.FITS",
+  "inputs": {
+    "X": "[samples, steps, features]",
+    "container": "dict or supported HDF5 file path",
+    "ordered_features": "Semantic feature identity/order must be established outside the tensor API.",
+    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input.",
+    "targets": "X_pred [samples, n_pred_steps, n_pred_features] for fit/validation; forecasts are the first n_pred_features channels of X, so targets come first"
+  },
+  "limitations": [
+    "Identity equality is not scientific verification or production qualification.",
+    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
+    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
+    "No pretrained foundation-model checkpoint is involved (not_applicable).",
+    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity."
+  ],
+  "missingness": {
+    "all_empty_window": "unknown",
+    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately.",
+    "nan_input": "supported",
+    "padding": "unknown",
+    "processing": "BaseDataset zero-fills NaNs; SAITS embeds values and masks, with optional mask-aware per-channel normalization."
+  },
+  "model": "FITS",
+  "outputs": {
+    "description": "forecasting: [samples, n_pred_steps, n_pred_features]",
+    "time_meaning": "Record positions; future physical timestamps are not generated by this API."
+  },
+  "preprocessing": [
+    "Preserve entity boundaries and source lineage; split before overlapping windows and fit external transforms on training scope only.",
+    "BaseDataset zero-fills NaNs; SAITS embeds values and masks, with optional mask-aware per-channel normalization.",
+    "External feature scaling/regularization is not supplied by this profile query."
+  ],
+  "schema_version": 1,
+  "sources": [
+    "Package source forecasting/fits/model.py::FITS",
+    "Package source forecasting/base.py::BaseNNForecaster",
+    "Package source data/dataset/base.py::BaseDataset",
+    "Package source forecasting/fits/core.py::_FITS",
+    "Package source nn/modules/fits/backbone.py::BackboneFITS",
+    "Package source nn/modules/saits/embedding.py::SaitsEmbedding",
+    "Package source nn/functional/normalization.py::nonstationary_norm",
+    "Package source nn/functional/normalization.py::nonstationary_denorm"
+  ],
+  "summary": "The PyTorch implementation of the FITS forecasting model :cite:`xu2024fits`.",
+  "task": "forecasting",
+  "time": {
+    "basis": "observation_index",
+    "delta_unit": "not_applicable",
+    "horizon_unit": "record_steps",
+    "physical_time_input": "unsupported",
+    "position_source": "The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record positions.",
+    "timestamp_parameters": []
+  }
+}

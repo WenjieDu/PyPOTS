@@ -99,6 +99,150 @@ class TSICL(BaseForecaster):
     context forward autoregressively, feeding each chunk's prediction back in as
     context for the next, the same way the original implementation does.
 
+
+    Capabilities
+    ------------
+    input_shape : supported, source_inspected
+        fetch_X requires 3D X and the forecast path folds [samples, features] into independent univariate series.
+
+        Evidence: ``api=forecasting/tsicl/model.py::TSICL``,
+        ``core=forecasting/tsicl/core.py::forecast_with_tsicl``,
+        ``rollout=forecasting/tsicl/core.py::_rollout_forecast_batch``,
+        ``fetch=nn/modules/tsicl/inference_utils.py::fetch_X``,
+        ``flatten=nn/modules/tsicl/inference_utils.py::flatten_channel_independent``,
+        ``unflatten=nn/modules/tsicl/inference_utils.py::unflatten_channel_independent``,
+        ``context=nn/modules/tsicl/inference_utils.py::prepare_context_tensors``,
+        ``grid=nn/modules/tsicl/inference_utils.py::make_grid``,
+        ``complete=nn/modules/tsicl/inference_utils.py::complete_nans``,
+        ``batch=nn/modules/tsicl/inference_utils.py::run_batched_point_estimate``,
+        ``fallback=nn/modules/tsicl/inference_utils.py::nan_row_fallback``
+
+    nan_input : supported, source_inspected
+        Context construction excludes NaNs and duplicates observed points as needed; nonfinite outputs receive a
+        per-row fallback.
+
+        Evidence: ``api=forecasting/tsicl/model.py::TSICL``,
+        ``core=forecasting/tsicl/core.py::forecast_with_tsicl``,
+        ``rollout=forecasting/tsicl/core.py::_rollout_forecast_batch``,
+        ``fetch=nn/modules/tsicl/inference_utils.py::fetch_X``,
+        ``flatten=nn/modules/tsicl/inference_utils.py::flatten_channel_independent``,
+        ``unflatten=nn/modules/tsicl/inference_utils.py::unflatten_channel_independent``,
+        ``context=nn/modules/tsicl/inference_utils.py::prepare_context_tensors``,
+        ``grid=nn/modules/tsicl/inference_utils.py::make_grid``,
+        ``complete=nn/modules/tsicl/inference_utils.py::complete_nans``,
+        ``batch=nn/modules/tsicl/inference_utils.py::run_batched_point_estimate``,
+        ``fallback=nn/modules/tsicl/inference_utils.py::nan_row_fallback``
+
+    physical_time_input : unsupported, source_inspected
+        The public wrapper generates its own normalized coordinate grid from ordered record positions, not user
+        timestamps.
+
+        Evidence: ``api=forecasting/tsicl/model.py::TSICL``,
+        ``core=forecasting/tsicl/core.py::forecast_with_tsicl``,
+        ``rollout=forecasting/tsicl/core.py::_rollout_forecast_batch``,
+        ``fetch=nn/modules/tsicl/inference_utils.py::fetch_X``,
+        ``flatten=nn/modules/tsicl/inference_utils.py::flatten_channel_independent``,
+        ``unflatten=nn/modules/tsicl/inference_utils.py::unflatten_channel_independent``,
+        ``context=nn/modules/tsicl/inference_utils.py::prepare_context_tensors``,
+        ``grid=nn/modules/tsicl/inference_utils.py::make_grid``,
+        ``complete=nn/modules/tsicl/inference_utils.py::complete_nans``,
+        ``batch=nn/modules/tsicl/inference_utils.py::run_batched_point_estimate``,
+        ``fallback=nn/modules/tsicl/inference_utils.py::nan_row_fallback``
+
+    time_delta : unsupported, source_inspected
+        Coordinates are relative positions on a uniform grid; no user physical-delta parameter is used.
+
+        Evidence: ``api=forecasting/tsicl/model.py::TSICL``,
+        ``core=forecasting/tsicl/core.py::forecast_with_tsicl``,
+        ``rollout=forecasting/tsicl/core.py::_rollout_forecast_batch``,
+        ``fetch=nn/modules/tsicl/inference_utils.py::fetch_X``,
+        ``flatten=nn/modules/tsicl/inference_utils.py::flatten_channel_independent``,
+        ``unflatten=nn/modules/tsicl/inference_utils.py::unflatten_channel_independent``,
+        ``context=nn/modules/tsicl/inference_utils.py::prepare_context_tensors``,
+        ``grid=nn/modules/tsicl/inference_utils.py::make_grid``,
+        ``complete=nn/modules/tsicl/inference_utils.py::complete_nans``,
+        ``batch=nn/modules/tsicl/inference_utils.py::run_batched_point_estimate``,
+        ``fallback=nn/modules/tsicl/inference_utils.py::nan_row_fallback``
+
+    all_empty_window : supported, source_inspected
+        Fully missing rows are skipped by batched inference and filled with zero by nan_row_fallback; this is not a
+        learned forecast.
+
+        Evidence: ``api=forecasting/tsicl/model.py::TSICL``,
+        ``core=forecasting/tsicl/core.py::forecast_with_tsicl``,
+        ``rollout=forecasting/tsicl/core.py::_rollout_forecast_batch``,
+        ``fetch=nn/modules/tsicl/inference_utils.py::fetch_X``,
+        ``flatten=nn/modules/tsicl/inference_utils.py::flatten_channel_independent``,
+        ``unflatten=nn/modules/tsicl/inference_utils.py::unflatten_channel_independent``,
+        ``context=nn/modules/tsicl/inference_utils.py::prepare_context_tensors``,
+        ``grid=nn/modules/tsicl/inference_utils.py::make_grid``,
+        ``complete=nn/modules/tsicl/inference_utils.py::complete_nans``,
+        ``batch=nn/modules/tsicl/inference_utils.py::run_batched_point_estimate``,
+        ``fallback=nn/modules/tsicl/inference_utils.py::nan_row_fallback``
+
+    variable_length_padding : unknown, documented
+        Variable history lengths across calls are allowed by the context window; ragged input within one dense
+        tensor is not established.
+
+        Evidence: none
+
+    quality_on_irregular_data : unknown, documented
+        No irregular-sampling quality evaluation was performed.
+
+        Evidence: none
+
+    channel_mixing : unknown, source_inspected
+        Features are flattened into univariate rows without a joint channel model, but context padding depends
+        on batch missingness. Strict cross-channel invariance is not established.
+
+        Evidence: ``api=forecasting/tsicl/model.py::TSICL``,
+        ``core=forecasting/tsicl/core.py::forecast_with_tsicl``,
+        ``rollout=forecasting/tsicl/core.py::_rollout_forecast_batch``,
+        ``fetch=nn/modules/tsicl/inference_utils.py::fetch_X``,
+        ``flatten=nn/modules/tsicl/inference_utils.py::flatten_channel_independent``,
+        ``unflatten=nn/modules/tsicl/inference_utils.py::unflatten_channel_independent``,
+        ``context=nn/modules/tsicl/inference_utils.py::prepare_context_tensors``,
+        ``grid=nn/modules/tsicl/inference_utils.py::make_grid``,
+        ``complete=nn/modules/tsicl/inference_utils.py::complete_nans``,
+        ``batch=nn/modules/tsicl/inference_utils.py::run_batched_point_estimate``,
+        ``fallback=nn/modules/tsicl/inference_utils.py::nan_row_fallback``
+
+    covariate_use : unsupported, source_inspected
+        Every input series is independently forecast; neither non-target conditioning channels nor future covariates
+        are exposed.
+
+        Evidence: ``api=forecasting/tsicl/model.py::TSICL``,
+        ``core=forecasting/tsicl/core.py::forecast_with_tsicl``,
+        ``rollout=forecasting/tsicl/core.py::_rollout_forecast_batch``,
+        ``fetch=nn/modules/tsicl/inference_utils.py::fetch_X``,
+        ``flatten=nn/modules/tsicl/inference_utils.py::flatten_channel_independent``,
+        ``unflatten=nn/modules/tsicl/inference_utils.py::unflatten_channel_independent``,
+        ``context=nn/modules/tsicl/inference_utils.py::prepare_context_tensors``,
+        ``grid=nn/modules/tsicl/inference_utils.py::make_grid``,
+        ``complete=nn/modules/tsicl/inference_utils.py::complete_nans``,
+        ``batch=nn/modules/tsicl/inference_utils.py::run_batched_point_estimate``,
+        ``fallback=nn/modules/tsicl/inference_utils.py::nan_row_fallback``
+
+    Profile details
+    ---------------
+    inputs.targets
+        "No X_pred or fine-tuning required; fit is a no-op and predict returns forecasts for all input features."
+
+    inputs.sequence_length
+        "The most recent context_length steps (bounded by the checkpoint maximum) are used; longer histories are
+        truncated."
+
+    outputs.description
+        "forecasting: [samples, n_pred_steps, features]; point estimate only"
+
+    limitations.omit
+        [3]
+
+    limitations.add
+        ["Requires a pretrained TS-ICL checkpoint. The default official weights have a non-commercial license.",
+        "Long horizons roll out autoregressively across checkpoint-sized chunks.", "Fully missing histories produce
+        a zero fallback, not evidence of forecast accuracy."]
+
     """
 
     def __init__(

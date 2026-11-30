@@ -108,6 +108,78 @@ class FiLM(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    input_shape : supported, source_inspected
+        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
+        during fit.
+
+        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``
+
+    nan_input : supported, source_inspected
+        BaseDataset zero-fills NaNs and provides masks; SAITS embeds both before the FiLM backbone.
+
+        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
+        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
+    physical_time_input : unsupported, source_inspected
+        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
+        positions.
+
+        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
+        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
+    time_delta : unsupported, source_inspected
+        No user-supplied physical elapsed-time input is assembled for this model.
+
+        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
+        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
+    all_empty_window : unknown, documented
+        No numerical verification of entirely unobserved histories.
+
+        Evidence: none
+
+    variable_length_padding : unknown, documented
+        The public model configures a history length; missingness masks do not establish ragged-length support.
+
+        Evidence: none
+
+    quality_on_irregular_data : unknown, documented
+        No irregular-sampling quality evaluation was performed.
+
+        Evidence: none
+
+    channel_mixing : supported, source_inspected
+        SAITS mixes input channels into d_model; a dense output map produces the configured target dimensions.
+
+        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
+        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
+    covariate_use : supported, source_inspected
+        All historical input channels can feed the target projection; no separate future covariate input.
+
+        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
+        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
+        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
+        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+
+    Profile details
+    ---------------
+    inputs.targets
+        "X_pred [samples, n_pred_steps, n_pred_features] for fit/validation; target identity follows the supervised
+        output order."
+
     """
 
     def __init__(

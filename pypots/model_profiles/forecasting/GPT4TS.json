@@ -1,0 +1,213 @@
+{
+  "claims": {
+    "all_empty_window": {
+      "evidence": [],
+      "evidence_level": "documented",
+      "note": "No numerical verification of entirely unobserved histories.",
+      "status": "unknown"
+    },
+    "channel_mixing": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "token_embedding",
+        "temporal"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "The value embedding convolves across input channels and a dense GPT-2 output map projects to n_pred_features.",
+      "status": "supported"
+    },
+    "covariate_use": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "token_embedding",
+        "temporal"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "Historical channels feed the joint value embedding; there is no separate future covariate API. Width compatibility is limited.",
+      "status": "supported"
+    },
+    "input_shape": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets during fit.",
+      "status": "supported"
+    },
+    "nan_input": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "token_embedding",
+        "temporal"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "BaseDataset zero-fills NaNs, but the core passes missing_mask as x_mark_enc to temporal embedding, not as a missingness mask.",
+      "status": "unknown"
+    },
+    "physical_time_input": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "token_embedding",
+        "temporal"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record positions.",
+      "status": "unsupported"
+    },
+    "quality_on_irregular_data": {
+      "evidence": [],
+      "evidence_level": "documented",
+      "note": "No irregular-sampling quality evaluation was performed.",
+      "status": "unknown"
+    },
+    "time_delta": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone",
+        "embedding",
+        "token_embedding",
+        "temporal"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "No user-supplied physical elapsed-time input is assembled for this model.",
+      "status": "unsupported"
+    },
+    "variable_length_padding": {
+      "evidence": [],
+      "evidence_level": "documented",
+      "note": "The public model configures a history length; missingness masks do not establish ragged-length support.",
+      "status": "unknown"
+    }
+  },
+  "evidence": {
+    "api": {
+      "kind": "source",
+      "path": "forecasting/gpt4ts/model.py",
+      "sha256": "2543fa5d6e80a696685def91499968074a2bff597427c9ad745310c4703c2ece",
+      "symbol": "GPT4TS"
+    },
+    "backbone": {
+      "kind": "source",
+      "path": "nn/modules/gpt4ts/backbone.py",
+      "sha256": "b216fca76224b75a06dd7d20e2db21bc37e043bdae022f97d2d3c22971cda170",
+      "symbol": "BackboneGPT4TS"
+    },
+    "base": {
+      "kind": "source",
+      "path": "forecasting/base.py",
+      "sha256": "02262e81b33641bb8a6a2cfb6702c5253886c9c557f971bb833f6c0daeb45b76",
+      "symbol": "BaseNNForecaster"
+    },
+    "core": {
+      "kind": "source",
+      "path": "forecasting/gpt4ts/core.py",
+      "sha256": "25cc6ad2c0d8a5b9cae118c29bfd3efbae60ce830cd73701302a96c8c7ed2b0b",
+      "symbol": "_GPT4TS"
+    },
+    "dataset": {
+      "kind": "source",
+      "path": "data/dataset/base.py",
+      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c",
+      "symbol": "BaseDataset"
+    },
+    "embedding": {
+      "kind": "source",
+      "path": "nn/modules/transformer/embedding.py",
+      "sha256": "4bc496d88bfc45fc14707623aaae5e688f2234ed4d20486fa9f1defbc4989093",
+      "symbol": "DataEmbedding"
+    },
+    "temporal": {
+      "kind": "source",
+      "path": "nn/modules/transformer/embedding.py",
+      "sha256": "4bc496d88bfc45fc14707623aaae5e688f2234ed4d20486fa9f1defbc4989093",
+      "symbol": "TemporalEmbedding"
+    },
+    "token_embedding": {
+      "kind": "source",
+      "path": "nn/modules/transformer/embedding.py",
+      "sha256": "4bc496d88bfc45fc14707623aaae5e688f2234ed4d20486fa9f1defbc4989093",
+      "symbol": "TokenEmbedding"
+    }
+  },
+  "implementation": "pypots.forecasting.gpt4ts.GPT4TS",
+  "inputs": {
+    "X": "[samples, steps, features]",
+    "container": "dict or supported HDF5 file path",
+    "ordered_features": "Semantic feature identity/order must be established outside the tensor API.",
+    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input.",
+    "targets": "X_pred [samples, n_pred_steps, n_pred_features]; projected targets are denormalized using input-channel statistics."
+  },
+  "limitations": [
+    "Identity equality is not scientific verification or production qualification.",
+    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
+    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
+    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity.",
+    "Loads a pretrained GPT-2 backbone; local weight availability is required offline.",
+    "The mask occupies the temporal-feature argument; fixed temporal embedding indexes at least four columns (five for freq='t'). Other embedding modes have their own width requirements.",
+    "Denormalization multiplies the projected output by all input-channel statistics; unequal widths may fail or broadcast."
+  ],
+  "missingness": {
+    "all_empty_window": "unknown",
+    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately.",
+    "nan_input": "unknown",
+    "padding": "unknown",
+    "processing": "BaseDataset zero-fills NaNs, but the core passes missing_mask as x_mark_enc to temporal embedding, not as a missingness mask."
+  },
+  "model": "GPT4TS",
+  "outputs": {
+    "description": "forecasting: [samples, n_pred_steps, n_pred_features]",
+    "time_meaning": "Record positions; future physical timestamps are not generated by this API."
+  },
+  "preprocessing": [
+    "Preserve entity boundaries and source lineage; split before overlapping windows and fit external transforms on training scope only.",
+    "BaseDataset zero-fills NaNs, but the core passes missing_mask as x_mark_enc to temporal embedding, not as a missingness mask.",
+    "External feature scaling/regularization is not supplied by this profile query."
+  ],
+  "schema_version": 1,
+  "sources": [
+    "Package source forecasting/gpt4ts/model.py::GPT4TS",
+    "Package source forecasting/base.py::BaseNNForecaster",
+    "Package source data/dataset/base.py::BaseDataset",
+    "Package source forecasting/gpt4ts/core.py::_GPT4TS",
+    "Package source nn/modules/gpt4ts/backbone.py::BackboneGPT4TS",
+    "Package source nn/modules/transformer/embedding.py::DataEmbedding",
+    "Package source nn/modules/transformer/embedding.py::TokenEmbedding",
+    "Package source nn/modules/transformer/embedding.py::TemporalEmbedding"
+  ],
+  "summary": "The PyTorch implementation of the GPT4TS forecasting model :cite:`zhou2023gpt4ts`.",
+  "task": "forecasting",
+  "time": {
+    "basis": "observation_index",
+    "delta_unit": "not_applicable",
+    "horizon_unit": "record_steps",
+    "physical_time_input": "unsupported",
+    "position_source": "The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record positions.",
+    "timestamp_parameters": []
+  }
+}

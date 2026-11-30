@@ -6,6 +6,32 @@
       "note": "No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish finite useful outputs.",
       "status": "unknown"
     },
+    "channel_mixing": {
+      "evidence": [
+        "core",
+        "backbone",
+        "embedding",
+        "kernel",
+        "normalization",
+        "denormalization"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "The embedding acts on each channel's time axis; both evidence kernels retain the channel index and sum only over FOD.",
+      "status": "unsupported"
+    },
+    "covariate_use": {
+      "evidence": [
+        "core",
+        "backbone",
+        "embedding",
+        "kernel",
+        "normalization",
+        "denormalization"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "Forecasts retain the leading target channels; other historical channels cannot influence them at inference with fixed weights.",
+      "status": "unsupported"
+    },
     "input_shape": {
       "evidence": [
         "api",
@@ -71,7 +97,7 @@
     "api": {
       "kind": "source",
       "path": "forecasting/tefn/model.py",
-      "sha256": "6c3418f0a6d00005b90d7abadc278e39d440c9bc53810be945e91cc945065e35",
+      "sha256": "acdfb8a75e0ca5331022532c452fea1d7a6a5b80f903250cc770b6c756e3a21e",
       "symbol": "TEFN"
     },
     "backbone": {
@@ -98,11 +124,29 @@
       "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c",
       "symbol": "BaseDataset"
     },
+    "denormalization": {
+      "kind": "source",
+      "path": "nn/functional/normalization.py",
+      "sha256": "8877b8fdae336af4ed435e1b25410af29bec2993285d0d79a4f8fb8fa397b08a",
+      "symbol": "nonstationary_denorm"
+    },
     "embedding": {
       "kind": "source",
       "path": "nn/modules/saits/embedding.py",
       "sha256": "8f307e2ee795a9ad28ef8de0ebc1e80fc15cf13acc3043f22e1853941dd4a622",
       "symbol": "SaitsEmbedding"
+    },
+    "kernel": {
+      "kind": "source",
+      "path": "nn/modules/tefn/layers.py",
+      "sha256": "551206e2c1660a93551ba746f8acb426dccd16b5b25d681d53c8b0287d746b83",
+      "symbol": "EvidenceMachineKernel"
+    },
+    "normalization": {
+      "kind": "source",
+      "path": "nn/functional/normalization.py",
+      "sha256": "8877b8fdae336af4ed435e1b25410af29bec2993285d0d79a4f8fb8fa397b08a",
+      "symbol": "nonstationary_norm"
     }
   },
   "implementation": "pypots.forecasting.tefn.TEFN",
@@ -144,7 +188,10 @@
     "Package source forecasting/base.py::BaseNNForecaster",
     "Package source forecasting/tefn/core.py::_TEFN",
     "Package source nn/modules/tefn/backbone.py::BackboneTEFN",
-    "Package source nn/modules/saits/embedding.py::SaitsEmbedding"
+    "Package source nn/modules/saits/embedding.py::SaitsEmbedding",
+    "Package source nn/modules/tefn/layers.py::EvidenceMachineKernel",
+    "Package source nn/functional/normalization.py::nonstationary_norm",
+    "Package source nn/functional/normalization.py::nonstationary_denorm"
   ],
   "summary": "The PyTorch implementation of the TEFN forecasting model :cite:`zhan2025tefn`.",
   "task": "forecasting",

@@ -242,5 +242,10 @@ def test_model_list_reports_profile_and_claim_statuses():
     assert records["TEFN"]["claim_statuses"] == {
         name: claim["status"] for name, claim in get_model_profile("forecasting", "TEFN")["claims"].items()
     }
-    assert records["DLinear"]["profile_status"] == "not_profiled"
-    assert "claim_statuses" not in records["DLinear"]
+    assert records["DLinear"]["profile_status"] == "profiled"
+    assert records["DLinear"]["claim_statuses"]["channel_mixing"] == "supported"
+    result = CliRunner().invoke(cli, ["model", "list", "--task", "classification", "--json"])
+    assert result.exit_code == 0, result.output
+    records = {row["model"]: row for row in json.loads(result.stdout)}
+    assert records["BRITS"]["profile_status"] == "not_profiled"
+    assert "claim_statuses" not in records["BRITS"]
