@@ -6,8 +6,6 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from torch import nn
-
 from ...nn.modules import ModelCore
 from ...nn.modules.autoformer import SeriesDecompositionBlock
 from ...nn.modules.dlinear import BackboneDLinear
@@ -31,17 +29,11 @@ class _DLinear(ModelCore):
 
         self.n_steps = n_steps
         self.n_features = n_features
-        self.individual = individual
-
         self.series_decomp = SeriesDecompositionBlock(moving_avg_window_size)
         self.backbone = BackboneDLinear(n_steps, n_features, individual, d_model=n_features)
 
         self.seasonal_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
         self.trend_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
-        if not individual:
-            self.linear_seasonal_output = nn.Linear(n_features, n_features)
-            self.linear_trend_output = nn.Linear(n_features, n_features)
-
         # apply SAITS loss function to DLinear on the imputation task
         self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)
         if validation_metric.__class__.__name__ == "Criterion":
@@ -65,10 +57,6 @@ class _DLinear(ModelCore):
         trend_init = self.trend_saits_embedding(trend_init, missing_mask)
 
         seasonal_output, trend_output = self.backbone(seasonal_init, trend_init)
-
-        if not self.individual:
-            seasonal_output = self.linear_seasonal_output(seasonal_output)
-            trend_output = self.linear_trend_output(trend_output)
 
         reconstruction = seasonal_output + trend_output
 

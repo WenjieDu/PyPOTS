@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import torch
 
-from pypots.forecasting import FITS, MICN, TEFN, DLinear, MixLinear, ModernTCN, SegRNN, TimeMixer, TimeMixerPP
+from pypots.forecasting import FITS, MICN, TEFN, DLinear, FiLM, MixLinear, ModernTCN, SegRNN, TimeMixer, TimeMixerPP
 from pypots.utils.random import set_random_seed
 
 N_STEPS, N_FEATURES, N_PRED_STEPS, N_TARGETS = 24, 3, 6, 1
@@ -57,6 +57,7 @@ SELECTING = {
     ),
     "TimeMixerPP-CI": (TimeMixerPP, dict(MIXER, n_heads=2, n_kernels=2, channel_independence=True)),
     "FITS": (FITS, {"cut_freq": 6, "individual": False}),
+    "FiLM": (FiLM, {"window_size": [8], "multiscale": [1, 2], "modes1": 3}),
     "TEFN": (TEFN, {"n_fod": 2}),
     "MixLinear": (MixLinear, {"period_len": 6, "lpf": 1}),
     "TimeMixer": (TimeMixer, dict(MIXER, channel_independence=False)),
@@ -107,8 +108,9 @@ CHANNEL_INDEPENDENT = {
     "DLinear-individual": True,
     "TEFN": True,
     "TimeMixer-CI": True,
-    "DLinear": False,
+    "DLinear": True,
     "FITS": True,
+    "FiLM": True,
     "MixLinear": True,
     "SegRNN": True,
     "MICN": False,

@@ -34,7 +34,7 @@ class DLinear(BaseNNForecaster):
     n_pred_features :
         The number of forecast target features.
         Put target features in the first ``n_pred_features`` columns of ``X``.
-        With ``individual=False``, the seasonal and trend output projections mix input channels.
+        Each forecast depends on the values and observation mask of its own input channel.
 
     moving_avg_window_size :
         The window size of moving average.
@@ -120,11 +120,11 @@ class DLinear(BaseNNForecaster):
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
-    channel_mixing : configurable
-        The seasonal and trend output projections mix channels with individual=False.
+    channel_mixing : unsupported
+        Both individual modes use seasonal and trend maps that operate independently on each channel.
 
-    covariate_use : configurable
-        Other historical channels can influence the targets through the shared-mode output projections.
+    covariate_use : unsupported
+        Other historical channels cannot affect the target forecasts.
 
     output_channels : Forecasts every input channel and returns the leading n_pred_features
         Put targets first.

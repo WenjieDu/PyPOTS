@@ -33,7 +33,8 @@ class FiLM(BaseNNForecaster):
 
     n_pred_features :
         The number of forecast target features.
-        A dense projection maps the per-channel backbone results to target forecasts.
+        Put target features in the first ``n_pred_features`` columns of ``X``.
+        Each forecast depends on the values and observation mask of its own input channel.
 
     window_size :
         A list including the window sizes for the HiPPO projection layers.
@@ -125,13 +126,14 @@ class FiLM(BaseNNForecaster):
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
-    channel_mixing : supported
-        The dense output projection mixes channels after the channel-wise backbone.
+    channel_mixing : unsupported
+        Each output channel depends on its own input history and observation mask.
 
-    covariate_use : supported
-        Other historical channels can influence the targets through the dense output projection.
+    covariate_use : unsupported
+        Other historical channels cannot affect the target forecasts.
 
-    output_channels : Projects to n_pred_features supervised outputs in the target order.
+    output_channels : Forecasts every input channel and returns the leading n_pred_features
+        Put targets first.
 
     """
 

@@ -40,7 +40,6 @@ class _FiLM(nn.Module):
             ratio,
             mode_type,
         )
-        self.output_projection = nn.Linear(n_features, n_pred_features)
 
         self.training_loss = training_loss
         if validation_metric.__class__.__name__ == "Criterion":
@@ -60,9 +59,7 @@ class _FiLM(nn.Module):
         X_embedding = self.saits_embedding(X, missing_mask)
 
         # FiLM processing
-        backbone_output = self.backbone(X_embedding)
-        forecasting_result = self.output_projection(backbone_output)
-        forecasting_result = forecasting_result[:, :, : self.n_pred_features]  # select the first n_pred_features
+        forecasting_result = self.backbone(X_embedding)[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

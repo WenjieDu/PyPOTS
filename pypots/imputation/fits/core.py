@@ -6,8 +6,6 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from torch import nn
-
 from ...nn.functional import nonstationary_denorm, nonstationary_norm
 from ...nn.modules import ModelCore
 from ...nn.modules.fits import BackboneFITS
@@ -42,8 +40,6 @@ class _FITS(ModelCore):
             individual,
         )
 
-        # for the imputation task, the output dim is the same as input dim
-        self.output_projection = nn.Linear(n_features, n_features)
         # apply SAITS loss function to FITS on the imputation task
         self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)
         if validation_metric.__class__.__name__ == "Criterion":
@@ -68,13 +64,10 @@ class _FITS(ModelCore):
         enc_out = self.saits_embedding(X, missing_mask)
 
         # FITS encoder processing
-        enc_out = self.backbone(enc_out)
+        reconstruction = self.backbone(enc_out)
         if self.apply_nonstationary_norm:
             # De-Normalization from Non-stationary Transformer
-            enc_out = nonstationary_denorm(enc_out, means, stdev)
-
-        # project back the original data space
-        reconstruction = self.output_projection(enc_out)
+            reconstruction = nonstationary_denorm(reconstruction, means, stdev)
 
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
         results = {

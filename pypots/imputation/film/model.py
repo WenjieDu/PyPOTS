@@ -128,11 +128,11 @@ class FiLM(BaseNNImputer):
     training : from_scratch
         Fit learns the model parameters from training data.
 
-    channel_mixing : supported
-        The dense output projection mixes channels after the channel-wise backbone.
+    channel_mixing : unsupported
+        Each channel is reconstructed from its own history and observation mask.
 
     covariate_use : unsupported
-        The model reconstructs every input channel and has no separate covariate input.
+        Other input channels cannot affect a channel's reconstruction.
 
     """
 

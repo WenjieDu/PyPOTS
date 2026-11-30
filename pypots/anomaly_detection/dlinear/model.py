@@ -120,11 +120,11 @@ class DLinear(BaseNNDetector):
     training : from_scratch
         Fit learns the model parameters from training data.
 
-    channel_mixing : configurable
-        The seasonal and trend output projections mix channels with individual=False.
+    channel_mixing : unsupported
+        Reconstruction is channel-independent in both individual modes. The anomaly score aggregates errors across channels.
 
     covariate_use : unsupported
-        The model reconstructs every input channel and has no separate covariate input.
+        Other input channels cannot affect a channel's reconstruction.
 
     """
 

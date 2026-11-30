@@ -29,16 +29,11 @@ class _DLinear(nn.Module):
         self.pred_len = n_pred_steps
         self.n_pred_features = n_pred_features
 
-        self.individual = individual
-
         self.series_decomp = SeriesDecompositionBlock(moving_avg_window_size)
         self.backbone = BackboneDLinear(n_steps, n_features, individual, d_model=n_features)
 
         self.seasonal_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
         self.trend_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
-        if not individual:
-            self.linear_seasonal_output = nn.Linear(n_features, n_features)
-            self.linear_trend_output = nn.Linear(n_features, n_features)
 
         self.training_loss = training_loss
         if validation_metric.__class__.__name__ == "Criterion":
@@ -62,10 +57,6 @@ class _DLinear(nn.Module):
         trend_init = self.trend_saits_embedding(trend_init, missing_mask)
 
         seasonal_output, trend_output = self.backbone(seasonal_init, trend_init)
-
-        if not self.individual:
-            seasonal_output = self.linear_seasonal_output(seasonal_output)
-            trend_output = self.linear_trend_output(trend_output)
 
         output = seasonal_output + trend_output
 

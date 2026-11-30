@@ -39,33 +39,21 @@ def test_embedding(individual):
         assert not torch.equal(result[..., 0], expected[..., 0])
 
 
-def _mixes(layer):
-    return pytest.mark.xfail(reason=f"{layer} mixes channels", raises=AssertionError, strict=True)
-
-
 @pytest.mark.parametrize(
     "task,name,params",
     [
         ("forecasting", "FITS", {"individual": False}),
         ("forecasting", "FITS", {"individual": True}),
-        pytest.param("imputation", "FITS", {"individual": False}, marks=_mixes("FITS output_projection")),
-        pytest.param("imputation", "FITS", {"individual": True}, marks=_mixes("FITS output_projection")),
+        ("imputation", "FITS", {"individual": False}),
+        ("imputation", "FITS", {"individual": True}),
         *[(task, "SegRNN", {}) for task in ("forecasting", "imputation", "anomaly_detection")],
         *[
-            pytest.param(
-                task,
-                "DLinear",
-                {"individual": individual},
-                marks=[] if individual else [_mixes("DLinear linear_seasonal_output and linear_trend_output")],
-            )
+            (task, "DLinear", {"individual": individual})
             for task in ("forecasting", "imputation", "anomaly_detection")
             for individual in (False, True)
         ],
         ("forecasting", "MixLinear", {}),
-        *[
-            pytest.param(task, "FiLM", {}, marks=_mixes("FiLM output_projection"))
-            for task in ("forecasting", "imputation", "anomaly_detection")
-        ],
+        *[(task, "FiLM", {}) for task in ("forecasting", "imputation", "anomaly_detection")],
     ],
     ids=lambda value: value if isinstance(value, str) else None,
 )

@@ -118,11 +118,11 @@ class DLinear(BaseNNImputer):
     training : from_scratch
         Fit learns the model parameters from training data.
 
-    channel_mixing : configurable
-        The seasonal and trend output projections mix channels with individual=False.
+    channel_mixing : unsupported
+        Each channel is reconstructed from its own history and observation mask in both individual modes.
 
     covariate_use : unsupported
-        The model reconstructs every input channel and has no separate covariate input.
+        Other input channels cannot affect a channel's reconstruction.
 
     """
 

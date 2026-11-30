@@ -6,8 +6,6 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from torch import nn
-
 from ...nn.modules import ModelCore
 from ...nn.modules.film import BackboneFiLM
 from ...nn.modules.loss import Criterion
@@ -43,8 +41,6 @@ class _FiLM(ModelCore):
             mode_type,
         )
 
-        # for the imputation task, the output dim is the same as input dim
-        self.output_projection = nn.Linear(n_features, n_features)
         # apply SAITS loss function to FILM on the imputation task
         self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)
         if validation_metric.__class__.__name__ == "Criterion":
@@ -65,8 +61,7 @@ class _FiLM(ModelCore):
         X_embedding = self.saits_embedding(X, missing_mask)
 
         # FiLM processing
-        backbone_output = self.backbone(X_embedding)
-        reconstruction = self.output_projection(backbone_output)
+        reconstruction = self.backbone(X_embedding)
 
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
         results = {
