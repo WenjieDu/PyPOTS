@@ -84,6 +84,7 @@ EXCLUDED = {
     "moderntcn.LayerNorm": "Internal sublayer of ModernTCN: reshapes patch grids around ordinary layer normalization.",
     "moderntcn.ReparamLargeKernelConv": "Internal sublayer of moderntcn_stage: depthwise temporal convolution and its auxiliary training kernel.",
     "moment.BackboneMOMENT": "Pretrained or external dependency: supported T5 backbones load Hugging Face config or weights.",
+    "moment.CheckpointMOMENT": "Pretrained or external dependency: loads a full MOMENT-1 checkpoint from Hugging Face and fixes its own context, patching and encoder.",
     "moment.ClassificationHead": "Task-specific head: reduces channel patch encodings to class logits.",
     "moment.PatchEmbedding": "Other: requires pooling the feature-level task mask into a shared rank-two timestep mask and wiring it beside rank-four patches.",
     "moment.RevIN": "Other: stores normalization statistics on the instance; the shared RevIN has explicit catalog stages.",
