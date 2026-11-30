@@ -1,4 +1,7 @@
-"""Read source-bound model facts without importing a model or a numerical backend."""
+"""Read source-bound model facts without importing a model or a numerical backend.
+
+Profile JSON is generated; regenerate with python -m pypots.model_profiles.generate.
+"""
 
 import hashlib
 import json

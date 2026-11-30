@@ -1,5 +1,6 @@
 """Read-only model facts; no model construction, fitting or inference."""
 
+import ast
 import hashlib
 import importlib
 import json
@@ -182,6 +183,48 @@ def test_time_interface_source_contracts_without_nn_execution():
     delta = (ROOT / "pypots/data/utils.py").read_text()
     assert "torch.ones(1, n_features, device=device) + (1 - mask[step - 1])" in delta
     raindrop = (ROOT / "pypots/classification/raindrop/model.py").read_text()
-    assert raindrop.count("torch.tensor(range(n_steps)") == 2
+    assert (
+        sum(
+            isinstance(node, ast.Call)
+            and ast.unparse(node.func) == "torch.tensor"
+            and node.args
+            and ast.unparse(node.args[0]) == "range(n_steps)"
+            for node in ast.walk(ast.parse(raindrop))
+        )
+        == 2
+    )
     seft = (ROOT / "pypots/nn/modules/seft/backbone.py").read_text()
     assert "torch.linspace(0.0, 1.0, n_steps" in seft
+
+
+def test_generated_profiles_are_current():
+    from pypots.model_profiles.generate import generate
+
+    assert generate(check=True) == []
+
+
+def test_generator_detects_and_repairs_drift(tmp_path):
+    from pypots.model_profiles.generate import generate
+
+    root = tmp_path / "pypots"
+    # Use real declarations and evidence without touching the working tree.
+    shutil.copytree(ROOT / "pypots", root, ignore=shutil.ignore_patterns("__pycache__"))
+    assert generate(root, check=True) == []
+    output = root / "model_profiles/forecasting/TEFN.json"
+    before = output.read_bytes()
+    source = root / "forecasting/tefn/model.py"
+    source.write_text(
+        source.read_text().replace("The PyTorch implementation of the TEFN", "An implementation of the TEFN", 1)
+    )
+    assert output in generate(root, check=True)
+    assert output.read_bytes() == before
+    assert output in generate(root)
+    assert output.read_bytes() != before
+    evidence = root / "nn/modules/tefn/backbone.py"
+    evidence.write_bytes(evidence.read_bytes() + b"\n# evidence drift\n")
+    assert output in generate(root, check=True)
+    assert output in generate(root)
+    assert generate(root, check=True) == []
+    assert generate(root) == []
+    output.unlink()
+    assert output in generate(root, check=True)

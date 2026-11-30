@@ -108,6 +108,54 @@ class SeFT(BaseNNClassifier):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    input_shape : supported, source_inspected
+        X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must
+        match.
+
+        Evidence: ``api=classification/seft/model.py::SeFT``, ``dataset=data/dataset/base.py::BaseDataset``
+
+    nan_input : supported, source_inspected
+        BaseDataset zero-fills NaN and supplies missing_mask. BackboneSeFT turns it into an attention key-padding
+        mask over feature/time elements; it is not evidence of variable-length or physical-time input support.
+
+        Evidence: ``api=classification/seft/model.py::SeFT``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/seft/core.py::_SeFT``,
+        ``backbone=nn/modules/seft/backbone.py::BackboneSeFT``
+
+    physical_time_input : unsupported, source_inspected
+        BackboneSeFT constructs torch.linspace(0.0, 1.0, n_steps); actual input intervals are not consumed.
+
+        Evidence: ``api=classification/seft/model.py::SeFT``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/seft/core.py::_SeFT``,
+        ``backbone=nn/modules/seft/backbone.py::BackboneSeFT``
+
+    time_delta : unsupported, source_inspected
+        No public input for user-supplied physical deltas; positions are not elapsed time.
+
+        Evidence: ``api=classification/seft/model.py::SeFT``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/seft/core.py::_SeFT``,
+        ``backbone=nn/modules/seft/backbone.py::BackboneSeFT``
+
+    all_empty_window : unknown, source_inspected
+        No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish
+        finite useful outputs.
+
+        Evidence: none
+
+    variable_length_padding : unknown, source_inspected
+        NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.
+
+        Evidence: none
+
+    quality_on_irregular_data : unknown, source_inspected
+        No model was constructed, fitted or predicted for this profile. Source inspection does not establish
+        accuracy or robustness.
+
+        Evidence: none
+
     """
 
     def __init__(

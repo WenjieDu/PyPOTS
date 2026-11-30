@@ -88,6 +88,60 @@ class VaDER(BaseNNClusterer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    input_shape : supported, source_inspected
+        X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must
+        match.
+
+        Evidence: ``api=clustering/vader/model.py::VaDER``, ``dataset=data/dataset/base.py::BaseDataset``
+
+    nan_input : supported, source_inspected
+        DatasetForVaDER uses BaseDataset zero filling and observed masks. BackboneVaDER implicit imputation and the
+        reconstruction criterion consume the mask; no task labels are used for fitting.
+
+        Evidence: ``api=clustering/vader/model.py::VaDER``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``core=clustering/vader/core.py::_VaDER``, ``task_dataset=clustering/vader/data.py::DatasetForVaDER``,
+        ``backbone=nn/modules/vader/backbone.py::BackboneVaDER``
+
+    physical_time_input : unsupported, source_inspected
+        Ordered record positions; neither fit/predict nor the inspected data path consumes actual timestamps or
+        physical deltas.
+
+        Evidence: ``api=clustering/vader/model.py::VaDER``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``core=clustering/vader/core.py::_VaDER``, ``task_dataset=clustering/vader/data.py::DatasetForVaDER``,
+        ``backbone=nn/modules/vader/backbone.py::BackboneVaDER``
+
+    time_delta : unsupported, source_inspected
+        No public input for user-supplied physical deltas; positions are not elapsed time.
+
+        Evidence: ``api=clustering/vader/model.py::VaDER``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``core=clustering/vader/core.py::_VaDER``, ``task_dataset=clustering/vader/data.py::DatasetForVaDER``,
+        ``backbone=nn/modules/vader/backbone.py::BackboneVaDER``
+
+    all_empty_window : unknown, source_inspected
+        No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish
+        finite useful outputs.
+
+        Evidence: none
+
+    variable_length_padding : unknown, source_inspected
+        NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.
+
+        Evidence: none
+
+    quality_on_irregular_data : unknown, source_inspected
+        No model was constructed, fitted or predicted for this profile. Source inspection does not establish
+        accuracy or robustness.
+
+        Evidence: none
+
+    Profile details
+    ---------------
+    outputs.description
+        "clustering: [samples]; optional latent variables"
+
     """
 
     def __init__(

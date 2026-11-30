@@ -1,31 +1,124 @@
 {
-  "schema_version": 1,
-  "task": "representation",
-  "model": "TS2Vec",
+  "claims": {
+    "all_empty_window": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish finite useful outputs.",
+      "status": "unknown"
+    },
+    "input_shape": {
+      "evidence": [
+        "api",
+        "dataset"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must match.",
+      "status": "supported"
+    },
+    "nan_input": {
+      "evidence": [
+        "api",
+        "dataset",
+        "base",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "The wrapper restores NaN after BaseDataset masking. TS2VecEncoder marks a whole time step invalid if any feature is NaN, zeroes that vector, and combines this validity with augmentation masks; this is not a per-feature observed mask.",
+      "status": "supported"
+    },
+    "physical_time_input": {
+      "evidence": [
+        "api",
+        "dataset",
+        "base",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "Ordered record positions in convolution and pooling; neither fit/predict nor the inspected data path consumes actual timestamps or physical deltas.",
+      "status": "unsupported"
+    },
+    "quality_on_irregular_data": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "No model was constructed, fitted or predicted for this profile. Source inspection does not establish accuracy or robustness.",
+      "status": "unknown"
+    },
+    "time_delta": {
+      "evidence": [
+        "api",
+        "dataset",
+        "base",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "No public input for user-supplied physical deltas; positions are not elapsed time.",
+      "status": "unsupported"
+    },
+    "variable_length_padding": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.",
+      "status": "unknown"
+    }
+  },
+  "evidence": {
+    "api": {
+      "kind": "source",
+      "path": "representation/ts2vec/model.py",
+      "sha256": "2124cb2458017466a5602b8a03a3d81085c1b1e7e08c219f92fe9a85a7c8b7ee",
+      "symbol": "TS2Vec"
+    },
+    "backbone": {
+      "kind": "source",
+      "path": "nn/modules/ts2vec/backbone.py",
+      "sha256": "1041cf00a490205dfb11f7012d9693e75bf02e206a23c894f5b65aa33cccf238",
+      "symbol": "TS2VecEncoder"
+    },
+    "base": {
+      "kind": "source",
+      "path": "representation/base.py",
+      "sha256": "4876d6476081c7379b578675537a4521aafb1844889a484ea06d8f721e7bc041",
+      "symbol": "BaseNNRepresentor"
+    },
+    "core": {
+      "kind": "source",
+      "path": "representation/ts2vec/core.py",
+      "sha256": "fc46f37d75a7ad79cd8b097bea09346b54b79a7baaba56a983c6cf9574ac16f9",
+      "symbol": "_TS2Vec"
+    },
+    "dataset": {
+      "kind": "source",
+      "path": "data/dataset/base.py",
+      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c",
+      "symbol": "BaseDataset"
+    }
+  },
   "implementation": "pypots.representation.ts2vec.TS2Vec",
-  "summary": "Convolutional contrastive representations, optionally pooled over record windows.",
   "inputs": {
     "X": "[samples, steps, features]",
     "container": "dict or supported HDF5 file path",
     "ordered_features": "Semantic feature identity/order must be established outside the tensor API.",
-    "targets": "No supervised label required for native fitting; evaluation truth is a separate contract.",
-    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input."
+    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input.",
+    "targets": "No supervised label required for native fitting; evaluation truth is a separate contract."
   },
-  "time": {
-    "basis": "observation_index",
-    "physical_time_input": "unsupported",
-    "timestamp_parameters": [],
-    "delta_unit": "not_applicable",
-    "position_source": "Ordered record positions in convolution and pooling; neither fit/predict nor the inspected data path consumes actual timestamps or physical deltas.",
-    "horizon_unit": "not_applicable"
-  },
+  "limitations": [
+    "Identity equality is not scientific verification or production qualification.",
+    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
+    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
+    "No pretrained foundation-model checkpoint is involved (not_applicable).",
+    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity."
+  ],
   "missingness": {
-    "nan_input": "supported",
-    "processing": "The wrapper restores NaN after BaseDataset masking. TS2VecEncoder marks a whole time step invalid if any feature is NaN, zeroes that vector, and combines this validity with augmentation masks; this is not a per-feature observed mask.",
     "all_empty_window": "unknown",
+    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately.",
+    "nan_input": "supported",
     "padding": "unknown",
-    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately."
+    "processing": "The wrapper restores NaN after BaseDataset masking. TS2VecEncoder marks a whole time step invalid if any feature is NaN, zeroes that vector, and combines this validity with augmentation masks; this is not a per-feature observed mask."
   },
+  "model": "TS2Vec",
   "outputs": {
     "description": "representation: [samples, steps, representation_dims] by default; pooling options change shape",
     "time_meaning": "Record positions; future physical timestamps are not generated by this API."
@@ -35,115 +128,22 @@
     "The wrapper restores NaN after BaseDataset masking. TS2VecEncoder marks a whole time step invalid if any feature is NaN, zeroes that vector, and combines this validity with augmentation masks; this is not a per-feature observed mask.",
     "External feature scaling/regularization is not supplied by this profile query."
   ],
-  "limitations": [
-    "Identity equality is not scientific verification or production qualification.",
-    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
-    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
-    "No pretrained foundation-model checkpoint is involved (not_applicable).",
-    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity."
-  ],
-  "claims": {
-    "input_shape": {
-      "status": "supported",
-      "evidence_level": "source_inspected",
-      "note": "X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must match.",
-      "evidence": [
-        "api",
-        "dataset"
-      ]
-    },
-    "nan_input": {
-      "status": "supported",
-      "evidence_level": "source_inspected",
-      "note": "The wrapper restores NaN after BaseDataset masking. TS2VecEncoder marks a whole time step invalid if any feature is NaN, zeroes that vector, and combines this validity with augmentation masks; this is not a per-feature observed mask.",
-      "evidence": [
-        "api",
-        "dataset",
-        "base",
-        "core",
-        "backbone"
-      ]
-    },
-    "physical_time_input": {
-      "status": "unsupported",
-      "evidence_level": "source_inspected",
-      "note": "Ordered record positions in convolution and pooling; neither fit/predict nor the inspected data path consumes actual timestamps or physical deltas.",
-      "evidence": [
-        "api",
-        "dataset",
-        "base",
-        "core",
-        "backbone"
-      ]
-    },
-    "time_delta": {
-      "status": "unsupported",
-      "evidence_level": "source_inspected",
-      "note": "No public input for user-supplied physical deltas; positions are not elapsed time.",
-      "evidence": [
-        "api",
-        "dataset",
-        "base",
-        "core",
-        "backbone"
-      ]
-    },
-    "all_empty_window": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish finite useful outputs.",
-      "evidence": []
-    },
-    "variable_length_padding": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.",
-      "evidence": []
-    },
-    "quality_on_irregular_data": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "No model was constructed, fitted or predicted for this profile. Source inspection does not establish accuracy or robustness.",
-      "evidence": []
-    }
-  },
-  "evidence": {
-    "api": {
-      "kind": "source",
-      "path": "representation/ts2vec/model.py",
-      "symbol": "TS2Vec",
-      "sha256": "38a94b49c3982d597b8e97ae06d789e04fc1c67df2cfb7cddccf9e774313c373"
-    },
-    "dataset": {
-      "kind": "source",
-      "path": "data/dataset/base.py",
-      "symbol": "BaseDataset",
-      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c"
-    },
-    "base": {
-      "kind": "source",
-      "path": "representation/base.py",
-      "symbol": "BaseNNRepresentor",
-      "sha256": "4876d6476081c7379b578675537a4521aafb1844889a484ea06d8f721e7bc041"
-    },
-    "core": {
-      "kind": "source",
-      "path": "representation/ts2vec/core.py",
-      "symbol": "_TS2Vec",
-      "sha256": "fc46f37d75a7ad79cd8b097bea09346b54b79a7baaba56a983c6cf9574ac16f9"
-    },
-    "backbone": {
-      "kind": "source",
-      "path": "nn/modules/ts2vec/backbone.py",
-      "symbol": "TS2VecEncoder",
-      "sha256": "1041cf00a490205dfb11f7012d9693e75bf02e206a23c894f5b65aa33cccf238"
-    }
-  },
+  "schema_version": 1,
   "sources": [
     "Package source representation/ts2vec/model.py::TS2Vec",
     "Package source data/dataset/base.py::BaseDataset",
     "Package source representation/base.py::BaseNNRepresentor",
     "Package source representation/ts2vec/core.py::_TS2Vec",
     "Package source nn/modules/ts2vec/backbone.py::TS2VecEncoder"
-  ]
+  ],
+  "summary": "The PyTorch implementation of the TS2Vec model :cite:`yue2022ts2vec`.",
+  "task": "representation",
+  "time": {
+    "basis": "observation_index",
+    "delta_unit": "not_applicable",
+    "horizon_unit": "not_applicable",
+    "physical_time_input": "unsupported",
+    "position_source": "Ordered record positions in convolution and pooling; neither fit/predict nor the inspected data path consumes actual timestamps or physical deltas.",
+    "timestamp_parameters": []
+  }
 }

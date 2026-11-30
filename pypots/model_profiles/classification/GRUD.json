@@ -1,31 +1,148 @@
 {
-  "schema_version": 1,
-  "task": "classification",
-  "model": "GRUD",
+  "claims": {
+    "all_empty_window": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish finite useful outputs.",
+      "status": "unknown"
+    },
+    "input_shape": {
+      "evidence": [
+        "api",
+        "dataset"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must match.",
+      "status": "supported"
+    },
+    "nan_input": {
+      "evidence": [
+        "api",
+        "dataset",
+        "base",
+        "core",
+        "task_dataset",
+        "delta",
+        "locf",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "DatasetForGRUD computes observed masks, LOCF values, empirical feature means and zero-filled X. Delta is computed from the missing mask, not user timestamps. Array means are dataset-wide; lazy-file means are sample-local and may differ for wholly unobserved features.",
+      "status": "supported"
+    },
+    "physical_time_input": {
+      "evidence": [
+        "api",
+        "dataset",
+        "base",
+        "core",
+        "task_dataset",
+        "delta",
+        "locf",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "Delta starts at zero and adds one per record, accumulating while the previous feature is missing. No physical unit or timestamp input.",
+      "status": "unsupported"
+    },
+    "quality_on_irregular_data": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "No model was constructed, fitted or predicted for this profile. Source inspection does not establish accuracy or robustness.",
+      "status": "unknown"
+    },
+    "time_delta": {
+      "evidence": [
+        "api",
+        "task_dataset",
+        "delta",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "Delta starts at zero and adds one per record, accumulating while the previous feature is missing. No physical unit or timestamp input.",
+      "status": "supported"
+    },
+    "variable_length_padding": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.",
+      "status": "unknown"
+    }
+  },
+  "evidence": {
+    "api": {
+      "kind": "source",
+      "path": "classification/grud/model.py",
+      "sha256": "702d54a0c1bf87c53a8d0102eabbb669642c9f973aae31dbe37da44a6733db1d",
+      "symbol": "GRUD"
+    },
+    "backbone": {
+      "kind": "source",
+      "path": "nn/modules/grud/backbone.py",
+      "sha256": "63bac1d9ea675bdf8a36456b5481bc963987071b7185a9c65aa30a50f22572b8",
+      "symbol": "BackboneGRUD"
+    },
+    "base": {
+      "kind": "source",
+      "path": "classification/base.py",
+      "sha256": "109e8dd8744f4b9c396b2482b6d3c4631d5e2c264002a6707c88be655f795e42",
+      "symbol": "BaseNNClassifier"
+    },
+    "core": {
+      "kind": "source",
+      "path": "classification/grud/core.py",
+      "sha256": "6831547a3380a475ba34fb5166f8dffd2daf9ca4e03df37fc9911bf641cd445f",
+      "symbol": "_GRUD"
+    },
+    "dataset": {
+      "kind": "source",
+      "path": "data/dataset/base.py",
+      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c",
+      "symbol": "BaseDataset"
+    },
+    "delta": {
+      "kind": "source",
+      "path": "data/utils.py",
+      "sha256": "ca35fe7821187202be6ff563ffc33be149f79e25cf5253613b254ba333bda8f3",
+      "symbol": "_parse_delta_torch"
+    },
+    "locf": {
+      "kind": "source",
+      "path": "imputation/locf/core.py",
+      "sha256": "2a9acfb0f6e85c94741567c662f2ca959b5ab280f7e409c2fbb5cb2b1d9ded8a",
+      "symbol": "locf_torch"
+    },
+    "task_dataset": {
+      "kind": "source",
+      "path": "classification/grud/data.py",
+      "sha256": "680068b1ec0ddc6ad69d296ac8510d2eeb3f4814921dd66bd49639ffee59de78",
+      "symbol": "DatasetForGRUD"
+    }
+  },
   "implementation": "pypots.classification.grud.GRUD",
-  "summary": "Recurrent classification with mask-derived decay intervals in record-step units.",
   "inputs": {
     "X": "[samples, steps, features]",
     "container": "dict or supported HDF5 file path",
     "ordered_features": "Semantic feature identity/order must be established outside the tensor API.",
-    "targets": "y class indices for fit/validation",
-    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input."
+    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input.",
+    "targets": "y class indices for fit/validation"
   },
-  "time": {
-    "basis": "observation_index",
-    "physical_time_input": "unsupported",
-    "timestamp_parameters": [],
-    "delta_unit": "record_steps",
-    "position_source": "Delta starts at zero and adds one per record, accumulating while the previous feature is missing. No physical unit or timestamp input.",
-    "horizon_unit": "not_applicable"
-  },
+  "limitations": [
+    "Identity equality is not scientific verification or production qualification.",
+    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
+    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
+    "No pretrained foundation-model checkpoint is involved (not_applicable).",
+    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity."
+  ],
   "missingness": {
-    "nan_input": "supported",
-    "processing": "DatasetForGRUD computes observed masks, LOCF values, empirical feature means and zero-filled X. Delta is computed from the missing mask, not user timestamps. Array means are dataset-wide; lazy-file means are sample-local and may differ for wholly unobserved features.",
     "all_empty_window": "unknown",
+    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately.",
+    "nan_input": "supported",
     "padding": "unknown",
-    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately."
+    "processing": "DatasetForGRUD computes observed masks, LOCF values, empirical feature means and zero-filled X. Delta is computed from the missing mask, not user timestamps. Array means are dataset-wide; lazy-file means are sample-local and may differ for wholly unobserved features."
   },
+  "model": "GRUD",
   "outputs": {
     "description": "classification: [samples]; classification_proba: [samples, classes]",
     "time_meaning": "Record positions; future physical timestamps are not generated by this API."
@@ -35,134 +152,7 @@
     "DatasetForGRUD computes observed masks, LOCF values, empirical feature means and zero-filled X. Delta is computed from the missing mask, not user timestamps. Array means are dataset-wide; lazy-file means are sample-local and may differ for wholly unobserved features.",
     "External feature scaling/regularization is not supplied by this profile query."
   ],
-  "limitations": [
-    "Identity equality is not scientific verification or production qualification.",
-    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
-    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
-    "No pretrained foundation-model checkpoint is involved (not_applicable).",
-    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity."
-  ],
-  "claims": {
-    "input_shape": {
-      "status": "supported",
-      "evidence_level": "source_inspected",
-      "note": "X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must match.",
-      "evidence": [
-        "api",
-        "dataset"
-      ]
-    },
-    "nan_input": {
-      "status": "supported",
-      "evidence_level": "source_inspected",
-      "note": "DatasetForGRUD computes observed masks, LOCF values, empirical feature means and zero-filled X. Delta is computed from the missing mask, not user timestamps. Array means are dataset-wide; lazy-file means are sample-local and may differ for wholly unobserved features.",
-      "evidence": [
-        "api",
-        "dataset",
-        "base",
-        "core",
-        "task_dataset",
-        "delta",
-        "locf",
-        "backbone"
-      ]
-    },
-    "physical_time_input": {
-      "status": "unsupported",
-      "evidence_level": "source_inspected",
-      "note": "Delta starts at zero and adds one per record, accumulating while the previous feature is missing. No physical unit or timestamp input.",
-      "evidence": [
-        "api",
-        "dataset",
-        "base",
-        "core",
-        "task_dataset",
-        "delta",
-        "locf",
-        "backbone"
-      ]
-    },
-    "time_delta": {
-      "status": "supported",
-      "evidence_level": "source_inspected",
-      "note": "Delta starts at zero and adds one per record, accumulating while the previous feature is missing. No physical unit or timestamp input.",
-      "evidence": [
-        "api",
-        "task_dataset",
-        "delta",
-        "core",
-        "backbone"
-      ]
-    },
-    "all_empty_window": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish finite useful outputs.",
-      "evidence": []
-    },
-    "variable_length_padding": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.",
-      "evidence": []
-    },
-    "quality_on_irregular_data": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "No model was constructed, fitted or predicted for this profile. Source inspection does not establish accuracy or robustness.",
-      "evidence": []
-    }
-  },
-  "evidence": {
-    "api": {
-      "kind": "source",
-      "path": "classification/grud/model.py",
-      "symbol": "GRUD",
-      "sha256": "f115d72e075141d97f7090d53496e48ced02370f70bd3ea9338a08769f63f55b"
-    },
-    "dataset": {
-      "kind": "source",
-      "path": "data/dataset/base.py",
-      "symbol": "BaseDataset",
-      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c"
-    },
-    "base": {
-      "kind": "source",
-      "path": "classification/base.py",
-      "symbol": "BaseNNClassifier",
-      "sha256": "109e8dd8744f4b9c396b2482b6d3c4631d5e2c264002a6707c88be655f795e42"
-    },
-    "core": {
-      "kind": "source",
-      "path": "classification/grud/core.py",
-      "symbol": "_GRUD",
-      "sha256": "6831547a3380a475ba34fb5166f8dffd2daf9ca4e03df37fc9911bf641cd445f"
-    },
-    "task_dataset": {
-      "kind": "source",
-      "path": "classification/grud/data.py",
-      "symbol": "DatasetForGRUD",
-      "sha256": "680068b1ec0ddc6ad69d296ac8510d2eeb3f4814921dd66bd49639ffee59de78"
-    },
-    "delta": {
-      "kind": "source",
-      "path": "data/utils.py",
-      "symbol": "_parse_delta_torch",
-      "sha256": "ca35fe7821187202be6ff563ffc33be149f79e25cf5253613b254ba333bda8f3"
-    },
-    "locf": {
-      "kind": "source",
-      "path": "imputation/locf/core.py",
-      "symbol": "locf_torch",
-      "sha256": "2a9acfb0f6e85c94741567c662f2ca959b5ab280f7e409c2fbb5cb2b1d9ded8a"
-    },
-    "backbone": {
-      "kind": "source",
-      "path": "nn/modules/grud/backbone.py",
-      "symbol": "BackboneGRUD",
-      "sha256": "63bac1d9ea675bdf8a36456b5481bc963987071b7185a9c65aa30a50f22572b8"
-    }
-  },
+  "schema_version": 1,
   "sources": [
     "Package source classification/grud/model.py::GRUD",
     "Package source data/dataset/base.py::BaseDataset",
@@ -172,5 +162,15 @@
     "Package source data/utils.py::_parse_delta_torch",
     "Package source imputation/locf/core.py::locf_torch",
     "Package source nn/modules/grud/backbone.py::BackboneGRUD"
-  ]
+  ],
+  "summary": "The PyTorch implementation of the GRU-D model :cite:`che2018GRUD`.",
+  "task": "classification",
+  "time": {
+    "basis": "observation_index",
+    "delta_unit": "record_steps",
+    "horizon_unit": "not_applicable",
+    "physical_time_input": "unsupported",
+    "position_source": "Delta starts at zero and adds one per record, accumulating while the previous feature is missing. No physical unit or timestamp input.",
+    "timestamp_parameters": []
+  }
 }

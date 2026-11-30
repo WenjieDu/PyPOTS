@@ -1,31 +1,124 @@
 {
-  "schema_version": 1,
-  "task": "classification",
-  "model": "SeFT",
+  "claims": {
+    "all_empty_window": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish finite useful outputs.",
+      "status": "unknown"
+    },
+    "input_shape": {
+      "evidence": [
+        "api",
+        "dataset"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must match.",
+      "status": "supported"
+    },
+    "nan_input": {
+      "evidence": [
+        "api",
+        "dataset",
+        "base",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "BaseDataset zero-fills NaN and supplies missing_mask. BackboneSeFT turns it into an attention key-padding mask over feature/time elements; it is not evidence of variable-length or physical-time input support.",
+      "status": "supported"
+    },
+    "physical_time_input": {
+      "evidence": [
+        "api",
+        "dataset",
+        "base",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "BackboneSeFT constructs torch.linspace(0.0, 1.0, n_steps); actual input intervals are not consumed.",
+      "status": "unsupported"
+    },
+    "quality_on_irregular_data": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "No model was constructed, fitted or predicted for this profile. Source inspection does not establish accuracy or robustness.",
+      "status": "unknown"
+    },
+    "time_delta": {
+      "evidence": [
+        "api",
+        "dataset",
+        "base",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "No public input for user-supplied physical deltas; positions are not elapsed time.",
+      "status": "unsupported"
+    },
+    "variable_length_padding": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.",
+      "status": "unknown"
+    }
+  },
+  "evidence": {
+    "api": {
+      "kind": "source",
+      "path": "classification/seft/model.py",
+      "sha256": "660a37469200f9a8b5fac37d8b5401b55b93212175974b5338f85eb814c9909c",
+      "symbol": "SeFT"
+    },
+    "backbone": {
+      "kind": "source",
+      "path": "nn/modules/seft/backbone.py",
+      "sha256": "d0dc881ab23d26cfbe307281afaa2fdfc14dd70e7e0a18a195cc88adcc650abd",
+      "symbol": "BackboneSeFT"
+    },
+    "base": {
+      "kind": "source",
+      "path": "classification/base.py",
+      "sha256": "109e8dd8744f4b9c396b2482b6d3c4631d5e2c264002a6707c88be655f795e42",
+      "symbol": "BaseNNClassifier"
+    },
+    "core": {
+      "kind": "source",
+      "path": "classification/seft/core.py",
+      "sha256": "f78a2143dfc53db44b3a9c0c9cee63e4a313aa9811702c36fbd2d67b0cad358d",
+      "symbol": "_SeFT"
+    },
+    "dataset": {
+      "kind": "source",
+      "path": "data/dataset/base.py",
+      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c",
+      "symbol": "BaseDataset"
+    }
+  },
   "implementation": "pypots.classification.seft.SeFT",
-  "summary": "Set-based classification with internally normalized sequence positions.",
   "inputs": {
     "X": "[samples, steps, features]",
     "container": "dict or supported HDF5 file path",
     "ordered_features": "Semantic feature identity/order must be established outside the tensor API.",
-    "targets": "y class indices for fit/validation",
-    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input."
+    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input.",
+    "targets": "y class indices for fit/validation"
   },
-  "time": {
-    "basis": "observation_index",
-    "physical_time_input": "unsupported",
-    "timestamp_parameters": [],
-    "delta_unit": "not_applicable",
-    "position_source": "BackboneSeFT constructs torch.linspace(0.0, 1.0, n_steps); actual input intervals are not consumed.",
-    "horizon_unit": "not_applicable"
-  },
+  "limitations": [
+    "Identity equality is not scientific verification or production qualification.",
+    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
+    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
+    "No pretrained foundation-model checkpoint is involved (not_applicable).",
+    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity."
+  ],
   "missingness": {
-    "nan_input": "supported",
-    "processing": "BaseDataset zero-fills NaN and supplies missing_mask. BackboneSeFT turns it into an attention key-padding mask over feature/time elements; it is not evidence of variable-length or physical-time input support.",
     "all_empty_window": "unknown",
+    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately.",
+    "nan_input": "supported",
     "padding": "unknown",
-    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately."
+    "processing": "BaseDataset zero-fills NaN and supplies missing_mask. BackboneSeFT turns it into an attention key-padding mask over feature/time elements; it is not evidence of variable-length or physical-time input support."
   },
+  "model": "SeFT",
   "outputs": {
     "description": "classification: [samples]; classification_proba: [samples, classes]",
     "time_meaning": "Record positions; future physical timestamps are not generated by this API."
@@ -35,115 +128,22 @@
     "BaseDataset zero-fills NaN and supplies missing_mask. BackboneSeFT turns it into an attention key-padding mask over feature/time elements; it is not evidence of variable-length or physical-time input support.",
     "External feature scaling/regularization is not supplied by this profile query."
   ],
-  "limitations": [
-    "Identity equality is not scientific verification or production qualification.",
-    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
-    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
-    "No pretrained foundation-model checkpoint is involved (not_applicable).",
-    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity."
-  ],
-  "claims": {
-    "input_shape": {
-      "status": "supported",
-      "evidence_level": "source_inspected",
-      "note": "X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must match.",
-      "evidence": [
-        "api",
-        "dataset"
-      ]
-    },
-    "nan_input": {
-      "status": "supported",
-      "evidence_level": "source_inspected",
-      "note": "BaseDataset zero-fills NaN and supplies missing_mask. BackboneSeFT turns it into an attention key-padding mask over feature/time elements; it is not evidence of variable-length or physical-time input support.",
-      "evidence": [
-        "api",
-        "dataset",
-        "base",
-        "core",
-        "backbone"
-      ]
-    },
-    "physical_time_input": {
-      "status": "unsupported",
-      "evidence_level": "source_inspected",
-      "note": "BackboneSeFT constructs torch.linspace(0.0, 1.0, n_steps); actual input intervals are not consumed.",
-      "evidence": [
-        "api",
-        "dataset",
-        "base",
-        "core",
-        "backbone"
-      ]
-    },
-    "time_delta": {
-      "status": "unsupported",
-      "evidence_level": "source_inspected",
-      "note": "No public input for user-supplied physical deltas; positions are not elapsed time.",
-      "evidence": [
-        "api",
-        "dataset",
-        "base",
-        "core",
-        "backbone"
-      ]
-    },
-    "all_empty_window": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish finite useful outputs.",
-      "evidence": []
-    },
-    "variable_length_padding": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.",
-      "evidence": []
-    },
-    "quality_on_irregular_data": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "No model was constructed, fitted or predicted for this profile. Source inspection does not establish accuracy or robustness.",
-      "evidence": []
-    }
-  },
-  "evidence": {
-    "api": {
-      "kind": "source",
-      "path": "classification/seft/model.py",
-      "symbol": "SeFT",
-      "sha256": "42cc8e59216cc9dc239404497fe53d0f04bc0c185a68ab70d26ea5e0e6b1e192"
-    },
-    "dataset": {
-      "kind": "source",
-      "path": "data/dataset/base.py",
-      "symbol": "BaseDataset",
-      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c"
-    },
-    "base": {
-      "kind": "source",
-      "path": "classification/base.py",
-      "symbol": "BaseNNClassifier",
-      "sha256": "109e8dd8744f4b9c396b2482b6d3c4631d5e2c264002a6707c88be655f795e42"
-    },
-    "core": {
-      "kind": "source",
-      "path": "classification/seft/core.py",
-      "symbol": "_SeFT",
-      "sha256": "f78a2143dfc53db44b3a9c0c9cee63e4a313aa9811702c36fbd2d67b0cad358d"
-    },
-    "backbone": {
-      "kind": "source",
-      "path": "nn/modules/seft/backbone.py",
-      "symbol": "BackboneSeFT",
-      "sha256": "d0dc881ab23d26cfbe307281afaa2fdfc14dd70e7e0a18a195cc88adcc650abd"
-    }
-  },
+  "schema_version": 1,
   "sources": [
     "Package source classification/seft/model.py::SeFT",
     "Package source data/dataset/base.py::BaseDataset",
     "Package source classification/base.py::BaseNNClassifier",
     "Package source classification/seft/core.py::_SeFT",
     "Package source nn/modules/seft/backbone.py::BackboneSeFT"
-  ]
+  ],
+  "summary": "The PyTorch implementation of the SeFT model :cite:`horn2020seft`.",
+  "task": "classification",
+  "time": {
+    "basis": "observation_index",
+    "delta_unit": "not_applicable",
+    "horizon_unit": "not_applicable",
+    "physical_time_input": "unsupported",
+    "position_source": "BackboneSeFT constructs torch.linspace(0.0, 1.0, n_steps); actual input intervals are not consumed.",
+    "timestamp_parameters": []
+  }
 }

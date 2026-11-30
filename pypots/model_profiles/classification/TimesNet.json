@@ -1,31 +1,124 @@
 {
-  "schema_version": 1,
-  "task": "classification",
-  "model": "TimesNet",
+  "claims": {
+    "all_empty_window": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish finite useful outputs.",
+      "status": "unknown"
+    },
+    "input_shape": {
+      "evidence": [
+        "api",
+        "dataset"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must match.",
+      "status": "supported"
+    },
+    "nan_input": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "BaseDataset zero-fills NaN and provides a mask. This classification core reads X but does not pass missing_mask to its embedding/backbone; zero filling is not explicit missingness modeling.",
+      "status": "supported"
+    },
+    "physical_time_input": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "Ordered record positions; neither fit/predict nor the inspected data path consumes actual timestamps or physical deltas.",
+      "status": "unsupported"
+    },
+    "quality_on_irregular_data": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "No model was constructed, fitted or predicted for this profile. Source inspection does not establish accuracy or robustness.",
+      "status": "unknown"
+    },
+    "time_delta": {
+      "evidence": [
+        "api",
+        "base",
+        "dataset",
+        "core",
+        "backbone"
+      ],
+      "evidence_level": "source_inspected",
+      "note": "No public input for user-supplied physical deltas; positions are not elapsed time.",
+      "status": "unsupported"
+    },
+    "variable_length_padding": {
+      "evidence": [],
+      "evidence_level": "source_inspected",
+      "note": "NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.",
+      "status": "unknown"
+    }
+  },
+  "evidence": {
+    "api": {
+      "kind": "source",
+      "path": "classification/timesnet/model.py",
+      "sha256": "a66705479e0a721283b037c5e7a7319d49423d006be00defa0f5da4ca165b71f",
+      "symbol": "TimesNet"
+    },
+    "backbone": {
+      "kind": "source",
+      "path": "nn/modules/timesnet/backbone.py",
+      "sha256": "ff3b51d1ba7796fe8c002f618992d7240c37ad93768bd3429592f06e3312dcd0",
+      "symbol": "BackboneTimesNet"
+    },
+    "base": {
+      "kind": "source",
+      "path": "classification/base.py",
+      "sha256": "109e8dd8744f4b9c396b2482b6d3c4631d5e2c264002a6707c88be655f795e42",
+      "symbol": "BaseNNClassifier"
+    },
+    "core": {
+      "kind": "source",
+      "path": "classification/timesnet/core.py",
+      "sha256": "a5e7448957ac0c327d6f205c4ea9fdd59f4e3c4abbba21c64836f989a4184cdf",
+      "symbol": "_TimesNet"
+    },
+    "dataset": {
+      "kind": "source",
+      "path": "data/dataset/base.py",
+      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c",
+      "symbol": "BaseDataset"
+    }
+  },
   "implementation": "pypots.classification.timesnet.TimesNet",
-  "summary": "Fixed-length classification from position-indexed input values.",
   "inputs": {
     "X": "[samples, steps, features]",
     "container": "dict or supported HDF5 file path",
     "ordered_features": "Semantic feature identity/order must be established outside the tensor API.",
-    "targets": "y class indices for fit/validation",
-    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input."
+    "sequence_length": "Configured fixed n_steps for these NN entry points; LOCF requires 3D input.",
+    "targets": "y class indices for fit/validation"
   },
-  "time": {
-    "basis": "observation_index",
-    "physical_time_input": "unsupported",
-    "timestamp_parameters": [],
-    "delta_unit": "not_applicable",
-    "position_source": "Ordered record positions; neither fit/predict nor the inspected data path consumes actual timestamps or physical deltas.",
-    "horizon_unit": "not_applicable"
-  },
+  "limitations": [
+    "Identity equality is not scientific verification or production qualification.",
+    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
+    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
+    "No pretrained foundation-model checkpoint is involved (not_applicable).",
+    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity."
+  ],
   "missingness": {
-    "nan_input": "supported",
-    "processing": "BaseDataset zero-fills NaN and provides a mask. This classification core reads X but does not pass missing_mask to its embedding/backbone; zero filling is not explicit missingness modeling.",
     "all_empty_window": "unknown",
+    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately.",
+    "nan_input": "supported",
     "padding": "unknown",
-    "external_interpolation": "No automatic interpolation is asserted; external preparation must be recorded separately."
+    "processing": "BaseDataset zero-fills NaN and provides a mask. This classification core reads X but does not pass missing_mask to its embedding/backbone; zero filling is not explicit missingness modeling."
   },
+  "model": "TimesNet",
   "outputs": {
     "description": "classification: [samples]; classification_proba: [samples, classes]",
     "time_meaning": "Record positions; future physical timestamps are not generated by this API."
@@ -35,115 +128,22 @@
     "BaseDataset zero-fills NaN and provides a mask. This classification core reads X but does not pass missing_mask to its embedding/backbone; zero filling is not explicit missingness modeling.",
     "External feature scaling/regularization is not supplied by this profile query."
   ],
-  "limitations": [
-    "Identity equality is not scientific verification or production qualification.",
-    "No profile coverage or unknown evidence is not an execution whitelist or a model ranking.",
-    "Irregular records can be deliberately treated as observation indices, with user agreement; physical intervals are then ignored. This is a modeling approximation, not a code-level rejection of irregular input.",
-    "No pretrained foundation-model checkpoint is involved (not_applicable).",
-    "Using learned weights on new data requires known feature count/order/meaning, compatible frequency/time basis and preprocessing, plus an explicit assumption that the data distribution remains appropriate. Shape/time alignment alone does not establish IID or validity."
-  ],
-  "claims": {
-    "input_shape": {
-      "status": "supported",
-      "evidence_level": "source_inspected",
-      "note": "X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must match.",
-      "evidence": [
-        "api",
-        "dataset"
-      ]
-    },
-    "nan_input": {
-      "status": "supported",
-      "evidence_level": "source_inspected",
-      "note": "BaseDataset zero-fills NaN and provides a mask. This classification core reads X but does not pass missing_mask to its embedding/backbone; zero filling is not explicit missingness modeling.",
-      "evidence": [
-        "api",
-        "base",
-        "dataset",
-        "core",
-        "backbone"
-      ]
-    },
-    "physical_time_input": {
-      "status": "unsupported",
-      "evidence_level": "source_inspected",
-      "note": "Ordered record positions; neither fit/predict nor the inspected data path consumes actual timestamps or physical deltas.",
-      "evidence": [
-        "api",
-        "base",
-        "dataset",
-        "core",
-        "backbone"
-      ]
-    },
-    "time_delta": {
-      "status": "unsupported",
-      "evidence_level": "source_inspected",
-      "note": "No public input for user-supplied physical deltas; positions are not elapsed time.",
-      "evidence": [
-        "api",
-        "base",
-        "dataset",
-        "core",
-        "backbone"
-      ]
-    },
-    "all_empty_window": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish finite useful outputs.",
-      "evidence": []
-    },
-    "variable_length_padding": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.",
-      "evidence": []
-    },
-    "quality_on_irregular_data": {
-      "status": "unknown",
-      "evidence_level": "source_inspected",
-      "note": "No model was constructed, fitted or predicted for this profile. Source inspection does not establish accuracy or robustness.",
-      "evidence": []
-    }
-  },
-  "evidence": {
-    "api": {
-      "kind": "source",
-      "path": "classification/timesnet/model.py",
-      "symbol": "TimesNet",
-      "sha256": "862b0f3cb99183707496c880c7e5cfbc726a35a33b806f1873b70a5221727c75"
-    },
-    "base": {
-      "kind": "source",
-      "path": "classification/base.py",
-      "symbol": "BaseNNClassifier",
-      "sha256": "109e8dd8744f4b9c396b2482b6d3c4631d5e2c264002a6707c88be655f795e42"
-    },
-    "dataset": {
-      "kind": "source",
-      "path": "data/dataset/base.py",
-      "symbol": "BaseDataset",
-      "sha256": "25ae4d6edb9bf74cb1ce2b5f5f02f75e45e5bb98c8e2d1c0277c1f2bf57d486c"
-    },
-    "core": {
-      "kind": "source",
-      "path": "classification/timesnet/core.py",
-      "symbol": "_TimesNet",
-      "sha256": "a5e7448957ac0c327d6f205c4ea9fdd59f4e3c4abbba21c64836f989a4184cdf"
-    },
-    "backbone": {
-      "kind": "source",
-      "path": "nn/modules/timesnet/backbone.py",
-      "symbol": "BackboneTimesNet",
-      "sha256": "ff3b51d1ba7796fe8c002f618992d7240c37ad93768bd3429592f06e3312dcd0"
-    }
-  },
+  "schema_version": 1,
   "sources": [
     "Package source classification/timesnet/model.py::TimesNet",
-    "Package source classification/base.py::BaseNNClassifier",
     "Package source data/dataset/base.py::BaseDataset",
+    "Package source classification/base.py::BaseNNClassifier",
     "Package source classification/timesnet/core.py::_TimesNet",
     "Package source nn/modules/timesnet/backbone.py::BackboneTimesNet"
-  ]
+  ],
+  "summary": "The PyTorch implementation of the TimesNet classification model :cite:`wu2023timesnet`.",
+  "task": "classification",
+  "time": {
+    "basis": "observation_index",
+    "delta_unit": "not_applicable",
+    "horizon_unit": "not_applicable",
+    "physical_time_input": "unsupported",
+    "position_source": "Ordered record positions; neither fit/predict nor the inspected data path consumes actual timestamps or physical deltas.",
+    "timestamp_parameters": []
+  }
 }

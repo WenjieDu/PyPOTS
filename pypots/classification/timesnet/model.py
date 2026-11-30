@@ -100,6 +100,58 @@ class TimesNet(BaseNNClassifier):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    input_shape : supported, source_inspected
+        X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must
+        match.
+
+        Evidence: ``api=classification/timesnet/model.py::TimesNet``, ``dataset=data/dataset/base.py::BaseDataset``
+
+    nan_input : supported, source_inspected
+        BaseDataset zero-fills NaN and provides a mask. This classification core reads X but does not pass
+        missing_mask to its embedding/backbone; zero filling is not explicit missingness modeling.
+
+        Evidence: ``api=classification/timesnet/model.py::TimesNet``,
+        ``base=classification/base.py::BaseNNClassifier``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``core=classification/timesnet/core.py::_TimesNet``,
+        ``backbone=nn/modules/timesnet/backbone.py::BackboneTimesNet``
+
+    physical_time_input : unsupported, source_inspected
+        Ordered record positions; neither fit/predict nor the inspected data path consumes actual timestamps or
+        physical deltas.
+
+        Evidence: ``api=classification/timesnet/model.py::TimesNet``,
+        ``base=classification/base.py::BaseNNClassifier``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``core=classification/timesnet/core.py::_TimesNet``,
+        ``backbone=nn/modules/timesnet/backbone.py::BackboneTimesNet``
+
+    time_delta : unsupported, source_inspected
+        No public input for user-supplied physical deltas; positions are not elapsed time.
+
+        Evidence: ``api=classification/timesnet/model.py::TimesNet``,
+        ``base=classification/base.py::BaseNNClassifier``, ``dataset=data/dataset/base.py::BaseDataset``,
+        ``core=classification/timesnet/core.py::_TimesNet``,
+        ``backbone=nn/modules/timesnet/backbone.py::BackboneTimesNet``
+
+    all_empty_window : unknown, source_inspected
+        No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish
+        finite useful outputs.
+
+        Evidence: none
+
+    variable_length_padding : unknown, source_inspected
+        NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.
+
+        Evidence: none
+
+    quality_on_irregular_data : unknown, source_inspected
+        No model was constructed, fitted or predicted for this profile. Source inspection does not establish
+        accuracy or robustness.
+
+        Evidence: none
+
     """
 
     def __init__(
