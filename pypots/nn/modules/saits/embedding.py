@@ -12,6 +12,10 @@ from ..transformer import PositionalEncoding
 class SaitsEmbedding(nn.Module):
     """The embedding method from the SAITS paper :cite:`du2023SAITS`.
 
+    When supplied, the observation mask is concatenated with values along the last axis before a dense linear projection.
+    For [batch, steps, features] input this mixes feature channels jointly; transposing the time and
+    feature axes before embedding instead projects each channel independently across time.
+
     Parameters
     ----------
     d_in :

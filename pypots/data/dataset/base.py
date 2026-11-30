@@ -23,6 +23,10 @@ from .config import SUPPORTED_DATASET_FILE_FORMATS
 class BaseDataset(Dataset):
     """Base dataset class for models in PyPOTS.
 
+    Missing values in X are filled with zeros and an observed-value mask is returned (1 for observed,
+    0 for missing). The same convention applies to X_pred when requested. A model that consumes only
+    the filled values cannot distinguish a missing entry from an observed zero.
+
     Parameters
     ----------
     data :

@@ -14,6 +14,9 @@ def nonstationary_norm(
 ) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
     """Normalization from Non-stationary Transformer. Please refer to :cite:`liu2022nonstationary` for more details.
 
+    When an observation mask is supplied, mean and variance are computed over observed time steps
+    separately for each feature; masked positions remain zero.
+
     Parameters
     ----------
     X : torch.Tensor
@@ -67,6 +70,9 @@ def nonstationary_denorm(
     stdev: torch.Tensor,
 ) -> torch.Tensor:
     """De-Normalization from Non-stationary Transformer. Please refer to :cite:`liu2022nonstationary` for more details.
+
+    Restores scale and mean from the per-feature statistics returned by nonstationary_norm, including
+    mask-aware statistics when used. The output feature axis must be compatible with those statistics.
 
     Parameters
     ----------
