@@ -222,3 +222,49 @@ def test_developer_root_and_conda_remedies(tmp_path, monkeypatch):
     monkeypatch.setattr(env.shutil, "which", lambda _: None)
     result = CliRunner().invoke(cli, ["env", "--install", "dev", "--tool", "conda"])
     assert result.exit_code != 0 and "Re-run with --tool pip" in str(result.exception)
+
+
+def test_custom_model_reference_remedies(tmp_path):
+    from click import ClickException
+
+    from pypots.cli.utils import load_user_model_class
+
+    with pytest.raises(ClickException, match="Check the source path, imports and syntax"):
+        load_user_model_class(f"{tmp_path / 'missing.py'}:Forecast", "forecasting")
+    model_path = tmp_path / "wrong.py"
+    model_path.write_text("class Forecast: pass\n")
+    with pytest.raises(ClickException, match="Set --model-class to an existing subclass for --task forecasting"):
+        load_user_model_class(f"{model_path}:Forecast", "forecasting")
+
+
+def test_unsupported_tuning_key_remedy(tmp_path):
+    config = tmp_path / "config.json"
+    config.write_text(json.dumps({"task": "forecasting", "model": {"name": "DLinear"}, "search_space": {"bogus": {}}}))
+    result = CliRunner().invoke(cli, ["tune", "--config", str(config)])
+    assert result.exit_code != 0
+    assert "Remove those keys from search_space" in str(result.exception)
+
+
+@pytest.mark.parametrize(
+    ("task", "suffix", "remedy"),
+    [
+        ("imputation", "h5", "Check that the file is readable HDF5"),
+        ("forecasting", "csv", "set --data to prepared forecasting train.h5 or train.hdf5"),
+    ],
+)
+def test_recommend_invalid_file_remedy(tmp_path, task, suffix, remedy):
+    source = tmp_path / f"bad.{suffix}"
+    source.touch()
+    result = CliRunner().invoke(cli, ["recommend", "--task", task, "--data", str(source)])
+    assert result.exit_code == 2 and remedy in result.output
+
+
+def test_seasonal_period_names_observation_units_and_cadence():
+    from pypots.forecasting.backtest.data import seasonal_period
+
+    plan = {"sampling": [{"regular_step_seconds": 3600}], "time_basis": "regular_timestamp"}
+    with pytest.raises(ValueError, match=r"plan's regular interval \(3600 seconds\)"):
+        seasonal_period(plan, "90min")
+    plan["time_basis"] = "observation_index"
+    with pytest.raises(ValueError, match="set --seasonal_period to positive observation steps"):
+        seasonal_period(plan, "90min")

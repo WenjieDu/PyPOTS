@@ -967,6 +967,12 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     manifest = (run / "manifest.json").read_bytes()
     inside = CliRunner().invoke(cli, [*report[:-1], str(run / "report.md")])
     assert inside.exit_code == 1 and "Set --output to a Markdown path outside --run" in inside.output
+    selected = run / "selection.json"
+    receipt = selected.read_bytes()
+    selected.write_bytes(receipt + b" ")
+    altered = CliRunner().invoke(cli, [*show, "validation"])
+    assert altered.exit_code == 1 and "Restore the original selection.json listed in manifest.json" in altered.output
+    selected.write_bytes(receipt)
 
     # The views work without the underlying data, even if an unreceipted test file is present.
     unavailable = source.with_suffix(".hidden")
@@ -1038,6 +1044,8 @@ def test_status_from_progress_and_run_lock(tmp_path):
         assert (running["current_candidate"], running["epoch"]) == ("TEFN/full", 3)
         assert running["budget_seconds"] == 100 and running["elapsed_seconds"] >= 7
         assert running["last_error"]["message"] == "bad shape"
+        denied = CliRunner().invoke(cli, ["backtest", "test", "--run", str(tmp_path)])
+        assert denied.exit_code == 1 and f"Check pypots-cli backtest status --run {tmp_path}" in denied.output
     interrupted = _invoke(args)
     assert interrupted["status"] == "interrupted"
     assert interrupted["elapsed_seconds"] == 7
