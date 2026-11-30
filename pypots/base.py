@@ -885,7 +885,10 @@ class BaseNNModel(BaseModel):
 
         try:
             training_step = 0
+            epoch_callback = getattr(self, "_epoch_callback", None)
             for epoch in range(1, self.epochs + 1):
+                if epoch_callback is not None:
+                    epoch_callback(epoch)
                 self.model.train()
                 epoch_train_loss_collector = []
                 for idx, data in enumerate(train_dataloader):

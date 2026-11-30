@@ -190,6 +190,7 @@ def select(
             write_json(manifest_path, previous)
         state["source"] = str(source.resolve())
         write_json(state_path, state)
+        emit("selection_started", None)
         write_bytes(output / "plan.json", plan_bytes)
         for name in TEST_ARTIFACTS:
             (output / name).unlink(missing_ok=True)
@@ -215,7 +216,7 @@ def select(
                     "status": "evaluated",
                     "n_parameters": 0,
                     **fallback_counts(method, fallbacks, mask),
-                    "validation": validation_metrics(prediction, truth, mask, registry),
+                    "validation": validation_metrics(prediction, truth, mask, registry, rmse=True),
                 }
             )
 
@@ -229,7 +230,7 @@ def select(
                 if (directory / "result.json").is_file():
                     record = read_candidate(directory)
                     _record_cost(record)
-                    emit("reused", method, status=record["status"])
+                    emit("reused", method, status=record["status"], message=record.get("message", "")[:300])
                 else:
                     left = sum(not (output / "candidates" / n / v / "result.json").is_file() for n, v in pending)
                     share = _time_share(remaining(), left)
@@ -607,7 +608,13 @@ def _evaluate_candidate(
     record.update(elapsed_seconds=monotonic() - started, config=config)
     write_json(staging / "result.json", dict(record, artifact_hashes=artifact_hashes(staging)))
     staging.rename(directory)
-    emit("completed", method, status=record["status"], elapsed_seconds=record["elapsed_seconds"])
+    emit(
+        "completed",
+        method,
+        status=record["status"],
+        elapsed_seconds=record["elapsed_seconds"],
+        message=record.get("message", "")[:300],
+    )
     return record
 
 
@@ -636,6 +643,7 @@ def _fit_candidate(record, name, config, splits, scoring, directory, device, see
             record["status"] = "over_budget"
             return
         emit("training", method, estimated_seconds=record["estimated_seconds"], **details)
+        model._epoch_callback = lambda epoch: emit("epoch", method, epoch=epoch, **details)
         logger.info(f"Backtest candidate {method} training" + (f" trial {trial}" if trial is not None else ""))
         fit_started = monotonic()
         try:
@@ -647,7 +655,7 @@ def _fit_candidate(record, name, config, splits, scoring, directory, device, see
         record["best_epoch"] = model.best_epoch
         forecast = model.predict({"X": val_set["X"]})["forecasting"]
         prediction = raw_forecasts(forecast, val)
-        record["validation"] = validation_metrics(prediction, truth, mask, val["registry"])
+        record["validation"] = validation_metrics(prediction, truth, mask, val["registry"], rmse=True)
         model.save(str(directory / "model.pypots"))
         np.save(directory / "predictions.npy", prediction, allow_pickle=False)
         record["status"] = "trained"
@@ -682,7 +690,13 @@ def _tune_candidate(record, anchor, count, space, name, splits, staging, device,
             pending = directory.with_name(f".{trial.number}.pending")
             write_json(pending / "result.json", dict(row, artifact_hashes=artifact_hashes(pending)))
             pending.rename(directory)
-            emit("trial_completed", record["method"], trial=trial.number, status=row["status"])
+            emit(
+                "trial_completed",
+                record["method"],
+                trial=trial.number,
+                status=row["status"],
+                message=row.get("message", "")[:300],
+            )
         if row["status"] == "trained":
             study.tell(trial, row["validation"]["macro_mae"])
         else:

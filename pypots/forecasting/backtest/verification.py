@@ -89,7 +89,9 @@ def verify_run(output):
         for row in rows:
             name = row["method"]
             _compare(
-                row["validation"], validation_metrics(predictions[name], truth, mask, registry), f"{name}.validation"
+                row["validation"],
+                validation_metrics(predictions[name], truth, mask, registry, rmse="macro_rmse" in row["validation"]),
+                f"{name}.validation",
             )
             if name in references:
                 for key, value in fallback_counts(name, fallbacks, mask).items():
@@ -98,7 +100,7 @@ def verify_run(output):
             name = trial["forecast_column"]
             _compare(
                 trial["validation"],
-                validation_metrics(predictions[name], truth, mask, registry),
+                validation_metrics(predictions[name], truth, mask, registry, rmse="macro_rmse" in trial["validation"]),
                 f"{row['method']}.trial[{trial['number']}].validation",
             )
         for row in trained:
