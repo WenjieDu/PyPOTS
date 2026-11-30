@@ -124,93 +124,29 @@ class TimeLLM(BaseNNForecaster):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
-        during fit.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies values and masks; RevIN receives values only and the
+        forecast prompt omits the mask.
 
-        Evidence: ``api=forecasting/timellm/model.py::TimeLLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timellm/core.py::_TimeLLM``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        BaseDataset zero-fills NaNs; RevIN receives values only and the forecast prompt omits the provided missing
-        mask.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=forecasting/timellm/model.py::TimeLLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timellm/core.py::_TimeLLM``,
-        ``backbone=nn/modules/timellm/backbone.py::BackboneTimeLLM``,
-        ``patch=nn/modules/patchtst/layers.py::PatchEmbedding``,
-        ``head=nn/modules/patchtst/layers.py::FlattenHead``, ``revin=nn/modules/revin/layers.py::RevIN``
+    training : pretrained_finetune
+        Loads a pretrained language model and trains task-specific layers with a frozen language-model backbone.
 
-    physical_time_input : unsupported, source_inspected
-        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
-        positions.
-
-        Evidence: ``api=forecasting/timellm/model.py::TimeLLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timellm/core.py::_TimeLLM``,
-        ``backbone=nn/modules/timellm/backbone.py::BackboneTimeLLM``,
-        ``patch=nn/modules/patchtst/layers.py::PatchEmbedding``,
-        ``head=nn/modules/patchtst/layers.py::FlattenHead``, ``revin=nn/modules/revin/layers.py::RevIN``
-
-    time_delta : unsupported, source_inspected
-        No user-supplied physical elapsed-time input is assembled for this model.
-
-        Evidence: ``api=forecasting/timellm/model.py::TimeLLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timellm/core.py::_TimeLLM``,
-        ``backbone=nn/modules/timellm/backbone.py::BackboneTimeLLM``,
-        ``patch=nn/modules/patchtst/layers.py::PatchEmbedding``,
-        ``head=nn/modules/patchtst/layers.py::FlattenHead``, ``revin=nn/modules/revin/layers.py::RevIN``
-
-    all_empty_window : unknown, documented
-        No numerical verification of entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
-        The public model configures a history length; missingness masks do not establish ragged-length support.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : unknown, source_inspected
+    channel_mixing : unknown
         Channels are folded into separate rows, but shared prompt padding can affect sequence positions. Strict
         cross-channel invariance is not established.
 
-        Evidence: ``api=forecasting/timellm/model.py::TimeLLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timellm/core.py::_TimeLLM``,
-        ``backbone=nn/modules/timellm/backbone.py::BackboneTimeLLM``,
-        ``patch=nn/modules/patchtst/layers.py::PatchEmbedding``,
-        ``head=nn/modules/patchtst/layers.py::FlattenHead``, ``revin=nn/modules/revin/layers.py::RevIN``
-
-    covariate_use : unsupported, source_inspected
+    covariate_use : unsupported
         Forecasting produces every input channel; no target-only slice or future covariate input is applied, and
         there is no explicit joint conditioning on other histories.
 
-        Evidence: ``api=forecasting/timellm/model.py::TimeLLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timellm/core.py::_TimeLLM``,
-        ``backbone=nn/modules/timellm/backbone.py::BackboneTimeLLM``,
-        ``patch=nn/modules/patchtst/layers.py::PatchEmbedding``,
-        ``head=nn/modules/patchtst/layers.py::FlattenHead``, ``revin=nn/modules/revin/layers.py::RevIN``
-
-    Profile details
-    ---------------
-    inputs.targets
-        "X_pred [samples, n_pred_steps, n_features]; the backbone returns all input channels regardless of
-        n_pred_features."
-
-    outputs.description
-        "forecasting: [samples, n_pred_steps, n_features]"
-
-    limitations.omit
-        [3]
-
-    limitations.add
-        ["Uses a language-model backbone and tokenizer; cached resources are required offline.", "The constructor
-        accepts n_pred_features, but the forecast core returns all channels. Subset targets are not implemented by
-        the observed forward path."]
+    output_channels : All input features regardless of n_pred_features
+        Subset targets are not implemented.
 
     """
 

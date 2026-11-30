@@ -57,7 +57,7 @@ extensions = [
 autodoc_member_order = "bysource"
 
 napoleon_use_param = True  # enables parsing parameters in docstrings
-napoleon_custom_sections = [("Capabilities", "params_style"), ("Profile details", "params_style")]
+napoleon_custom_sections = [("Capabilities", "params_style")]
 
 # configs for sphinx.ext.intersphinx
 intersphinx_mapping = {

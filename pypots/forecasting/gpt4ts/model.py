@@ -114,98 +114,36 @@ class GPT4TS(BaseNNForecaster):
     verbose :
         Whether to print out the training logs during the training process.
 
+    Notes
+    -----
+    The temporal embedding receives the history mask; fixed embedding indexes at least four columns (five for
+    freq=t). Other embedding modes have their own width requirements.
+
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
-        during fit.
+    nan_input : unknown
+        :class:`~pypots.data.BaseDataset` supplies values and masks; the core passes the mask to temporal
+        embedding as x_mark_enc, not as a missingness mask.
 
-        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : unknown, source_inspected
-        BaseDataset zero-fills NaNs, but the core passes missing_mask as x_mark_enc to temporal embedding, not as a
-        missingness mask.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
-        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
+    training : pretrained_finetune
+        Loads GPT-2 weights and trains selected parameters and task layers.
 
-    physical_time_input : unsupported, source_inspected
-        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
-        positions.
-
-        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
-        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
-
-    time_delta : unsupported, source_inspected
-        No user-supplied physical elapsed-time input is assembled for this model.
-
-        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
-        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
-
-    all_empty_window : unknown, documented
-        No numerical verification of entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
-        The public model configures a history length; missingness masks do not establish ragged-length support.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
+    channel_mixing : supported
         The value embedding convolves across input channels and a dense GPT-2 output map projects to
         n_pred_features.
 
-        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
-        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
-
-    covariate_use : supported, source_inspected
+    covariate_use : supported
         Historical channels feed the joint value embedding; there is no separate future covariate API. Width
         compatibility is limited.
 
-        Evidence: ``api=forecasting/gpt4ts/model.py::GPT4TS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/gpt4ts/core.py::_GPT4TS``,
-        ``backbone=nn/modules/gpt4ts/backbone.py::BackboneGPT4TS``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``temporal=nn/modules/transformer/embedding.py::TemporalEmbedding``
-
-    Profile details
-    ---------------
-    inputs.targets
-        "X_pred [samples, n_pred_steps, n_pred_features]; projected targets are denormalized using input-channel
-        statistics."
-
-    limitations.omit
-        [3]
-
-    limitations.add
-        ["Loads a pretrained GPT-2 backbone; local weight availability is required offline.", "The mask occupies the
-        temporal-feature argument; fixed temporal embedding indexes at least four columns (five for freq='t'). Other
-        embedding modes have their own width requirements.", "Denormalization multiplies the projected output by all
-        input-channel statistics; unequal widths may fail or broadcast."]
+    output_channels : Projects to n_pred_features but denormalizes with input-channel statistics
+        Differing widths may fail or broadcast.
 
     """
 

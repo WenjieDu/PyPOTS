@@ -73,7 +73,7 @@ def compose_schema(task, json_output):
     click.echo(json.dumps(spec_json_schema(task), indent=None if json_output else 2, allow_nan=False))
 
 
-@compose.command(name="profile", help="Derive the model profile a forecasting or imputation spec implies")
+@compose.command(name="profile", help="Derive capabilities from a forecasting or imputation spec")
 @click.argument("spec_path", type=_SPEC_PATH)
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
 @click.pass_context

@@ -89,58 +89,23 @@ class VaDER(BaseNNClusterer):
     verbose :
         Whether to print out the training logs during the training process.
 
+    Notes
+    -----
+    Prediction supports return_latent_vars=True, which also returns latent_vars.
+
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must
-        match.
+    nan_input : supported
+        DatasetForVaDER supplies masks used by implicit imputation and reconstruction; fitting uses no task labels.
 
-        Evidence: ``api=clustering/vader/model.py::VaDER``, ``dataset=data/dataset/base.py::BaseDataset``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        DatasetForVaDER uses BaseDataset zero filling and observed masks. BackboneVaDER implicit imputation and the
-        reconstruction criterion consume the mask; no task labels are used for fitting.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=clustering/vader/model.py::VaDER``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=clustering/vader/core.py::_VaDER``, ``task_dataset=clustering/vader/data.py::DatasetForVaDER``,
-        ``backbone=nn/modules/vader/backbone.py::BackboneVaDER``
-
-    physical_time_input : unsupported, source_inspected
-        Ordered record positions; neither fit/predict nor the inspected data path consumes actual timestamps or
-        physical deltas.
-
-        Evidence: ``api=clustering/vader/model.py::VaDER``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=clustering/vader/core.py::_VaDER``, ``task_dataset=clustering/vader/data.py::DatasetForVaDER``,
-        ``backbone=nn/modules/vader/backbone.py::BackboneVaDER``
-
-    time_delta : unsupported, source_inspected
-        No public input for user-supplied physical deltas; positions are not elapsed time.
-
-        Evidence: ``api=clustering/vader/model.py::VaDER``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=clustering/vader/core.py::_VaDER``, ``task_dataset=clustering/vader/data.py::DatasetForVaDER``,
-        ``backbone=nn/modules/vader/backbone.py::BackboneVaDER``
-
-    all_empty_window : unknown, source_inspected
-        No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish
-        finite useful outputs.
-
-        Evidence: none
-
-    variable_length_padding : unknown, source_inspected
-        NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, source_inspected
-        No model was constructed, fitted or predicted for this profile. Source inspection does not establish
-        accuracy or robustness.
-
-        Evidence: none
-
-    Profile details
-    ---------------
-    outputs.description
-        "clustering: [samples]; optional latent variables"
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
     """
 

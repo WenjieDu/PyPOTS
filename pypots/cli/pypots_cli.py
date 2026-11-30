@@ -73,7 +73,7 @@ _EPILOG = """\b
 Choose a model (agents: start here):
   pypots-cli model list --json                          models by task, with summaries
   pypots-cli model describe --task T --name M --json    parameters, references, data keys
-  pypots-cli model profile --task T --name M --json     time, missing-value and input facts
+  pypots-cli model profile --task T --name M --json     alias for model describe capabilities
 
 \b
 Prepare data, train and evaluate:

@@ -111,74 +111,27 @@ class FiLM(BaseNNForecaster):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
-        during fit.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies values and masks to
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding` before the backbone.
 
-        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        BaseDataset zero-fills NaNs and provides masks; SAITS embeds both before the FiLM backbone.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
-        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
-    physical_time_input : unsupported, source_inspected
-        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
-        positions.
+    channel_mixing : supported
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding` mixes channels into d_model; a dense output map produces
+        targets.
 
-        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
-        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
-
-    time_delta : unsupported, source_inspected
-        No user-supplied physical elapsed-time input is assembled for this model.
-
-        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
-        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
-
-    all_empty_window : unknown, documented
-        No numerical verification of entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
-        The public model configures a history length; missingness masks do not establish ragged-length support.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
-        SAITS mixes input channels into d_model; a dense output map produces the configured target dimensions.
-
-        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
-        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
-
-    covariate_use : supported, source_inspected
+    covariate_use : supported
         All historical input channels can feed the target projection; no separate future covariate input.
 
-        Evidence: ``api=forecasting/film/model.py::FiLM``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/film/core.py::_FiLM``,
-        ``backbone=nn/modules/film/backbone.py::BackboneFiLM``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
-
-    Profile details
-    ---------------
-    inputs.targets
-        "X_pred [samples, n_pred_steps, n_pred_features] for fit/validation; target identity follows the supervised
-        output order."
+    output_channels : Projects to n_pred_features supervised outputs in the target order.
 
     """
 

@@ -121,15 +121,17 @@ def test_wiring_errors_name_the_stage(stages, extra, message):
 
 def test_profile_follows_graph_paths():
     profile = derive_profile(_spec(TWO_BRANCH))
-    assert profile["claims"]["mask_aware"]["status"] == "supported"
-    assert "stage 1 (emb: saits_embedding)" in profile["claims"]["mask_aware"]["note"]
-    covariate = profile["claims"]["covariate_use"]
-    assert covariate["status"] == "supported" and "from stage 1 (emb: saits_embedding)" in covariate["note"]
+    assert "read the mask" in profile["capabilities"]["nan_input"]["note"]
+    assert "stage 1 (emb: saits_embedding)" in profile["capabilities"]["nan_input"]["note"]
+    covariate = profile["capabilities"]["covariate_use"]
+    assert covariate["value"] == "supported" and "from stage 1 (emb: saits_embedding)" in covariate["note"]
 
     late = [TWO_BRANCH[0], {"id": "head", "block": "feature_linear", "inputs": ["linear"], "params": {"d_out": "K"}}]
     late_profile = derive_profile(_spec(late))
-    assert late_profile["claims"]["mask_aware"]["status"] == "unsupported"
-    assert "only through the final stage (head: feature_linear)" in late_profile["claims"]["covariate_use"]["note"]
+    assert "no stage reads missing_mask" in late_profile["capabilities"]["nan_input"]["note"]
+    assert (
+        "only through the final stage (head: feature_linear)" in late_profile["capabilities"]["covariate_use"]["note"]
+    )
 
 
 def test_linear_specs_are_unchanged_graphs():
@@ -166,7 +168,7 @@ def test_ports_decoder_and_merge_train():
     model = ComposedForecaster(_spec(DECOMPOSED), epochs=1, device="cpu", verbose=False)
     model.fit({"X": X, "X_pred": np.random.default_rng(2).normal(size=(8, 4, 1))})
     assert model.predict({"X": X})["forecasting"].shape == (8, 4, 1)
-    assert derive_profile(_spec(DECOMPOSED))["claims"]["mask_aware"]["status"] == "supported"
+    assert "read the mask" in derive_profile(_spec(DECOMPOSED))["capabilities"]["nan_input"]["note"]
 
 
 @pytest.mark.parametrize(
@@ -208,7 +210,7 @@ def test_revin_round_trip_and_mask_role():
     observed = ~np.isnan(X)
     np.testing.assert_allclose(reconstruction[observed], X[observed], rtol=1e-4, atol=1e-4)
     # The mask feeds only RevIN's statistics, so the model cannot tell missing values from zeros.
-    assert derive_profile(spec)["claims"]["mask_aware"]["status"] == "unsupported"
+    assert "no stage reads missing_mask" in derive_profile(spec)["capabilities"]["nan_input"]["note"]
 
 
 def test_revin_wraps_a_forecaster():

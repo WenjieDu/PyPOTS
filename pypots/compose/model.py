@@ -193,7 +193,7 @@ class ComposedForecaster(BaseNNForecaster):
         self.model.eval()
 
     def profile(self) -> dict:
-        """Return the profile derived from this model's spec (see :func:`pypots.compose.derive_profile`)."""
+        """Return the capabilities derived from this model's spec (see :func:`pypots.compose.derive_profile`)."""
         from .profile import derive_profile
 
         return derive_profile(self.spec)
@@ -378,7 +378,7 @@ class ComposedImputer(BaseNNImputer):
         return super().predict(test_set, file_type, **kwargs)
 
     def profile(self) -> dict:
-        """Return the profile derived from this model's spec (see :func:`pypots.compose.derive_profile`)."""
+        """Return the capabilities derived from this model's spec (see :func:`pypots.compose.derive_profile`)."""
         from .profile import derive_profile
 
         return derive_profile(self.spec)

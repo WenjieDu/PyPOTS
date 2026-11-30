@@ -110,10 +110,6 @@ def select(
         validate_ingestion_plan(plan, source)
         if plan["request"]["task"] != "forecasting":
             raise ValueError("Run ai4ts-cli data plan --task forecasting with your original input and split options.")
-        if plan["version"] == 2:
-            from ...model_profiles import check_model_context
-
-            check_model_context(plan["time_selection"])
         period = seasonal_period(plan, period)
     except (KeyError, TypeError, ValueError) as error:
         raise ValueError(

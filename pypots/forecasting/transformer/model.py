@@ -121,93 +121,29 @@ class Transformer(BaseNNForecaster):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
-        during fit.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies values and masks to the encoder
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding`; the decoder uses fixed zero placeholders rather than
+        target values.
 
-        Evidence: ``api=forecasting/transformer/model.py::Transformer``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/transformer/core.py::_Transformer``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        BaseDataset zero-fills NaNs; encoder SAITS embeds values and masks; decoder sees fixed zero placeholders,
-        not target values.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=forecasting/transformer/model.py::Transformer``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/transformer/core.py::_Transformer``,
-        ``embedding_backbone=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``encoder=nn/modules/transformer/autoencoder.py::TransformerEncoder``,
-        ``decoder=nn/modules/transformer/autoencoder.py::TransformerDecoder``
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
-    physical_time_input : unsupported, source_inspected
-        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
-        positions.
+    channel_mixing : supported
+        The encoder uses :class:`~pypots.nn.modules.saits.SaitsEmbedding` to mix channels; the decoder attends to
+        that representation.
 
-        Evidence: ``api=forecasting/transformer/model.py::Transformer``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/transformer/core.py::_Transformer``,
-        ``embedding_backbone=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``encoder=nn/modules/transformer/autoencoder.py::TransformerEncoder``,
-        ``decoder=nn/modules/transformer/autoencoder.py::TransformerDecoder``
-
-    time_delta : unsupported, source_inspected
-        No user-supplied physical elapsed-time input is assembled for this model.
-
-        Evidence: ``api=forecasting/transformer/model.py::Transformer``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/transformer/core.py::_Transformer``,
-        ``embedding_backbone=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``encoder=nn/modules/transformer/autoencoder.py::TransformerEncoder``,
-        ``decoder=nn/modules/transformer/autoencoder.py::TransformerDecoder``
-
-    all_empty_window : unknown, documented
-        No numerical verification of entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
-        The public model configures a history length; missingness masks do not establish ragged-length support.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
-        The encoder's dense SAITS embedding combines all feature values/masks; decoder attends to that
-        representation.
-
-        Evidence: ``api=forecasting/transformer/model.py::Transformer``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/transformer/core.py::_Transformer``,
-        ``embedding_backbone=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``encoder=nn/modules/transformer/autoencoder.py::TransformerEncoder``,
-        ``decoder=nn/modules/transformer/autoencoder.py::TransformerDecoder``
-
-    covariate_use : supported, source_inspected
+    covariate_use : supported
         Historical non-target channels may affect the projected outputs; the decoder does not accept future
         covariates.
 
-        Evidence: ``api=forecasting/transformer/model.py::Transformer``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/transformer/core.py::_Transformer``,
-        ``embedding_backbone=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``encoder=nn/modules/transformer/autoencoder.py::TransformerEncoder``,
-        ``decoder=nn/modules/transformer/autoencoder.py::TransformerDecoder``
-
-    Profile details
-    ---------------
-    inputs.targets
-        "X_pred [samples, n_pred_steps, n_pred_features] for fit/validation; output channels follow supervised
-        target order."
+    output_channels : Projects to n_pred_features supervised outputs in the target order.
 
     """
 

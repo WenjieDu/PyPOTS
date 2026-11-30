@@ -59,87 +59,32 @@ class BTTF(BaseForecaster):
     2). ``n_steps - pred_step`` must be larger than ``max(time_lags)``;
 
 
+    fit() is unnecessary; predict requires a NumPy array in a dictionary, not a file path. Later rolling blocks
+    consume earlier observed tail values; input length minus pred_step must be at least max(time_lags).
+
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        The dictionary X is transposed from [samples, steps, features] to a three-way tensor before factorization.
+    nan_input : supported
+        The factorizer masks NaNs and fills them with zero; if no NaN occurs, zero values denote missing entries.
 
-        Evidence: ``api=forecasting/bttf/model.py::BTTF``, ``core=forecasting/bttf/core.py::BTTF_forecast``,
-        ``initial=forecasting/bttf/core.py::_BTTF``, ``partial=forecasting/bttf/core.py::_BTTF_partial``
+    time_basis : observation_index
+        Integer time_lags are record offsets for autoregression, not physical elapsed times.
 
-    nan_input : supported, source_inspected
-        The factorizer masks NaNs and sets them to zero; if no NaN occurs, zero values instead denote missing
-        entries.
-
-        Evidence: ``api=forecasting/bttf/model.py::BTTF``, ``core=forecasting/bttf/core.py::BTTF_forecast``,
-        ``initial=forecasting/bttf/core.py::_BTTF``, ``partial=forecasting/bttf/core.py::_BTTF_partial``
-
-    physical_time_input : unsupported, source_inspected
-        Factorization operates over the ordered time-axis index and integer lag positions.
-
-        Evidence: ``api=forecasting/bttf/model.py::BTTF``, ``core=forecasting/bttf/core.py::BTTF_forecast``,
-        ``initial=forecasting/bttf/core.py::_BTTF``, ``partial=forecasting/bttf/core.py::_BTTF_partial``
-
-    time_delta : unsupported, source_inspected
-        time_lags selects record offsets in the autoregression; it does not encode supplied physical elapsed times.
-
-        Evidence: ``api=forecasting/bttf/model.py::BTTF``, ``core=forecasting/bttf/core.py::BTTF_forecast``,
-        ``initial=forecasting/bttf/core.py::_BTTF``, ``partial=forecasting/bttf/core.py::_BTTF_partial``
-
-    all_empty_window : unknown, documented
-        No numerical verification for entirely unobserved tensors.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
+    variable_length : unknown
         No ragged-batch contract is established for the dense NumPy tensor.
 
-        Evidence: none
+    training : fit_free
+        No separate fit is required; prediction applies the algorithm to the supplied data.
 
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
+    channel_mixing : supported
         Joint low-rank tensor factors share temporal information across features and across sample rows.
 
-        Evidence: ``api=forecasting/bttf/model.py::BTTF``, ``core=forecasting/bttf/core.py::BTTF_forecast``,
-        ``initial=forecasting/bttf/core.py::_BTTF``, ``partial=forecasting/bttf/core.py::_BTTF_partial``
-
-    covariate_use : unsupported, source_inspected
+    covariate_use : unsupported
         All channels are factorized jointly and returned; there is no separate target subset or future covariate
         API.
 
-        Evidence: ``api=forecasting/bttf/model.py::BTTF``, ``core=forecasting/bttf/core.py::BTTF_forecast``,
-        ``initial=forecasting/bttf/core.py::_BTTF``, ``partial=forecasting/bttf/core.py::_BTTF_partial``
-
-    Profile details
-    ---------------
-    inputs.container
-        "dict containing a NumPy array X; file paths are rejected."
-
-    inputs.targets
-        "No supervised X_pred or fit step; predict uses a rolling held-out tail of the supplied X."
-
-    inputs.sequence_length
-        "Input length minus pred_step must be at least max(time_lags); factorization uses actual X length."
-
-    outputs.description
-        "forecasting: [samples, ceil(pred_step / multi_step) * multi_step, features]"
-
-    outputs.time_meaning
-        "Rolling predictions for the supplied window's final pred_step positions; later rounds consume earlier
-        observed tail values."
-
-    limitations.omit
-        [4]
-
-    limitations.add
-        ["This is not an exclusively future-beyond-X forecast: BTTF_forecast starts at T - pred_step and updates
-        with observed tail records.", "The returned horizon is rounded up to a multiple of multi_step; no final
-        truncation is applied.", "Zero is treated as missing when a factorization input contains no NaN. Negative
-        predictions are clipped in the initial factorization."]
+    output_channels : All input features
+        Rolling predictions over the final pred_step positions of X, rounded up to a multiple of multi_step.
 
     """
 

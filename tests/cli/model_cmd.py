@@ -15,7 +15,7 @@ from click.testing import CliRunner
 
 from pypots.cli.model import model
 from pypots.cli.pypots_cli import cli
-from pypots.model_profiles import get_model_profile
+from pypots.model_docs import describe_model
 from pypots.version import __version__
 from tests.cli.config import PROJECT_ROOT_DIR
 
@@ -71,7 +71,7 @@ def test_model_list_json(task_args):
     )
 
 
-def test_model_describe_json_with_reference_and_profile(monkeypatch):
+def test_model_describe_json_with_reference_and_capabilities(monkeypatch):
     from pypots.imputation import SAITS
 
     def fail_if_constructed(*args, **kwargs):
@@ -114,23 +114,19 @@ def test_model_describe_json_with_reference_and_profile(monkeypatch):
     assert params["patience"]["required"] is False
     assert "torch.device" in params["device"]["description"]
     assert ":class:" not in params["device"]["description"]
-    assert info["profile"] == {
-        "task": "imputation",
-        "model": "SAITS",
-        "profile_sha256": get_model_profile("imputation", "SAITS")["profile_sha256"],
-    }
-    assert info["io"]["source"] == "profile"
-    assert info["io"]["fit"] == {"train_keys": ["X"], "validation_keys": ["X", "X_ori"]}
-    assert info["io"]["predict"]["input_keys"] == ["X"]
-    assert {"imputation", "reconstruction", "first_DMSA_attn_weights"} <= set(info["io"]["predict"]["output_keys"])
+    assert info["capabilities"] == describe_model("imputation", "SAITS")["capabilities"]
+    assert info["capabilities"]["nan_input"]["value"] == "supported"
+    assert info["io"]["source"] == "task_contract"
+    assert info["io"]["fit"] == {"train_keys": ["X"], "validation_keys": ["X"]}
+    assert info["io"]["predict"] == {"input_keys": ["X"], "output_keys": ["imputation"]}
 
 
-def test_model_describe_json_without_profile():
+def test_model_describe_json_without_capabilities():
     result = CliRunner().invoke(cli, ["model", "describe", "--task", "imputation", "--name", "BRITS", "--json"])
 
     assert result.exit_code == 0, result.output
     info = json.loads(result.stdout)
-    assert "profile" not in info
+    assert info["capabilities"] == {}
     assert info["io"] == {
         "source": "task_contract",
         "fit": {"train_keys": ["X"], "validation_keys": ["X"]},
@@ -148,3 +144,18 @@ def test_model_describe_json_unknown_model(name):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_capabilities_alias_and_text():
+    runner = CliRunner()
+    args = ["--task", "forecasting", "--name", "FITS"]
+    result = runner.invoke(cli, ["model", "profile", *args, "--json"])
+    assert result.exit_code == 0, result.output
+    assert json.loads(result.output) == describe_model("forecasting", "FITS")["capabilities"]
+    result = runner.invoke(cli, ["model", "describe", *args])
+    assert result.exit_code == 0, result.output
+    assert result.output.count("Capabilities:") == 1
+    assert "channel_mixing: supported" in result.output
+    result = runner.invoke(cli, ["model", "describe", "--task", "imputation", "--name", "BRITS"])
+    assert result.exit_code == 0
+    assert "No capabilities declared" in result.output

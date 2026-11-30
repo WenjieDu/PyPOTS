@@ -54,6 +54,7 @@ def test_docstring_parses_grouped_parameters_and_multiline_descriptions():
             "high": {"type": "int", "description": "Use the bounds operation.\n\nPass 0 for an open bound."},
         },
         "citation_keys": ["first", "second"],
+        "capabilities": {},
     }
 
 

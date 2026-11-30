@@ -74,89 +74,33 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     Optional research variants and encoder calibration are not included. Standardize inputs using training-only statistics before
     fitting, as with other PyPOTS models. The estimator does not normalize data.
 
+    X_pred is checked for API compatibility during fit, but the original training objective uses X only. Standardize
+    using training-only statistics; checkpoint selection follows training loss.
+
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X and X_pred shapes are validated against n_steps, n_pred_steps and the same n_features.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies values and masks; the filter substitutes noise at missing
+        entries and embeds values with the mask.
 
-        Evidence: ``api=forecasting/lifts/model.py::LIFTS``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/lifts/core.py::_LIFTS``
+    time_basis : observation_index
+        Rotary positions and latent transitions operate on record steps, not physical deltas.
 
-    nan_input : supported, source_inspected
-        BaseDataset fills NaNs; the filter substitutes noise at missing entries and embeds values together with the
-        observation mask.
-
-        Evidence: ``api=forecasting/lifts/model.py::LIFTS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/lifts/core.py::_LIFTS``,
-        ``backbone=nn/modules/lifts/backbone.py::BackboneLIFTS``, ``filter=nn/modules/lifts/layers.py::SSM_Filter``,
-        ``emission=nn/modules/lifts/layers.py::SSM_Out_Fx_MLP``,
-        ``transition=nn/modules/lifts/layers.py::SSM_Transition_G``
-
-    physical_time_input : unsupported, source_inspected
-        The filter uses rotary record positions; fit and predict assemble no user timestamps.
-
-        Evidence: ``api=forecasting/lifts/model.py::LIFTS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/lifts/core.py::_LIFTS``,
-        ``backbone=nn/modules/lifts/backbone.py::BackboneLIFTS``, ``filter=nn/modules/lifts/layers.py::SSM_Filter``,
-        ``emission=nn/modules/lifts/layers.py::SSM_Out_Fx_MLP``,
-        ``transition=nn/modules/lifts/layers.py::SSM_Transition_G``
-
-    time_delta : unsupported, source_inspected
-        The latent transition rolls forward one record step at a time without user-provided deltas.
-
-        Evidence: ``api=forecasting/lifts/model.py::LIFTS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/lifts/core.py::_LIFTS``,
-        ``backbone=nn/modules/lifts/backbone.py::BackboneLIFTS``, ``filter=nn/modules/lifts/layers.py::SSM_Filter``,
-        ``emission=nn/modules/lifts/layers.py::SSM_Out_Fx_MLP``,
-        ``transition=nn/modules/lifts/layers.py::SSM_Transition_G``
-
-    all_empty_window : unknown, documented
-        No numerical verification for entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
+    variable_length : unknown
         The wrapper explicitly validates fixed history shape; no ragged-batch contract is established.
 
-        Evidence: none
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
+    channel_mixing : supported
         SSM_Filter densely embeds concatenated values and masks into a shared latent state; emissions decode all
         channels.
 
-        Evidence: ``api=forecasting/lifts/model.py::LIFTS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/lifts/core.py::_LIFTS``,
-        ``backbone=nn/modules/lifts/backbone.py::BackboneLIFTS``, ``filter=nn/modules/lifts/layers.py::SSM_Filter``,
-        ``emission=nn/modules/lifts/layers.py::SSM_Out_Fx_MLP``,
-        ``transition=nn/modules/lifts/layers.py::SSM_Transition_G``
-
-    covariate_use : unsupported, source_inspected
+    covariate_use : unsupported
         All features are jointly forecast; no separate target subset or future covariate input is available.
 
-        Evidence: ``api=forecasting/lifts/model.py::LIFTS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/lifts/core.py::_LIFTS``,
-        ``backbone=nn/modules/lifts/backbone.py::BackboneLIFTS``, ``filter=nn/modules/lifts/layers.py::SSM_Filter``,
-        ``emission=nn/modules/lifts/layers.py::SSM_Out_Fx_MLP``,
-        ``transition=nn/modules/lifts/layers.py::SSM_Transition_G``
-
-    Profile details
-    ---------------
-    inputs.targets
-        "X_pred [samples, n_pred_steps, n_features] required for fit/validation API; original joint training
-        objective uses X only."
-
-    outputs.description
-        "forecasting: [samples, n_pred_steps, n_features]; forecasting_samples: [samples, n_sampling_times,
-        n_pred_steps, n_features]"
-
-    limitations.add
-        ["Standardize with training-only statistics; estimator does not normalize inputs.", "Checkpoint selection
-        follows original training loss rather than validation score."]
+    output_channels : All input features
+        Forecasting is the sample mean and forecasting_samples contains Monte Carlo samples.
 
     """
 

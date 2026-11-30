@@ -21,8 +21,7 @@ Choose and inspect a model
 --------------------------
 
 ``model list`` lists available model classes. ``model describe`` shows the
-constructor arguments and defaults. ``model profile`` reads the packaged
-capability record for a covered task and model, including data assumptions.
+constructor arguments, defaults and declared capabilities for a model.
 Use ``model inspect --path CHECKPOINT.pypots`` for a saved checkpoint.
 
 .. code-block:: bash
@@ -39,7 +38,7 @@ These commands can run offline and do not construct models or fetch weights.
    pypots-cli model list --task imputation --json
    pypots-cli model describe --task imputation --name SAITS --json
 
-The list is an array of ``task``, ``model``, and ``summary`` records. The
+The list is an array of ``task``, ``model``, ``summary``, and ``capabilities`` records. The
 description includes the model identity, class path, package version, summary,
 references, and constructor parameters in signature order. Each parameter
 records its name, type, default, whether it is required, its description, and
@@ -49,10 +48,9 @@ when available. Unknown types and absent defaults are ``null``. Use
 
 ``io.fit`` gives ``train_keys`` and ``validation_keys``. ``io.predict`` gives
 ``input_keys``, default ``output_keys``, and, where available, optional input
-keys and outputs for specific options. ``io.source`` is ``task_contract`` for
-task-level keys or ``profile`` when current profile facts refine them. A
-covered model also includes a ``profile`` reference with the task, model,
-and profile hash.
+keys and outputs for specific options. ``io.source`` is ``task_contract``:
+these keys describe the task, not every model-specific exception. Consult the
+model docstring for additional inputs, outputs and exceptions.
 
 In a source checkout, citation keys resolve against ``docs/references.bib``.
 When that file is absent, each reference contains the citation ``key`` and
@@ -62,57 +60,35 @@ and ``pypots.model_docs.describe_model``.
 
 .. _pypots-cli-model-profiles:
 
-Model capability profiles
-~~~~~~~~~~~~~~~~~~~~~~~~~
+Model capabilities
+~~~~~~~~~~~~~~~~~~
 
-Use ``model profile`` to list the covered imputation models or query the
-declared capabilities of SAITS. Both queries read packaged metadata without
-loading the model. Omit ``--json`` for indented output.
+Model class docstrings are the source of capability facts. Query them through
+``model describe``; the ``capabilities`` object maps each declared key to
+a ``value`` and ``note``. Models without a declaration return an empty object.
+The ``model profile`` command is a compatibility alias for this object alone
+and requires both task and model.
 
 .. code-block:: bash
 
-   pypots-cli model profile --task imputation --json
-   pypots-cli model profile --task imputation --name SAITS --json
+   pypots-cli model describe --task forecasting --name FITS --json
+   pypots-cli model profile --task forecasting --name FITS --json
 
-The Python API exposes the same records.
+Common keys are ``nan_input``, ``time_basis``, ``variable_length`` and
+``training``. Forecasting adds ``channel_mixing``, ``covariate_use`` and
+``output_channels``. Support values are ``supported``, ``unsupported`` and
+``unknown``; ``configurable`` additionally identifies constructor-dependent
+channel mixing or covariate use. The time basis is ``observation_index``,
+``timestamps`` or ``time_deltas``. Training is ``from_scratch``,
+``pretrained_finetune`` (including frozen backbones with trainable heads),
+``zero_shot`` or ``fit_free``. Output channels are described in short text.
 
-.. code-block:: python
-
-   from pypots.model_profiles import get_model_profile, list_profiles
-
-   coverage = list_profiles(task="imputation")
-   saits = get_model_profile("imputation", "SAITS")
-
-The SAITS profile describes an input tensor of shape
-``[samples, steps, features]`` with a configured ``n_steps`` and NaN support.
-SAITS uses the order of observations as time and retains observed values in
-the imputed output. For irregular data, using record order means that unequal
-physical intervals are treated as equal steps. Check the time basis,
-missingness, and limitations fields before selecting a model. The SAITS
-record marks padding and entirely empty windows as ``unknown``.
-
-Profile coverage is partial and specific to a task and model.
-``not_profiled`` signals missing coverage. Individual claims can be
-``supported``, ``unsupported``, or ``unknown``. Each claim carries an evidence
-level and source references. For reproducibility, retain the task, model,
-package version, profile hash, and evidence state with the run. A
-``current`` evidence state confirms matching source bytes. Queries report the
-runtime environment as ``installed_not_probed``.
-
-The profile command returns exit code 0 for current evidence, 2 for missing,
-stale, or unavailable evidence, and 1 for invalid input or malformed data.
-JSON mode emits one object, including ordinary errors.
-
-For saved weights, check feature identity and order, frequency or observation
-basis, preprocessing, and the distribution assumption on the new data.
-The packaged profile supports that assessment. Runtime behavior and model
-quality are verified on the actual task.
-
-Profiles are versioned JSON files shipped with PyPOTS. For example, the SAITS
-record lives at ``pypots/model_profiles/imputation/SAITS.json``. Records include
-inputs, time semantics, missingness, outputs, limitations, and claims linked to
-source evidence. When a cited implementation changes, review each affected
-claim before refreshing its source hash.
+Observation-index models treat unequal physical intervals as equal record
+steps. NaN acceptance is not necessarily explicit missingness modeling;
+check the notes. Unknown does not mean unsupported. These declarations
+describe behavior, not runtime qualification or forecast quality. For saved
+weights, check feature identity and order, frequency or observation basis,
+preprocessing and distribution assumptions on new data.
 
 Composable neural network blocks
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -220,8 +196,8 @@ Derive the profile a spec implies:
 
    pypots-cli compose profile forecast.json --json
 
-The result is a schema-v1 model profile derived from the spec and the
-catalog's declared facts, without building modules. It states whether the
+The result contains task, model, capabilities and spec_sha256, derived from
+the spec and catalog contracts without building modules. The notes state whether the
 model is mask-aware, whether columns that are not forecast (covariates) can
 affect the target forecasts and from which stage, and that physical
 timestamps are not used. It binds the exact architecture through
@@ -278,8 +254,8 @@ needs ``X_ori``. Observed values pass through unchanged. Use
 ``pypots-cli compose schema --task imputation``, the same ``validate``,
 ``profile``, ``train --model-spec`` and ``predict --model-spec`` commands, or
 ``pypots.compose.ComposedImputer`` in Python. Instead of ``covariate_use``, the
-derived profile states ``cross_feature_imputation``: whether one feature's
-missing values can be imputed from other features.
+derived capabilities describe cross-feature imputation in the ``nan_input``
+note: whether one feature's missing values can be imputed from other features.
 
 .. _pypots-cli-preparation:
 
@@ -308,8 +284,8 @@ and chronological. Leave existing missing measurements empty. Create
 Keep the feature order and window length learned from the training split.
 
 You can also pass a ready AI4TS ingestion plan. Use the exact CSV that the plan
-describes and select its split explicitly. PyPOTS checks any model profile
-named by the plan before writing the H5 data.
+describes and select its split explicitly. PyPOTS validates the ingestion
+plan before writing the H5 data.
 
 .. code-block:: bash
 

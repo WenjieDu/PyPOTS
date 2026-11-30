@@ -97,75 +97,30 @@ class TEFN(BaseNNForecaster):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must
-        match.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies values and masks to
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding` on the time axis of each channel; optional
+        :func:`~pypots.nn.functional.nonstationary_norm` uses the mask.
 
-        Evidence: ``api=forecasting/tefn/model.py::TEFN``, ``dataset=data/dataset/base.py::BaseDataset``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        BaseDataset supplies zero-filled values and masks. SaitsEmbedding consumes the value/mask concatenation;
-        optional nonstationary normalization also uses the mask. X_pred and its observed mask supply
-        training/validation targets.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=forecasting/tefn/model.py::TEFN``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/tefn/core.py::_TEFN``,
-        ``backbone=nn/modules/tefn/backbone.py::BackboneTEFN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
-    physical_time_input : unsupported, source_inspected
-        Ordered record positions; neither fit/predict nor the inspected data path consumes actual timestamps or
-        physical deltas.
-
-        Evidence: ``api=forecasting/tefn/model.py::TEFN``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/tefn/core.py::_TEFN``,
-        ``backbone=nn/modules/tefn/backbone.py::BackboneTEFN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
-
-    time_delta : unsupported, source_inspected
-        No public input for user-supplied physical deltas; positions are not elapsed time.
-
-        Evidence: ``api=forecasting/tefn/model.py::TEFN``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/tefn/core.py::_TEFN``,
-        ``backbone=nn/modules/tefn/backbone.py::BackboneTEFN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
-
-    all_empty_window : unknown, source_inspected
-        No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish
-        finite useful outputs.
-
-        Evidence: none
-
-    variable_length_padding : unknown, source_inspected
-        NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, source_inspected
-        No model was constructed, fitted or predicted for this profile. Source inspection does not establish
-        accuracy or robustness.
-
-        Evidence: none
-
-    channel_mixing : unsupported, source_inspected
+    channel_mixing : unsupported
         The embedding acts on each channel's time axis; both evidence kernels retain the channel index and sum only
         over FOD.
 
-        Evidence: ``core=forecasting/tefn/core.py::_TEFN``, ``backbone=nn/modules/tefn/backbone.py::BackboneTEFN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``kernel=nn/modules/tefn/layers.py::EvidenceMachineKernel``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
-
-    covariate_use : unsupported, source_inspected
+    covariate_use : unsupported
         Forecasts retain the leading target channels; other historical channels cannot influence them at inference
         with fixed weights.
 
-        Evidence: ``core=forecasting/tefn/core.py::_TEFN``, ``backbone=nn/modules/tefn/backbone.py::BackboneTEFN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``kernel=nn/modules/tefn/layers.py::EvidenceMachineKernel``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+    output_channels : Forecasts every input channel and returns the leading n_pred_features
+        Put targets first.
 
     """
 

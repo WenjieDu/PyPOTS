@@ -145,94 +145,31 @@ class MOMENT(BaseNNForecaster):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
-        during fit.
+    nan_input : supported
+        The checkpoint path uses per-channel masks and NaN-aware normalization; the legacy path uses
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding`.
 
-        Evidence: ``api=forecasting/moment/model.py::MOMENT``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/moment/core.py::_MOMENT``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        Checkpoint path uses per-channel masks and NaN-aware normalization; legacy path embeds all values and masks
-        through SAITS.
+    variable_length : unknown
+        The checkpoint accepts shorter histories with left padding; the legacy path uses configured n_steps.
+        Ragged-batch support is not established.
 
-        Evidence: ``api=forecasting/moment/model.py::MOMENT``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/moment/core.py::_MOMENT``,
-        ``backbone=nn/modules/moment/backbone.py::BackboneMOMENT``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``checkpoint=nn/modules/moment/checkpoint.py::CheckpointMOMENT``
+    training : pretrained_finetune
+        Uses a pretrained MOMENT checkpoint or legacy T5 encoder; fit trains task layers and may update encoder
+        weights according to finetuning_mode.
 
-    physical_time_input : unsupported, source_inspected
-        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
-        positions.
+    channel_mixing : configurable
+        The transformer_backbone choice controls mixing: the legacy T5 path uses
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding`, while the MOMENT checkpoint processes targets independently.
 
-        Evidence: ``api=forecasting/moment/model.py::MOMENT``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/moment/core.py::_MOMENT``,
-        ``backbone=nn/modules/moment/backbone.py::BackboneMOMENT``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``checkpoint=nn/modules/moment/checkpoint.py::CheckpointMOMENT``
+    covariate_use : configurable
+        The transformer_backbone choice controls whether non-target history is used: legacy T5 can use it; MOMENT
+        checkpoints select targets before inference.
 
-    time_delta : unsupported, source_inspected
-        No user-supplied physical elapsed-time input is assembled for this model.
-
-        Evidence: ``api=forecasting/moment/model.py::MOMENT``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/moment/core.py::_MOMENT``,
-        ``backbone=nn/modules/moment/backbone.py::BackboneMOMENT``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``checkpoint=nn/modules/moment/checkpoint.py::CheckpointMOMENT``
-
-    all_empty_window : unknown, documented
-        No numerical verification of entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
-        The public model configures a history length; missingness masks do not establish ragged-length support.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
-        Legacy T5 path mixes features in SAITS; the MOMENT checkpoint path folds selected target channels into
-        independent rows.
-
-        Evidence: ``api=forecasting/moment/model.py::MOMENT``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/moment/core.py::_MOMENT``,
-        ``backbone=nn/modules/moment/backbone.py::BackboneMOMENT``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``checkpoint=nn/modules/moment/checkpoint.py::CheckpointMOMENT``
-
-    covariate_use : supported, source_inspected
-        Legacy path can use non-target historical channels; checkpoint path slices the leading targets before
-        inference and ignores other channels.
-
-        Evidence: ``api=forecasting/moment/model.py::MOMENT``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/moment/core.py::_MOMENT``,
-        ``backbone=nn/modules/moment/backbone.py::BackboneMOMENT``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``checkpoint=nn/modules/moment/checkpoint.py::CheckpointMOMENT``
-
-    Profile details
-    ---------------
-    inputs.targets
-        "X_pred [samples, n_pred_steps, n_pred_features]; checkpoint path requires leading targets, legacy path
-        selects leading forecast representation channels."
-
-    inputs.sequence_length
-        "Legacy path uses configured n_steps; MOMENT checkpoint accepts history length from 1 to its checkpoint
-        context length."
-
-    limitations.omit
-        [3]
-
-    limitations.add
-        ["MOMENT checkpoint requires cached weights; the legacy path uses a T5 encoder with initialized time-series
-        layers.", "Checkpoint inference left-pads short histories; this does not establish general ragged-batch
-        support."]
+    output_channels : Checkpoint path selects the leading n_pred_features input channels
+        Legacy path selects leading forecast representation channels.
 
     """
 

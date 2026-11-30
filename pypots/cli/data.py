@@ -180,10 +180,6 @@ def data_prepare(
             from ai4ts.data_protocols.ingestion import validate_ingestion_plan
 
             validate_ingestion_plan(ingestion_plan, input_path)
-            if ingestion_plan["version"] == 2:
-                from ..model_profiles import check_model_context
-
-                check_model_context(ingestion_plan["time_selection"])
         except ImportError as error:
             raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages") from error
         if task is not None and task != ingestion_plan["request"]["task"]:

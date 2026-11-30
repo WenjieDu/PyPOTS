@@ -111,50 +111,18 @@ class SeFT(BaseNNClassifier):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must
-        match.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies a mask used as an attention key-padding mask over
+        feature/time elements.
 
-        Evidence: ``api=classification/seft/model.py::SeFT``, ``dataset=data/dataset/base.py::BaseDataset``
+    time_basis : observation_index
+        The backbone generates a normalized uniform record-position grid, not actual input intervals.
 
-    nan_input : supported, source_inspected
-        BaseDataset zero-fills NaN and supplies missing_mask. BackboneSeFT turns it into an attention key-padding
-        mask over feature/time elements; it is not evidence of variable-length or physical-time input support.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=classification/seft/model.py::SeFT``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/seft/core.py::_SeFT``,
-        ``backbone=nn/modules/seft/backbone.py::BackboneSeFT``
-
-    physical_time_input : unsupported, source_inspected
-        BackboneSeFT constructs torch.linspace(0.0, 1.0, n_steps); actual input intervals are not consumed.
-
-        Evidence: ``api=classification/seft/model.py::SeFT``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/seft/core.py::_SeFT``,
-        ``backbone=nn/modules/seft/backbone.py::BackboneSeFT``
-
-    time_delta : unsupported, source_inspected
-        No public input for user-supplied physical deltas; positions are not elapsed time.
-
-        Evidence: ``api=classification/seft/model.py::SeFT``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/seft/core.py::_SeFT``,
-        ``backbone=nn/modules/seft/backbone.py::BackboneSeFT``
-
-    all_empty_window : unknown, source_inspected
-        No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish
-        finite useful outputs.
-
-        Evidence: none
-
-    variable_length_padding : unknown, source_inspected
-        NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, source_inspected
-        No model was constructed, fitted or predicted for this profile. Source inspection does not establish
-        accuracy or robustness.
-
-        Evidence: none
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
     """
 

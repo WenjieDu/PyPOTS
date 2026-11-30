@@ -3,16 +3,13 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import hashlib
 import json
-from pathlib import Path
 
 import numpy as np
 import pytest
 import torch
 from click.testing import CliRunner
 
-import pypots
 from pypots.cli.compose import compose
 from pypots.compose import ComposedForecaster, derive_profile, load_composed
 
@@ -58,17 +55,17 @@ def _history(seed=0):
 )
 def test_claims_follow_the_spec(stages, mask_aware, where):
     profile = derive_profile(_spec(stages))
-    assert profile["status"] == "derived" and profile["model"] == "ComposedForecaster"
-    assert profile["claims"]["mask_aware"]["status"] == mask_aware
-    covariate = profile["claims"]["covariate_use"]
-    assert covariate["status"] == "supported" and where in covariate["note"]
-    assert profile["claims"]["physical_time_input"]["status"] == "unsupported"
-    assert profile["claims"]["quality"]["status"] == "unknown"
+    assert profile["model"] == "ComposedForecaster"
+    assert ("read the mask" in profile["capabilities"]["nan_input"]["note"]) == (mask_aware == "supported")
+    covariate = profile["capabilities"]["covariate_use"]
+    assert covariate["value"] == "supported" and where in covariate["note"]
+    assert profile["capabilities"]["time_basis"]["value"] == "observation_index"
+    assert profile["capabilities"]["training"]["value"] == "from_scratch"
 
 
 def test_no_covariates_when_every_column_is_forecast():
     spec = _spec([{"block": "time_linear", "params": {"out_len": "H"}}], K=3)
-    assert derive_profile(spec)["claims"]["covariate_use"]["status"] == "unsupported"
+    assert derive_profile(spec)["capabilities"]["covariate_use"]["value"] == "unsupported"
 
 
 @pytest.mark.parametrize("stages", [MASK_AWARE, VALUES_ONLY])
@@ -78,7 +75,9 @@ def test_mask_claim_matches_model_behaviour(stages):
     with_nan = model.predict({"X": X})["forecasting"]
     with_zero = model.predict({"X": np.nan_to_num(X)})["forecasting"]
     identical = np.array_equal(with_nan, with_zero)
-    assert identical == (derive_profile(model.spec)["claims"]["mask_aware"]["status"] == "unsupported")
+    assert identical == (
+        "no stage reads missing_mask" in derive_profile(model.spec)["capabilities"]["nan_input"]["note"]
+    )
 
 
 @pytest.mark.parametrize("stages", [MASK_AWARE, VALUES_ONLY, LATE_FUSION])
@@ -87,19 +86,17 @@ def test_covariate_claim_matches_model_behaviour(stages):
     perturbed = X.copy()
     perturbed[:, :, 2] += 1.0  # a column that is not forecast
     changed = not np.allclose(model.predict({"X": X})["forecasting"], model.predict({"X": perturbed})["forecasting"])
-    assert changed == (derive_profile(model.spec)["claims"]["covariate_use"]["status"] == "supported")
+    assert changed == (derive_profile(model.spec)["capabilities"]["covariate_use"]["value"] == "supported")
 
 
-def test_identity_and_evidence():
+def test_spec_identity_and_determinism():
     spec = _spec(MASK_AWARE)
     profile = derive_profile(spec)
-    root = Path(pypots.__file__).resolve().parent
-    for evidence in profile["evidence"].values():
-        assert hashlib.sha256((root / evidence["path"]).read_bytes()).hexdigest() == evidence["sha256"]
     changed = json.loads(json.dumps(spec))
     changed["stages"][0]["dims"]["D"] = 16
     assert derive_profile(changed)["spec_sha256"] != profile["spec_sha256"]
-    assert derive_profile(spec)["profile_sha256"] == profile["profile_sha256"]
+    assert len(profile["spec_sha256"]) == 64
+    assert derive_profile(spec) == profile
 
 
 def test_derivation_builds_no_modules(monkeypatch):
@@ -120,7 +117,7 @@ def test_saved_model_reports_its_profile(tmp_path):
     model = _model(_spec(MASK_AWARE))
     model.save(str(tmp_path / "model.pypots"))
     restored = load_composed(str(tmp_path / "model.pypots"), device="cpu")
-    assert restored.profile()["profile_sha256"] == derive_profile(model.spec)["profile_sha256"]
+    assert restored.profile() == derive_profile(model.spec)
 
 
 def test_cli_profile(tmp_path):
@@ -130,6 +127,6 @@ def test_cli_profile(tmp_path):
     runner = CliRunner()
     result = runner.invoke(compose, ["profile", str(good), "--json"])
     assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["claims"]["mask_aware"]["status"] == "supported"
+    assert "read the mask" in json.loads(result.output)["capabilities"]["nan_input"]["note"]
     result = runner.invoke(compose, ["profile", str(bad), "--json"])
     assert result.exit_code == 1 and json.loads(result.output)["status"] == "invalid"

@@ -92,60 +92,19 @@ class GRUD(BaseNNClassifier):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must
-        match.
+    nan_input : supported
+        DatasetForGRUD computes masks, LOCF values and empirical feature means; array means are dataset-wide,
+        lazy-file means sample-local and may differ for wholly unobserved features.
 
-        Evidence: ``api=classification/grud/model.py::GRUD``, ``dataset=data/dataset/base.py::BaseDataset``
+    time_basis : observation_index
+        Deltas start at zero and accumulate record steps while the previous feature is missing; no physical time
+        units are supplied.
 
-    nan_input : supported, source_inspected
-        DatasetForGRUD computes observed masks, LOCF values, empirical feature means and zero-filled X. Delta is
-        computed from the missing mask, not user timestamps. Array means are dataset-wide; lazy-file means are
-        sample-local and may differ for wholly unobserved features.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=classification/grud/model.py::GRUD``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/grud/core.py::_GRUD``,
-        ``task_dataset=classification/grud/data.py::DatasetForGRUD``, ``delta=data/utils.py::_parse_delta_torch``,
-        ``locf=imputation/locf/core.py::locf_torch``, ``backbone=nn/modules/grud/backbone.py::BackboneGRUD``
-
-    physical_time_input : unsupported, source_inspected
-        Delta starts at zero and adds one per record, accumulating while the previous feature is missing. No
-        physical unit or timestamp input.
-
-        Evidence: ``api=classification/grud/model.py::GRUD``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/grud/core.py::_GRUD``,
-        ``task_dataset=classification/grud/data.py::DatasetForGRUD``, ``delta=data/utils.py::_parse_delta_torch``,
-        ``locf=imputation/locf/core.py::locf_torch``, ``backbone=nn/modules/grud/backbone.py::BackboneGRUD``
-
-    time_delta : supported, source_inspected
-        Delta starts at zero and adds one per record, accumulating while the previous feature is missing. No
-        physical unit or timestamp input.
-
-        Evidence: ``api=classification/grud/model.py::GRUD``,
-        ``task_dataset=classification/grud/data.py::DatasetForGRUD``, ``delta=data/utils.py::_parse_delta_torch``,
-        ``core=classification/grud/core.py::_GRUD``, ``backbone=nn/modules/grud/backbone.py::BackboneGRUD``
-
-    all_empty_window : unknown, source_inspected
-        No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish
-        finite useful outputs.
-
-        Evidence: none
-
-    variable_length_padding : unknown, source_inspected
-        NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, source_inspected
-        No model was constructed, fitted or predicted for this profile. Source inspection does not establish
-        accuracy or robustness.
-
-        Evidence: none
-
-    Profile details
-    ---------------
-    time.delta_unit
-        "record_steps"
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
     """
 

@@ -100,70 +100,28 @@ class SegRNN(BaseNNForecaster):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
-        during fit.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies values and masks to
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding` before the backbone.
 
-        Evidence: ``api=forecasting/segrnn/model.py::SegRNN``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/segrnn/core.py::_SegRNN``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        BaseDataset zero-fills NaNs and supplies masks; SAITS embeds them with values before the segmented recurrent
-        backbone.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=forecasting/segrnn/model.py::SegRNN``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/segrnn/core.py::_SegRNN``,
-        ``backbone=nn/modules/segrnn/backbone.py::BackboneSegRNN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
-    physical_time_input : unsupported, source_inspected
-        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
-        positions.
+    channel_mixing : supported
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding` mixes channels before the segmented recurrent backbone.
 
-        Evidence: ``api=forecasting/segrnn/model.py::SegRNN``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/segrnn/core.py::_SegRNN``,
-        ``backbone=nn/modules/segrnn/backbone.py::BackboneSegRNN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
-
-    time_delta : unsupported, source_inspected
-        No user-supplied physical elapsed-time input is assembled for this model.
-
-        Evidence: ``api=forecasting/segrnn/model.py::SegRNN``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/segrnn/core.py::_SegRNN``,
-        ``backbone=nn/modules/segrnn/backbone.py::BackboneSegRNN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
-
-    all_empty_window : unknown, documented
-        No numerical verification of entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
-        The public model configures a history length; missingness masks do not establish ragged-length support.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
-        The dense SAITS embedding mixes channels before the backbone processes each embedded channel.
-
-        Evidence: ``api=forecasting/segrnn/model.py::SegRNN``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/segrnn/core.py::_SegRNN``,
-        ``backbone=nn/modules/segrnn/backbone.py::BackboneSegRNN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
-
-    covariate_use : supported, source_inspected
+    covariate_use : supported
         Historical non-target channels may influence the leading targets through the embedding; no future covariate
         input.
 
-        Evidence: ``api=forecasting/segrnn/model.py::SegRNN``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/segrnn/core.py::_SegRNN``,
-        ``backbone=nn/modules/segrnn/backbone.py::BackboneSegRNN``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``
+    output_channels : Forecasts every input channel and returns the leading n_pred_features
+        Put targets first.
 
     """
 

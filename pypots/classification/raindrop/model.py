@@ -117,55 +117,18 @@ class Raindrop(BaseNNClassifier):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must
-        match.
+    nan_input : supported
+        DatasetForGRUD supplies values and masks; the wrapper uses internally generated positions and full history
+        lengths.
 
-        Evidence: ``api=classification/raindrop/model.py::Raindrop``, ``dataset=data/dataset/base.py::BaseDataset``
+    time_basis : observation_index
+        The wrapper generates integer record positions for training and testing, not user timestamps.
 
-    nan_input : supported, source_inspected
-        The wrapper reuses DatasetForGRUD but passes X, missing_mask, internally generated timestamps and full
-        n_steps lengths to the core. A timestamps parameter inside the backbone does not expose real timestamps in
-        fit/predict.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=classification/raindrop/model.py::Raindrop``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/raindrop/core.py::_Raindrop``,
-        ``task_dataset=classification/grud/data.py::DatasetForGRUD``,
-        ``backbone=nn/modules/raindrop/backbone.py::BackboneRaindrop``
-
-    physical_time_input : unsupported, source_inspected
-        The public wrapper creates torch.tensor(range(n_steps)) for training and testing; this is a record index,
-        not a user clock.
-
-        Evidence: ``api=classification/raindrop/model.py::Raindrop``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/raindrop/core.py::_Raindrop``,
-        ``task_dataset=classification/grud/data.py::DatasetForGRUD``,
-        ``backbone=nn/modules/raindrop/backbone.py::BackboneRaindrop``
-
-    time_delta : unsupported, source_inspected
-        No public input for user-supplied physical deltas; positions are not elapsed time.
-
-        Evidence: ``api=classification/raindrop/model.py::Raindrop``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``base=classification/base.py::BaseNNClassifier``, ``core=classification/raindrop/core.py::_Raindrop``,
-        ``task_dataset=classification/grud/data.py::DatasetForGRUD``,
-        ``backbone=nn/modules/raindrop/backbone.py::BackboneRaindrop``
-
-    all_empty_window : unknown, source_inspected
-        No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish
-        finite useful outputs.
-
-        Evidence: none
-
-    variable_length_padding : unknown, source_inspected
-        NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, source_inspected
-        No model was constructed, fitted or predicted for this profile. Source inspection does not establish
-        accuracy or robustness.
-
-        Evidence: none
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
     """
 

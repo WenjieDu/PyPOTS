@@ -113,95 +113,28 @@ class TimesNet(BaseNNForecaster):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
-        during fit.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies values and masks; optional
+        :func:`~pypots.nn.functional.nonstationary_norm` uses the mask, but DataEmbedding receives values only.
 
-        Evidence: ``api=forecasting/timesnet/model.py::TimesNet``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timesnet/core.py::_TimesNet``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        BaseDataset zero-fills NaNs; optional mask-aware normalization uses the mask, but DataEmbedding receives
-        values only.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=forecasting/timesnet/model.py::TimesNet``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timesnet/core.py::_TimesNet``,
-        ``backbone=nn/modules/timesnet/backbone.py::BackboneTimesNet``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
-    physical_time_input : unsupported, source_inspected
-        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
-        positions.
-
-        Evidence: ``api=forecasting/timesnet/model.py::TimesNet``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timesnet/core.py::_TimesNet``,
-        ``backbone=nn/modules/timesnet/backbone.py::BackboneTimesNet``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
-
-    time_delta : unsupported, source_inspected
-        No user-supplied physical elapsed-time input is assembled for this model.
-
-        Evidence: ``api=forecasting/timesnet/model.py::TimesNet``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timesnet/core.py::_TimesNet``,
-        ``backbone=nn/modules/timesnet/backbone.py::BackboneTimesNet``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
-
-    all_empty_window : unknown, documented
-        No numerical verification of entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
-        The public model configures a history length; missingness masks do not establish ragged-length support.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
+    channel_mixing : supported
         TokenEmbedding uses a Conv1d over input features; the dense output projection maps the mixed representation
         to targets.
 
-        Evidence: ``api=forecasting/timesnet/model.py::TimesNet``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timesnet/core.py::_TimesNet``,
-        ``backbone=nn/modules/timesnet/backbone.py::BackboneTimesNet``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
-
-    covariate_use : supported, source_inspected
+    covariate_use : supported
         Non-target historical inputs can influence the projected forecasts; no separate future covariate input.
 
-        Evidence: ``api=forecasting/timesnet/model.py::TimesNet``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/timesnet/core.py::_TimesNet``,
-        ``backbone=nn/modules/timesnet/backbone.py::BackboneTimesNet``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
-
-    Profile details
-    ---------------
-    inputs.targets
-        "X_pred [samples, n_pred_steps, n_pred_features] for fit/validation; the dense projection defines output
-        target order."
-
-    limitations.add
-        ["Optional denormalization uses input-channel statistics after projecting to n_pred_features; differing
-        input/output widths may be incompatible or broadcast."]
+    output_channels : Projects to n_pred_features supervised outputs
+        Optional denormalization with input-channel statistics may fail or broadcast for unequal widths.
 
     """
 

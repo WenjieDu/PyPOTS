@@ -124,64 +124,26 @@ class SAITS(BaseNNImputer):
     verbose :
         Whether to print out the training logs during the training process.
 
+    Notes
+    -----
+    Validation needs X_ori. Prediction also returns reconstruction, first_DMSA_attn_weights,
+    second_DMSA_attn_weights, combining_weights, X_tilde_1, X_tilde_2 and X_tilde_3.
+
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; fixed trained feature meaning/order and supported sequence length must
-        match.
+    nan_input : supported
+        DatasetForSAITS supplies observed and artificial indicating masks to
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding` and reconstruction/imputation losses. Natural missing
+        entries do not provide evaluation truth.
 
-        Evidence: ``api=imputation/saits/model.py::SAITS``, ``dataset=data/dataset/base.py::BaseDataset``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        DatasetForSAITS builds observed and artificial indicating masks. Values are zero-filled for tensors; masks
-        enter SAITS embeddings and reconstruction/imputation losses. Natural missing values alone provide no
-        evaluation truth.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=imputation/saits/model.py::SAITS``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=imputation/saits/core.py::_SAITS``, ``task_dataset=imputation/saits/data.py::DatasetForSAITS``,
-        ``backbone=nn/modules/saits/backbone.py::BackboneSAITS``
-
-    physical_time_input : unsupported, source_inspected
-        Ordered record positions; neither fit/predict nor the inspected data path consumes actual timestamps or
-        physical deltas.
-
-        Evidence: ``api=imputation/saits/model.py::SAITS``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=imputation/saits/core.py::_SAITS``, ``task_dataset=imputation/saits/data.py::DatasetForSAITS``,
-        ``backbone=nn/modules/saits/backbone.py::BackboneSAITS``
-
-    time_delta : unsupported, source_inspected
-        No public input for user-supplied physical deltas; positions are not elapsed time.
-
-        Evidence: ``api=imputation/saits/model.py::SAITS``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=imputation/saits/core.py::_SAITS``, ``task_dataset=imputation/saits/data.py::DatasetForSAITS``,
-        ``backbone=nn/modules/saits/backbone.py::BackboneSAITS``
-
-    all_empty_window : unknown, source_inspected
-        No local numerical/runtime evaluation for entirely unobserved windows; accepted shape does not establish
-        finite useful outputs.
-
-        Evidence: none
-
-    variable_length_padding : unknown, source_inspected
-        NaN/missing masks are not a verified ragged-length contract; fixed-length tensor input is documented.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, source_inspected
-        No model was constructed, fitted or predicted for this profile. Source inspection does not establish
-        accuracy or robustness.
-
-        Evidence: none
-
-    Profile details
-    ---------------
-    outputs.description
-        "imputation: [samples, steps, features]; reconstruction and attention diagnostics also returned"
-
-    io
-        {"fit": {"validation_keys": ["X", "X_ori"]}, "predict": {"output_keys": ["imputation", "reconstruction",
-        "first_DMSA_attn_weights", "second_DMSA_attn_weights", "combining_weights", "X_tilde_1", "X_tilde_2",
-        "X_tilde_3"]}}
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
     """
 

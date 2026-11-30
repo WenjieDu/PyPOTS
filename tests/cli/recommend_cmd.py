@@ -229,23 +229,18 @@ def test_forecasting_recommend_validates_models_on_h5(tmp_path):
     assert json.loads(result.stdout)["data_properties"]["target_features"] == ["pm"]
 
 
-def test_model_list_reports_profile_and_claim_statuses():
+def test_model_list_reports_capabilities():
     import json
 
     from pypots.cli.pypots_cli import cli
-    from pypots.model_profiles import get_model_profile
+    from pypots.model_docs import describe_model
 
     result = CliRunner().invoke(cli, ["model", "list", "--task", "forecasting", "--json"])
     assert result.exit_code == 0, result.output
     records = {row["model"]: row for row in json.loads(result.stdout)}
-    assert records["TEFN"]["profile_status"] == "profiled"
-    assert records["TEFN"]["claim_statuses"] == {
-        name: claim["status"] for name, claim in get_model_profile("forecasting", "TEFN")["claims"].items()
-    }
-    assert records["DLinear"]["profile_status"] == "profiled"
-    assert records["DLinear"]["claim_statuses"]["channel_mixing"] == "supported"
-    result = CliRunner().invoke(cli, ["model", "list", "--task", "classification", "--json"])
+    assert records["TEFN"]["capabilities"] == describe_model("forecasting", "TEFN")["capabilities"]
+    assert records["DLinear"]["capabilities"]["channel_mixing"]["value"] == "configurable"
+    result = CliRunner().invoke(cli, ["model", "list", "--task", "imputation", "--json"])
     assert result.exit_code == 0, result.output
     records = {row["model"]: row for row in json.loads(result.stdout)}
-    assert records["BRITS"]["profile_status"] == "not_profiled"
-    assert "claim_statuses" not in records["BRITS"]
+    assert records["BRITS"]["capabilities"] == {}

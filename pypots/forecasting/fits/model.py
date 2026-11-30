@@ -100,80 +100,30 @@ class FITS(BaseNNForecaster):
 
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
-        during fit.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies values and masks to
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding`; optional :func:`~pypots.nn.functional.nonstationary_norm`
+        uses the mask.
 
-        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        BaseDataset zero-fills NaNs; SAITS embeds values and masks, with optional mask-aware per-channel
-        normalization.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
-        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
-    physical_time_input : unsupported, source_inspected
-        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
-        positions.
+    channel_mixing : supported
+        :class:`~pypots.nn.modules.saits.SaitsEmbedding` mixes input channels before the Fourier upsampler, even
+        when individual=True.
 
-        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
-        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
-
-    time_delta : unsupported, source_inspected
-        No user-supplied physical elapsed-time input is assembled for this model.
-
-        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
-        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
-
-    all_empty_window : unknown, documented
-        No numerical verification of entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
-        The public model configures a history length; missingness masks do not establish ragged-length support.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
-        SAITS projects concatenated values/masks across features even when the Fourier upsampler is individual.
-
-        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
-        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
-
-    covariate_use : supported, source_inspected
+    covariate_use : supported
         Historical non-target channels can influence the leading targets through the embedding; future covariates
         are not assembled.
 
-        Evidence: ``api=forecasting/fits/model.py::FITS``, ``base=forecasting/base.py::BaseNNForecaster``,
-        ``dataset=data/dataset/base.py::BaseDataset``, ``core=forecasting/fits/core.py::_FITS``,
-        ``backbone=nn/modules/fits/backbone.py::BackboneFITS``,
-        ``embedding=nn/modules/saits/embedding.py::SaitsEmbedding``,
-        ``normalization=nn/functional/normalization.py::nonstationary_norm``,
-        ``denormalization=nn/functional/normalization.py::nonstationary_denorm``
+    output_channels : Forecasts every input channel and returns the leading n_pred_features
+        Put targets first.
 
     """
 

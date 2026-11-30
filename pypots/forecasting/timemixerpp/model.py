@@ -130,93 +130,36 @@ class TimeMixerPP(BaseNNForecaster):
     verbose :
         Whether to print out the training logs during the training process.
 
+    Notes
+    -----
+    With use_norm=True, denormalization uses input-channel statistics; subset-output compatibility has not been
+    verified.
+
     Capabilities
     ------------
-    input_shape : supported, source_inspected
-        X is [samples, steps, features]; the model uses configured dimensions and X_pred supplies forecast targets
-        during fit.
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies values and masks; the core discards the mask before
+        forecasting.
 
-        Evidence: ``api=forecasting/timemixerpp/model.py::TimeMixerPP``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/timemixerpp/core.py::_TimeMixerPP``
+    time_basis : observation_index
+        Uses ordered record positions, not user-supplied timestamps or physical deltas.
 
-    nan_input : supported, source_inspected
-        BaseDataset zero-fills NaNs; the core passes X without its history mask to the forecasting backbone.
+    variable_length : unknown
+        Missingness masks do not establish ragged-batch support.
 
-        Evidence: ``api=forecasting/timemixerpp/model.py::TimeMixerPP``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/timemixerpp/core.py::_TimeMixerPP``,
-        ``backbone=nn/modules/timemixerpp/backbone.py::BackboneTimeMixerPP``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
 
-    physical_time_input : unsupported, source_inspected
-        The public fit/predict path assembles values and masks, not user timestamps; the horizon uses record
-        positions.
-
-        Evidence: ``api=forecasting/timemixerpp/model.py::TimeMixerPP``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/timemixerpp/core.py::_TimeMixerPP``,
-        ``backbone=nn/modules/timemixerpp/backbone.py::BackboneTimeMixerPP``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``
-
-    time_delta : unsupported, source_inspected
-        No user-supplied physical elapsed-time input is assembled for this model.
-
-        Evidence: ``api=forecasting/timemixerpp/model.py::TimeMixerPP``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/timemixerpp/core.py::_TimeMixerPP``,
-        ``backbone=nn/modules/timemixerpp/backbone.py::BackboneTimeMixerPP``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``
-
-    all_empty_window : unknown, documented
-        No numerical verification of entirely unobserved histories.
-
-        Evidence: none
-
-    variable_length_padding : unknown, documented
-        The public model configures a history length; missingness masks do not establish ragged-length support.
-
-        Evidence: none
-
-    quality_on_irregular_data : unknown, documented
-        No irregular-sampling quality evaluation was performed.
-
-        Evidence: none
-
-    channel_mixing : supported, source_inspected
-        Joint embedding mixes channels when independence is False; otherwise channel_mixing=True enables
+    channel_mixing : configurable
+        Joint embedding mixes channels when channel_independence=False; otherwise channel_mixing=True enables
         coarse-scale cross-channel attention.
 
-        Evidence: ``api=forecasting/timemixerpp/model.py::TimeMixerPP``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/timemixerpp/core.py::_TimeMixerPP``,
-        ``backbone=nn/modules/timemixerpp/backbone.py::BackboneTimeMixerPP``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``
+    covariate_use : configurable
+        Non-target history may affect forecasts with channel_independence=False or channel_mixing=True; otherwise
+        channels are isolated.
 
-    covariate_use : supported, source_inspected
-        Non-target history can influence outputs in either mixing mode; only independent mode without channel_mixing
-        isolates channels.
-
-        Evidence: ``api=forecasting/timemixerpp/model.py::TimeMixerPP``,
-        ``base=forecasting/base.py::BaseNNForecaster``, ``dataset=data/dataset/base.py::BaseDataset``,
-        ``core=forecasting/timemixerpp/core.py::_TimeMixerPP``,
-        ``backbone=nn/modules/timemixerpp/backbone.py::BackboneTimeMixerPP``,
-        ``embedding=nn/modules/transformer/embedding.py::DataEmbedding``,
-        ``token_embedding=nn/modules/transformer/embedding.py::TokenEmbedding``
-
-    Profile details
-    ---------------
-    inputs.targets
-        "X_pred [samples, n_pred_steps, n_pred_features]; independent mode selects leading channels, joint mode
-        projects target outputs."
-
-    limitations.add
-        ["With use_norm=True the backbone denormalizes with input-channel statistics; subset-output compatibility is
-        not locally verified."]
+    output_channels : Leading n_pred_features input channels in independent mode
+        Joint mode projects to n_pred_features supervised outputs.
 
     """
 

@@ -43,38 +43,37 @@ def model():
     """Model management operations: list, describe, inspect, config."""
 
 
-class _ProfileCommand(click.Command):
-    def parse_args(self, ctx, args):
-        json_output = "--json" in args
-        try:
-            return super().parse_args(ctx, args)
-        except click.UsageError as error:
-            payload = {"status": "error", "error": error.format_message()}
-            click.echo(json.dumps(payload) if json_output else payload["error"])
-            ctx.exit(1)
+def _print_capabilities(capabilities):
+    safe_print("\nCapabilities:")
+    if not capabilities:
+        safe_print("  (No capabilities declared)")
+    for key, entry in capabilities.items():
+        safe_print(f"  {key}: {entry['value']}")
+        if entry["note"]:
+            safe_print(f"    {entry['note']}")
 
 
-@model.command(name="profile", cls=_ProfileCommand, help="Read packaged model facts without loading models")
-@click.option("--task", default=None, help="Task identity; required when selecting --name")
-@click.option("--name", default=None, help="Public model class name (case sensitive)")
-@click.option("--json", "json_output", is_flag=True, help="Emit one finite JSON object")
+@model.command(name="profile", help="Alias for the capabilities in model describe")
+@click.option("--task", required=True, type=click.Choice(TASK_CHOICES))
+@click.option("--name", required=True)
+@click.option("--json", "json_output", is_flag=True)
 @click.pass_context
 def model_profile(ctx, task, name, json_output):
-    """Query one canonical profile, or list the covered task/model identities."""
-    from ..model_profiles import get_model_profile, list_profiles
+    """Print the capabilities declared in the model's docstring."""
+    from ..model_docs import describe_model
 
     try:
-        if name is not None and task is None:
-            raise ValueError("--task is required with --name")
-        value = get_model_profile(task, name) if name is not None else list_profiles(task)
-        code = 0 if value["evidence_state"] == "current" else 2
-    except (ValueError, OSError) as error:
-        value, code = {"status": "error", "error": str(error)}, 1
+        capabilities = describe_model(task, name)["capabilities"]
+    except (ImportError, OSError, ValueError) as error:
+        if json_output:
+            click.echo(json.dumps({"status": "error", "error": str(error)}))
+        else:
+            safe_print(str(error))
+        ctx.exit(1)
     if json_output:
-        click.echo(json.dumps(value, ensure_ascii=False, allow_nan=False))
+        click.echo(json.dumps(capabilities, ensure_ascii=False, allow_nan=False))
     else:
-        click.echo(json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False))
-    ctx.exit(code)
+        _print_capabilities(capabilities)
 
 
 @model.command(name="list", help="List available models, optionally filtered by task")
@@ -123,6 +122,7 @@ def model_describe(ctx, name, task, json_output):
         click.echo(json.dumps(value, ensure_ascii=False, allow_nan=False))
         return
 
+    from ..model_docs import parse_model_docstring
     from .utils import get_model_class, get_model_init_params
 
     model_class = get_model_class(task, name)
@@ -135,9 +135,11 @@ def model_describe(ctx, name, task, json_output):
     docstring = model_class.__doc__
     if docstring:
         safe_print("\nDescription:")
-        safe_print(docstring)
+        safe_print(docstring.partition("\n    Capabilities\n")[0].rstrip())
     else:
         safe_print("\n(No docstring available)")
+
+    _print_capabilities(parse_model_docstring(docstring)["capabilities"])
 
     # Print __init__ parameters
     params = get_model_init_params(task, name)
