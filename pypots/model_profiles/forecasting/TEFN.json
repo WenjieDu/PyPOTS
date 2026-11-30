@@ -121,7 +121,7 @@
       "kind": "source",
       "path": "forecasting/base.py",
       "symbol": "BaseNNForecaster",
-      "sha256": "13231544969627a84ef9d3dba257366cc1182cc862f3dd87885e3c42019e559b"
+      "sha256": "02262e81b33641bb8a6a2cfb6702c5253886c9c557f971bb833f6c0daeb45b76"
     },
     "dataset": {
       "kind": "source",
