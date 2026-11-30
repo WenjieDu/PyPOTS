@@ -1110,7 +1110,12 @@ def test_test_and_verify_json_are_quiet(tmp_path, monkeypatch):
         assert json.loads(result.stdout)["status"] == status
 
 
-def test_text_select_logs_epochs_and_names_next_command(source_plan, tmp_path):
+def test_text_select_logs_epochs_and_names_next_command(source_plan, tmp_path, request):
+    from pypots.utils.logging import logger, logger_creator
+
+    # any model built with verbose=False lowers the shared PyPOTS logger to warning for the whole process
+    request.addfinalizer(lambda level=logger.level: logger.setLevel(level))
+    logger_creator.set_level("info")
     source, plan, _ = source_plan
     run = tmp_path / "run with spaces"
     args = _args(source, plan, run, max_epochs=4)
