@@ -5,6 +5,7 @@ The base (abstract) classes for models in PyPOTS.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import functools
 import inspect
 import os
 import time
@@ -30,7 +31,7 @@ from .utils.devices import (
 )
 from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
-from .utils.logging import logger, logger_creator
+from .utils.logging import logger, quiet_logging
 
 _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY = "weights_only" in inspect.signature(torch.load).parameters
 
@@ -42,6 +43,49 @@ def _load_model_file(path: str, map_location):
         # 'cause pypots store data in the file in addition to model weights
         load_kwargs["weights_only"] = False
     return torch.load(path, **load_kwargs)
+
+
+# public entry points whose logging follows the model's own ``verbose`` setting
+_VERBOSITY_SCOPED = (
+    "fit",
+    "predict",
+    "impute",
+    "classify",
+    "forecast",
+    "cluster",
+    "detect",
+    "represent",
+    "predict_proba",
+    "save",
+    "load",
+)
+
+
+def _scope_to_verbosity(method):
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with quiet_logging(not getattr(self, "verbose", True)):
+            return method(self, *args, **kwargs)
+
+    wrapper._pypots_verbosity_scoped = True
+    return wrapper
+
+
+def _scope_init_to_verbosity(init):
+    signature = inspect.signature(init)
+
+    @functools.wraps(init)
+    def wrapper(self, *args, **kwargs):
+        try:
+            arguments = signature.bind_partial(self, *args, **kwargs).arguments
+        except TypeError:
+            arguments = {}
+        verbose = arguments.get("verbose", getattr(signature.parameters.get("verbose"), "default", True))
+        with quiet_logging(verbose is False):
+            init(self, *args, **kwargs)
+
+    wrapper._pypots_verbosity_scoped = True
+    return wrapper
 
 
 class BaseModel(ABC):
@@ -92,6 +136,15 @@ class BaseModel(ABC):
 
     """
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        # ``verbose=False`` silences INFO logs only while this model builds and runs, not for the whole process
+        for name in ("__init__", *_VERBOSITY_SCOPED):
+            method = cls.__dict__.get(name)
+            if callable(method) and not getattr(method, "_pypots_verbosity_scoped", False):
+                scope = _scope_init_to_verbosity if name == "__init__" else _scope_to_verbosity
+                setattr(cls, name, scope(method))
+
     def __init__(
         self,
         device: str | torch.device | list | None = None,
@@ -115,9 +168,6 @@ class BaseModel(ABC):
         # default as false, determine in _setup_device() with consideration on enable_amp and cuda availability
         self.amp_enabled = False
         self.enable_amp = enable_amp
-
-        if not self.verbose:
-            logger_creator.set_level("warning")
 
         self.model = None
         self.summary_writer = None
@@ -634,6 +684,11 @@ class BaseModel(ABC):
         self._send_model_to_given_device()
         # TODO: have to move the optimizer to the given device as well
         #  but we may have multi optimizers for a model, e.g. GANs, https://github.com/WenjieDu/PyPOTS/issues/599
+
+
+for _name in _VERBOSITY_SCOPED:
+    if callable(BaseModel.__dict__.get(_name)):
+        setattr(BaseModel, _name, _scope_to_verbosity(BaseModel.__dict__[_name]))
 
 
 class BaseNNModel(BaseModel):
