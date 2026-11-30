@@ -400,7 +400,7 @@ def _estimate_candidates(names, variants, configs, splits, properties, device, s
             }
             try:
                 config = _candidate_config(name, variant, properties, paths[variant], device)
-                _measure(row, name, config, splits[variant][0], device, seed, cap)
+                _measure(row, name, config, splits[variant], device, seed, cap)
             except Exception as error:  # noqa: BLE001 - isolate candidate configuration and probe failures
                 _record_probe_error(row, error)
             else:
@@ -540,7 +540,7 @@ def _evaluate_candidate(
         elif remaining() <= 0:
             record["status"] = "over_budget"
         else:
-            _measure(record, name, config, splits[0], device, seed, max_epochs)
+            _measure(record, name, config, splits, device, seed, max_epochs)
             if tune_trials:
                 write_json(
                     anchor_receipt,
@@ -550,8 +550,11 @@ def _evaluate_candidate(
                             "max_epochs",
                             "n_parameters",
                             "seconds_per_epoch",
+                            "train_seconds_per_epoch",
+                            "validation_seconds_per_epoch",
                             "estimated_seconds",
                             "probe_batches",
+                            "probe_seconds",
                         )
                         if key in record
                     },
@@ -585,7 +588,7 @@ def _evaluate_candidate(
                 tune_trials,
                 tuning_space,
                 name,
-                splits[0],
+                splits,
                 staging,
                 device,
                 seed,
@@ -608,10 +611,10 @@ def _evaluate_candidate(
     return record
 
 
-def _measure(record, name, config, train_set, device, seed, cap):
-    model = build_candidate(name, config, train_set, device, seed, cap)
+def _measure(record, name, config, splits, device, seed, cap):
+    model = build_candidate(name, config, splits[0], device, seed, cap)
     record["max_epochs"] = model.epochs
-    record.update(probe_candidate(model, train_set))
+    record.update(probe_candidate(model, *splits))
     record["estimated_seconds"] = record["seconds_per_epoch"] * model.epochs
 
 
@@ -658,7 +661,7 @@ def _fit_candidate(record, name, config, splits, scoring, directory, device, see
         _record_error(record, "failed", error)
 
 
-def _tune_candidate(record, anchor, count, space, name, train, staging, device, seed, cap, remaining, fit, emit):
+def _tune_candidate(record, anchor, count, space, name, splits, staging, device, seed, cap, remaining, fit, emit):
     from optuna.trial import TrialState
 
     study = study_for_seed(seed)
@@ -673,7 +676,7 @@ def _tune_candidate(record, anchor, count, space, name, train, staging, device, 
             replay_trial(trial, space, row["params"])
             emit("trial_reused", record["method"], trial=trial.number, status=row["status"])
         else:
-            row = _run_trial(trial, space, anchor, name, train, directory, device, seed, cap, remaining, fit)
+            row = _run_trial(trial, space, anchor, name, splits, directory, device, seed, cap, remaining, fit)
             if row["status"] == "trained":
                 row["forecast_column"] = f"{record['method']}/trial-{trial.number}"
             pending = directory.with_name(f".{trial.number}.pending")
@@ -709,7 +712,7 @@ def _tune_candidate(record, anchor, count, space, name, train, staging, device, 
     return read_json(winner / "config.json")
 
 
-def _run_trial(trial, space, anchor, name, train, directory, device, seed, cap, remaining, fit):
+def _run_trial(trial, space, anchor, name, splits, directory, device, seed, cap, remaining, fit):
     pending = directory.with_name(f".{trial.number}.pending")
     if pending.is_dir():
         shutil.rmtree(pending)
@@ -722,7 +725,7 @@ def _run_trial(trial, space, anchor, name, train, directory, device, seed, cap, 
         try:
             config = trial_config(trial, space, anchor)
             write_json(pending / "config.json", config)
-            _measure(row, name, config, train, device, seed, cap)
+            _measure(row, name, config, splits, device, seed, cap)
         except Exception as error:  # noqa: BLE001 - one trial cannot abort the sweep
             _record_error(row, "invalid_config", error)
         else:
@@ -776,7 +779,7 @@ def _next_steps(available, tried, variants, properties, splits, device, seed, ma
             try:
                 config = forecast_config(name, properties[variant])
                 model = build_candidate(name, config, train_set, device, seed, max_epochs)
-                cost = probe_candidate(model, train_set)
+                cost = probe_candidate(model, *splits[variant])
             except Exception as error:  # noqa: BLE001 - untried suggestions require a successful probe
                 logger.debug(f"Skipping untried suggestion {name}/{variant}: {error}")
                 continue

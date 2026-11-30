@@ -484,11 +484,16 @@ after ``patience`` = 10 epochs without a better validation loss, and the best
 epoch's weights are kept. ``--configs`` can set other ``epochs`` or
 ``patience``. ``--budget_seconds`` (default 1800) is split evenly: each
 candidate and input variant gets the remaining budget divided by the number of
-candidates still to run. To estimate one epoch, the probe runs a warm-up
-pass and three timed forward/backward passes on the same training batch.
-It multiplies the median time by the number of training batches.
-``probe_batches`` is the number of timed passes. The probe runs on a copy of
-the model core and makes no optimizer updates. A candidate whose single
+candidates still to run. The probe estimates training and validation separately.
+For each split it discards one warm-up batch, times three batches using the
+same loader path as ``fit()``, and scales the median by the split's batch count.
+The training timing includes collation, device transfer, forward and backward
+passes, and an optimizer step on copies of the core and optimizer. The
+validation timing uses evaluation mode and the validation metric.
+``train_seconds_per_epoch`` and ``validation_seconds_per_epoch`` sum to
+``seconds_per_epoch`` in the estimate and candidate records. ``probe_batches``
+counts the timed batches per split, and ``probe_seconds`` records elapsed
+time for the probe itself. A candidate whose single
 estimated epoch does not fit its share is skipped as
 ``over_budget``. Otherwise it trains until early stopping or until its share
 runs out, stops at the end of that epoch (``budget_stopped``), and is scored
@@ -515,8 +520,8 @@ candidate variants. After input preparation, estimate-only projects this
 allocation in order using the measured batch costs, the epoch cap, and
 epoch-boundary stopping. It assumes no patience stops. Training uses the
 live wall clock, so it can pass on different amounts of unused time.
-The estimate covers forward/backward compute. Dataset iteration, optimizer
-steps, and validation can make measured epochs longer. A later
+Loader startup and epoch-level work such as best-checkpoint selection can
+still affect measured epochs. A later
 ``select`` can use the estimate directory. Use ``--targets_only only`` to run
 just the target-only variant and ``--targets_only off`` to run just the full
 variant.

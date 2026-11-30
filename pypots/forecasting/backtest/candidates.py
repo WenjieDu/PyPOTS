@@ -4,20 +4,21 @@
 # License: BSD-3-Clause
 
 import math
+import random
 from copy import deepcopy
 from statistics import median
 from time import perf_counter
 
 import numpy as np
 import torch
-from torch.utils.data import DataLoader
 
 from ...cli.utils import filter_model_kwargs, get_model_class, get_optimizer_class, instantiate_candidate
-from ...data.dataset import BaseDataset
 from ...model_recommendation import recommend_hyperparams
 from ...utils.devices import check_device_availability, device_module, parse_device_string, supports_device
 from ...utils.random import set_random_seed
 from ..base import BaseNNForecaster
+
+PROBE_BATCHES = 3
 
 
 class IneligibleCandidate(ValueError):
@@ -110,53 +111,73 @@ def build_candidate(name, config, data, device, seed, max_epochs=None):
     return instantiate_candidate(model_class, filter_model_kwargs(model_class, params, strict=True))
 
 
-def probe_candidate(model, data):
-    """Extrapolate three warmed batch timings on an isolated copy of the training core."""
-    count = len(data["X"])
-    probe_data = {key: value[: model.batch_size] for key, value in data.items()}
-    dataset = BaseDataset(probe_data, return_X_ori=False, return_X_pred=True, return_y=False)
+def probe_candidate(model, train, val=None):
+    """Extrapolate warmed steps on isolated copies, using validation if supplied."""
+    started = perf_counter()
     module = device_module(model.device.type)
-    expected = probe_data["X_pred"].shape
-    width = probe_data["X"].shape[-1]
     devices = [] if module is None else [model.device]
-    timings = []
-    with torch.random.fork_rng(devices=devices, device_type=model.device.type if devices else "cuda"):
-        batch = next(iter(DataLoader(dataset, batch_size=model.batch_size)))
-        inputs = model._assemble_input_for_training(batch)
-        # A forward pass can change buffers and model-specific caches even without an optimizer step.
-        core = deepcopy(model.model).train()
-        for _ in range(4):
-            core.zero_grad(set_to_none=True)
-            if module is not None:
-                module.synchronize(model.device)
-            started = perf_counter()
-            with torch.autocast(model._autocast_device_type, enabled=model.amp_enabled):
-                try:
-                    result = core(inputs, calc_criterion=True)
-                except (AssertionError, RuntimeError, ValueError):
-                    # Some training criteria raise before returning a mismatched forecast.
-                    if width != expected[-1]:
-                        with torch.no_grad():
-                            forecast = core(inputs).get("forecasting")
-                        _check_probe_shape(forecast, expected, width)
-                    raise
-                forecast = result.get("forecasting")
-                _check_probe_shape(forecast, expected, width)
-                loss = result["loss"].sum()
-                loss.backward()
-            if module is not None:
-                module.synchronize(model.device)
-            timings.append(perf_counter() - started)
-            if not torch.isfinite(loss).item() or (forecast is not None and not torch.isfinite(forecast).all().item()):
-                raise ValueError(
-                    "The training batch produced a non-finite loss or forecast. Review the data and configuration."
-                )
-    timed = timings[1:]
+    python_rng, numpy_rng = random.getstate(), np.random.get_state()
+    try:
+        with torch.random.fork_rng(devices=devices, device_type=model.device.type if devices else "cuda"):
+            # Copy together so the cloned optimizer still refers to the cloned parameters.
+            core, optimizer = deepcopy((model.model, model.optimizer))
+            train_seconds = _probe_epoch(model, core, optimizer, train, training=True)
+            val_seconds = _probe_epoch(model, core, optimizer, val, training=False) if val is not None else 0.0
+    finally:
+        random.setstate(python_rng)
+        np.random.set_state(numpy_rng)
     return {
         "n_parameters": sum(parameter.numel() for parameter in model.model.parameters()),
-        "seconds_per_epoch": median(timed) * math.ceil(count / model.batch_size),
-        "probe_batches": len(timed),
+        "seconds_per_epoch": train_seconds + val_seconds,
+        "train_seconds_per_epoch": train_seconds,
+        "validation_seconds_per_epoch": val_seconds,
+        "probe_batches": PROBE_BATCHES,
+        "probe_seconds": perf_counter() - started,
     }
+
+
+def _probe_epoch(model, core, optimizer, data, *, training):
+    count, batch_size = len(data["X"]), model.batch_size
+    sample_count = min(count, min(PROBE_BATCHES + 1, max(1, count // batch_size)) * batch_size)
+    indices = np.linspace(0, count - 1, num=sample_count, dtype=int)
+    loader = model._forecast_dataloader({key: value[indices] for key, value in data.items()}, shuffle=training)
+    core.train(training)
+    assemble = model._assemble_input_for_training if training else model._assemble_input_for_validating
+    timings = []
+    for step in range(PROBE_BATCHES + 1):
+        if step % len(loader) == 0:
+            batches = iter(loader)
+        started = perf_counter()
+        inputs = assemble(next(batches))
+        with torch.set_grad_enabled(training), torch.autocast(model._autocast_device_type, enabled=model.amp_enabled):
+            if training:
+                optimizer.zero_grad()
+            result = _probe_forward(core, inputs)
+            score = result["loss" if training else "metric"].sum()
+            if training:
+                score.backward()
+                optimizer.step()
+        scalar = score.item()
+        timings.append(perf_counter() - started)
+        forecast = result.get("forecasting")
+        if not math.isfinite(scalar) or (forecast is not None and not torch.isfinite(forecast).all().item()):
+            raise ValueError("A probe batch produced a non-finite loss, validation metric, or forecast.")
+    return median(timings[1:]) * math.ceil(count / batch_size)
+
+
+def _probe_forward(core, inputs):
+    expected = inputs["X_pred"].shape
+    width = inputs["X"].shape[-1]
+    try:
+        result = core(inputs, calc_criterion=True)
+    except (AssertionError, RuntimeError, ValueError):
+        # Some criteria raise before returning a mismatched forecast.
+        if width != expected[-1]:
+            with torch.no_grad():
+                _check_probe_shape(core(inputs).get("forecasting"), expected, width)
+        raise
+    _check_probe_shape(result.get("forecasting"), expected, width)
+    return result
 
 
 def _check_probe_shape(forecast, expected, input_width):

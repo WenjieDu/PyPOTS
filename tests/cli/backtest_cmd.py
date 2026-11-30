@@ -104,6 +104,10 @@ def test_select_artifacts_and_registry_alignment(source_plan, tmp_path):
         assert records[method]["stop_reason"] == "max_epochs"
         assert records[method]["still_improving"] is False
         assert records[method]["probe_batches"] == 3
+        assert records[method]["validation_seconds_per_epoch"] > 0
+        assert records[method]["seconds_per_epoch"] == (
+            records[method]["train_seconds_per_epoch"] + records[method]["validation_seconds_per_epoch"]
+        )
         assert records[method]["estimate_ratio"] == pytest.approx(
             records[method]["actual_seconds_per_epoch"] / records[method]["seconds_per_epoch"]
         )
@@ -194,7 +198,9 @@ def test_select_budget_and_invalid_override(source_plan, tmp_path, monkeypatch):
     monkeypatch.setattr(
         selection,
         "probe_candidate",
-        lambda model, data: probe_candidate(model, data) if type(model).__name__ == "FITS" else probe(model, data),
+        lambda model, train, val: (
+            probe_candidate(model, train, val) if type(model).__name__ == "FITS" else probe(model, train, val)
+        ),
     )
     output = tmp_path / "run"
     args = _args(
@@ -567,6 +573,8 @@ def test_tune_trials_use_validation_and_are_verified(source_plan, tmp_path, monk
     assert len(trials) == 2
     assert all(trial["status"] == "trained" and trial["params"]["lr"] in (0.001, 0.005) for trial in trials)
     assert candidate["validation"]["macro_mae"] == min(t["validation"]["macro_mae"] for t in trials)
+    for key in ("train_seconds_per_epoch", "validation_seconds_per_epoch", "probe_seconds"):
+        assert candidate[key] == trials[candidate["best_trial"]][key] > 0
     _invoke(["backtest", "verify", "--run", str(output), "--json"])
 
 
@@ -668,11 +676,17 @@ def test_probe_marks_models_that_forecast_every_input_feature_as_ineligible():
         _check_probe_shape(np.zeros((2, 5, 1)), (2, 3, 1), 4)
 
 
-@pytest.mark.parametrize("invalid", [False, True])
+@pytest.mark.parametrize("invalid", [None, "train", "val"])
 def test_probe_ignores_cold_pass_and_preserves_model(monkeypatch, invalid):
+    import random
+
     import torch
 
     from pypots.forecasting.backtest import candidates
+    from pypots.forecasting.base import BaseNNForecaster
+    from pypots.optim import Adam
+
+    calls = []
 
     class Core(torch.nn.Module):
         def __init__(self):
@@ -681,37 +695,75 @@ def test_probe_ignores_cold_pass_and_preserves_model(monkeypatch, invalid):
             self.register_buffer("count", torch.zeros(()), persistent=False)
 
         def forward(self, inputs, calc_criterion):
-            assert calc_criterion and self.training
+            assert calc_criterion and torch.is_grad_enabled() == self.training
+            calls.append((self.training, self.weight.item(), inputs["X"].max().item()))
             self.count.add_(1)
-            self.cache = torch.rand(())
-            loss = self.weight * self.cache
-            return {"loss": loss * float("nan") if invalid else loss, "forecasting": inputs[-1]}
+            self.cache = torch.rand(()) + random.random() + np.random.random()
+            score = self.weight * self.cache
+            if invalid == ("train" if self.training else "val"):
+                score = score * float("nan")
+            return {"loss" if self.training else "metric": score, "forecasting": inputs["X_pred"]}
 
-    clock = iter([0, 99, 99, 101, 101, 105, 105, 108])
+    clock = iter([0, 0, 99, 99, 101, 101, 105, 105, 108, 108, 158, 158, 159, 159, 164, 164, 166, 167])
     monkeypatch.setattr(candidates, "perf_counter", lambda: next(clock))
     core = Core().eval()
     core.weight.grad = torch.tensor(7.0)
     original_grad = core.weight.grad
+    optimizer = Adam()
+    optimizer.init_optimizer(core.parameters())
+    optimizer.step()
+    weight = core.weight.item()
+    original_state = {key: value.clone() for key, value in optimizer.torch_optimizer.state[core.weight].items()}
+
+    def assemble(batch):
+        return {"X": batch[1], "X_pred": batch[-2]}
+
     model = SimpleNamespace(
         model=core,
+        optimizer=optimizer,
         batch_size=2,
+        num_workers=0,
         device=torch.device("cpu"),
         amp_enabled=False,
         _autocast_device_type="cpu",
-        _assemble_input_for_training=lambda batch: batch,
+        _assemble_input_for_training=assemble,
+        _assemble_input_for_validating=assemble,
     )
-    data = {"X": np.zeros((5, 4, 1)), "X_pred": np.zeros((5, 2, 1))}
+    model._forecast_dataloader = lambda *args, **kwargs: BaseNNForecaster._forecast_dataloader(model, *args, **kwargs)
+    train = {"X": np.zeros((5, 4, 1)), "X_pred": np.zeros((5, 2, 1))}
+    val = {"X": np.ones((7, 4, 1)), "X_pred": np.ones((7, 2, 1))}
     original_rng = torch.get_rng_state()
+    python_rng = random.getstate()
+    numpy_rng = np.random.get_state()
     if invalid:
         with pytest.raises(ValueError, match="non-finite"):
-            candidates.probe_candidate(model, data)
+            candidates.probe_candidate(model, train, val)
     else:
-        cost = candidates.probe_candidate(model, data)
-        assert cost == {"seconds_per_epoch": 9, "n_parameters": 1, "probe_batches": 3}
-    assert not core.training and core.count.item() == 0 and core.weight.item() == 1
+        cost = candidates.probe_candidate(model, train, val)
+        assert cost == {
+            "train_seconds_per_epoch": 9,
+            "validation_seconds_per_epoch": 8,
+            "seconds_per_epoch": 17,
+            "n_parameters": 1,
+            "probe_batches": 3,
+            "probe_seconds": 167,
+        }
+        assert [call[0] for call in calls] == [True] * 4 + [False] * 4
+        assert calls[0][1] == weight and calls[1][1] != weight
+        assert {call[1] for call in calls[4:]} == {calls[4][1]}
+        assert [call[2] for call in calls] == [0] * 4 + [1] * 4
+    assert not core.training and core.count.item() == 0 and core.weight.item() == weight
     assert core.weight.grad is original_grad and original_grad.item() == 7
     assert not hasattr(core, "cache")
+    assert optimizer.torch_optimizer.param_groups[0]["params"][0] is core.weight
+    assert all(
+        torch.equal(value, optimizer.torch_optimizer.state[core.weight][key]) for key, value in original_state.items()
+    )
     assert torch.equal(torch.get_rng_state(), original_rng)
+    assert random.getstate() == python_rng
+    restored = np.random.get_state()
+    assert restored[0] == numpy_rng[0] and restored[2:] == numpy_rng[2:]
+    np.testing.assert_array_equal(restored[1], numpy_rng[1])
 
 
 def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, monkeypatch):
@@ -723,10 +775,18 @@ def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, m
         assert role in ("train", "val")
         return prepare(source, plan, role, state)
 
-    def probe(model, train):
+    def probe(model, train, val):
         width = train["X"].shape[-1]
+        assert val["X"].shape[-1] == width
         cost = {(DLinear, 2): 9, (DLinear, 1): 20, (MixLinear, 2): 40, (MixLinear, 1): 10}
-        return {"seconds_per_epoch": cost[type(model), width], "n_parameters": 1, "probe_batches": 3}
+        seconds = cost[type(model), width]
+        return {
+            "train_seconds_per_epoch": seconds - 1,
+            "validation_seconds_per_epoch": 1,
+            "seconds_per_epoch": seconds,
+            "n_parameters": 1,
+            "probe_batches": 3,
+        }
 
     def no_fit(*args, **kwargs):
         pytest.fail("estimate-only attempted training")
@@ -762,7 +822,14 @@ def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, m
     ] == [(3, 3, "fits", 30), (3, 1, "likely_budget_stopped", 31), (2, 0, "over_budget", 26.5), (2, 2, "fits", 53)]
     _invoke(args)
     report = _read(output / "selection.json")
-    keys = ("method", "seconds_per_epoch", "probe_batches", "max_epochs")
+    keys = (
+        "method",
+        "seconds_per_epoch",
+        "train_seconds_per_epoch",
+        "validation_seconds_per_epoch",
+        "probe_batches",
+        "max_epochs",
+    )
     assert [[row[key] for key in keys] for row in report["candidates"]] == [
         [row[key] for key in keys] for row in entries
     ]
