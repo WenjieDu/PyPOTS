@@ -10,6 +10,41 @@ from pathlib import Path
 
 import click
 
+from . import _backtest_views as views
+
+_RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
+_JSON = click.option("--json", "json_output", is_flag=True, help="Emit only a compact JSON object on stdout")
+
+
+def _json(value):
+    click.echo(json.dumps(value, allow_nan=False, separators=(",", ":")))
+
+
+def _selection_summary(output, summary):
+    if summary["status"] == "estimated":
+        rows = summary["candidates"]
+        return {
+            **summary,
+            "candidates": [{k: v for k, v in row.items() if k != "message"} for row in rows[:6]],
+            "candidates_total": len(rows),
+            "paths": {"estimate": str(output / "estimate.json")},
+            "next_steps": {},
+        }
+    rows = summary["validation"]
+    winner = summary["selected_method"]
+    preview = rows[:18]
+    if all(row["method"] != winner for row in preview):
+        preview[-1] = next(row for row in rows if row["method"] == winner)
+    return {
+        "status": summary["status"],
+        "selected_method": winner,
+        "validation": [{k: row[k] for k in ("method", "status", "macro_mae")} for row in preview],
+        "validation_total": len(rows),
+        "budget": summary["budget"],
+        "paths": {"selection": str(output / "selection.json")},
+        "next_steps": views.next_steps_view(summary["next_steps"]),
+    }
+
 
 class _BacktestGroup(click.Group):
     def parse_args(self, ctx, args):
@@ -59,7 +94,7 @@ def backtest():
     "--search_space", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Optuna YAML/JSON search space"
 )
 @click.option("--force_reevaluate", "force", is_flag=True, help="Allow selection after recorded test access")
-@click.option("--json", "json_output", is_flag=True, help="Emit a short JSON summary")
+@_JSON
 @click.pass_context
 def select(ctx, tune_trials, json_output, **options):
     try:
@@ -72,7 +107,7 @@ def select(ctx, tune_trials, json_output, **options):
     except (ValueError, OSError) as error:
         raise click.ClickException(str(error)) from error
     if json_output:
-        click.echo(json.dumps(summary, allow_nan=False))
+        _json(_selection_summary(options["output"].resolve(), summary))
     elif options["estimate_only"]:
         if summary["estimate_scope"] == "anchor_configurations":
             click.echo("Estimates cover the anchor configuration for each candidate and variant before trial sampling.")
@@ -117,11 +152,11 @@ def _seconds(value):
 
 
 @backtest.command(name="test", help="Evaluate the frozen selection and baselines on test")
-@click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
+@_RUN
 @click.option("--bootstrap", "replicates", type=click.IntRange(min=1), default=1000, show_default=True)
 @click.option("--block", default="7d", show_default=True, help="Moving block duration or positive origin count")
 @click.option("--force_reevaluate", "force", is_flag=True, help="Record a new test access after a prior attempt")
-@click.option("--json", "json_output", is_flag=True, help="Emit a short JSON summary")
+@_JSON
 @click.pass_context
 def test(ctx, output, replicates, block, force, json_output):
     try:
@@ -131,21 +166,125 @@ def test(ctx, output, replicates, block, force, json_output):
             result = test_run(output, replicates, block, force, ctx.meta["backtest_command"])
     except (ValueError, OSError, KeyError, RuntimeError) as error:
         raise click.ClickException(str(error)) from error
-    click.echo(json.dumps(result, allow_nan=False, indent=None if json_output else 2))
+    if json_output:
+        _json(
+            {
+                **result,
+                "comparison": {
+                    name: {
+                        "skill": {key: row["skill"][key] for key in ("macro_mae", "macro_rmse")},
+                        "bootstrap": {"interval_95": row["bootstrap"]["interval_95"]},
+                    }
+                    for name, row in result["comparison"].items()
+                },
+                "paths": {"test": str(output.resolve() / "test.json")},
+                "next_steps": {"show_section": "test"},
+            }
+        )
+    else:
+        click.echo(json.dumps(result, allow_nan=False, indent=2))
 
 
 @backtest.command(name="verify", help="Verify backtest hashes and recompute reported metrics")
-@click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
-@click.option("--json", "json_output", is_flag=True, help="Emit a JSON summary")
+@_RUN
+@_JSON
 def verify(output, json_output):
-    from ..forecasting.backtest.verification import verify_run
-
     try:
-        result = verify_run(output)
+        with redirect_stdout(sys.stderr) if json_output else nullcontext():
+            from ..forecasting.backtest.verification import verify_run
+
+            result = verify_run(output)
     except (ValueError, OSError, KeyError, TypeError) as error:
         raise click.ClickException(str(error)) from error
-    click.echo(
-        json.dumps(result, allow_nan=False)
-        if json_output
-        else f"Verified {result['artifacts']} artifacts and forecast metrics."
-    )
+    if json_output:
+        _json(
+            {
+                **result,
+                "paths": {"manifest": str(output.resolve() / "manifest.json")},
+                "next_steps": {"show_section": "test" if result["test"] else "validation"},
+            }
+        )
+    else:
+        click.echo(f"Verified {result['artifacts']} artifacts and forecast metrics.")
+
+
+@backtest.command(help="Read a compact section of saved backtest results")
+@_RUN
+@click.option("--section", type=click.Choice(views.SECTIONS), default="summary", show_default=True)
+@click.option("--offset", type=click.IntRange(min=0), default=0, help="Start the next page at this row offset")
+@_JSON
+def show(output, section, offset, json_output):
+    try:
+        result = views.show_run(output, section, offset)
+    except (ValueError, OSError, KeyError) as error:
+        raise click.ClickException(str(error)) from error
+    if json_output:
+        _json(result)
+    elif section == "summary":
+        budget = result["budget"]
+        click.echo(f"{result['status']} — {result['selected_method']}")
+        click.echo(f"Budget used {budget['budget_seconds_used']:.2f} / {budget['budget_seconds']:g} s")
+        for key, value in result["next_steps"].items():
+            if key == "inconclusive_candidates":
+                for row in value:
+                    click.echo(f"{row['method']}  {row['message']}\n{row['command']}")
+            elif key == "untried_eligible_models":
+                for row in value:
+                    click.echo(f"{row['method']}  untried, estimated {row['estimated_seconds']:.3g} s")
+            else:
+                click.echo(f"{key}: {value}")
+    elif result.get("status") == "not_tested":
+        click.echo("No completed test receipt.")
+    else:
+        click.echo(views.table(section, result["rows"]))
+        if "comparisons" in result:
+            click.echo("\n" + views.table("comparisons", result["comparisons"]))
+        if "csv" in result:
+            click.echo(f"All {result['total']} rows: {result['csv']}")
+        if result.get("next_offset") is not None:
+            click.echo(f"Next page: --offset {result['next_offset']} ({result['total']} rows total)")
+
+
+@backtest.command(help="Write or check a Markdown report from saved backtest results")
+@_RUN
+@click.option(
+    "--output",
+    "path",
+    required=True,
+    type=click.Path(dir_okay=False, path_type=Path),
+    help="Markdown file outside --run",
+)
+@click.option("--check", is_flag=True, help="Fail if the file differs from the current artifact-backed report")
+def report(output, path, check):
+    run, path = output.resolve(), path.resolve()
+    try:
+        if path.is_relative_to(run):
+            raise ValueError("Keep the report outside the sealed run directory.")
+        contents = views.render_report(run)
+        if check:
+            if path.read_bytes() != contents.encode("utf-8"):
+                raise ValueError(f"Report differs from the run artifacts: {path}")
+        else:
+            with click.open_file(path, mode="wb", atomic=True) as stream:
+                stream.write(contents.encode("utf-8"))
+    except (ValueError, OSError, KeyError) as error:
+        raise click.ClickException(str(error)) from error
+    click.echo(f"{'Checked' if check else 'Wrote'} {path}")
+
+
+@backtest.command(help="Show selection progress without reading training logs")
+@_RUN
+@_JSON
+def status(output, json_output):
+    try:
+        result = views.run_status(output)
+    except (ValueError, OSError, KeyError) as error:
+        raise click.ClickException(str(error)) from error
+    if json_output:
+        _json(result)
+        return
+    click.echo(f"{result['status']} — {result['done']} done, {result['remaining']} remaining")
+    click.echo(f"Current candidate: {result['current_candidate'] or '-'}  Epoch: {result['epoch'] or '-'}")
+    click.echo(f"Elapsed: {result['elapsed_seconds']:.2f} s  Budget: {result['budget_seconds'] or '-'} s")
+    error = result["last_error"]
+    click.echo(f"Last error: {error['method']} — {error['message']}" if error else "Last error: -")

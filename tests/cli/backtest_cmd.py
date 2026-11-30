@@ -810,7 +810,9 @@ def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, m
         tuned = _invoke([*args, "--estimate_only", "--tune_trials", "2"])
         assert tuned["estimate_scope"] == "anchor_configurations"
         estimate = _invoke([*args, "--estimate_only"])
-    assert estimate == _read(output / "estimate.json")
+    artifact = _read(output / "estimate.json")
+    assert {key: estimate[key] for key in artifact} == artifact
+    assert estimate["candidates_total"] == len(artifact["candidates"])
     assert {path.name for path in output.iterdir()} == {".lock", "estimate.json"}
     assert estimate["budget_seconds"] == 120
     assert estimate["estimate_scope"] == "candidate_configurations"
@@ -889,6 +891,12 @@ def test_budget_stop_metadata_and_exact_variant_retry(source_plan, tmp_path, mon
     selected = _read(output / "test.json")["selected"]
     assert selected["stop_reason"] == "budget" and selected["still_improving"] is True
     _invoke(["backtest", "verify", "--run", str(output), "--json"])
+    markdown = tmp_path / "report.md"
+    result = CliRunner().invoke(cli, ["backtest", "report", "--run", str(output), "--output", str(markdown)])
+    assert result.exit_code == 0, result.output
+    assert "Inconclusive comparisons (budget stopped while still improving) — MixLinear/targets_only." in (
+        markdown.read_text()
+    )
 
 
 @pytest.mark.parametrize(
@@ -946,3 +954,146 @@ def test_only_a_candidate_that_cannot_finish_one_epoch_is_over_budget():
         None,
     )
     assert record["status"] == "over_budget"
+
+
+def test_show_and_report_use_only_receipts(source_plan, tmp_path):
+    import csv
+
+    source, plan, _ = source_plan
+    run = tmp_path / "run"
+    _invoke(_args(source, plan, run))
+    show = ["backtest", "show", "--run", str(run), "--section"]
+    report = ["backtest", "report", "--run", str(run), "--output", str(tmp_path / "report.md")]
+    manifest = (run / "manifest.json").read_bytes()
+
+    # The views work without the underlying data, even if an unreceipted test file is present.
+    unavailable = source.with_suffix(".hidden")
+    source.rename(unavailable)
+    (run / "test.json").write_text("Unreceipted data must never be read")
+    assert _invoke([*show, "summary", "--json"])["budget"]["budget_seconds_used"] > 0
+    validation = _invoke([*show, "validation", "--json"])["rows"]
+    assert {row["method"] for row in validation[:2]} == {"persistence", "seasonal_naive"}
+    assert [row["status"] for row in validation] == ["evaluated"] * 2 + ["trained"] * 4
+    assert all(row["macro_rmse"] >= 0 for row in validation)
+    costs = _invoke([*show, "cost", "--json"])["rows"]
+    assert all(row["epochs"] == 1 and row["best_epoch"] == 1 for row in costs)
+    for section in ("test", "entities"):
+        assert _invoke([*show, section, "--json"])["status"] == "not_tested"
+    assert CliRunner().invoke(cli, report).exit_code == 0
+    assert (run / "manifest.json").read_bytes() == manifest
+    (run / "test.json").unlink()
+    unavailable.rename(source)
+
+    _invoke(_test_args(run))
+    manifest = (run / "manifest.json").read_bytes()
+    tested = _read(run / "test.json")
+    source.rename(unavailable)
+    view = _invoke([*show, "test", "--json"])
+    assert view["rows"][0]["macro_rmse"] == tested["selected"]["metrics"]["macro_rmse"]
+    assert {row["baseline"]: row["interval_95"] for row in view["comparisons"]} == {
+        name: row["bootstrap"]["interval_95"] for name, row in tested["comparison"].items()
+    }
+    entities = _invoke([*show, "entities", "--json"])
+    assert 0 < len(entities["rows"]) < entities["total"]
+    with open(entities["csv"], newline="", encoding="utf-8") as stream:
+        records = list(csv.DictReader(stream))
+    assert len(records) == entities["total"]
+    assert {r["entity"] for r in records} == {"a", "b"}
+    for section in ("summary", "validation", "cost", "test", "entities"):
+        text = CliRunner().invoke(cli, [*show, section])
+        assert text.exit_code == 0 and text.stdout.strip()
+    assert CliRunner().invoke(cli, report).exit_code == 0
+    generated = tmp_path / "report.md"
+    original = generated.read_text()
+    assert all(
+        f"{name}` (SHA-256 `{digest}`)" in original
+        for name, digest in _read(run / "manifest.json")["artifacts"].items()
+        if name in {"selection.json", "test.json"}
+    )
+    assert "Inconclusive comparisons" in original
+    assert CliRunner().invoke(cli, [*report, "--check"]).exit_code == 0
+    generated.write_text(original.replace(str(view["rows"][0]["macro_rmse"]), "99999"))
+    mismatch = CliRunner().invoke(cli, [*report, "--check"])
+    assert mismatch.exit_code != 0 and "differs" in mismatch.output
+    assert (run / "manifest.json").read_bytes() == manifest
+    assert _invoke(["backtest", "status", "--run", str(run), "--json"])["status"] == "finished"
+
+
+def test_status_from_progress_and_run_lock(tmp_path):
+    from pypots.forecasting.backtest.artifacts import progress, run_lock, write_json
+
+    write_json(
+        tmp_path / "run.json",
+        {"identity": {"budget_seconds": 100, "variants": ["full"]}, "candidates": {"DLinear": {}, "TEFN": {}}},
+    )
+    with run_lock(tmp_path):
+        progress(tmp_path, "completed", "DLinear/full", budget_seconds_used=4, status="failed", message="bad shape")
+        progress(tmp_path, "epoch", "TEFN/full", budget_seconds_used=7, epoch=3)
+        args = ["backtest", "status", "--run", str(tmp_path), "--json"]
+        running = _invoke(args)
+        assert (running["status"], running["done"], running["remaining"]) == ("running", 1, 1)
+        assert (running["current_candidate"], running["epoch"]) == ("TEFN/full", 3)
+        assert running["budget_seconds"] == 100 and running["elapsed_seconds"] >= 7
+        assert running["last_error"]["message"] == "bad shape"
+    interrupted = _invoke(args)
+    assert interrupted["status"] == "interrupted"
+    assert interrupted["elapsed_seconds"] == 7
+    assert interrupted["current_candidate"] == "TEFN/full"
+
+
+def test_select_json_is_bounded_and_quiet(source_plan, tmp_path, monkeypatch):
+    from pypots.forecasting.backtest import selection
+
+    rows = [{"method": method, "status": "evaluated", "macro_mae": 1.0} for method in ("persistence", "seasonal_naive")]
+    rows.extend({"method": f"Model{i}/full", "status": "trained", "macro_mae": 0.5} for i in range(250))
+
+    def fake_select(**_):
+        print("training chatter")
+        return {
+            "status": "model_selected",
+            "selected_method": rows[-1]["method"],
+            "validation": rows,
+            "costs": [{"large": "x" * 1000}] * 250,
+            "budget": {"budget_seconds_used": 20},
+            "next_steps": {
+                "untried_eligible_models": rows[2:],
+                "inconclusive_candidates": [{"method": r["method"], "command": "x" * 10000} for r in rows[2:]],
+            },
+        }
+
+    monkeypatch.setattr(selection, "select", fake_select)
+    source, plan, _ = source_plan
+    result = CliRunner().invoke(cli, _args(source, plan, tmp_path / "run"))
+    assert result.exit_code == 0, result.output
+    assert "training chatter" in result.stderr
+    assert len(result.stdout.encode()) < 4096
+    summary = json.loads(result.stdout)
+    assert summary["validation_total"] == len(rows)
+    assert {rows[-1]["method"], "persistence", "seasonal_naive"} <= {r["method"] for r in summary["validation"]}
+    assert summary["paths"]["selection"].endswith("selection.json")
+    assert len(summary["next_steps"]["untried_eligible_models"]) <= 8
+
+
+def test_test_and_verify_json_are_quiet(tmp_path, monkeypatch):
+    from pypots.forecasting.backtest import heldout, verification
+
+    def test_run(*_):
+        print("test diagnostic")
+        return {
+            "status": "completed",
+            "selected_method": "persistence",
+            "metrics": {"macro_mae": 1.0},
+            "comparison": {},
+        }
+
+    def verify_run(*_):
+        print("verify diagnostic")
+        return {"status": "verified", "artifacts": 12, "test": True}
+
+    monkeypatch.setattr(heldout, "test_run", test_run)
+    monkeypatch.setattr(verification, "verify_run", verify_run)
+    for command, status in (("test", "completed"), ("verify", "verified")):
+        result = CliRunner().invoke(cli, ["backtest", command, "--run", str(tmp_path), "--json"])
+        assert result.exit_code == 0, result.output
+        assert f"{command} diagnostic" in result.stderr
+        assert json.loads(result.stdout)["status"] == status

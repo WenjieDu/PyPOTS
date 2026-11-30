@@ -466,6 +466,10 @@ one day. Otherwise, supply ``--seasonal_period`` in observation steps.
 
    pypots-cli backtest test --run run --bootstrap 1000 --block 7d --json
    pypots-cli backtest verify --run run
+   pypots-cli backtest status --run run --json
+   pypots-cli backtest show --run run --section validation --json
+   pypots-cli backtest report --run run --output report-backtest.md
+   pypots-cli backtest report --run run --output report-backtest.md --check
 
 Use ``--resume`` with the original inputs and settings to reuse completed
 candidates. Optional ``--tune_trials N`` selects the best trial for each
@@ -561,6 +565,35 @@ and preserves its access history.
 ``verify`` checks the bound source and run artifact hashes and recomputes the
 scores from the raw-unit forecast CSVs and source truth. It exits nonzero at
 a mismatch. Keep the original source CSV accessible for test and verification.
+
+``show`` reads the saved result receipts. It works without the source CSV and
+does not record test access. ``--section summary`` shows the selection, budget
+and next steps, including a retry command when a comparison is inconclusive.
+``validation`` compares macro MAE and RMSE across baselines and candidate input
+variants. Older selections may lack validation RMSE. ``cost`` shows seconds per
+epoch, epoch counts and stopping reasons. ``test`` shows macro errors, skill
+relative to each baseline, and paired 95% intervals for the selected method's
+macro MAE minus each baseline's. ``entities`` shows a preview and exports all
+per-entity test metrics to the named temporary CSV. Both test views require a
+completed test access receipt. Use ``--offset`` to page through rows or retry
+commands, and ``--json`` for the same fields in machine-readable form.
+
+``report`` writes the full validation and cost tables, the test comparison
+when available, and the list of inconclusive comparisons. The Markdown
+cites the source artifacts by path and SHA-256. Save it outside the run
+directory. ``report --check`` compares the file to the current artifact-backed
+report and exits nonzero on a difference.
+
+``status`` uses recorded progress and the selection lock to distinguish a
+running, finished, or interrupted selection. It shows how many candidate
+variants are done and remaining, the active or last interrupted candidate
+and epoch, time against the budget, and the last recorded candidate error.
+
+With ``--json``, ``select``, ``test``, and ``verify`` emit a single compact
+object on stdout, with diagnostics on stderr. Selection includes up to 18
+validation rows, including the winner and both baselines, and a bounded
+next-step preview. Estimate-only includes up to six candidate rows. Follow
+the artifact paths for the full results, or use ``show`` after selection.
 
 Python integration
 ------------------
