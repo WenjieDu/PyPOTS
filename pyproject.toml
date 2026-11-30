@@ -78,6 +78,7 @@ optional-dependencies.dev = { file = "requirements/requirements_dev.txt" }
 [tool.pytest.ini_options]
 markers = [
     "npu: tests that need a real Ascend NPU (skipped elsewhere)",
+    "slow: forecasting recommendation cases with longer CPU sequences",
 ]
 
 [tool.ruff]

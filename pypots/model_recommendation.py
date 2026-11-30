@@ -173,18 +173,62 @@ def recommend_hyperparams(
         if n_classes is not None:
             model_config["n_classes"] = n_classes
 
-    if task == "forecasting" and n_pred_steps is not None:
+    if task == "forecasting":
+        n_pred_steps = n_pred_steps or max(1, n_steps // 4)
+        n_pred_features = n_pred_features or n_features
+        term = "short" if n_pred_steps <= 24 else "long"
         model_config.update(n_pred_steps=n_pred_steps, n_pred_features=n_pred_features)
         if model_name_upper == "DLINEAR":
             model_config["moving_avg_window_size"] = 3
         elif model_name_upper == "MIXLINEAR":
             model_config["lpf"] = min(2, math.ceil(n_steps / config["model"]["period_len"]))
         elif model_name_upper == "TIMEMIXER":
-            model_config["term"] = "short" if n_pred_steps <= 24 else "long"
+            model_config["term"] = term
         elif model_name_upper == "FITS":
             model_config["cut_freq"] = min(16, n_steps // 2 + 1)
         elif model_name_upper == "SEGRNN":
             model_config["seg_len"] = 2 if n_steps % 2 == n_pred_steps % 2 == 0 else 1
+        elif model_name_upper == "FILM":
+            # FiLM §3.1 and Table 7: order 256 and history scales of 1, 2, and 4 forecast horizons.
+            model_config.update(
+                window_size=[256],
+                multiscale=[1, *(scale for scale in (2, 4) if scale * n_pred_steps <= n_steps)],
+            )
+        elif model_name_upper == "MICN":
+            # MICN Appendix A.2 uses 12 and 16. An even kernel needs a remainder below half its size
+            # so PyPOTS's padded downsampling leaves enough samples for the isometric convolution.
+            kernels = [kernel for kernel in range(2, min(16, n_steps) + 1, 2) if n_steps % kernel < kernel // 2]
+            long_kernel = max(kernels, default=2 * (n_steps + 1))
+            short_kernel = max(
+                (kernel for kernel in kernels if kernel <= 12 and kernel < long_kernel), default=long_kernel
+            )
+            model_config["conv_kernel"] = [short_kernel, long_kernel]
+        elif model_name_upper == "MODERNTCN":
+            # ModernTCN Appendix C.1 gives the single-stage defaults. The PyPOTS test uses downsampling ratio 2.
+            model_config.update(
+                patch_size=min(8, n_steps),
+                patch_stride=min(4, n_steps),
+                downsampling_ratio=2,
+                ffn_ratio=8,
+                num_blocks=[1],
+                large_size=[51],
+                small_size=[5],
+                dims=[64],
+            )
+        elif model_name_upper == "TIMEMIXERPP":
+            # TimeMixer++ Appendix A and tests/forecasting/timemixerpp.py: cap K at the coarsest non-DC bins.
+            downsampling_layers = min(1 if term == "short" else 3, max(0, int(n_steps).bit_length() - 2))
+            coarsest_steps = n_steps // 2**downsampling_layers
+            model_config.update(
+                term=term,
+                top_k=max(1, min(5, coarsest_steps // 2)),
+                n_heads=1,
+                n_kernels=3,
+                downsampling_layers=downsampling_layers,
+            )
+        elif model_name_upper == "TRANSFORMER":
+            # Attention Is All You Need §§3.1–3.2: six layers per stack and head widths d_model / n_heads.
+            model_config.update(n_encoder_layers=6, n_decoder_layers=6, n_heads=n_heads, d_k=d_k, d_v=d_v)
 
     training_config = {
         "epochs": epochs,

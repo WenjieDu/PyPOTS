@@ -66,8 +66,7 @@ def forecast_config(name, properties):
     return config
 
 
-def build_candidate(name, config, data, device, seed, max_epochs=None):
-    """Construct the configured model with an isolated seed and no implicit file writes."""
+def _candidate_model_class(name):
     model_class = get_model_class("forecasting", name)
     if not issubclass(model_class, BaseNNForecaster) or name == "LIFTS":
         raise IneligibleCandidate(
@@ -77,6 +76,12 @@ def build_candidate(name, config, data, device, seed, max_epochs=None):
 
     if name == "CSDI":
         raise IneligibleCandidate("CSDI returns sampled forecasts. Use DLinear for a native point forecast.")
+    return model_class
+
+
+def build_candidate(name, config, data, device, seed, max_epochs=None):
+    """Construct the configured model with an isolated seed and no implicit file writes."""
+    model_class = _candidate_model_class(name)
     steps, features = data["X"].shape[1:]
     horizon, targets = data["X_pred"].shape[1:]
 
