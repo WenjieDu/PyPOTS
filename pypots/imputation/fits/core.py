@@ -12,7 +12,7 @@ from ...nn.functional import nonstationary_denorm, nonstationary_norm
 from ...nn.modules import ModelCore
 from ...nn.modules.fits import BackboneFITS
 from ...nn.modules.loss import Criterion
-from ...nn.modules.saits import SaitsEmbedding, SaitsLoss
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding, SaitsLoss
 
 
 class _FITS(ModelCore):
@@ -33,11 +33,7 @@ class _FITS(ModelCore):
         self.n_steps = n_steps
         self.apply_nonstationary_norm = apply_nonstationary_norm
 
-        self.saits_embedding = SaitsEmbedding(
-            n_features * 2,
-            n_features,
-            with_pos=False,
-        )
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
         self.backbone = BackboneFITS(
             n_steps,
             n_features,
@@ -68,11 +64,7 @@ class _FITS(ModelCore):
             # Normalization from Non-stationary Transformer
             X, means, stdev = nonstationary_norm(X, missing_mask)
 
-        # WDU: the original FITS paper isn't proposed for imputation task. Hence the model doesn't take
-        # the missing mask into account, which means, in the process, the model doesn't know which part of
-        # the input data is missing, and this may hurt the model's imputation performance. Therefore, I apply the
-        # SAITS embedding method to project the concatenation of features and masks into a hidden space, as well as
-        # the output layers to project back from the hidden space to the original space.
+        # Give the backbone the observation mask without mixing input channels.
         enc_out = self.saits_embedding(X, missing_mask)
 
         # FITS encoder processing

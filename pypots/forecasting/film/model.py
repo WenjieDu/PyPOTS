@@ -6,6 +6,8 @@ The implementation of FiLM for the partially-observed time-series forecasting ta
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 
 from ...nn.modules.loss import MSE, Criterion
@@ -30,9 +32,8 @@ class FiLM(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of forecast target features. To read missing values, PyPOTS embeds the values and missing
-        masks of all channels together into ``d_model`` channels and projects the FiLM backbone output to
-        ``n_pred_features`` outputs, so the other input channels can affect the target forecasts.
+        The number of forecast target features.
+        A dense projection maps the per-channel backbone results to target forecasts.
 
     window_size :
         A list including the window sizes for the HiPPO projection layers.
@@ -53,7 +54,7 @@ class FiLM(BaseNNForecaster):
         It has to be one of [0, 1, 2].
 
     d_model :
-        The dimension of the model.
+        Deprecated and unused.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -112,8 +113,8 @@ class FiLM(BaseNNForecaster):
     Capabilities
     ------------
     nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks to
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding` before the backbone.
+        :class:`~pypots.data.BaseDataset` supplies zero-filled values and an observation mask.
+        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding` reads each channel's mask with shared weights.
 
     time_basis : observation_index
         Uses ordered record positions, not user-supplied timestamps or physical deltas.
@@ -125,11 +126,10 @@ class FiLM(BaseNNForecaster):
         Fit learns model parameters from the supplied training data.
 
     channel_mixing : supported
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding` mixes channels into d_model; a dense output map produces
-        targets.
+        The dense output projection mixes channels after the channel-wise backbone.
 
     covariate_use : supported
-        All historical input channels can feed the target projection; no separate future covariate input.
+        Other historical channels can influence the targets through the dense output projection.
 
     output_channels : Projects to n_pred_features supervised outputs in the target order.
 
@@ -146,7 +146,7 @@ class FiLM(BaseNNForecaster):
         modes1: int = 32,
         dropout: float = 0.5,
         mode_type: int = 0,
-        d_model: int = 128,
+        d_model: int | None = None,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
@@ -185,6 +185,8 @@ class FiLM(BaseNNForecaster):
         self.modes1 = modes1
         self.dropout = dropout
         self.mode_type = mode_type
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by FiLM.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
 
         # set up the model
@@ -198,7 +200,6 @@ class FiLM(BaseNNForecaster):
             modes1=self.modes1,
             ratio=self.dropout,
             mode_type=self.mode_type,
-            d_model=self.d_model,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

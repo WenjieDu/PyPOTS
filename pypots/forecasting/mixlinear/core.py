@@ -10,7 +10,7 @@ and takes over the forward progress of the algorithm.
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
 from ...nn.modules.mixlinear import BackboneMixLinear
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
 
 
 class _MixLinear(ModelCore):
@@ -40,11 +40,7 @@ class _MixLinear(ModelCore):
         else:
             self.validation_metric = validation_metric
 
-        self.saits_embedding = SaitsEmbedding(
-            n_features * 2,
-            n_features,
-            with_pos=False,
-        )
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
         self.backbone = BackboneMixLinear(
             n_steps=n_steps,
             n_features=n_features,

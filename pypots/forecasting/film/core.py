@@ -7,7 +7,7 @@ from torch import nn
 
 from ...nn.modules.film import BackboneFiLM
 from ...nn.modules.loss import Criterion
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
 
 
 class _FiLM(nn.Module):
@@ -22,7 +22,6 @@ class _FiLM(nn.Module):
         modes1,
         ratio,
         mode_type,
-        d_model,
         training_loss: Criterion,
         validation_metric: Criterion,
     ):
@@ -30,14 +29,10 @@ class _FiLM(nn.Module):
 
         self.n_pred_features = n_pred_features
 
-        self.saits_embedding = SaitsEmbedding(
-            n_features * 2,
-            d_model,
-            with_pos=False,
-        )
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
         self.backbone = BackboneFiLM(
             n_steps,
-            d_model,
+            n_features,
             n_pred_steps,
             window_size,
             multiscale,
@@ -45,7 +40,7 @@ class _FiLM(nn.Module):
             ratio,
             mode_type,
         )
-        self.output_projection = nn.Linear(d_model, n_pred_features)
+        self.output_projection = nn.Linear(n_features, n_pred_features)
 
         self.training_loss = training_loss
         if validation_metric.__class__.__name__ == "Criterion":

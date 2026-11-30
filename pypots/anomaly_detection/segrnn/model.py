@@ -100,6 +100,28 @@ class SegRNN(BaseNNDetector):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies zero-filled values and an observation mask.
+        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding` reads each channel's mask with shared weights.
+
+    time_basis : observation_index
+        Uses ordered record positions.
+
+    variable_length : unsupported
+        Requires the configured number of time steps.
+
+    training : from_scratch
+        Fit learns the model parameters from training data.
+
+    channel_mixing : unsupported
+        Each output channel depends on its own input history and observation mask.
+
+    covariate_use : unsupported
+        The model reconstructs every input channel and has no separate covariate input.
+
     """
 
     def __init__(

@@ -17,11 +17,12 @@ This implementation is inspired by the official one https://github.com/WenjieDu/
 # License: BSD-3-Clause
 
 from .backbone import BackboneSAITS
-from .embedding import SaitsEmbedding
+from .embedding import ChannelwiseSaitsEmbedding, SaitsEmbedding
 from .loss import SaitsLoss
 
 __all__ = [
     "BackboneSAITS",
+    "ChannelwiseSaitsEmbedding",
     "SaitsEmbedding",
     "SaitsLoss",
 ]

@@ -6,7 +6,7 @@
 from torch import nn
 
 from ...nn.modules.loss import Criterion
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
 from ...nn.modules.segrnn import BackboneSegRNN
 
 
@@ -41,11 +41,7 @@ class _SegRNN(nn.Module):
         else:
             self.validation_metric = validation_metric
 
-        self.embedding = SaitsEmbedding(
-            n_features * 2,
-            n_features,
-            with_pos=False,
-        )
+        self.embedding = ChannelwiseSaitsEmbedding(n_features)
         self.backbone = BackboneSegRNN(
             n_steps,
             n_features,

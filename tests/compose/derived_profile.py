@@ -130,3 +130,19 @@ def test_cli_profile(tmp_path):
     assert "read the mask" in json.loads(result.output)["capabilities"]["nan_input"]["note"]
     result = runner.invoke(compose, ["profile", str(bad), "--json"])
     assert result.exit_code == 1 and json.loads(result.output)["status"] == "invalid"
+
+
+@pytest.mark.parametrize("individual", [False, True])
+def test_cli_profile_channelwise_embedding(tmp_path, individual):
+    stages = [
+        {"block": "channelwise_saits_embedding", "params": {"individual": individual}},
+        {"block": "time_linear", "params": {"out_len": "H"}},
+    ]
+    path = tmp_path / "channelwise.json"
+    path.write_text(json.dumps(_spec(stages, K=DIMS["F"])), encoding="utf-8")
+    result = CliRunner().invoke(compose, ["profile", str(path), "--json"])
+    assert result.exit_code == 0, result.output
+    capabilities = json.loads(result.output)["capabilities"]
+    assert capabilities["channel_mixing"]["value"] == "unsupported"
+    assert capabilities["nan_input"]["value"] == "supported"
+    assert "read the mask" in capabilities["nan_input"]["note"]

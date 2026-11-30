@@ -30,10 +30,9 @@ class MixLinear(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of forecast target features. MixLinear forecasts every input channel, as in its original
-        design, and returns the first ``n_pred_features`` of them, so the target features must be the first
-        columns of ``X``. To read missing values, PyPOTS embeds the values and missing masks of all channels
-        together before the MixLinear backbone, so the other input channels can affect the target forecasts.
+        The number of forecast target features.
+        Put target features in the first ``n_pred_features`` columns of ``X``.
+        Each forecast depends on the values and observation mask of its own input channel.
 
     period_len :
         The segment length for the segment-based time-domain processing.
@@ -110,8 +109,8 @@ class MixLinear(BaseNNForecaster):
     Capabilities
     ------------
     nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks to
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding` before the backbone.
+        :class:`~pypots.data.BaseDataset` supplies zero-filled values and an observation mask.
+        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding` reads each channel's mask with shared weights.
 
     time_basis : observation_index
         Uses ordered record positions, not user-supplied timestamps or physical deltas.
@@ -122,13 +121,11 @@ class MixLinear(BaseNNForecaster):
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
-    channel_mixing : supported
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding` mixes input channels before the per-channel time and
-        frequency maps.
+    channel_mixing : unsupported
+        Each output channel depends on its own input history and observation mask.
 
-    covariate_use : supported
-        Historical non-target channels can influence the leading targets through the embedding; no separate future
-        covariate input.
+    covariate_use : unsupported
+        Other historical channels cannot affect the target forecasts.
 
     output_channels : Forecasts every input channel and returns the leading n_pred_features
         Put targets first.

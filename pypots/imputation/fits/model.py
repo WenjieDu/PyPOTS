@@ -98,6 +98,31 @@ class FITS(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies zero-filled values and an observation mask.
+        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding` reads each channel's mask.
+        With individual=True the embedding learns separate weights per channel.
+        With individual=False it shares weights across channels.
+        Optional nonstationary normalization also uses the mask.
+
+    time_basis : observation_index
+        Uses ordered record positions.
+
+    variable_length : unsupported
+        Requires the configured number of time steps.
+
+    training : from_scratch
+        Fit learns the model parameters from training data.
+
+    channel_mixing : supported
+        The dense output projection mixes channels after the channel-wise backbone.
+
+    covariate_use : unsupported
+        The model reconstructs every input channel and has no separate covariate input.
+
     """
 
     def __init__(
