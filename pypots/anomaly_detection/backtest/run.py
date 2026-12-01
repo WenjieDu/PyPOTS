@@ -32,6 +32,7 @@ class ExternalCandidate:
     kind: str
     predict: Callable
     metadata: dict
+    describe: Callable | None = None
 
 
 def _identity(external):
@@ -47,6 +48,11 @@ def _run_one(name, folder, inputs, positions, state, external, budget, *, testin
     table = None
     try:
         if adapter:
+            if adapter.describe is not None:
+                row["details"] = {
+                    **adapter.metadata,
+                    "reference_modes": {item.entity: adapter.describe(item) for item in inputs},
+                }
             scores = [np.asarray(adapter.predict(item)) for item in inputs]
             if any(array.shape != (len(item.values),) for array, item in zip(scores, inputs)):
                 raise ValueError("External detector must return one score per evaluation row of each entity.")

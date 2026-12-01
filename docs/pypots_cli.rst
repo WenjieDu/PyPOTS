@@ -679,8 +679,10 @@ produce per-entity ranks and optional expected-rate flags.
    pypots-cli backtest anomaly report --run detect-run --output anomaly.md
 
 Use ``--threshold_quantile`` to calibrate point flags on validation scores, or
-use the default threshold that maximizes validation point F1. For unlabelled
-data, ``--anomaly_rate`` flags the stated fraction per entity. Run the
+use the default threshold that maximizes validation point F1. Point-labelled
+reports include composite F1, which combines point precision with event recall.
+Validation point PR-AUC still drives selection. For unlabelled data,
+``--anomaly_rate`` flags the stated fraction per entity. Run the
 AgenticTSA ``detect`` workflow to include both robust baselines and optional
 statistical detectors.
 

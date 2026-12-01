@@ -4,12 +4,16 @@ import json
 from hashlib import sha256
 
 import numpy as np
+import pytest
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
 
 
-def test_anomaly_cli(tmp_path):
+@pytest.mark.parametrize("version", [1, 2])
+def test_anomaly_cli(tmp_path, version):
+    from ai4ts.evaluation.anomaly import build_plan
+
     def write(name, array):
         path = tmp_path / f"{name}.npy"
         np.save(path, array)
@@ -23,6 +27,8 @@ def test_anomaly_cli(tmp_path):
     files = {"train": write("train", values), "val": write("val", val), "test": write("test", val)}
     files.update(val_truth=write("val-truth", truth), test_truth=write("test-truth", truth))
     source.write_text(json.dumps({"mode": "point", "entities": {"normalized": files}}))
+    plan = tmp_path / "plan.json"
+    plan.write_text(json.dumps({**build_plan(source), "version": version}))
     output = tmp_path / "run"
 
     def call(verb, *args, ok=True):
@@ -30,7 +36,9 @@ def test_anomaly_cli(tmp_path):
         assert (result.exit_code == 0) == ok, result.output or repr(result.exception)
         return result
 
-    result = call("select", "--input", source, "--output_dir", output, "--max_epochs", 1, "--window", 8, "--json")
+    result = call(
+        "select", "--input", source, "--plan", plan, "--output_dir", output, "--max_epochs", 1, "--window", 8, "--json"
+    )
     selected = json.loads(result.stdout)
     assert selected["selected_method"] == "DLinear"
     val_row = selected["candidates"][0]
@@ -41,5 +49,9 @@ def test_anomaly_cli(tmp_path):
     assert tested["candidates"][0]["metrics"] == val_row["metrics"]
     assert "already accessed" in call("test", "--run", output, ok=False).output
     assert json.loads(call("verify", "--run", output, "--json").stdout)["test_accesses"] == 1
-    assert "Point PR-AUC" in call("report", "--run", output).output
+    report = call("report", "--run", output).output
+    assert "Point PR-AUC" in report and "Legacy event F1" in report
+    assert ("Composite F1" in report) == (version == 2)
+    assert ("composite_f1" in val_row["metrics"]) == (version == 2)
+    assert ("event_f1" in val_row["metrics"]) == (version == 1)
     assert json.loads(call("show", "--run", output, "--json").stdout)["status"] == "tested"

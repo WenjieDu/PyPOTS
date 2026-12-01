@@ -33,10 +33,10 @@ def render_report(output):
         metric_fields = [
             ("point_pr_auc", "Point PR-AUC"),
             ("point_f1", "Point F1"),
-            ("event_pr_auc", "Event PR-AUC"),
-            ("event_f1", "Event F1"),
-            ("threshold", "Threshold"),
         ]
+        if plan["version"] >= 2:
+            metric_fields.append(("composite_f1", "Composite F1"))
+        metric_fields.append(("threshold", "Threshold"))
     else:
         lines += [
             "",
@@ -69,6 +69,33 @@ def render_report(output):
                 status,
             ]
             lines.append("| " + " | ".join(cells) + " |")
+        if mode == "point":
+            prefix = "legacy_" if plan["version"] >= 2 else ""
+            lines += [
+                "",
+                "### Legacy event metrics",
+                "",
+                "| Candidate | Legacy event PR-AUC | Legacy event F1 |",
+                "| --- | ---: | ---: |",
+            ]
+            for row in result["candidates"]:
+                metrics = row.get("metrics", {})
+                pr_auc = _metric(metrics.get(prefix + "event_pr_auc"))
+                f1 = _metric(metrics.get(prefix + "event_f1"))
+                lines.append(f"| {row['method']} | {pr_auc} | {f1} |")
+        for row in result["candidates"]:
+            references = row.get("details", {}).get("reference_modes", {})
+            if references:
+                full = sum(item["mode"] == "full" for item in references.values())
+                lines += [
+                    "",
+                    f"{row['method']} used a full training reference for {full} entities within the pair cap.",
+                ]
+                for entity, item in references.items():
+                    if item["mode"] == "sampled":
+                        lines.append(
+                            f"- {entity} used a sampled reference because its {item['row_product']:,} row pairs exceed the cap."
+                        )
         if metric_fields:
             field = metric_fields[0][0]
             baseline_values = [
@@ -90,6 +117,10 @@ def render_report(output):
     if adapters:
         lines += ["", "## Baselines and statistical detector settings", ""]
         for row in adapters:
-            details = ", ".join(f"{key.replace('_', ' ')} = {value}" for key, value in row["details"].items())
+            details = ", ".join(
+                f"{key.replace('_', ' ')} = {value}"
+                for key, value in row["details"].items()
+                if key != "reference_modes"
+            )
             lines.append(f"- **{row['method']}** uses {details}.")
     return "\n".join(lines) + "\n"
