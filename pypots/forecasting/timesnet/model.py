@@ -129,8 +129,7 @@ class TimesNet(BaseNNForecaster):
         Non-target historical inputs can influence the projected forecasts; no separate future covariate input.
 
     target_subset : supported
-        Projects to n_pred_features supervised outputs. Optional denormalization with input-channel statistics
-        may fail or broadcast for unequal widths.
+        Projects to n_pred_features outputs. Optional denormalization uses the leading input channels' statistics.
 
     """
 

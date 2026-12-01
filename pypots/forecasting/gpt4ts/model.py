@@ -138,8 +138,7 @@ class GPT4TS(BaseNNForecaster):
         compatibility is limited.
 
     target_subset : supported
-        Projects to n_pred_features but denormalizes with input-channel statistics. Differing widths may fail or
-        broadcast.
+        Projects to n_pred_features outputs and denormalizes them with the leading input channels' statistics.
 
     """
 

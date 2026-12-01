@@ -137,11 +137,11 @@ class TimeLLM(BaseNNForecaster):
         cross-channel invariance is not established.
 
     covariate_use : unsupported
-        Forecasting produces every input channel; no target-only slice or future covariate input is applied, and
-        there is no explicit joint conditioning on other histories.
+        Channels are folded into separate rows and the leading n_pred_features are returned, so other histories have
+        no explicit path to the target forecasts. Future covariates are not used.
 
-    target_subset : unsupported
-        All input features regardless of n_pred_features. Subset targets are not implemented.
+    target_subset : supported
+        Forecasts every input channel and returns the leading n_pred_features.
 
     """
 
