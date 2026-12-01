@@ -621,6 +621,32 @@ window padding are counted separately. A second test access requires
 ``--force_reevaluate`` and is recorded in the run manifest. Use ``--configs``
 with a JSON or YAML mapping from model names to constructor overrides.
 
+Sample classification and clustering backtests
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Supply a JSON source manifest with ``values`` pointing to a NumPy NPY array
+of shape ``(sample, time, feature)``. Use NaN for missing measurements.
+The manifest accepts ``labels``, ``sample_ids``, ``entities``, and an existing
+``split`` containing ``train`` and ``test``. Each supplied column has one
+entry per sample. Classification requires labels. The plan preserves
+a supplied train/test split and derives validation from train. Without
+a supplied split, the plan partitions by entity.
+
+.. code-block:: bash
+
+   pypots-cli backtest classification plan --input samples.json --output sample-plan.json
+   pypots-cli backtest classification select --input samples.json --plan sample-plan.json \
+     --candidates BRITS,SAITS,TS2Vec-LR --output_dir classification-run
+   pypots-cli backtest classification test --run classification-run
+   pypots-cli backtest classification verify --run classification-run
+
+Clustering supports CRLI, VaDER, and TS2Vec-KMeans. For clustering without
+labels, give ``--n_clusters`` to ``backtest clustering plan``. The run
+reports per-candidate silhouette without selecting a winner. Both tasks
+provide ``show`` and ``report``. Stored CSV predictions use plan class
+order for classification codes and class probabilities. Verification
+recomputes scores from the source and frozen tables.
+
 Python integration
 ------------------
 

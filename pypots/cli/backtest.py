@@ -14,6 +14,7 @@ import click
 from . import _backtest_views as views
 from ._anomaly_backtest import anomaly
 from ._imputation_backtest import imputation
+from ._sample_backtest import sample_backtest
 from .base import safe_print, training_log
 
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
@@ -70,6 +71,8 @@ def backtest():
 
 backtest.add_command(imputation)
 backtest.add_command(anomaly)
+backtest.add_command(sample_backtest("classification"))
+backtest.add_command(sample_backtest("clustering"))
 
 
 @backtest.command(name="select", help="Select a forecasting model or baseline on validation")

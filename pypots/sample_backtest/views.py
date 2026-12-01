@@ -1,0 +1,72 @@
+"""Render a sample backtest report from the verified result receipts."""
+
+from ai4ts.evaluation.receipts import read_json, read_receipts
+
+
+def render_report(output):
+    """Describe the split, eligible methods, scores and held-out access."""
+    plan = read_json(output / "plan.json")
+    validation, test, _ = read_receipts(output, selection=True, test=True)
+    task = plan["protocol"]
+    counts = ", ".join(f"{role} {len(indices)}" for role, indices in plan["roles"].items())
+    lines = [
+        f"# {task.capitalize()} backtest",
+        "",
+        f"Split from {plan['split_basis']}, seed {plan['seed']} ({counts}).",
+        f"Validation stratification was {plan['stratification']}.",
+    ]
+    if task == "clustering":
+        lines.extend(
+            [
+                f"The proposal used {plan['n_clusters']} clusters from {plan['cluster_count_basis']}.",
+                "Silhouette describes each candidate's feature space.",
+            ]
+        )
+    else:
+        lines.append(f"Class order for probabilities and the confusion matrix is {plan['classes']}.")
+    selected = validation["selected_method"]
+    lines.append(
+        f"Validation selected **{selected}**." if selected else "Labels were unavailable, so no method was selected."
+    )
+    fields = ("macro_f1", "accuracy", "pr_auc") if task == "classification" else ("ari", "nmi", "silhouette")
+    for name, result in (("Validation", validation), ("Test", test)):
+        if result is None:
+            continue
+        lines.extend(
+            [
+                "",
+                f"## {name}",
+                "",
+                "| Method | Status | " + " | ".join(fields) + " | Seconds |",
+                "| --- | --- | " + " | ".join(["---:"] * (len(fields) + 1)) + " |",
+            ]
+        )
+        for row in result["candidates"]:
+            metrics = row.get("score", {})
+            scores = ["—" if metrics.get(key) is None else f"{metrics[key]:.6g}" for key in fields]
+            method = row["method"].replace("|", "\\|")
+            lines.append(f"| {method} | {row['status']} | " + " | ".join(scores) + f" | {row['elapsed_seconds']:.3f} |")
+        if name == "Validation":
+            for row in result["candidates"]:
+                if row.get("message"):
+                    lines.extend(["", f"- {row['method']}. {row['message']}"])
+                if row.get("silhouette_space"):
+                    lines.extend(["", f"- {row['method']} silhouette space is {row['silhouette_space']}."])
+    baselines = [
+        row
+        for row in validation["candidates"]
+        if (row.get("baseline") or row["kind"] == "fit_free") and row["status"] == "evaluated"
+    ]
+    if baselines and selected is not None:
+        metric = fields[0]
+        best = max(row["score"][metric] for row in baselines)
+        if all(
+            row.get("score", {}).get(metric, -float("inf")) <= best
+            for row in validation["candidates"]
+            if not row.get("baseline") and row["kind"] != "fit_free"
+        ):
+            lines.extend(["", "No candidate exceeded the baseline on the validation selection metric."])
+    if validation["ineligible_models"]:
+        lines.extend(["", "## Ineligible models", ""])
+        lines.extend(f"- {name}. {reason}" for name, reason in validation["ineligible_models"].items())
+    return "\n".join(lines) + "\n"
