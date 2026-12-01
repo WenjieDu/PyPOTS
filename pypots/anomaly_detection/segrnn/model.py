@@ -100,6 +100,7 @@ class SegRNN(BaseNNDetector):
 
     verbose :
         Whether to print out the training logs during the training process.
+
     """
 
     def __init__(

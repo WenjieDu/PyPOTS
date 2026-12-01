@@ -60,3 +60,42 @@ class SaitsEmbedding(nn.Module):
             X_embedding = self.dropout(X_embedding)
 
         return X_embedding
+
+
+class ChannelwiseSaitsEmbedding(nn.Module):
+    """Embed values and their observation mask without mixing channels.
+
+    This adapts the value-and-mask input of :class:`SaitsEmbedding` to one
+    affine map per channel and preserves the input width. A zero-filled
+    missing point maps to the shared bias or its channel's bias in individual
+    mode. The affine map adds missingness information while preserving the
+    channel independence of the original model.
+
+    Parameters
+    ----------
+    n_features :
+        The number of input and output channels.
+
+    individual :
+        Whether to learn a separate affine map per channel. The default shares
+        one affine map across all channels.
+    """
+
+    def __init__(self, n_features: int, individual: bool = False):
+        super().__init__()
+        self.individual = individual
+        if individual:
+            self.weight = nn.Parameter(torch.tensor([1.0, 0.0]).repeat(n_features, 1))
+            self.bias = nn.Parameter(torch.zeros(n_features))
+        else:
+            self.embedding_layer = nn.Linear(2, 1)
+            with torch.no_grad():
+                self.embedding_layer.weight[0, 0] = 1
+                self.embedding_layer.weight[0, 1] = 0
+                nn.init.zeros_(self.embedding_layer.bias)
+
+    def forward(self, X: torch.Tensor, missing_mask: torch.Tensor) -> torch.Tensor:
+        """Map zero-filled values and a 1-for-observed mask of shape [B, T, N] to [B, T, N]."""
+        if self.individual:
+            return X * self.weight[:, 0] + missing_mask * self.weight[:, 1] + self.bias
+        return self.embedding_layer(torch.stack((X, missing_mask), dim=-1)).squeeze(-1)
