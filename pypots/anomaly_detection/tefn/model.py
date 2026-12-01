@@ -243,7 +243,13 @@ class TEFN(BaseNNDetector):
         self,
         test_set: dict | str,
         file_type: str = "hdf5",
+        *,
+        return_scores: bool = False,
+        threshold: float | None = None,
     ) -> dict:
+        """Return legacy detections or the shared threshold-free anomaly scores."""
+        if return_scores or threshold is not None:
+            return super().predict(test_set, file_type, return_scores=return_scores, threshold=threshold)
 
         self.model.eval()  # set the model to evaluation mode
 

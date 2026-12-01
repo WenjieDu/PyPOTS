@@ -12,6 +12,7 @@ from pathlib import Path
 import click
 
 from . import _backtest_views as views
+from ._anomaly_backtest import anomaly
 from ._imputation_backtest import imputation
 from .base import safe_print, training_log
 
@@ -68,6 +69,7 @@ def backtest():
 
 
 backtest.add_command(imputation)
+backtest.add_command(anomaly)
 
 
 @backtest.command(name="select", help="Select a forecasting model or baseline on validation")

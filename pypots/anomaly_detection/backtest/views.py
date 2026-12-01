@@ -1,0 +1,95 @@
+"""Render validation, held-out and unlabelled anomaly reports from receipts."""
+
+from pathlib import Path
+
+from ai4ts.evaluation.receipts import read_receipts
+
+
+def _metric(value):
+    return "—" if value is None else f"{value:.6g}"
+
+
+def render_report(output):
+    """Show baselines, candidate metrics and costs across available roles."""
+    output = Path(output)
+    selection, tested, _ = read_receipts(output, selection=True, test=True)
+    plan = selection["plan"]
+    mode = plan["mode"]
+    lines = ["# Anomaly detection", "", f"Protocol version {plan['version']}, {mode} mode, seed {plan['seed']}."]
+    if mode == "unlabelled":
+        lines += ["", selection["message"]]
+        rate = plan["anomaly_rate"]
+        location = output / "ranks.csv"
+        if rate is None:
+            lines += ["", f"Per-entity ranked scores are in `{location}`."]
+        else:
+            lines += ["", f"The top {rate:.2%} per entity are flagged in `{location}`."]
+        metric_fields = []
+    elif mode == "point":
+        lines += ["", f"Validation winner is **{selection['selected_method']}**.", ""]
+        lines += [f"Threshold rule is `{plan['threshold_rule']}`."]
+        if plan["quantile"] is not None:
+            lines += [f"The threshold uses the {plan['quantile']:.2%} validation score quantile."]
+        metric_fields = [
+            ("point_pr_auc", "Point PR-AUC"),
+            ("point_f1", "Point F1"),
+            ("event_pr_auc", "Event PR-AUC"),
+            ("event_f1", "Event F1"),
+            ("threshold", "Threshold"),
+        ]
+    else:
+        lines += [
+            "",
+            f"Validation winner is **{selection['selected_method']}**.",
+            "",
+            f"Hit rule is `{plan['hit_rule']}`.",
+        ]
+        metric_fields = [("top1_accuracy", "Top-1 accuracy")]
+    if not any(row["kind"] == "fit_free" for row in selection["candidates"]):
+        lines += ["", "Run the AgenticTSA detect workflow to include the robust-score baselines."]
+    for heading, result in (("Ranked scores" if mode == "unlabelled" else "Validation", selection), ("Test", tested)):
+        if result is None:
+            continue
+        columns = ["Candidate", "Kind", *[label for _, label in metric_fields], "Seconds", "Status"]
+        lines += [
+            "",
+            f"## {heading}",
+            "",
+            "| " + " | ".join(columns) + " |",
+            "| " + " | ".join(["---"] * len(columns)) + " |",
+        ]
+        for row in result["candidates"]:
+            metrics = row.get("metrics", {})
+            status = row.get("message", row["status"]).replace("|", r"\|").replace("\n", " ")
+            cells = [
+                row["method"],
+                row["kind"],
+                *[_metric(metrics.get(key)) for key, _ in metric_fields],
+                _metric(row["elapsed_seconds"]),
+                status,
+            ]
+            lines.append("| " + " | ".join(cells) + " |")
+        if metric_fields:
+            field = metric_fields[0][0]
+            baseline_values = [
+                row["metrics"][field]
+                for row in result["candidates"]
+                if row["kind"] == "fit_free" and row.get("metrics", {}).get(field) is not None
+            ]
+            compared = [
+                row["metrics"][field]
+                for row in result["candidates"]
+                if row["kind"] != "fit_free" and row.get("metrics", {}).get(field) is not None
+            ]
+            if baseline_values and compared and max(compared) <= max(baseline_values):
+                lines += [
+                    "",
+                    "The best baseline matched or exceeded every fitted and trained candidate on the headline metric.",
+                ]
+    adapters = [row for row in selection["candidates"] if row["kind"] != "trained"]
+    if adapters:
+        lines += ["", "## Baselines and statistical detector settings", ""]
+        for row in adapters:
+            details = ", ".join(f"{key.replace('_', ' ')} = {value}" for key, value in row["details"].items())
+            lines.append(f"- **{row['method']}** uses {details}.")
+    return "\n".join(lines) + "\n"

@@ -1,0 +1,45 @@
+"""Threshold-free PyPOTS CLI scoring and held-out receipt checks."""
+
+import json
+from hashlib import sha256
+
+import numpy as np
+from click.testing import CliRunner
+
+from pypots.cli.pypots_cli import cli
+
+
+def test_anomaly_cli(tmp_path):
+    def write(name, array):
+        path = tmp_path / f"{name}.npy"
+        np.save(path, array)
+        return {"path": path.name, "rows": len(array), "sha256": sha256(path.read_bytes()).hexdigest()}
+
+    source = tmp_path / "source.json"
+    values = np.sin(np.arange(24)[:, None] / 3)
+    val = values.copy()
+    val[7] += 8
+    truth = (np.arange(24) == 7).astype(int)
+    files = {"train": write("train", values), "val": write("val", val), "test": write("test", val)}
+    files.update(val_truth=write("val-truth", truth), test_truth=write("test-truth", truth))
+    source.write_text(json.dumps({"mode": "point", "entities": {"normalized": files}}))
+    output = tmp_path / "run"
+
+    def call(verb, *args, ok=True):
+        result = CliRunner().invoke(cli, ["backtest", "anomaly", verb, *map(str, args)])
+        assert (result.exit_code == 0) == ok, result.output or repr(result.exception)
+        return result
+
+    result = call("select", "--input", source, "--output_dir", output, "--max_epochs", 1, "--window", 8, "--json")
+    selected = json.loads(result.stdout)
+    assert selected["selected_method"] == "DLinear"
+    val_row = selected["candidates"][0]
+    assert val_row["details"]["entity_configs"]["normalized"]["epochs"] == 1
+    assert not (output / "test.json").exists()
+    assert json.loads(call("verify", "--run", output, "--json").stdout)["test_accesses"] == 0
+    tested = json.loads(call("test", "--run", output, "--json").stdout)
+    assert tested["candidates"][0]["metrics"] == val_row["metrics"]
+    assert "already accessed" in call("test", "--run", output, ok=False).output
+    assert json.loads(call("verify", "--run", output, "--json").stdout)["test_accesses"] == 1
+    assert "Point PR-AUC" in call("report", "--run", output).output
+    assert json.loads(call("show", "--run", output, "--json").stdout)["status"] == "tested"

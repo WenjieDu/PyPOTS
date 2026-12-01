@@ -635,6 +635,29 @@ writes the model outputs and carries the input fingerprint and binding metadata.
 and validates the recorded HDF5 metadata. Legacy HDF5 files without provenance
 are supported. Use a task evaluator for numerical scoring.
 
+Anomaly detection backtests
+---------------------------
+
+Provide an AI4TS anomaly source manifest with per-entity training and scoring
+arrays and a SHA-256 for each file. Point labels use chronological validation
+and test segments. Single-anomaly data split by series. Unlabelled sources
+produce per-entity ranks and optional expected-rate flags.
+
+.. code-block:: bash
+
+   pypots-cli backtest anomaly select --input source.json --output_dir detect-run \
+       --candidates DLinear,SAITS --max_epochs 10
+   pypots-cli backtest anomaly test --run detect-run
+   pypots-cli backtest anomaly verify --run detect-run
+   pypots-cli backtest anomaly show --run detect-run --section validation --json
+   pypots-cli backtest anomaly report --run detect-run --output anomaly.md
+
+Use ``--threshold_quantile`` to calibrate point flags on validation scores, or
+use the default threshold that maximizes validation point F1. For unlabelled
+data, ``--anomaly_rate`` flags the stated fraction per entity. Run the
+AgenticTSA ``detect`` workflow to include both robust baselines and optional
+statistical detectors.
+
 Other commands
 --------------
 

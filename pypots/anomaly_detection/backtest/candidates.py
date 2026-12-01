@@ -1,0 +1,85 @@
+"""Train PyPOTS detectors on unlabelled windows and extract raw row scores."""
+
+from inspect import signature
+from time import monotonic
+
+import numpy as np
+from ai4ts.data_protocols.preprocessing import fit_scaler, transform_values
+
+from ...cli.utils import filter_model_kwargs, get_model_class
+from ...imputation.backtest.candidates import build_model
+from ...model_recommendation import recommend_hyperparams
+from ..base import BaseNNDetector
+
+
+def _windows(values, width):
+    padding = -len(values) % width
+    return np.pad(values, ((0, padding), (0, 0)), constant_values=np.nan).reshape(-1, width, values.shape[1])
+
+
+def _config(name, cls, windows, overrides, limit):
+    n_samples, width, features = windows.shape
+    accepted = signature(cls).parameters
+    recommendation = recommend_hyperparams(
+        "anomaly_detection", name, width, features, n_samples, missing_rate=float(np.isnan(windows).mean())
+    )
+    params = {
+        key: value
+        for section in ("model", "training")
+        for key, value in recommendation[section].items()
+        if key in accepted and not (isinstance(value, str) and value.startswith("<"))
+    }
+    defaults = {
+        "DLinear": {"moving_avg_window_size": 3},
+        "SegRNN": {"seg_len": next(step for step in (8, 4, 2, 1) if width % step == 0), "d_model": 32},
+    }
+    params = {**params, **defaults.get(name, {}), **overrides}
+    # The constructor requires this rate for its legacy binary API. Raw scoring never uses it.
+    params.update(n_steps=width, n_features=features, anomaly_rate=0.01, epochs=min(params.get("epochs", limit), limit))
+    patience = overrides.get("patience")
+    params["patience"] = min(patience, params["epochs"]) if patience is not None else params["epochs"]
+    params["verbose"] = False
+    return filter_model_kwargs(cls, params, strict=True)
+
+
+def neural_scores(name, inputs, output, state, seconds, *, load=False):
+    """Fit one detector per entity or use its frozen point-protocol checkpoint."""
+    cls = get_model_class("anomaly_detection", name)
+    if not issubclass(cls, BaseNNDetector) or "return_scores" not in signature(cls.predict).parameters:
+        raise ValueError(f"{name} does not expose threshold-free reconstruction scores.")
+    identity = state["identity"]
+    overrides = state["configs"].get(name, {}).copy()
+    cap = overrides.pop("train_windows", None)
+    if cap is not None and (type(cap) is not int or cap < 1):
+        raise ValueError("train_windows must be a positive integer.")
+    started = monotonic()
+    arrays, configurations = [], {}
+    for index, item in enumerate(inputs):
+        train, values = item.train, item.values
+        width = identity["window"]
+        scaler = fit_scaler(train, [str(i) for i in range(train.shape[1])])
+        train_windows = _windows(transform_values(train, scaler), width)
+        train_windows = train_windows[np.isfinite(train_windows).any(axis=(1, 2))]
+        if cap is not None and len(train_windows) > cap:
+            train_windows = train_windows[np.linspace(0, len(train_windows) - 1, cap, dtype=int)]
+        config = _config(name, cls, train_windows, overrides, identity["max_epochs"])
+        checkpoint = output / f"entity-{index}.pypots"
+        remaining = seconds - (monotonic() - started)
+        if not load and remaining <= 0:
+            raise ValueError(f"Neural budget exhausted before fitting {item.entity}.")
+        limit = max(1, int(remaining / (len(inputs) - index))) if not load else None
+        model = build_model(cls, config, identity["device"], identity["seed"], limit)
+        if load:
+            model.load(str(checkpoint))
+        else:
+            model.fit({"X": train_windows})
+            if state["mode"] == "point":
+                pending = checkpoint.with_name("." + checkpoint.name)
+                model.save(str(pending), overwrite=True)
+                pending.replace(checkpoint)
+        scores = model.predict({"X": _windows(transform_values(values, scaler), width)}, return_scores=True)
+        arrays.append(scores["anomaly_score"].ravel()[: len(values)])
+        configurations[item.entity] = {"parameters": config, "train_windows": len(train_windows)}
+        if not load:
+            configurations[item.entity].update(epochs=model._epochs_completed, best_epoch=model.best_epoch)
+    return np.concatenate(arrays), {"entity_configs": configurations}

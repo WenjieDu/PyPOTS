@@ -1,0 +1,123 @@
+"""Anomaly score evaluation commands under the existing backtest group."""
+
+from pathlib import Path
+
+import click
+
+from ._imputation_backtest import _JSON, _RUN, _command
+from .utils import load_config
+
+
+@click.group(help="Compare threshold-free anomaly scores on an AI4TS anomaly protocol")
+def anomaly():
+    """Select, test and verify anomaly detectors."""
+
+
+@anomaly.command()
+@click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--plan", "plan_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
+@click.option("--candidates", default="DLinear", help="Comma-separated PyPOTS detectors.")
+@click.option("--configs", type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--max_epochs", type=click.IntRange(min=1), default=10, show_default=True)
+@click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800)
+@click.option("--window", type=click.IntRange(min=2), default=32)
+@click.option("--device", default="cpu")
+@click.option("--seed", type=click.IntRange(0, 2**32 - 1), default=2024)
+@click.option("--threshold_quantile", "quantile", type=click.FloatRange(0, 1))
+@click.option("--anomaly_rate", type=click.FloatRange(0, 1, min_open=True))
+@click.option("--resume", is_flag=True)
+@_JSON
+@click.pass_context
+@_command
+def select(ctx, source, plan_path, candidates, configs, seed, quantile, anomaly_rate, **options):
+    from ai4ts.evaluation.anomaly import build_plan
+    from ai4ts.evaluation.receipts import read_json
+
+    from ..anomaly_detection.backtest.run import select as select_run
+
+    if plan_path and (
+        quantile is not None or anomaly_rate is not None or ctx.get_parameter_source("seed").name == "COMMANDLINE"
+    ):
+        raise ValueError("Set seed and scoring rules in the plan or CLI options.")
+    plan = (
+        read_json(plan_path)
+        if plan_path
+        else build_plan(source, seed=seed, quantile=quantile, anomaly_rate=anomaly_rate)
+    )
+    return select_run(
+        source,
+        plan=plan,
+        candidates=tuple(name.strip() for name in candidates.split(",")),
+        configs=load_config(configs) if configs else None,
+        command=ctx.meta["backtest_command"],
+        **options,
+    )
+
+
+@anomaly.command()
+@_RUN
+@click.option("--force_reevaluate", "force", is_flag=True)
+@_JSON
+@click.pass_context
+@_command
+def test(ctx, output, force):
+    from ..anomaly_detection.backtest.run import test_run
+
+    return test_run(output, force=force, command=ctx.meta["backtest_command"])
+
+
+@anomaly.command()
+@_RUN
+@_JSON
+@_command
+def verify(output):
+    from ai4ts.evaluation.anomaly import verify_run
+
+    from ..forecasting.backtest.artifacts import run_lock
+
+    with run_lock(output):
+        return verify_run(output)
+
+
+@anomaly.command()
+@_RUN
+@click.option("--section", type=click.Choice(["summary", "validation", "test"]), default="summary")
+@_JSON
+@_command
+def show(output, section):
+    from ai4ts.evaluation.receipts import read_receipts
+
+    selection, tested, _ = read_receipts(output, selection=True, test=section != "validation")
+    if section == "summary":
+        return {
+            "status": (tested or selection)["status"],
+            "selected_method": selection["selected_method"],
+            "mode": selection["plan"]["mode"],
+        }
+    return selection if section == "validation" else tested or {"status": "not_tested"}
+
+
+@anomaly.command()
+@_RUN
+@click.option("--output", "path", type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--check", is_flag=True)
+@_command
+def report(output, path, check):
+    from ai4ts.evaluation.receipts import write_text
+
+    from ..anomaly_detection.backtest.views import render_report
+
+    content = render_report(output)
+    if path is None:
+        if check:
+            raise ValueError("Provide --output when checking an existing report.")
+        return content
+    if path.resolve().is_relative_to(output.resolve()):
+        raise ValueError("Write the report outside the sealed run directory.")
+    if check:
+        if path.read_bytes() != content.encode():
+            raise ValueError("The report differs from the sealed receipts.")
+    else:
+        write_text(path, content)
+    return {"status": "checked" if check else "written", "path": str(path)}
