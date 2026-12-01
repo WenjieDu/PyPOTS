@@ -119,8 +119,6 @@ def recommend_hyperparams(
             {
                 "n_steps": n_steps,
                 "n_features": n_features,
-                "n_pred_steps": n_pred_steps or max(1, n_steps // 4),
-                "n_pred_features": n_pred_features or n_features,
                 "n_fod": 2,
                 "apply_nonstationary_norm": False,
             }
@@ -173,27 +171,30 @@ def recommend_hyperparams(
         if n_classes is not None:
             model_config["n_classes"] = n_classes
 
+    if model_name_upper in ("DLINEAR", "FILM"):
+        model_config.pop("d_model", None)  # deprecated and unused since the channel-wise embedding
+
     if task == "forecasting":
-        n_pred_steps = n_pred_steps or max(1, n_steps // 4)
-        n_pred_features = n_pred_features or n_features
-        term = "short" if n_pred_steps <= 24 else "long"
-        model_config.update(n_pred_steps=n_pred_steps, n_pred_features=n_pred_features)
+        # The horizon defines the task: without it, leave its placeholder and those of the arguments derived from it.
+        horizon = n_pred_steps is not None
+        if horizon:
+            term = "short" if n_pred_steps <= 24 else "long"
+            model_config.update(n_pred_steps=n_pred_steps, n_pred_features=n_pred_features or n_features)
         if model_name_upper == "DLINEAR":
             model_config["moving_avg_window_size"] = 3
         elif model_name_upper == "MIXLINEAR":
             model_config["lpf"] = min(2, math.ceil(n_steps / config["model"]["period_len"]))
-        elif model_name_upper == "TIMEMIXER":
+        elif model_name_upper == "TIMEMIXER" and horizon:
             model_config["term"] = term
         elif model_name_upper == "FITS":
             model_config["cut_freq"] = min(16, n_steps // 2 + 1)
-        elif model_name_upper == "SEGRNN":
+        elif model_name_upper == "SEGRNN" and horizon:
             model_config["seg_len"] = 2 if n_steps % 2 == n_pred_steps % 2 == 0 else 1
         elif model_name_upper == "FILM":
             # FiLM §3.1 and Table 7: order 256 and history scales of 1, 2, and 4 forecast horizons.
-            model_config.update(
-                window_size=[256],
-                multiscale=[1, *(scale for scale in (2, 4) if scale * n_pred_steps <= n_steps)],
-            )
+            model_config["window_size"] = [256]
+            if horizon:
+                model_config["multiscale"] = [1, *(scale for scale in (2, 4) if scale * n_pred_steps <= n_steps)]
         elif model_name_upper == "MICN":
             # MICN Appendix A.2 uses 12 and 16. An even kernel needs a remainder below half its size
             # so PyPOTS's padded downsampling leaves enough samples for the isometric convolution.
@@ -217,13 +218,13 @@ def recommend_hyperparams(
             )
         elif model_name_upper == "TIMEMIXERPP":
             # TimeMixer++ Appendix A and tests/forecasting/timemixerpp.py: cap K at the coarsest non-DC bins.
+            model_config.update(n_heads=1, n_kernels=3)
+        if model_name_upper == "TIMEMIXERPP" and horizon:
             downsampling_layers = min(1 if term == "short" else 3, max(0, int(n_steps).bit_length() - 2))
             coarsest_steps = n_steps // 2**downsampling_layers
             model_config.update(
                 term=term,
                 top_k=max(1, min(5, coarsest_steps // 2)),
-                n_heads=1,
-                n_kernels=3,
                 downsampling_layers=downsampling_layers,
             )
         elif model_name_upper == "TRANSFORMER":

@@ -81,5 +81,20 @@ def test_forecasting_defaults_in_text_and_json():
     result = runner.invoke(cli, [*args, "--json"])
     assert result.exit_code == 0, result.output
     config = json.loads(result.stdout)
+    # Without --data the CLI has no horizon, so it leaves the task's own placeholders for the user.
+    assert all(str(config["model"].pop(key)).startswith("<") for key in ("n_pred_steps", "n_pred_features"))
     _assert_no_architecture_placeholders(config["model"])
     assert config["model"]["d_k"] == config["model"]["d_model"] // config["model"]["n_heads"]
+
+
+def test_missing_horizon_stays_a_placeholder():
+    config = recommend_hyperparams("forecasting", "FiLM", n_steps=96, n_features=3, n_samples=1000)["model"]
+    assert str(config["n_pred_steps"]).startswith("<")
+    assert str(config["multiscale"]).startswith("<")
+    assert config["window_size"] == [256]
+
+
+@pytest.mark.parametrize("name", ["DLinear", "FiLM"])
+def test_recommendation_omits_deprecated_d_model(name):
+    config = recommend_hyperparams("forecasting", name, n_steps=96, n_features=3, n_samples=1000, n_pred_steps=24)
+    assert config["model"].get("d_model") is None
