@@ -26,6 +26,11 @@ from .core import _USGAN
 class USGAN(BaseNNImputer):
     """The PyTorch implementation of the USGAN model. Refer to :cite:`miao2021SSGAN`.
 
+    From the original paper: USGAN is the unsupervised variant of the semi-supervised generative adversarial model
+    SSGAN. A generator imputes missing time series entries and a discriminator uses a temporal reminder matrix to
+    distinguish observed and imputed values. The full SSGAN paper additionally uses a classifier to guide the
+    generator with label information.
+
     Parameters
     ----------
     n_steps : int

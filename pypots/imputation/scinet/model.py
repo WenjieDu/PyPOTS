@@ -22,6 +22,10 @@ class SCINet(BaseNNImputer):
     """The PyTorch implementation of the SCINet model.
     SCINet is originally proposed by Liu et al. in :cite:`liu2022scinet`.
 
+    From the original paper: SCINet recursively splits time series into odd and even subsequences and models them
+    with distinct convolutions. Interactive transformations exchange information between the subsequences. A
+    hierarchical tree of blocks, residual connections and a decoder generate forecasts.
+
     Parameters
     ----------
     n_steps :

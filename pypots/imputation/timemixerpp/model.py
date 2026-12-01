@@ -21,6 +21,10 @@ from .core import _TimeMixerPP
 class TimeMixerPP(BaseNNImputer):
     """The PyTorch implementation of the TimeMixer++ model :cite:`wang2025timemixerpp` on the imputation task.
 
+    From the original paper: TimeMixer++ processes time series at several temporal scales. It transforms the series
+    into time images at multiple resolutions, then separates seasonal and trend information with attention. Mixing
+    across scales and resolutions supports task-specific predictive heads.
+
     Parameters
     ----------
     n_steps :

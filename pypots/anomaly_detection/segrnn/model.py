@@ -21,6 +21,12 @@ from ..base import BaseNNDetector
 class SegRNN(BaseNNDetector):
     """The PyTorch implementation of the SegRNN model :cite:`lin2026segrnn` on the anomaly detection task.
 
+    From the original paper: SegRNN adapts recurrent neural networks to long-term time series forecasting by
+    processing segments rather than individual time points. A recurrent encoder summarizes the historical sequence,
+    and a parallel decoder combines its hidden state with positional embeddings to predict future segments. The
+    model reconstructs the forecast sequence from these segments and uses a channel-independent strategy with
+    optional channel identifiers.
+
     Parameters
     ----------
     n_steps :

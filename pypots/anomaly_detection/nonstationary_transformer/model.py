@@ -22,6 +22,10 @@ class NonstationaryTransformer(BaseNNDetector):
     """The PyTorch implementation of the Nonstationary-Transformer model for the anomaly detection task.
     Originally proposed by Liu et al. in :cite:`liu2022nonstationary`.
 
+    From the original paper: Non-stationary Transformers modify forecasting Transformers to deal with varying time
+    series distributions. Series Stationarization standardizes each input series and restores the output statistics.
+    De-stationary Attention uses learned factors to recover non-stationary information lost in standardization.
+
     Parameters
     ----------
     n_steps : int

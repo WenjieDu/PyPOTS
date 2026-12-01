@@ -20,6 +20,11 @@ from .core import _TimeLLM
 class TimeLLM(BaseNNForecaster):
     """The PyTorch implementation of the TimeLLM forecasting model :cite:`jin2024timellm`.
 
+    From the original paper: TIME-LLM is a forecasting framework that repurposes a pretrained language model without
+    updating its backbone. Input time series patches are reprogrammed using text prototypes, and a textual prefix
+    supplies task and statistical context. The transformed patch representations are projected into numerical
+    forecasts.
+
     Parameters
     ----------
     n_steps :

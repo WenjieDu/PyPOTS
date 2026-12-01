@@ -21,6 +21,10 @@ from .core import _TOTEM
 class TOTEM(BaseNNImputer):
     """The PyTorch implementation of the TOTEM model :cite:`talukder2024totem`.
 
+    From the original paper: TOTEM learns discrete time series tokens through a vector-quantized autoencoder trained
+    using self-supervision. A shared codebook represents time series from diverse domains. Task-specific
+    reconstruction and forecasting components use the tokens for imputation, anomaly detection and forecasting.
+
     Parameters
     ----------
     n_steps :

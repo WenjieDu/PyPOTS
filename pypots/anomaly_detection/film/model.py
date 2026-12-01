@@ -23,6 +23,11 @@ class FiLM(BaseNNDetector):
     """The PyTorch implementation of the FiLM model for the anomaly detection task.
     FiLM is originally proposed by Zhou et al. in :cite:`zhou2022film`.
 
+    From the original paper: FiLM is a model for long-term forecasting that compresses historical observations into
+    a Legendre polynomial representation. A frequency-enhanced layer filters spectral components, with a low-rank
+    approximation to reduce computation. Multiscale experts combine forecasts derived from different historical
+    windows.
+
     Parameters
     ----------
     n_steps : int

@@ -26,6 +26,10 @@ from .data import DatasetForVaDER
 class VaDER(BaseNNClusterer):
     """The PyTorch implementation of the VaDER model :cite:`dejong2019VaDER`.
 
+    From the original paper: VaDER learns latent representations and cluster assignments for multivariate time
+    series with missing values. Its recurrent variational autoencoder uses a Gaussian mixture prior and peephole
+    LSTM networks. An implicit imputation scheme is integrated into training to avoid separate preprocessing.
+
     Parameters
     ----------
     n_steps :

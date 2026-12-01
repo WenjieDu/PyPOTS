@@ -18,6 +18,11 @@ from .core import _SeFT
 class SeFT(BaseNNClassifier):
     """The PyTorch implementation of the SeFT model :cite:`horn2020seft`.
 
+    From the original paper: SeFT represents irregular time series as sets of timestamped observations rather than
+    regular sequences. A differentiable set function embeds observations and an attention mechanism aggregates their
+    contributions to the prediction. The model supports classification of asynchronous measurements and online
+    prediction.
+
     Parameters
     ----------
     n_steps :

@@ -22,6 +22,10 @@ from .data import DatasetForGRUD
 class GRUD(BaseNNClassifier):
     """The PyTorch implementation of the GRU-D model :cite:`che2018GRUD`.
 
+    From the original paper: GRU-D incorporates missingness patterns into a gated recurrent unit. Masks identify
+    observed values while elapsed times drive learned decay mechanisms for inputs and hidden states. The recurrent
+    representation is used for classification of partially observed multivariate time series.
+
     Parameters
     ----------
     n_steps :

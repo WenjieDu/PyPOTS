@@ -25,6 +25,11 @@ class Transformer(BaseNNImputer):
     and gets re-implemented as a time-series imputation model by Du et al. in :cite:`du2023SAITS`.
     Here you should refer to :cite:`du2023SAITS` for details about this Transformer imputation model.
 
+    From the original paper: The Transformer is an encoder-decoder architecture for sequence transduction. It
+    replaces recurrent processing with self-attention and uses positional encoding to represent token order.
+    Encoder-decoder attention connects the source representation to an autoregressive decoder for machine
+    translation.
+
     Parameters
     ----------
     n_steps :

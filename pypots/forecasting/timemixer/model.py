@@ -18,6 +18,10 @@ from .core import _TimeMixer
 class TimeMixer(BaseNNForecaster):
     """The PyTorch implementation of the TimeMixer forecasting model :cite:`wang2024timemixer`.
 
+    From the original paper: TimeMixer models time series through decomposable multiscale mixing. It extracts series
+    at different resolutions and mixes seasonal and trend components in opposite directions across the scales.
+    Predictors for the separate scales are combined to produce the final forecast.
+
     Parameters
     ----------
     n_steps :

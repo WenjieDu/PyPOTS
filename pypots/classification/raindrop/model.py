@@ -22,6 +22,10 @@ from .core import _Raindrop
 class Raindrop(BaseNNClassifier):
     """The PyTorch implementation of the Raindrop model :cite:`zhang2022Raindrop`.
 
+    From the original paper: Raindrop embeds irregularly sampled multivariate time series using a sensor graph per
+    sample. Message passing estimates dependencies between sensors and generates representations for misaligned
+    observations. Temporal attention aggregates sensor embeddings for classification.
+
     Parameters
     ----------
     n_steps :

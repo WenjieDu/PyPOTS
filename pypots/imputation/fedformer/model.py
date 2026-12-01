@@ -22,6 +22,10 @@ class FEDformer(BaseNNImputer):
     """The PyTorch implementation of the FEDformer model.
     FEDformer is originally proposed by Woo et al. in :cite:`zhou2022fedformer`.
 
+    From the original paper: FEDformer combines series decomposition with frequency-enhanced Transformer blocks.
+    Seasonal and trend components are separated inside the network. Fourier or wavelet representations replace dense
+    temporal attention with a reduced set of spectral modes.
+
     Parameters
     ----------
     n_steps :

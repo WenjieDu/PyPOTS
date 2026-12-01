@@ -21,6 +21,10 @@ from .core import _TSLANet
 class TSLANet(BaseNNImputer):
     """The PyTorch implementation of the TSLANet model :cite:`eldele2024tslanet`.
 
+    From the original paper: TSLANet uses lightweight spectral and convolutional blocks to learn time series
+    representations. Its adaptive spectral block filters frequency components and its interactive convolution block
+    learns local interactions. The representations are used for classification, forecasting and anomaly detection.
+
     Parameters
     ----------
     n_steps :

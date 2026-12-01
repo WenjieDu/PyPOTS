@@ -18,6 +18,11 @@ from .core import _MixLinear
 class MixLinear(BaseNNForecaster):
     """The PyTorch implementation of the MixLinear forecasting model :cite:`ma2026mixlinear`.
 
+    From the original paper: MixLinear is a forecasting architecture that combines temporal segmentation with
+    frequency-domain processing. Its time pathway separates intra-segment and inter-segment patterns through linear
+    transformations. Its spectral pathway uses a low-dimensional latent representation and rank-constrained filters
+    to model global trends.
+
     Parameters
     ----------
     n_steps :

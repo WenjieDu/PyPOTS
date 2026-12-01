@@ -22,6 +22,10 @@ class StemGNN(BaseNNImputer):
     """The PyTorch implementation of the StemGNN model.
     StemGNN is originally proposed by Cao et al. in :cite:`cao2020stemgnn`.
 
+    From the original paper: StemGNN learns correlations among time series and applies spectral graph operations to
+    model them. Graph Fourier and discrete Fourier transforms represent inter-series and temporal patterns. A
+    forecast block produces future values from the transformed representation.
+
     Parameters
     ----------
     n_steps :

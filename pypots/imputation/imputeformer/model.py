@@ -22,6 +22,10 @@ class ImputeFormer(BaseNNImputer):
     """The PyTorch implementation of the ImputeFormer model.
     ImputeFormer is originally proposed by Nie et al. in KDD'24: cite:`nie2024imputeformer`.
 
+    From the original paper: ImputeFormer incorporates low-rank inductive biases into a spatiotemporal Transformer.
+    Temporal and spatial attention modules learn dependencies across observations and sensor locations. A Fourier
+    sparsity regularizer encourages low-rank reconstructions during masked training.
+
 
     Parameters
     ----------
