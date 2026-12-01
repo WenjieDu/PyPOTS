@@ -4,9 +4,7 @@
 # License: BSD-3-Clause
 
 import csv
-import hashlib
 import json
-import shlex
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,44 +28,6 @@ COLUMNS = {
     "comparisons": ("baseline", "macro_mae_skill", "macro_rmse_skill", "interval_95"),
     "entities": ("method", "entity", "mae", "rmse", "scored_positions"),
 }
-
-
-def _read(path):
-    return json.loads(path.read_bytes())
-
-
-def _receipt(run, name, digest):
-    raw = (run / name).read_bytes()
-    if hashlib.sha256(raw).hexdigest() != digest:
-        raise ValueError(f"Artifact hash mismatch for {name}. Restore the original {name} listed in manifest.json.")
-    return json.loads(raw)
-
-
-def _read_receipts(run, *, selection=False, test=False):
-    try:
-        manifest = _read(run / "manifest.json")
-    except FileNotFoundError as error:
-        inspect = shlex.join(["pypots-cli", "backtest", "status", "--run", str(run)])
-        raise ValueError(
-            f"Missing manifest.json. Run {inspect}; resume selection with --resume if interrupted."
-        ) from error
-    if manifest.get("version") != 2:
-        raise ValueError("A version 2 selection receipt is required. Run backtest select with a new --output_dir.")
-    if manifest.get("selection_status") != "completed":
-        raise ValueError("Selection is incomplete. Repeat the original backtest select command with --resume.")
-    hashes = manifest["artifacts"]
-    selected = _receipt(run, "selection.json", hashes["selection.json"]) if selection else None
-    tested = None
-    active = manifest["active_test"]
-    if test and active is not None:
-        attempt = manifest["test_access"][active]
-        if attempt["status"] == "completed":
-            if attempt["selection_sha256"] != hashes["selection.json"] or (
-                attempt["artifacts"]["test.json"] != hashes["test.json"]
-            ):
-                raise ValueError("Test receipt does not match the selection and test artifacts. Inspect manifest.json.")
-            tested = _receipt(run, "test.json", hashes["test.json"])
-    return selected, tested, hashes
 
 
 def next_steps_view(steps, *, offset=0, commands=False):
@@ -143,7 +103,9 @@ def _page(rows, offset):
 
 
 def show_run(run, section, offset):
-    selected, tested, _ = _read_receipts(run, selection=section in SECTIONS[:3], test=section in SECTIONS[3:])
+    from ai4ts.evaluation.receipts import read_receipts
+
+    selected, tested, _ = read_receipts(run, selection=section in SECTIONS[:3], test=section in SECTIONS[3:])
     if section == "summary":
         return {
             "status": selected["status"],
@@ -212,7 +174,9 @@ def table(section, rows, *, markdown=False):
 
 
 def render_report(run):
-    selection, tested, hashes = _read_receipts(run, selection=True, test=True)
+    from ai4ts.evaluation.receipts import read_receipts
+
+    selection, tested, hashes = read_receipts(run, selection=True, test=True)
 
     def source(name):
         return f"Source `{run / name}` (SHA-256 `{hashes[name]}`)."
@@ -261,8 +225,10 @@ def _select_running(run):
 
 
 def run_status(run):
-    state = _read(run / "run.json") if (run / "run.json").is_file() else {}
-    manifest = _read(run / "manifest.json") if (run / "manifest.json").is_file() else {}
+    from ai4ts.evaluation.receipts import read_json
+
+    state = read_json(run / "run.json") if (run / "run.json").is_file() else {}
+    manifest = read_json(run / "manifest.json") if (run / "manifest.json").is_file() else {}
     identity = state.get("identity", {})
     planned = {f"{name}/{variant}" for name in state.get("candidates", {}) for variant in identity.get("variants", [])}
     done, current, epoch, trial, last_error, last = set(), None, None, None, None, {}

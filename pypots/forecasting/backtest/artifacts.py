@@ -1,41 +1,23 @@
-"""Save a run's committed candidate receipts and source-bound manifest."""
+"""Lock and track PyPOTS model-training runs and checkpoints."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
 import json
-import os
 import platform
 import shlex
 from contextlib import contextmanager
 from datetime import datetime, timezone
-from pathlib import Path
 
 import ai4ts
 import numpy as np
 import torch
-from ai4ts.data_protocols.registry import file_sha256
+from ai4ts.evaluation.receipts import artifact_hashes, read_json, write_json, write_text
 from filelock import FileLock, Timeout
 
 from ... import __version__
 
-
-def read_json(path):
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def write_bytes(path, contents):
-    pending = path.with_name(f".{path.name}.tmp")
-    pending.write_bytes(contents)
-    os.replace(pending, path)
-
-
-def write_text(path, contents):
-    write_bytes(path, contents.encode("utf-8"))
-
-
-def write_json(path, value):
-    write_text(path, json.dumps(value, indent=2, allow_nan=False) + "\n")
+__all__ = ["write_json"]
 
 
 @contextmanager
@@ -82,55 +64,11 @@ def recorded_budget(output):
     return json.loads(last_line)["budget_seconds_used"]
 
 
-def artifact_hashes(directory, excluded=()):
-    files = sorted(
-        path
-        for path in directory.rglob("*")
-        if path.is_file()
-        and path.relative_to(directory).as_posix() not in excluded
-        and not any(part.startswith(".") for part in path.relative_to(directory).parts)
-    )
-    return {path.relative_to(directory).as_posix(): file_sha256(path) for path in files}
-
-
 def read_candidate(directory):
     record = read_json(directory / "result.json")
     if record.pop("artifact_hashes", None) != artifact_hashes(directory, ("result.json",)):
         raise ValueError(f"Candidate artifacts changed in {directory}. Restore them or choose a new --output_dir.")
     return record
-
-
-TEST_ARTIFACTS = ("test.json", "test_forecasts.csv", "test_registry.json")
-
-
-def check_artifacts(output, manifest, *, ignore=()):
-    expected = {name: digest for name, digest in manifest["artifacts"].items() if name not in ignore}
-    actual = artifact_hashes(output, ("manifest.json", *ignore))
-    for name in sorted(expected.keys() | actual.keys()):
-        if expected.get(name) != actual.get(name):
-            raise ValueError(f"Artifact hash mismatch for {name}. Restore the run artifacts or use a new run.")
-
-
-def read_run(output):
-    """Load a Phase B run and authenticate its source and plan before using them."""
-    try:
-        manifest = read_json(output / "manifest.json")
-    except FileNotFoundError as error:
-        inspect = shlex.join(["pypots-cli", "backtest", "status", "--run", str(output)])
-        raise ValueError(
-            f"Missing manifest.json. Run {inspect}; resume selection with --resume if interrupted."
-        ) from error
-    if manifest.get("version") != 2:
-        raise ValueError("This run predates test access tracking. Run backtest select in a new directory.")
-    if manifest.get("selection_status") != "completed":
-        raise ValueError("Selection is incomplete. Repeat the original backtest select command with --resume.")
-    state = read_json(output / "run.json")
-    source = Path(state["source"])
-    if file_sha256(source) != manifest["source_sha256"]:
-        raise ValueError("Source SHA-256 mismatch. Restore the original source CSV.")
-    if file_sha256(output / "plan.json") != manifest["plan_sha256"]:
-        raise ValueError("Plan SHA-256 mismatch. Restore the bound plan.json.")
-    return manifest, source, read_json(output / "plan.json")
 
 
 def versions():
@@ -141,23 +79,3 @@ def versions():
         "numpy": np.__version__,
         "python": platform.python_version(),
     }
-
-
-def write_manifest(output: Path, state, temporal_result, access):
-    """Hash run artifacts, excluding the manifest itself."""
-    identity = state["identity"]
-    manifest = {
-        "version": 2,
-        "selection_status": "completed",
-        "test_access": access,
-        "active_test": None,
-        "commands": state["commands"],
-        "versions": identity["versions"],
-        "device": identity["device"],
-        "seed": identity["seed"],
-        "plan_sha256": identity["plan_sha256"],
-        "source_sha256": identity["source_sha256"],
-        "temporal_result": temporal_result,
-        "artifacts": artifact_hashes(output, ("manifest.json",)),
-    }
-    write_json(output / "manifest.json", manifest)

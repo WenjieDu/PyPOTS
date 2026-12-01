@@ -15,24 +15,25 @@ from time import monotonic
 import numpy as np
 from ai4ts.data_protocols.ingestion import validate_ingestion_plan
 from ai4ts.data_protocols.registry import file_sha256
-
-from ...cli.utils import list_available_models, load_config
-from ...utils.logging import logger
-from .artifacts import (
+from ai4ts.evaluation import FORECAST_PROTOCOL_VERSION
+from ai4ts.evaluation.positions import positions_from_registry, seasonal_period
+from ai4ts.evaluation.receipts import (
     TEST_ARTIFACTS,
     artifact_hashes,
     check_artifacts,
-    lock_run,
-    progress,
-    read_candidate,
     read_json,
-    recorded_budget,
-    versions,
+    require_unaccessed,
     write_bytes,
     write_json,
     write_manifest,
-    write_text,
 )
+from ai4ts.evaluation.scoring import raw_forecasts, score
+from ai4ts.evaluation.tables import prediction_table, write_tables
+
+from ...cli.utils import list_available_models, load_config
+from ...utils.logging import logger
+from .artifacts import lock_run, progress, read_candidate, recorded_budget, versions
+from .baselines import baseline_predictions
 from .candidates import (
     IneligibleCandidate,
     build_candidate,
@@ -41,15 +42,7 @@ from .candidates import (
     forecasting_device,
     probe_candidate,
 )
-from .data import (
-    fallback_counts,
-    model_data,
-    prepare_validation,
-    raw_forecasts,
-    seasonal_period,
-    validation_baselines,
-    validation_metrics,
-)
+from .data import model_data, prepare_validation
 from .tuning import default_space, replay_trial, search_options, study_for_seed, trial_config
 
 DEFAULT_EPOCHS = 100
@@ -160,8 +153,7 @@ def select(
         manifest_path = output / "manifest.json"
         previous = read_json(manifest_path) if manifest_path.is_file() else None
         access = previous.get("test_access", []) if previous is not None else []
-        if access and not force:
-            raise ValueError("Test was already accessed. Use --force_reevaluate to select again.")
+        require_unaccessed(access, force, "select again")
         state = (
             read_json(state_path)
             if resume
@@ -221,19 +213,19 @@ def select(
         write_json(output / "val_registry.json", registry.to_dict())
         write_json(output / "scaler.json", train["scaler_state"])
         write_json(output / "task_state.json", train["task_state"])
-        frame, truth, mask, forecasts, fallbacks = validation_baselines(
-            raw, val, plan["split"]["rows"]["train"], period["steps"]
-        )
+        positions = positions_from_registry(raw, plan, "val", registry)
+        tables = baseline_predictions(raw, positions, plan["split"]["rows"]["train"], period["steps"])
         baselines = []
-        for method, prediction in forecasts.items():
-            frame[method] = prediction.ravel()
+        for method, table in tables.items():
+            evaluation = score(table, positions, rmse=True, training_means=method == "persistence")
             baselines.append(
                 {
                     "method": method,
                     "status": "evaluated",
+                    "kind": "fit_free",
                     "n_parameters": 0,
-                    **fallback_counts(method, fallbacks, mask),
-                    "validation": validation_metrics(prediction, truth, mask, registry, rmse=True),
+                    "validation": evaluation.pop("metrics"),
+                    **evaluation,
                 }
             )
 
@@ -269,8 +261,7 @@ def select(
                         paths[name][variant],
                         splits[variant],
                         val,
-                        truth,
-                        mask,
+                        positions,
                         device,
                         seed,
                         max_epochs,
@@ -281,11 +272,15 @@ def select(
                     )
                 records.append(record)
                 if record["status"] == "trained":
-                    frame[method] = np.load(directory / "predictions.npy", allow_pickle=False).ravel()
+                    tables[method] = prediction_table(
+                        positions, np.load(directory / "predictions.npy", allow_pickle=False)
+                    )
                 for trial in record.get("trials", []):
                     if trial["status"] == "trained":
                         predictions = directory / "trials" / str(trial["number"]) / "predictions.npy"
-                        frame[trial["forecast_column"]] = np.load(predictions, allow_pickle=False).ravel()
+                        tables[trial["forecast_column"]] = prediction_table(
+                            positions, np.load(predictions, allow_pickle=False)
+                        )
 
         trained = [record for record in records if record["status"] == "trained"]
         winner = min(
@@ -331,6 +326,8 @@ def select(
             "selected_method": winner["method"],
             **({"baselines_only": True} if baselines_only else {}),
             "protocol": {
+                "version": FORECAST_PROTOCOL_VERSION,
+                "positions_sha256": positions.sha256,
                 "phase": "select",
                 "task": "forecasting",
                 "evaluation_role": "val",
@@ -355,7 +352,7 @@ def select(
             "candidates": records,
             "next_steps": next_steps,
         }
-        write_text(output / "val_forecasts.csv", frame.to_csv(index=False))
+        protocol_receipt = write_tables(output / "val_forecasts.csv", positions, tables)
         seconds_left = remaining()
         counts = Counter(row["stop_reason"] for row in records)
         budget = {
@@ -370,7 +367,7 @@ def select(
         result["budget"] = budget
         write_json(output / "selection.json", result)
         progress(output, "selected", winner["method"], budget_seconds_used=budget["budget_seconds_used"], status=status)
-        write_manifest(output, state, plan.get("temporal_result"), access)
+        write_manifest(output, state, plan.get("temporal_result"), access, protocol_receipt)
 
     return {
         "status": status,
@@ -544,8 +541,7 @@ def _evaluate_candidate(
     overrides,
     splits,
     val,
-    truth,
-    mask,
+    positions,
     device,
     seed,
     max_epochs,
@@ -603,7 +599,7 @@ def _evaluate_candidate(
                 name,
                 trial_config,
                 splits,
-                (val, truth, mask),
+                (val, positions),
                 destination,
                 device,
                 seed,
@@ -663,7 +659,7 @@ def _fit_candidate(record, name, config, splits, scoring, directory, device, see
         return
     model = None
     train_set, val_set = splits
-    val, truth, mask = scoring
+    val, positions = scoring
     details = {} if trial is None else {"trial": trial}
 
     try:
@@ -686,10 +682,10 @@ def _fit_candidate(record, name, config, splits, scoring, directory, device, see
         record["epochs"] = model._epochs_completed
         record["best_epoch"] = model.best_epoch
         forecast = model.predict({"X": val_set["X"]})["forecasting"]
-        prediction = raw_forecasts(forecast, val)
-        record["validation"] = validation_metrics(prediction, truth, mask, val["registry"], rmse=True)
+        table = prediction_table(positions, raw_forecasts(forecast, val))
+        record["validation"] = score(table, positions, rmse=True)["metrics"]
         model.save(str(directory / "model.pypots"))
-        np.save(directory / "predictions.npy", prediction, allow_pickle=False)
+        np.save(directory / "predictions.npy", table.values, allow_pickle=False)
         record["status"] = "trained"
         if model.patience == 0:
             record["stop_reason"] = "patience"

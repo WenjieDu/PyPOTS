@@ -273,13 +273,14 @@ def test_resume_keeps_completed_work_and_retries_interrupted(source_plan, tmp_pa
 
 def test_baselines_use_last_finite_entity_history_and_count_fallbacks():
     from ai4ts.data_protocols.registry import WindowEntry, WindowRegistry
+    from ai4ts.evaluation.positions import _positions
 
-    from pypots.forecasting.backtest.data import validation_baselines, validation_metrics
+    from pypots.forecasting.backtest.baselines import baseline_predictions
 
     raw = pd.DataFrame(
         {
             "station": ["a"] * 6 + ["b"] * 6,
-            "y": [8, np.nan, np.nan, 11, 13, 18, np.nan, np.nan, np.nan, 22, 24, 30],
+            "y": [8, np.nan, np.nan, 11, 13, 18, np.nan, np.nan, np.nan, 22, np.nan, 30],
         }
     )
     entries = [
@@ -292,20 +293,14 @@ def test_baselines_use_last_finite_entity_history_and_count_fallbacks():
         target_features=["y"],
         n_pred_steps=2,
     )
-    targets = np.array([[[11], [13]], [[22], [24]]], dtype=float)
-    validity = np.array([[[True], [True]], [[True], [False]]])
-    prepared = {"registry": registry, "X_pred": targets, "X_pred_valid_mask": validity}
     # These unit-test row sets exercise the entity-mean fallback independently of the chronological planner.
-    _, truth, mask, forecasts, fallbacks = validation_baselines(raw, prepared, [0, 11], 2)
-    np.testing.assert_array_equal(forecasts["persistence"][..., 0], [[8, 8], [30, 30]])
-    np.testing.assert_array_equal(forecasts["seasonal_naive"][..., 0], [[8, 8], [30, 30]])
-    assert fallbacks["persistence"].sum() == 2
-    assert fallbacks["seasonal_naive"].sum() == 4
-    assert (fallbacks["persistence"] & mask).sum() == 1
-    metric = validation_metrics(forecasts["persistence"], truth, mask, registry)
-    assert metric["macro_mae"] == 6
-    assert metric["micro_mae"] == 16 / 3
-    assert metric["per_horizon"]["2"] == {"mae": 5.0, "scored_positions": 1}
+    positions = _positions(raw, registry)
+    forecasts = baseline_predictions(raw, positions, [0, 11], 2)
+    np.testing.assert_array_equal(forecasts["persistence"].values[..., 0], [[8, 8], [30, 30]])
+    np.testing.assert_array_equal(forecasts["seasonal_naive"].values[..., 0], [[8, 8], [30, 30]])
+    assert np.count_nonzero(forecasts["persistence"].fallback) == 2
+    assert np.count_nonzero(forecasts["seasonal_naive"].fallback) == 4
+    assert (forecasts["persistence"].fallback.astype(bool) & positions.mask).sum() == 1
 
 
 def test_candidate_fit_failure_is_recorded_and_the_run_continues(source_plan, tmp_path, monkeypatch):
