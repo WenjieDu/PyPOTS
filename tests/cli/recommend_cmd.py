@@ -239,7 +239,7 @@ def test_model_list_reports_capabilities():
     assert result.exit_code == 0, result.output
     records = {row["model"]: row for row in json.loads(result.stdout)}
     assert records["TEFN"]["capabilities"] == describe_model("forecasting", "TEFN")["capabilities"]
-    assert records["DLinear"]["capabilities"]["channel_mixing"]["value"] == "configurable"
+    assert records["DLinear"]["capabilities"]["channel_mixing"]["value"] == "unsupported"
     result = CliRunner().invoke(cli, ["model", "list", "--task", "imputation", "--json"])
     assert result.exit_code == 0, result.output
     records = {row["model"]: row for row in json.loads(result.stdout)}

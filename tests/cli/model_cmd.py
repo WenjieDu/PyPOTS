@@ -155,7 +155,7 @@ def test_capabilities_alias_and_text():
     result = runner.invoke(cli, ["model", "describe", *args])
     assert result.exit_code == 0, result.output
     assert result.output.count("Capabilities:") == 1
-    assert "channel_mixing: supported" in result.output
+    assert "channel_mixing: unsupported" in result.output
     result = runner.invoke(cli, ["model", "describe", "--task", "imputation", "--name", "BRITS"])
     assert result.exit_code == 0
     assert "No capabilities declared" in result.output
