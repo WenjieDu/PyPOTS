@@ -35,8 +35,7 @@ class MOMENT(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of forecast features. Put the forecast targets first in the input columns when using
-        the MOMENT time-series checkpoint.
+        The number of forecast features. Put the forecast targets first in the input columns.
 
     term :
         The forecasting term. Use 'long' with the time-series checkpoint to train its forecast head.
