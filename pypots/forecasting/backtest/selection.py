@@ -27,7 +27,12 @@ from ai4ts.evaluation.receipts import (
     write_json,
     write_manifest,
 )
-from ai4ts.evaluation.scoring import raw_forecasts, score
+from ai4ts.evaluation.scoring import (
+    FORECAST_SELECTION_METRICS,
+    forecast_selection_winner,
+    raw_forecasts,
+    score,
+)
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from ...cli.utils import list_available_models, load_config
@@ -78,6 +83,8 @@ def select(
     on_candidate=None,
     orchestrate=None,
     orchestrator_id=None,
+    selection_metric="macro_mae",
+    tie_margin=0,
 ):
     """Compare forecasting methods on validation and save a source-bound choice.
 
@@ -87,6 +94,8 @@ def select(
     It returns the tables, baseline records, candidate records and chosen row.
     """
     started = monotonic()
+    if selection_metric not in FORECAST_SELECTION_METRICS or not math.isfinite(tie_margin) or tie_margin < 0:
+        raise SelectionUsageError("Invalid forecast selection metric or tie margin.")
     if (orchestrate is None) != (orchestrator_id is None):
         raise ValueError("Supply an orchestrator and its stable ID together.")
     if baselines_only and candidates is not None:
@@ -128,6 +137,8 @@ def select(
 
     identity = {
         **({"orchestrator": orchestrator_id} if orchestrator_id is not None else {}),
+        **({"selection_metric": selection_metric} if selection_metric != "macro_mae" else {}),
+        **({"tie_margin": tie_margin} if tie_margin else {}),
         "source_sha256": plan["source"]["sha256"],
         "plan_sha256": hashlib.sha256(plan_bytes).hexdigest(),
         "versions": versions(),
@@ -286,6 +297,7 @@ def select(
                         emit,
                         tune_trials,
                         tuning_space,
+                        selection_metric,
                     )
                 records.append(record)
                 if record["status"] == "trained":
@@ -300,9 +312,10 @@ def select(
                         )
 
         if orchestrate is None:
-            winner = min(
+            winner = forecast_selection_winner(
                 [*baselines, *(row for row in records if row["status"] == "trained")],
-                key=lambda record: (record["validation"]["macro_mae"], record["n_parameters"]),
+                selection_metric,
+                tie_margin,
             )
         else:
             training_ended = monotonic()
@@ -353,7 +366,8 @@ def select(
                 "task": "forecasting",
                 "evaluation_role": "val",
                 "preprocessing": "standard-v1",
-                "selection_metric": "macro_mae",
+                "selection_metric": selection_metric,
+                **({"tie_margin": tie_margin} if tie_margin else {}),
                 "scale": "raw",
                 "time_basis": plan["time_basis"],
                 "window_size": train["registry"].window_size,
@@ -571,6 +585,7 @@ def _evaluate_candidate(
     emit,
     tune_trials,
     tuning_space,
+    selection_metric,
 ):
     started = monotonic()
     emit("started", method)
@@ -647,6 +662,7 @@ def _evaluate_candidate(
                 remaining,
                 fit,
                 emit,
+                selection_metric,
             )
             write_json(staging / "config.json", config)
         else:
@@ -719,7 +735,9 @@ def _fit_candidate(record, name, config, splits, scoring, directory, device, see
         _record_error(record, "failed", error)
 
 
-def _tune_candidate(record, anchor, count, space, name, splits, staging, device, seed, cap, remaining, fit, emit):
+def _tune_candidate(
+    record, anchor, count, space, name, splits, staging, device, seed, cap, remaining, fit, emit, selection_metric
+):
     from optuna.trial import TrialState
 
     study = study_for_seed(seed)
@@ -748,7 +766,7 @@ def _tune_candidate(record, anchor, count, space, name, splits, staging, device,
                 message=row.get("message", "")[:300],
             )
         if row["status"] == "trained":
-            study.tell(trial, row["validation"]["macro_mae"])
+            study.tell(trial, row["validation"][selection_metric])
         else:
             study.tell(trial, state=TrialState.FAIL)
         trials.append(row)
