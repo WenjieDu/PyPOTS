@@ -322,10 +322,10 @@ the supplied H5 becomes ``data.train_set``. A sibling ``val.h5`` or
 If the input declares a split, it must be the training split. Review the
 suggested values and fill in any remaining placeholders.
 
-With explicit dimensions, forecasting recommendations use a horizon of one
-quarter of the input length, rounded down to at least one step, and predict
-all input channels. For data-specific target dimensions, pass a training H5
-with both ``X`` and ``X_pred``. The
+With explicit dimensions, forecasting recommendations leave the horizon
+(``n_pred_steps``), the target width (``n_pred_features``) and the arguments
+derived from the horizon as placeholders. For data-specific target dimensions,
+pass a training H5 with both ``X`` and ``X_pred``. The
 recommendation derives the target width and horizon from ``X_pred`` and
 validates each configuration with a forward and backward pass on a real
 training batch. The JSON summary includes the configuration status, parameter
