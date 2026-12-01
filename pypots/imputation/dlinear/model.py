@@ -6,6 +6,8 @@ The implementation of DLinear for the partially-observed time-series imputation 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 from torch.utils.data import DataLoader
 
@@ -37,8 +39,7 @@ class DLinear(BaseNNImputer):
         Whether to make a linear layer for each variate/channel/feature individually.
 
     d_model:
-        The dimension of the space in which the time-series data will be embedded and modeled.
-        It is necessary only for DLinear in the non-individual mode.
+        Deprecated and unused.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -99,6 +100,30 @@ class DLinear(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    nan_input : supported
+        :class:`~pypots.data.BaseDataset` supplies zero-filled values and an observation mask.
+        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding` reads the mask for each seasonal and trend component.
+        With individual=True the embedding learns separate weights per channel.
+        With individual=False it shares weights across channels.
+
+    time_basis : observation_index
+        Uses ordered record positions.
+
+    variable_length : unsupported
+        Requires the configured number of time steps.
+
+    training : from_scratch
+        Fit learns the model parameters from training data.
+
+    channel_mixing : unsupported
+        Each channel is reconstructed from its own history and observation mask in both individual modes.
+
+    covariate_use : unsupported
+        Other input channels cannot affect a channel's reconstruction.
+
     """
 
     def __init__(
@@ -141,6 +166,8 @@ class DLinear(BaseNNImputer):
         # model hyperparameters
         self.moving_avg_window_size = moving_avg_window_size
         self.individual = individual
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by DLinear.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
@@ -151,7 +178,6 @@ class DLinear(BaseNNImputer):
             n_features=self.n_features,
             moving_avg_window_size=self.moving_avg_window_size,
             individual=self.individual,
-            d_model=self.d_model,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
             training_loss=self.training_loss,

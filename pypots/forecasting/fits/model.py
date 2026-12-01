@@ -30,10 +30,9 @@ class FITS(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of forecast target features. FITS forecasts every input channel, as in its original design,
-        and returns the first ``n_pred_features`` of them, so the target features must be the first columns of
-        ``X``. To read missing values, PyPOTS embeds the values and missing masks of all channels together
-        before the FITS backbone, so the other input channels can affect the target forecasts.
+        The number of forecast target features.
+        Put target features in the first ``n_pred_features`` columns of ``X``.
+        Each forecast depends on the values and observation mask of its own input channel.
 
     cut_freq :
         The cut-off frequency for the Fourier transformation.
@@ -101,9 +100,11 @@ class FITS(BaseNNForecaster):
     Capabilities
     ------------
     nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks to
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding`; optional :func:`~pypots.nn.functional.nonstationary_norm`
-        uses the mask.
+        :class:`~pypots.data.BaseDataset` supplies zero-filled values and an observation mask.
+        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding` reads each channel's mask.
+        With individual=True the embedding learns separate weights per channel.
+        With individual=False it shares weights across channels.
+        Optional nonstationary normalization also uses the mask.
 
     time_basis : observation_index
         Uses ordered record positions, not user-supplied timestamps or physical deltas.
@@ -114,13 +115,11 @@ class FITS(BaseNNForecaster):
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
-    channel_mixing : supported
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding` mixes input channels before the Fourier upsampler, even
-        when individual=True.
+    channel_mixing : unsupported
+        Each output channel depends on its own input history and observation mask.
 
-    covariate_use : supported
-        Historical non-target channels can influence the leading targets through the embedding; future covariates
-        are not assembled.
+    covariate_use : unsupported
+        Other historical channels cannot affect the target forecasts.
 
     output_channels : Forecasts every input channel and returns the leading n_pred_features
         Put targets first.

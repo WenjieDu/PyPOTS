@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 import torch
 
-from pypots.forecasting import FITS, MICN, TEFN, DLinear, MixLinear, ModernTCN, SegRNN, TimeMixer, TimeMixerPP
+from pypots.forecasting import FITS, MICN, TEFN, DLinear, FiLM, MixLinear, ModernTCN, SegRNN, TimeMixer, TimeMixerPP
 from pypots.utils.random import set_random_seed
 
 N_STEPS, N_FEATURES, N_PRED_STEPS, N_TARGETS = 24, 3, 6, 1
@@ -57,6 +57,7 @@ SELECTING = {
     ),
     "TimeMixerPP-CI": (TimeMixerPP, dict(MIXER, n_heads=2, n_kernels=2, channel_independence=True)),
     "FITS": (FITS, {"cut_freq": 6, "individual": False}),
+    "FiLM": (FiLM, {"window_size": [8], "multiscale": [1, 2], "modes1": 3}),
     "TEFN": (TEFN, {"n_fod": 2}),
     "MixLinear": (MixLinear, {"period_len": 6, "lpf": 1}),
     "TimeMixer": (TimeMixer, dict(MIXER, channel_independence=False)),
@@ -67,6 +68,26 @@ SELECTING = {
 def _build(model_class, params, n_pred_features):
     set_random_seed(2024)
     return model_class(**SHARED, **params, n_pred_features=n_pred_features)
+
+
+@pytest.mark.parametrize("individual", [False, True])
+def test_dlinear_maps_history_directly_to_a_longer_horizon(individual):
+    model = DLinear(
+        n_steps=6,
+        n_features=3,
+        n_pred_steps=8,
+        n_pred_features=2,
+        moving_avg_window_size=3,
+        individual=individual,
+        device="cpu",
+    )
+    for maps in (model.model.backbone.linear_seasonal, model.model.backbone.linear_trend):
+        for layer in maps if individual else (maps,):
+            assert layer.weight.shape == (8, 6)
+            torch.testing.assert_close(layer.weight, torch.full_like(layer.weight, 1 / 6), rtol=0, atol=0)
+
+    X = np.ones((2, 6, 3), dtype=np.float32)
+    assert model.predict({"X": X})["forecasting"].shape == (2, 8, 2)
 
 
 @pytest.mark.parametrize("name", sorted(SELECTING))
@@ -107,10 +128,11 @@ CHANNEL_INDEPENDENT = {
     "DLinear-individual": True,
     "TEFN": True,
     "TimeMixer-CI": True,
-    "DLinear": False,
-    "FITS": False,
-    "MixLinear": False,
-    "SegRNN": False,
+    "DLinear": True,
+    "FITS": True,
+    "FiLM": True,
+    "MixLinear": True,
+    "SegRNN": True,
     "MICN": False,
     "ModernTCN": False,
     "TimeMixer": False,

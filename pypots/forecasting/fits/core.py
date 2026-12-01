@@ -11,7 +11,7 @@ from ...nn.functional import nonstationary_denorm, nonstationary_norm
 from ...nn.modules import ModelCore
 from ...nn.modules.fits import BackboneFITS
 from ...nn.modules.loss import Criterion
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
 
 
 class _FITS(ModelCore):
@@ -40,11 +40,7 @@ class _FITS(ModelCore):
         else:
             self.validation_metric = validation_metric
 
-        self.saits_embedding = SaitsEmbedding(
-            n_features * 2,
-            n_features,
-            with_pos=False,
-        )
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
         self.backbone = BackboneFITS(
             n_steps,
             n_features,

@@ -171,6 +171,24 @@ def test_ports_decoder_and_merge_train():
     assert "read the mask" in derive_profile(_spec(DECOMPOSED))["capabilities"]["nan_input"]["note"]
 
 
+def test_dlinear_block_keeps_the_history_length_by_default():
+    spec = _spec(
+        [
+            {"id": "decomp", "block": "series_decomposition", "params": {"kernel_size": 3}},
+            {"id": "linear", "block": "dlinear_backbone", "inputs": ["decomp.seasonal", "decomp.trend"]},
+            {"id": "sum", "block": "add", "inputs": ["linear.seasonal", "linear.trend"]},
+            {"block": "time_linear", "params": {"out_len": "H"}},
+        ],
+        dims={**DIMS, "K": DIMS["F"]},
+    )
+    stage = validate_spec(spec)["stages"][1]
+    assert stage["resolved_params"] == {"individual": False, "n_steps": 12, "n_features": 3}
+    assert stage["output_shape"] == {"seasonal": ["B", 12, 3], "trend": ["B", 12, 3]}
+    assert derive_profile(spec)["capabilities"]["channel_mixing"]["value"] == "unsupported"
+    model = ComposedForecaster(spec, device="cpu", verbose=False)
+    assert model.predict({"X": _history()})["forecasting"].shape == (8, 4, 3)
+
+
 @pytest.mark.parametrize(
     "stages,message",
     [

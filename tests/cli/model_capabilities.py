@@ -28,10 +28,10 @@ SCOPE = {
         "Transformer",
         "TSICL",
     },
-    "anomaly_detection": {"iTransformer", "TimeMixer"},
+    "anomaly_detection": {"DLinear", "FiLM", "SegRNN", "iTransformer", "TimeMixer"},
     "classification": {"GRUD", "Raindrop", "SeFT", "TimesNet"},
     "clustering": {"CRLI", "VaDER"},
-    "imputation": {"LOCF", "SAITS"},
+    "imputation": {"DLinear", "FiLM", "FITS", "LOCF", "SAITS", "SegRNN"},
     "representation": {"TS2Vec"},
 }
 SUPPORT = {"supported", "unsupported", "unknown"}
@@ -41,10 +41,13 @@ COMMON = {
     "variable_length": SUPPORT,
     "training": {"from_scratch", "pretrained_finetune", "zero_shot", "fit_free"},
 }
-FORECASTING = {
+CHANNEL_CAPABILITIES = {
     "channel_mixing": SUPPORT | {"configurable"},
     "covariate_use": SUPPORT | {"configurable"},
-    "output_channels": None,
+}
+CHANNEL_SCOPE = {
+    "anomaly_detection": {"DLinear", "FiLM", "SegRNN"},
+    "imputation": {"DLinear", "FiLM", "FITS", "SegRNN"},
 }
 
 
@@ -58,7 +61,11 @@ def test_scoped_model_capabilities():
             if name not in SCOPE[task]:
                 assert caps == {}, identity
                 continue
-            vocabulary = {**COMMON, **(FORECASTING if task == "forecasting" else {})}
+            vocabulary = COMMON.copy()
+            if task == "forecasting" or name in CHANNEL_SCOPE.get(task, ()):
+                vocabulary.update(CHANNEL_CAPABILITIES)
+            if task == "forecasting":
+                vocabulary["output_channels"] = None
             assert set(caps) == set(vocabulary), identity
             sections = re.findall(
                 r"^Capabilities\n-{3,}\n(.*?)(?=^[A-Z][\w ]*\n-{3,}$|\Z)", doc, re.MULTILINE | re.DOTALL
