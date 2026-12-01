@@ -6,6 +6,8 @@ The implementation of DLinear for the partially-observed time-series forecasting
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 
 from ...nn.modules.loss import MSE, Criterion
@@ -30,11 +32,9 @@ class DLinear(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of forecast target features. DLinear forecasts every input channel, as in its original
-        design, and returns the first ``n_pred_features`` of them, so the target features must be the first
-        columns of ``X``. With ``individual=True`` each channel is forecast from its own history only. With
-        ``individual=False``, PyPOTS embeds the values and missing masks of all channels together, so the other
-        input channels can affect the target forecasts.
+        The number of forecast target features.
+        Put target features in the first ``n_pred_features`` columns of ``X``.
+        Each forecast depends on the values and observation mask of its own input channel.
 
     moving_avg_window_size :
         The window size of moving average.
@@ -43,8 +43,7 @@ class DLinear(BaseNNForecaster):
         Whether to make a linear layer for each variate/channel/feature individually.
 
     d_model:
-        The dimension of the space in which the time-series data will be embedded and modeled.
-        It is necessary only for DLinear in the non-individual mode.
+        Deprecated and unused.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -99,6 +98,11 @@ class DLinear(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Notes
+    -----
+    The seasonal and trend maps project the history directly to ``n_pred_steps`` positions.
+
     """
 
     def __init__(
@@ -143,6 +147,8 @@ class DLinear(BaseNNForecaster):
         self.n_pred_features = n_pred_features
         self.moving_avg_window_size = moving_avg_window_size
         self.individual = individual
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by DLinear.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
 
         # set up the model
@@ -153,7 +159,6 @@ class DLinear(BaseNNForecaster):
             n_pred_features=self.n_pred_features,
             moving_avg_window_size=self.moving_avg_window_size,
             individual=self.individual,
-            d_model=self.d_model,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

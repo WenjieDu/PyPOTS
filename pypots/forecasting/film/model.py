@@ -6,6 +6,8 @@ The implementation of FiLM for the partially-observed time-series forecasting ta
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 
 from ...nn.modules.loss import MSE, Criterion
@@ -30,9 +32,9 @@ class FiLM(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of forecast target features. To read missing values, PyPOTS embeds the values and missing
-        masks of all channels together into ``d_model`` channels and projects the FiLM backbone output to
-        ``n_pred_features`` outputs, so the other input channels can affect the target forecasts.
+        The number of forecast target features.
+        Put target features in the first ``n_pred_features`` columns of ``X``.
+        Each forecast depends on the values and observation mask of its own input channel.
 
     window_size :
         A list including the window sizes for the HiPPO projection layers.
@@ -49,7 +51,7 @@ class FiLM(BaseNNForecaster):
         It has to be one of [0, 1, 2].
 
     d_model :
-        The dimension of the model.
+        Deprecated and unused.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -117,7 +119,7 @@ class FiLM(BaseNNForecaster):
         modes1: int = 32,
         dropout: float = 0.5,
         mode_type: int = 0,
-        d_model: int = 128,
+        d_model: int | None = None,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
@@ -156,6 +158,8 @@ class FiLM(BaseNNForecaster):
         self.modes1 = modes1
         self.dropout = dropout
         self.mode_type = mode_type
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by FiLM.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
 
         # set up the model
@@ -169,7 +173,6 @@ class FiLM(BaseNNForecaster):
             modes1=self.modes1,
             ratio=self.dropout,
             mode_type=self.mode_type,
-            d_model=self.d_model,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

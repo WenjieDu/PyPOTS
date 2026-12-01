@@ -30,10 +30,9 @@ class MixLinear(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of forecast target features. MixLinear forecasts every input channel, as in its original
-        design, and returns the first ``n_pred_features`` of them, so the target features must be the first
-        columns of ``X``. To read missing values, PyPOTS embeds the values and missing masks of all channels
-        together before the MixLinear backbone, so the other input channels can affect the target forecasts.
+        The number of forecast target features.
+        Put target features in the first ``n_pred_features`` columns of ``X``.
+        Each forecast depends on the values and observation mask of its own input channel.
 
     period_len :
         The segment length for the segment-based time-domain processing.

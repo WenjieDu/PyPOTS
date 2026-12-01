@@ -6,6 +6,8 @@ The implementation of FiLM for the partially-observed time-series imputation tas
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 from torch.utils.data import DataLoader
 
@@ -45,7 +47,7 @@ class FiLM(BaseNNImputer):
         It has to be one of [0, 1, 2].
 
     d_model :
-        The dimension of the model.
+        Deprecated and unused.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -106,6 +108,7 @@ class FiLM(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
     """
 
     def __init__(
@@ -117,7 +120,7 @@ class FiLM(BaseNNImputer):
         modes1: int = 32,
         dropout: float = 0.5,
         mode_type: int = 0,
-        d_model: int = 128,
+        d_model: int | None = None,
         ORT_weight: float = 1,
         MIT_weight: float = 1,
         batch_size: int = 32,
@@ -156,6 +159,8 @@ class FiLM(BaseNNImputer):
         self.modes1 = modes1
         self.dropout = dropout
         self.mode_type = mode_type
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by FiLM.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
@@ -169,7 +174,6 @@ class FiLM(BaseNNImputer):
             modes1=self.modes1,
             ratio=self.dropout,
             mode_type=self.mode_type,
-            d_model=self.d_model,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
             training_loss=self.training_loss,

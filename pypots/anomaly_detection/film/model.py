@@ -5,6 +5,8 @@ The implementation of FiLM for the partially-observed time-series anomaly detect
 # Created by Yiyuan Yang <yyy1997sjz@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 from torch.utils.data import DataLoader
 
@@ -48,7 +50,7 @@ class FiLM(BaseNNDetector):
         The mode type of the SpectralConv1d layers. Must be one of {0, 1, 2}.
 
     d_model : int, optional
-        The dimension of the model. Default is 128.
+        Deprecated and unused.
 
     ORT_weight : float, optional
         The weight for the ORT loss. Default is 1.
@@ -92,6 +94,7 @@ class FiLM(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print training logs during execution.
+
     """
 
     def __init__(
@@ -104,7 +107,7 @@ class FiLM(BaseNNDetector):
         modes1: int = 32,
         dropout: float = 0.5,
         mode_type: int = 0,
-        d_model: int = 128,
+        d_model: int | None = None,
         ORT_weight: float = 1,
         MIT_weight: float = 1,
         batch_size: int = 32,
@@ -143,6 +146,8 @@ class FiLM(BaseNNDetector):
         self.modes1 = modes1
         self.dropout = dropout
         self.mode_type = mode_type
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by FiLM.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
@@ -156,7 +161,6 @@ class FiLM(BaseNNDetector):
             modes1=self.modes1,
             ratio=self.dropout,
             mode_type=self.mode_type,
-            d_model=self.d_model,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
             training_loss=self.training_loss,
