@@ -929,9 +929,11 @@ CATALOG = [
             "n_pred_steps": {"type": "int", "min": 1},
             "hidden_size": {"type": "int", "min": 1, "default": 32},
             "embed_size": {"type": "int", "min": 1, "default": 8},
+            # The backbone defaults to the paper's channel learner; this block is the channel-independent path.
+            "channel_independence": {"type": "bool", "default": True},
         },
         "derived_params": {"n_steps": "L", "n_features": "D"},
-        "constraints": [],
+        "constraints": ["channel_independence == 1"],
         "inputs": [{"name": "x", "shape": ["B", "L", "D"]}],
         "call_kwargs": {},
         "output": {"shape": ["B", "n_pred_steps", "D"], "select": None},
