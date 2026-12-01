@@ -2,6 +2,8 @@
 
 # License: BSD-3-Clause
 
+from time import monotonic
+
 import numpy as np
 from ai4ts.evaluation.tables import (
     FALLBACK_ENTITY_MEAN,
@@ -11,8 +13,9 @@ from ai4ts.evaluation.tables import (
 )
 
 
-def baseline_predictions(raw, positions, train_rows, period):
+def baseline_predictions(raw, positions, train_rows, period, *, timings=None):
     """Return fit-free persistence and seasonal-naive tables for the protocol positions."""
+    started = monotonic()
     registry = positions.registry
     targets = registry.target_features
     id_col = registry.column_roles["sample_id_col"]
@@ -40,14 +43,10 @@ def baseline_predictions(raw, positions, train_rows, period):
             cold_entities.add(entity)
             means[entity] = global_means
 
-    offsets = np.array(
-        [max(h - period * ((h + period - 1) // period), -len(raw)) for h in range(1, registry.n_pred_steps + 1)]
-    )
     columns = np.arange(len(targets))
     shape = positions.truth.shape
-    persistence, seasonal = np.full(shape, np.nan), np.full(shape, np.nan)
+    persistence = np.full(shape, np.nan)
     persistence_fallback = np.zeros(shape, dtype=np.uint8)
-    seasonal_fallback = np.zeros(shape, dtype=np.uint8)
     for entry in registry.entries:
         entity, index = entry.original_sample_id, entry.window_id
         origin_row = entry.row_indices[-1]
@@ -58,17 +57,29 @@ def baseline_predictions(raw, positions, train_rows, period):
         persistence[index] = np.where(latest >= 0, values[entity][latest, columns], means[entity])
         mean_code = FALLBACK_GLOBAL_MEAN if entity in cold_entities else FALLBACK_ENTITY_MEAN
         persistence_fallback[index] = np.where(latest < 0, mean_code, 0)
-        seasonal_positions = origin + offsets
-        observed = values[entity][np.maximum(seasonal_positions, 0)]
-        available = (seasonal_positions[:, None] >= 0) & np.isfinite(observed)
-        seasonal[index] = np.where(available, observed, persistence[index])
-        seasonal_fallback[index] = np.where(available, 0, FALLBACK_REFERENCE)
     if not np.isfinite(persistence[positions.mask]).all():
         raise ValueError(
             "Persistence has no observed history or finite entity training mean at a scorable position. "
             "Use a split and target with observed training history for every validation entity."
         )
-    return {
-        "persistence": prediction_table(positions, persistence, fallback=persistence_fallback),
-        "seasonal_naive": prediction_table(positions, seasonal, fallback=seasonal_fallback),
-    }
+    persistence_table = prediction_table(positions, persistence, fallback=persistence_fallback)
+    if timings is not None:
+        timings["persistence"] = monotonic() - started
+
+    started = monotonic()
+    offsets = np.array(
+        [max(h - period * ((h + period - 1) // period), -len(raw)) for h in range(1, registry.n_pred_steps + 1)]
+    )
+    seasonal = np.full(shape, np.nan)
+    seasonal_fallback = np.zeros(shape, dtype=np.uint8)
+    for entry in registry.entries:
+        entity, index = entry.original_sample_id, entry.window_id
+        seasonal_positions = entry.forecast_origin + offsets
+        observed = values[entity][np.maximum(seasonal_positions, 0)]
+        available = (seasonal_positions[:, None] >= 0) & np.isfinite(observed)
+        seasonal[index] = np.where(available, observed, persistence[index])
+        seasonal_fallback[index] = np.where(available, 0, FALLBACK_REFERENCE)
+    seasonal_table = prediction_table(positions, seasonal, fallback=seasonal_fallback)
+    if timings is not None:
+        timings["seasonal_naive"] = monotonic() - started
+    return {"persistence": persistence_table, "seasonal_naive": seasonal_table}

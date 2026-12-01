@@ -76,12 +76,19 @@ def select(
     baselines_only=False,
     diagnostics=None,
     on_candidate=None,
+    orchestrate=None,
+    orchestrator_id=None,
 ):
     """Compare forecasting methods on validation and save a source-bound choice.
 
-    Set baselines_only=True and omit candidates to evaluate persistence and seasonal naive only.
+    Set baselines_only=True and omit candidates to evaluate without neural models.
+    An orchestrator receives the validation positions, train-row IDs, raw source
+    prefix, model tables and records before the selection receipt is written.
+    It returns the tables, baseline records, candidate records and chosen row.
     """
     started = monotonic()
+    if (orchestrate is None) != (orchestrator_id is None):
+        raise ValueError("Supply an orchestrator and its stable ID together.")
     if baselines_only and candidates is not None:
         raise SelectionUsageError("--baselines_only and --candidates are mutually exclusive.")
     if baselines_only and estimate_only:
@@ -120,6 +127,7 @@ def select(
         variants.append("targets_only")
 
     identity = {
+        **({"orchestrator": orchestrator_id} if orchestrator_id is not None else {}),
         "source_sha256": plan["source"]["sha256"],
         "plan_sha256": hashlib.sha256(plan_bytes).hexdigest(),
         "versions": versions(),
@@ -136,7 +144,7 @@ def select(
         if estimate_only:
             train, val, _ = prepare_validation(source, plan)
             splits, properties = _candidate_inputs(train, val, variants)
-            seconds_left = budget_seconds - (monotonic() - started)
+            seconds_left = budget_seconds if orchestrate is not None else budget_seconds - (monotonic() - started)
             estimate = _estimate_candidates(
                 names, variants, configs, splits, properties, device, seed, max_epochs, seconds_left
             )
@@ -187,8 +195,15 @@ def select(
             state["commands"] = previous["commands"]
         previously_spent = recorded_budget(output)
 
+        training_started = started if orchestrate is None else None
+        training_ended = None
+
         def remaining():
-            return budget_seconds - previously_spent - (monotonic() - started)
+            if training_started is None:
+                return budget_seconds - previously_spent
+            ended = training_ended if training_ended is not None else monotonic()
+            elapsed = ended - training_started
+            return budget_seconds - previously_spent - elapsed
 
         def emit(event, method, **details):
             progress(output, event, method, budget_seconds_used=budget_seconds - remaining(), **details)
@@ -214,25 +229,27 @@ def select(
         write_json(output / "scaler.json", train["scaler_state"])
         write_json(output / "task_state.json", train["task_state"])
         positions = positions_from_registry(raw, plan, "val", registry)
-        tables = baseline_predictions(raw, positions, plan["split"]["rows"]["train"], period["steps"])
+        train_rows = plan["split"]["rows"]["train"]
+        timings = {}
+        tables = baseline_predictions(
+            raw, positions, train_rows, period["steps"], timings=timings if orchestrate is not None else None
+        )
         baselines = []
         for method, table in tables.items():
-            evaluation = score(table, positions, rmse=True, training_means=method == "persistence")
-            baselines.append(
-                {
-                    "method": method,
-                    "status": "evaluated",
-                    "kind": "fit_free",
-                    "n_parameters": 0,
-                    "validation": evaluation.pop("metrics"),
-                    **evaluation,
-                }
-            )
+            row = {"method": method, "status": "evaluated", "kind": "fit_free", "n_parameters": 0}
+            if orchestrate is None:
+                evaluation = score(table, positions, rmse=True, training_means=method == "persistence")
+                row.update(validation=evaluation.pop("metrics"), **evaluation)
+            else:
+                row["elapsed_seconds"] = timings[method]
+            baselines.append(row)
 
         if names:
             splits, properties = _candidate_inputs(train, val, variants)
         records = []
         pending = [(name, variant) for name in names for variant in variants]
+        if orchestrate is not None and names:
+            training_started = monotonic()
         for name in names:
             for variant in variants:
                 directory = output / "candidates" / name / variant
@@ -282,18 +299,21 @@ def select(
                             positions, np.load(predictions, allow_pickle=False)
                         )
 
-        trained = [record for record in records if record["status"] == "trained"]
-        winner = min(
-            [*baselines, *trained],
-            key=lambda record: (record["validation"]["macro_mae"], record["n_parameters"]),
-        )
+        if orchestrate is None:
+            winner = min(
+                [*baselines, *(row for row in records if row["status"] == "trained")],
+                key=lambda record: (record["validation"]["macro_mae"], record["n_parameters"]),
+            )
+        else:
+            training_ended = monotonic()
+            tables, baselines, records, winner = orchestrate(raw, train_rows, positions, tables, baselines, records)
         status = "baseline_selected" if winner in baselines else "model_selected"
         next_steps = (
             _next_steps(available, names, variants, properties, splits, device, seed, max_epochs, remaining)
-            if status == "baseline_selected" and not baselines_only
+            if orchestrate is None and status == "baseline_selected" and not baselines_only
             else {}
         )
-        if baselines_only or any(row["still_improving"] for row in records):
+        if orchestrate is None and (baselines_only or any(row["still_improving"] for row in records)):
             options = {
                 "input": source.resolve(),
                 "plan": plan_path.resolve(),
@@ -326,6 +346,7 @@ def select(
             "selected_method": winner["method"],
             **({"baselines_only": True} if baselines_only else {}),
             "protocol": {
+                **({"orchestrator": orchestrator_id} if orchestrator_id is not None else {}),
                 "version": FORECAST_PROTOCOL_VERSION,
                 "positions_sha256": positions.sha256,
                 "phase": "select",
@@ -354,7 +375,7 @@ def select(
         }
         protocol_receipt = write_tables(output / "val_forecasts.csv", positions, tables)
         seconds_left = remaining()
-        counts = Counter(row["stop_reason"] for row in records)
+        counts = Counter(row.get("stop_reason") for row in records)
         budget = {
             "budget_seconds": budget_seconds,
             "training_seconds_used": sum(
@@ -398,6 +419,7 @@ def select(
                 )
             }
             for row in records
+            if row.get("kind", "trained") == "trained"
         ],
         "next_steps": next_steps,
     }

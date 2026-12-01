@@ -14,12 +14,15 @@ from .candidates import build_candidate
 from .data import model_data, prepare_test
 
 
-def test_run(output, replicates, block, force, command):
+def test_run(output, replicates, block, force, command, *, predict_external=None):
     """Record access before preparing or predicting on the test split."""
     with run_lock(output):
         manifest, source, plan = read_run(output)
         require_unaccessed(manifest["test_access"], force, "record a new attempt")
         selection = read_json(output / "selection.json")
+        candidates = [row for row in selection["candidates"] if row["status"] in ("trained", "evaluated")]
+        if predict_external is None and any(row["status"] == "evaluated" for row in candidates):
+            raise ValueError("This run has external candidates. Use its originating workflow to evaluate test.")
         state = read_json(output / "task_state.json")
         bootstrap = {
             "replicates": replicates,
@@ -38,14 +41,15 @@ def test_run(output, replicates, block, force, command):
         baselines = list(tables)
         failures = {}
         selected_candidate = None
-        for candidate in selection["candidates"]:
-            if candidate["status"] != "trained":
-                continue
+        for candidate in candidates:
             method = candidate["method"]
             if method == selected:
                 selected_candidate = candidate
             try:
-                table = _candidate_forecast(output, manifest["device"], candidate, prepared, positions)
+                if candidate["status"] == "trained":
+                    table = _candidate_forecast(output, manifest["device"], candidate, prepared, positions)
+                else:
+                    table = predict_external(candidate, raw, train_rows, positions)
             except Exception as error:
                 if method == selected:
                     raise RuntimeError(f"Selected model {method} failed on test: {error}") from error
