@@ -6,6 +6,8 @@ The implementation of TiDE for the partially-observed time-series imputation tas
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 from torch.utils.data import DataLoader
 
@@ -38,7 +40,7 @@ class TiDE(BaseNNImputer):
         The number of layers in the TiDE model.
 
     d_model :
-        The dimension of the model.
+        Deprecated and unused. Pass None to omit the legacy embedding width.
 
     d_hidden :
         The dimension of the hidden layer in the model.
@@ -118,7 +120,7 @@ class TiDE(BaseNNImputer):
         n_steps: int,
         n_features: int,
         n_layers: int,
-        d_model: int,
+        d_model: int | None,
         d_hidden: int,
         d_feature_encode: int,
         d_temporal_decoder_hidden: int,
@@ -156,6 +158,8 @@ class TiDE(BaseNNImputer):
         self.n_features = n_features
         # model hyperparameters
         self.n_layers = n_layers
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by TiDE.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
         self.d_hidden = d_hidden
         self.d_feature_encode = d_feature_encode
@@ -169,7 +173,6 @@ class TiDE(BaseNNImputer):
             n_steps=self.n_steps,
             n_features=self.n_features,
             n_layers=self.n_layers,
-            d_model=self.d_model,
             d_hidden=self.d_hidden,
             d_feature_encode=self.d_feature_encode,
             d_temporal_decoder_hidden=self.d_temporal_decoder_hidden,

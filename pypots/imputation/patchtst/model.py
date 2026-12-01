@@ -48,7 +48,7 @@ class PatchTST(BaseNNImputer):
         The number of layers in the PatchTST model.
 
     d_model :
-        The dimension of the model.
+        The width of the patch embeddings and Transformer encoder.
 
     n_heads :
         The number of heads in each layer of PatchTST.

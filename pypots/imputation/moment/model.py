@@ -57,7 +57,7 @@ class MOMENT(BaseNNImputer):
         The hidden size of the feed-forward network.
 
     d_model :
-        The hidden size of the model backbone.
+        The patch embedding and encoder width in the legacy MOMENT path.
 
     d_ffn :
         The hidden size of the feed-forward network .
