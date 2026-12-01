@@ -21,7 +21,7 @@ from pypots.cli.pypots_cli import cli
             "--dataset beijing_air_quality --pattern point --rate 0.1",
         ),
         (["data", "load", "--dataset", "beijing_air_quality", "--preprocessing", "standard-v1"], "Set --output_dir"),
-        (["model", "profile", "--task", "bogus", "--json"], "Set --task to one of"),
+        (["model", "profile", "--task", "bogus", "--json"], "is not one of 'imputation'"),
         (
             ["model", "describe", "--task", "forecasting", "--name", "Bogus", "--json"],
             "pypots-cli model list --task forecasting",
