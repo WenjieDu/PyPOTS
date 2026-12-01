@@ -12,6 +12,7 @@ from pathlib import Path
 import click
 
 from . import _backtest_views as views
+from ._imputation_backtest import imputation
 from .base import safe_print, training_log
 
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
@@ -64,6 +65,9 @@ class _BacktestGroup(click.Group):
 @click.group(cls=_BacktestGroup, help="Compare forecasts and baselines on held-out time series")
 def backtest():
     """Run the forecasting backtest protocol."""
+
+
+backtest.add_command(imputation)
 
 
 @backtest.command(name="select", help="Select a forecasting model or baseline on validation")

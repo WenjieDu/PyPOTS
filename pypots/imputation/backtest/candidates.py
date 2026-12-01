@@ -1,0 +1,104 @@
+"""Pay for a checkpoint only when a model follows the point-imputation contract."""
+
+from inspect import signature
+
+import numpy as np
+from ai4ts.data_protocols.preprocessing import transform_values
+from ai4ts.evaluation.tables import prediction_table
+
+from ...cli.utils import filter_model_kwargs, get_model_class, get_optimizer_class, instantiate_candidate
+from ...model_recommendation import recommend_hyperparams
+from ...utils.random import set_random_seed
+from ..base import BaseNNImputer
+
+BASELINES = ("LOCF", "Mean", "Lerp")
+INELIGIBLE = {
+    "CSDI": "returns sampled imputations",
+    "GPVAE": "returns sampled imputations",
+    "LIFTS": "uses its own sampling and reference-training contract",
+    "TSICL": "zero-shot pretrained model with no validation-training checkpoint",
+    "TRMF": "matrix factorization without the neural validation-checkpoint contract",
+    "TOTEM": "selects its vector-quantized autoencoder on full reconstruction and quantization loss",
+    "CSAI": "re-masks validation inputs and selects on its own resampled holdouts",
+}
+
+
+class IneligibleImputer(ValueError):
+    """The model does not fit the neural point-imputation protocol."""
+
+
+def model_class(name):
+    cls = get_model_class("imputation", name)
+    if name in INELIGIBLE or not issubclass(cls, BaseNNImputer):
+        raise IneligibleImputer(INELIGIBLE.get(name, "fit-free method outside the three required baselines"))
+    parameters = signature(cls).parameters
+    if "training_time_limit" not in parameters or ("validation_metric" not in parameters and name != "USGAN"):
+        raise IneligibleImputer("does not expose validation-holdout selection and bounded training")
+    return cls
+
+
+def candidate_config(name, cls, train, overrides, max_epochs):
+    n_samples, n_steps, n_features = train.shape
+    config = recommend_hyperparams(
+        "imputation", name, n_steps, n_features, n_samples, missing_rate=float(np.isnan(train).mean())
+    )
+    params = {
+        key: value
+        for section in ("model", "training")
+        for key, value in config[section].items()
+        if key != "name" and not (isinstance(value, str) and value.startswith("<"))
+    }
+    accepted = signature(cls).parameters
+    params = {key: value for key, value in params.items() if key in accepted}
+    defaults = {
+        "DLinear": {"moving_avg_window_size": 3},
+        "FITS": {"cut_freq": min(16, n_steps // 2 + 1)},
+        "FiLM": {"window_size": [16], "multiscale": [1, 2], "modes1": min(8, n_steps // 2 + 1)},
+    }
+    params = {**defaults.get(name, {}), **params, **overrides}
+    missing = [
+        parameter.name
+        for parameter in accepted.values()
+        if parameter.default is parameter.empty
+        and parameter.kind in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY)
+        and parameter.name not in params
+    ]
+    if missing:
+        raise ValueError(f"Provide {name} constructor options in --configs: {', '.join(missing)}.")
+    for key, size in (("n_steps", n_steps), ("n_features", n_features)):
+        if key in accepted and params.get(key, size) != size:
+            raise ValueError(f"{name} {key} differs from the plan dimension {size}.")
+    epochs = min(overrides.get("epochs", max_epochs), max_epochs)
+    params.update(epochs=epochs, patience=overrides.get("patience", epochs))
+    if "validation_metric" in accepted:
+        params["validation_metric"] = "MAE"
+    if params["patience"] is not None:
+        params["patience"] = min(params["patience"], epochs)
+    return filter_model_kwargs(cls, params, strict=True)
+
+
+def build_model(cls, params, device, seed, seconds=None):
+    kwargs = dict(params, device=device, saving_path=None, model_saving_strategy=None, training_time_limit=seconds)
+    optimizer = kwargs.get("optimizer")
+    if optimizer is not None:
+        optimizer = dict(optimizer)
+        kwargs["optimizer"] = get_optimizer_class(optimizer.pop("name", "Adam"))(**optimizer)
+    if kwargs.get("training_loss") is None:
+        kwargs.pop("training_loss", None)
+    if kwargs.get("optimizer") is None:
+        kwargs.pop("optimizer", None)
+    set_random_seed(seed)
+    model = instantiate_candidate(cls, kwargs)
+    model._raise_on_training_error = True
+    return model
+
+
+def window_table(model, inputs, positions, scaler):
+    """Convert the PyPOTS imputation result from model scale to protocol scale."""
+    values = model.predict({"X": inputs})["imputation"]
+    return prediction_table(positions, positions.from_windows(transform_values(values, scaler, inverse=True)))
+
+
+def baseline_tables(inputs, positions, scaler):
+    """Always evaluate the public PyPOTS baselines on the same masked windows."""
+    return {name: window_table(get_model_class("imputation", name)(), inputs, positions, scaler) for name in BASELINES}

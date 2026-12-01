@@ -1,0 +1,146 @@
+"""Imputation commands under the existing backtest group."""
+
+import sys
+from contextlib import redirect_stdout
+from functools import wraps
+from pathlib import Path
+
+import click
+
+from .utils import load_config
+
+_RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
+_JSON = click.option("--json", "json_output", is_flag=True)
+
+
+def _command(fn):
+    @wraps(fn)
+    def invoke(*args, json_output=False, **kwargs):
+        from .backtest import _json
+
+        try:
+            with redirect_stdout(sys.stderr):
+                result = fn(*args, **kwargs)
+        except (ValueError, OSError, KeyError, TypeError, RuntimeError, ImportError) as error:
+            raise click.ClickException(str(error)) from error
+        if json_output:
+            _json(result)
+        elif isinstance(result, str):
+            click.echo(result)
+        else:
+            title = result["status"]
+            if "selected_method" in result:
+                title += f" — {result['selected_method']}"
+            click.echo(title)
+            for row in result.get("candidates", []):
+                score = row.get("score")
+                message = (
+                    f"{score['pooled_standardized_mae']:.6g} pooled standardized MAE"
+                    if score
+                    else row.get("message", row["status"])
+                )
+                click.echo(f"{row['method']}  {message}")
+
+    return invoke
+
+
+@click.group(help="Compare point imputers on an AI4TS imputation plan")
+def imputation():
+    """Run the imputation backtest protocol."""
+
+
+@imputation.command()
+@click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--plan", "plan_path", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
+@click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
+@click.option("--candidates", help="Comma-separated neural models. LOCF, Mean and Lerp always run.")
+@click.option(
+    "--configs", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="YAML/JSON model overrides"
+)
+@click.option("--holdout_rate", type=click.FloatRange(0, 1, min_open=True, max_open=True))
+@click.option("--holdout_pattern", type=click.Choice(["points", "blocks"]), default="points")
+@click.option("--block_length", type=click.IntRange(min=1))
+@click.option("--max_epochs", type=click.IntRange(min=1), default=20)
+@click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800)
+@click.option("--device", default="cpu")
+@click.option("--seed", type=click.IntRange(0, 2**32 - 1), default=2024)
+@click.option("--resume", is_flag=True)
+@_JSON
+@click.pass_context
+@_command
+def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length, **options):
+    from ..imputation.backtest.run import select as select_run
+
+    return select_run(
+        **options,
+        candidates=tuple(name.strip() for name in candidates.split(",")) if candidates else (),
+        configs=load_config(configs) if configs else None,
+        holdout={"rate": holdout_rate, "pattern": holdout_pattern, "block_length": block_length},
+        command=ctx.meta["backtest_command"],
+    )
+
+
+@imputation.command()
+@_RUN
+@click.option("--force_reevaluate", "force", is_flag=True)
+@_JSON
+@click.pass_context
+@_command
+def test(ctx, output, force):
+    from ..imputation.backtest.run import test_run
+
+    return test_run(output, force=force, command=ctx.meta["backtest_command"])
+
+
+@imputation.command()
+@_RUN
+@_JSON
+@_command
+def verify(output):
+    from ai4ts.evaluation.imputation import verify_run
+
+    from ..forecasting.backtest.artifacts import run_lock
+
+    with run_lock(output):
+        return verify_run(output)
+
+
+@imputation.command()
+@_RUN
+@click.option("--section", type=click.Choice(["summary", "validation", "test"]), default="summary")
+@_JSON
+@_command
+def show(output, section):
+    from ai4ts.evaluation.receipts import read_receipts
+
+    selection, tested, _ = read_receipts(output, selection=section != "test", test=section != "validation")
+    if section == "test":
+        return tested or {"status": "not_tested"}
+    if section == "validation":
+        return selection
+    return {
+        "status": "tested" if tested else "selected",
+        "selected_method": selection["selected_method"],
+        "candidates": [{"method": row["method"], "status": row["status"]} for row in selection["candidates"]],
+    }
+
+
+@imputation.command()
+@_RUN
+@click.option("--output", "path", required=True, type=click.Path(dir_okay=False, path_type=Path))
+@click.option("--check", is_flag=True)
+@_command
+def report(output, path, check):
+    from ai4ts.evaluation.receipts import write_text
+
+    from ..imputation.backtest.views import render_report
+
+    if path.resolve().is_relative_to(output.resolve()):
+        raise ValueError("Write the Markdown report outside the sealed backtest run.")
+    text = render_report(output)
+    if check:
+        if path.read_bytes() != text.encode():
+            raise ValueError("The report differs from the sealed receipts.")
+    else:
+        write_text(path, text)
+    return f"{'Checked' if check else 'Wrote'} {path}"

@@ -596,6 +596,31 @@ validation rows, including the winner and both baselines, and a bounded
 next-step preview. Estimate-only includes up to six candidate rows. Follow
 the artifact paths for the full results, or use ``show`` after selection.
 
+Imputation backtests
+~~~~~~~~~~~~~~~~~~~
+
+A ready AI4TS imputation plan binds the source, split and window layout.
+LOCF, Mean and Lerp always run. Neural models train on the training windows
+and use a fixed validation holdout for checkpoint selection. The protocol
+ranks candidates by pooled standardized MAE with training-only scale.
+Reports show per-feature MAE and RMSE in original units first.
+
+.. code-block:: bash
+
+   pypots-cli backtest imputation select --input source.csv --plan plan.json \
+     --candidates SAITS,DLinear,FITS,FiLM --max_epochs 20 --output_dir impute-run
+   pypots-cli backtest imputation test --run impute-run
+   pypots-cli backtest imputation verify --run impute-run
+   pypots-cli backtest imputation show --run impute-run --section validation --json
+   pypots-cli backtest imputation report --run impute-run --output imputation.md
+
+Use ``--holdout_pattern blocks --block_length N`` to withhold contiguous
+observed values within each entity and feature. The point rate defaults to
+the plan's rate and can be changed with ``--holdout_rate``. Natural gaps and
+window padding are counted separately. A second test access requires
+``--force_reevaluate`` and is recorded in the run manifest. Use ``--configs``
+with a JSON or YAML mapping from model names to constructor overrides.
+
 Python integration
 ------------------
 
