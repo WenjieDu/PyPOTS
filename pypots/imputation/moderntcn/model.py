@@ -22,6 +22,10 @@ class ModernTCN(BaseNNImputer):
     """The PyTorch implementation of the ModernTCN model.
     ModernTCN is originally proposed by Luo et al. in :cite:`luo2024moderntcn`.
 
+    From the original paper: ModernTCN modernizes temporal convolutional networks for time series analysis. Large-
+    kernel depthwise convolutions model temporal dependence. Separate grouped convolutional feed-forward components
+    learn within-variable and cross-variable representations, which are used by task-specific heads.
+
     Parameters
     ----------
     n_steps :

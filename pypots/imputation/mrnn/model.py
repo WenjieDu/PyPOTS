@@ -22,6 +22,10 @@ from .data import DatasetForMRNN
 class MRNN(BaseNNImputer):
     """The PyTorch implementation of the MRNN model :cite:`yoon2019MRNN`.
 
+    From the original paper: M-RNN combines interpolation within temporal streams with imputation across streams.
+    Bidirectional recurrent processing estimates values from temporal context and a fully connected layer exploits
+    cross-stream relationships. Dropout permits multiple imputations for downstream analyses.
+
     Parameters
     ----------
     n_steps :

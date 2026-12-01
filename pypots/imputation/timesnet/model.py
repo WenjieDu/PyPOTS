@@ -21,6 +21,11 @@ from .core import _TimesNet
 class TimesNet(BaseNNImputer):
     """The PyTorch implementation of the TimesNet model :cite:`wu2023timesnet`.
 
+    From the original paper: TimesNet models temporal variation by identifying periodic patterns in time series. It
+    reshapes a sequence into period-aligned tensors to expose variations within and across periods. A convolutional
+    block processes the resulting representations, which are combined and used for different time series analysis
+    tasks.
+
     Parameters
     ----------
     n_steps :

@@ -22,6 +22,10 @@ class FreTS(BaseNNImputer):
     """The PyTorch implementation of the FreTS model.
     FreTS is originally proposed by Yi et al. in :cite:`yi2023frets`.
 
+    From the original paper: FreTS learns time series dependencies with multilayer perceptrons in the frequency
+    domain. Fourier transformations convert the channel and temporal dimensions into complex-valued spectra.
+    Separate spectral learners and an inverse transformation produce representations for forecasting.
+
     Parameters
     ----------
     n_steps :

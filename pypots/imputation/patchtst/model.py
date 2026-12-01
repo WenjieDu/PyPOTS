@@ -26,6 +26,10 @@ from .core import _PatchTST
 class PatchTST(BaseNNImputer):
     """The PyTorch implementation of the PatchTST model :cite:`nie2023patchtst`.
 
+    From the original paper: PatchTST treats subseries patches as tokens for a Transformer encoder. Each input
+    variable is processed independently using shared embedding and Transformer weights. The same architecture can be
+    trained for direct forecasting or pretrained with masked patch reconstruction for downstream prediction.
+
     Parameters
     ----------
     n_steps :

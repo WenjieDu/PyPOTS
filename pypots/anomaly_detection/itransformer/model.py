@@ -21,6 +21,10 @@ from ..base import BaseNNDetector
 class iTransformer(BaseNNDetector):
     """The PyTorch implementation of the iTransformer model :cite:`liu2024itransformer` for the anomaly detection task.
 
+    From the original paper: iTransformer embeds the history of each variate as a token rather than embedding time
+    points as tokens. Attention models relations among variates, while feed-forward networks learn temporal
+    representations within tokens. A projection maps each token to its forecast horizon.
+
     Parameters
     ----------
     n_steps : int

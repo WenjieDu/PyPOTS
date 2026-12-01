@@ -22,6 +22,10 @@ class TiDE(BaseNNImputer):
     """The PyTorch implementation of the TiDE model.
     TiDE is originally proposed by Das et al. in :cite:`das2023tide`.
 
+    From the original paper: TiDE uses dense residual multilayer perceptrons for long-horizon forecasting.
+    Covariates are projected and combined with past observations in an encoder. A decoder, temporal decoder and
+    linear residual connection produce predictions conditioned on future covariates.
+
     Parameters
     ----------
     n_steps :

@@ -22,6 +22,10 @@ class CSAI(BaseNNClassifier):
     """
     The PyTorch implementation of the CSAI model.
 
+    From the original paper: CSAI adapts recurrent imputation to clinical time series. Attention initializes
+    recurrent hidden states and domain-informed decay represents clinical recording patterns. Non-uniform masking
+    simulates missingness during training and the model supports downstream mortality prediction.
+
     Parameters
 
     n_steps :

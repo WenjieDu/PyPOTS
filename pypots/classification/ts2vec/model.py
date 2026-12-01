@@ -46,6 +46,11 @@ def _resolve_classifier_type(classifier_type: str) -> str:
 class TS2Vec(BaseNNClassifier):
     """The PyTorch implementation of the TS2Vec model :cite:`yue2022ts2vec`.
 
+    From the original paper: TS2Vec learns contextual timestamp-level representations using hierarchical contrastive
+    learning. Random cropping and timestamp masking create augmented views, and temporal and instance-wise
+    contrastive objectives train a dilated convolutional encoder. Aggregation of timestamp representations supports
+    downstream tasks at different semantic granularities.
+
     Parameters
     ----------
     n_steps :

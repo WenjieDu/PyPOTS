@@ -21,6 +21,11 @@ from ..base import BaseNNDetector
 class Transformer(BaseNNDetector):
     """The PyTorch implementation of the Transformer model for the anomaly detection task.
 
+    From the original paper: The Transformer is an encoder-decoder architecture for sequence transduction. It
+    replaces recurrent processing with self-attention and uses positional encoding to represent token order.
+    Encoder-decoder attention connects the source representation to an autoregressive decoder for machine
+    translation.
+
     Transformer is originally proposed by Vaswani et al. in :cite:`vaswani2017Transformer`,
     and gets re-implemented for partially-observed time-series modeling by Du et al. in :cite:`du2023SAITS`.
     Here we adapt it specifically for anomaly detection tasks.

@@ -25,6 +25,10 @@ from .data import DatasetForCRLI
 class CRLI(BaseNNClusterer):
     """The PyTorch implementation of the CRLI model :cite:`ma2021CRLI`.
 
+    From the original paper: CRLI learns temporal representations for clustering incomplete time series. A recurrent
+    generator imputes values while a discriminator encourages agreement with observed data. Joint clustering and
+    reconstruction objectives guide representation learning.
+
     Parameters
     ----------
     n_steps :
