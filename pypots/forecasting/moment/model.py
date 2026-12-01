@@ -149,31 +149,21 @@ class MOMENT(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        The checkpoint path uses per-channel masks and NaN-aware normalization; the legacy path uses
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding`.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        The checkpoint accepts shorter histories with left padding; the legacy path uses configured n_steps.
-        Ragged-batch support is not established.
-
     training : pretrained_finetune
         Uses a pretrained MOMENT checkpoint or legacy T5 encoder; fit trains task layers and may update encoder
         weights according to finetuning_mode.
 
-    channel_mixing : configurable
-        The transformer_backbone choice controls mixing: the legacy T5 path uses
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding`, while the MOMENT checkpoint processes targets independently.
+    channel_mixing : unsupported
+        Both paths patch each input channel separately through a shared encoder: the legacy T5 path uses
+        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding`, and MOMENT checkpoints process channels
+        independently.
 
-    covariate_use : configurable
-        The transformer_backbone choice controls whether non-target history is used: legacy T5 can use it; MOMENT
-        checkpoints select targets before inference.
+    covariate_use : unsupported
+        Other historical channels cannot affect the target forecasts on either path.
 
-    output_channels : Checkpoint path selects the leading n_pred_features input channels
-        Legacy path selects leading forecast representation channels.
+    target_subset : supported
+        Checkpoint path selects the leading n_pred_features input channels. Legacy path selects leading forecast
+        representation channels.
 
     """
 

@@ -115,7 +115,7 @@ def test_model_describe_json_with_reference_and_capabilities(monkeypatch):
     assert "torch.device" in params["device"]["description"]
     assert ":class:" not in params["device"]["description"]
     assert info["capabilities"] == describe_model("imputation", "SAITS")["capabilities"]
-    assert info["capabilities"]["nan_input"]["value"] == "supported"
+    assert info["capabilities"]["training"]["value"] == "from_scratch"
     assert info["io"]["source"] == "task_contract"
     assert info["io"]["fit"] == {"train_keys": ["X"], "validation_keys": ["X"]}
     assert info["io"]["predict"] == {"input_keys": ["X"], "output_keys": ["imputation"]}

@@ -107,18 +107,6 @@ class DLinear(BaseNNImputer):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies zero-filled values and an observation mask.
-        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding` reads the mask for each seasonal and trend component.
-        With individual=True the embedding learns separate weights per channel.
-        With individual=False it shares weights across channels.
-
-    time_basis : observation_index
-        Uses ordered record positions.
-
-    variable_length : unsupported
-        Requires the configured number of time steps.
-
     training : from_scratch
         Fit learns the model parameters from training data.
 

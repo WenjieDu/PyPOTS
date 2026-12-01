@@ -110,16 +110,6 @@ class iTransformer(BaseNNDetector):
 
     Capabilities
     ------------
-    nan_input : supported
-        DatasetForSAITS supplies observed and artificial indicating masks; the reused imputation core uses
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding`. Observed positions drive scoring.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 

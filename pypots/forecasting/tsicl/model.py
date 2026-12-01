@@ -109,17 +109,6 @@ class TSICL(BaseForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        Context construction excludes NaNs and duplicates observed points as needed; nonfinite outputs receive a
-        per-row fallback. Fully missing rows are skipped and return zero, not a learned forecast.
-
-    time_basis : observation_index
-        The wrapper generates a normalized coordinate grid from record positions, not supplied physical timestamps.
-
-    variable_length : unknown
-        Variable history lengths across calls are allowed by the context window; ragged input within one dense
-        tensor is not established.
-
     training : zero_shot
         Uses pretrained weights without fine-tuning.
 
@@ -131,8 +120,8 @@ class TSICL(BaseForecaster):
         Every input series is independently forecast; neither non-target conditioning channels nor future covariates
         are exposed.
 
-    output_channels : All input features independently
-        No n_pred_features parameter; point estimates only.
+    target_subset : unsupported
+        All input features independently. No n_pred_features parameter; point estimates only.
 
     """
 

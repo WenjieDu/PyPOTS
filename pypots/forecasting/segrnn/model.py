@@ -105,16 +105,6 @@ class SegRNN(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies zero-filled values and an observation mask.
-        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding` reads each channel's mask with shared weights.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
@@ -124,8 +114,8 @@ class SegRNN(BaseNNForecaster):
     covariate_use : unsupported
         Other historical channels cannot affect the target forecasts.
 
-    output_channels : Forecasts every input channel and returns the leading n_pred_features
-        Put targets first.
+    target_subset : supported
+        Forecasts every input channel and returns the leading n_pred_features. Put targets first.
 
     """
 

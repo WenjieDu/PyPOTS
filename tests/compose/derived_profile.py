@@ -56,10 +56,9 @@ def _history(seed=0):
 def test_claims_follow_the_spec(stages, mask_aware, where):
     profile = derive_profile(_spec(stages))
     assert profile["model"] == "ComposedForecaster"
-    assert ("read the mask" in profile["capabilities"]["nan_input"]["note"]) == (mask_aware == "supported")
+    assert bool(profile["mask_readers"]) == (mask_aware == "supported")
     covariate = profile["capabilities"]["covariate_use"]
     assert covariate["value"] == "supported" and where in covariate["note"]
-    assert profile["capabilities"]["time_basis"]["value"] == "observation_index"
     assert profile["capabilities"]["training"]["value"] == "from_scratch"
 
 
@@ -75,9 +74,7 @@ def test_mask_claim_matches_model_behaviour(stages):
     with_nan = model.predict({"X": X})["forecasting"]
     with_zero = model.predict({"X": np.nan_to_num(X)})["forecasting"]
     identical = np.array_equal(with_nan, with_zero)
-    assert identical == (
-        "no stage reads missing_mask" in derive_profile(model.spec)["capabilities"]["nan_input"]["note"]
-    )
+    assert identical == (not derive_profile(model.spec)["mask_readers"])
 
 
 @pytest.mark.parametrize("stages", [MASK_AWARE, VALUES_ONLY, LATE_FUSION])
@@ -127,7 +124,7 @@ def test_cli_profile(tmp_path):
     runner = CliRunner()
     result = runner.invoke(compose, ["profile", str(good), "--json"])
     assert result.exit_code == 0, result.output
-    assert "read the mask" in json.loads(result.output)["capabilities"]["nan_input"]["note"]
+    assert json.loads(result.output)["mask_readers"]
     result = runner.invoke(compose, ["profile", str(bad), "--json"])
     assert result.exit_code == 1 and json.loads(result.output)["status"] == "invalid"
 
@@ -142,7 +139,7 @@ def test_cli_profile_channelwise_embedding(tmp_path, individual):
     path.write_text(json.dumps(_spec(stages, K=DIMS["F"])), encoding="utf-8")
     result = CliRunner().invoke(compose, ["profile", str(path), "--json"])
     assert result.exit_code == 0, result.output
-    capabilities = json.loads(result.output)["capabilities"]
+    profile = json.loads(result.output)
+    capabilities = profile["capabilities"]
     assert capabilities["channel_mixing"]["value"] == "unsupported"
-    assert capabilities["nan_input"]["value"] == "supported"
-    assert "read the mask" in capabilities["nan_input"]["note"]
+    assert profile["mask_readers"]

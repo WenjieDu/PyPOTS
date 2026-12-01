@@ -131,16 +131,6 @@ class CSDI(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        The task datasets construct conditioning and indicating masks; the diffusion core uses them with feature and
-        time side information.
-
-    time_basis : observation_index
-        The datasets generate integer positions over history and horizon, not user timestamps.
-
-    variable_length : unknown
-        Diffusion masks are not a verified ragged-length interface.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
@@ -152,8 +142,8 @@ class CSDI(BaseNNForecaster):
         All input features must be forecast targets; no distinct non-target subset or future covariate interface is
         provided.
 
-    output_channels : All input features
-        n_pred_features must equal n_features; forecasting includes a sampling axis.
+    target_subset : unsupported
+        All input features. n_pred_features must equal n_features; forecasting includes a sampling axis.
 
     """
 

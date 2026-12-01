@@ -118,16 +118,6 @@ class TimesNet(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks; optional
-        :func:`~pypots.nn.functional.nonstationary_norm` uses the mask, but DataEmbedding receives values only.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
@@ -138,8 +128,9 @@ class TimesNet(BaseNNForecaster):
     covariate_use : supported
         Non-target historical inputs can influence the projected forecasts; no separate future covariate input.
 
-    output_channels : Projects to n_pred_features supervised outputs
-        Optional denormalization with input-channel statistics may fail or broadcast for unequal widths.
+    target_subset : supported
+        Projects to n_pred_features supervised outputs. Optional denormalization with input-channel statistics
+        may fail or broadcast for unequal widths.
 
     """
 

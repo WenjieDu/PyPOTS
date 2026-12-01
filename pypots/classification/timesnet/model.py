@@ -108,16 +108,6 @@ class TimesNet(BaseNNClassifier):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks, but only values reach the embedding and
-        backbone.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 

@@ -46,6 +46,6 @@ def test_composed_brits_imputer_trains():
     observed = ~np.isnan(X)
     assert np.isfinite(imputed).all()
     np.testing.assert_allclose(imputed[observed], X[observed], rtol=0, atol=1e-6)
-    claims = derive_profile(spec)["capabilities"]
-    assert "read the mask" in claims["nan_input"]["note"]
-    assert "Other features can affect imputation" in claims["nan_input"]["note"]
+    profile = derive_profile(spec)
+    assert profile["mask_readers"]
+    assert profile["capabilities"]["channel_mixing"]["value"] == "supported"

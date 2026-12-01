@@ -74,18 +74,20 @@ and requires both task and model.
    pypots-cli model describe --task forecasting --name FITS --json
    pypots-cli model profile --task forecasting --name FITS --json
 
-Common keys are ``nan_input``, ``time_basis``, ``variable_length`` and
-``training``. Forecasting adds ``channel_mixing``, ``covariate_use`` and
-``output_channels``. Support values are ``supported``, ``unsupported`` and
-``unknown``; ``configurable`` additionally identifies constructor-dependent
-channel mixing or covariate use. The time basis is ``observation_index``,
-``timestamps`` or ``time_deltas``. Training is ``from_scratch``,
-``pretrained_finetune`` (including frozen backbones with trainable heads),
-``zero_shot`` or ``fit_free``. Output channels are described in short text.
+Every model with a ``Capabilities`` section declares ``training``:
+``from_scratch``, ``pretrained_finetune`` (including frozen backbones with
+trainable heads), ``zero_shot`` or ``fit_free``. Forecasting models, and some
+imputation and anomaly-detection models, add ``channel_mixing`` and
+``covariate_use``. Forecasting models add ``target_subset``: whether the model
+can forecast fewer channels than it takes as input. Support values are
+``supported``, ``unsupported`` and ``unknown``; ``configurable`` marks channel
+mixing or covariate use that depends on a constructor argument. Every PyPOTS
+model takes missing values as NaN with an observation mask and needs a fixed
+input length, so these are not listed per model. Forecasting targets go in the
+first ``n_pred_features`` columns of ``X``.
 
-Observation-index models treat unequal physical intervals as equal record
-steps. NaN acceptance is not necessarily explicit missingness modeling;
-check the notes. Unknown does not mean unsupported. These declarations
+Models treat unequal physical intervals as equal record steps. Unknown does
+not mean unsupported. These declarations
 describe behavior, not runtime qualification or forecast quality. For saved
 weights, check feature identity and order, frequency or observation basis,
 preprocessing and distribution assumptions on new data.
@@ -254,8 +256,9 @@ needs ``X_ori``. Observed values pass through unchanged. Use
 ``pypots-cli compose schema --task imputation``, the same ``validate``,
 ``profile``, ``train --model-spec`` and ``predict --model-spec`` commands, or
 ``pypots.compose.ComposedImputer`` in Python. Instead of ``covariate_use``, the
-derived capabilities describe cross-feature imputation in the ``nan_input``
-note: whether one feature's missing values can be imputed from other features.
+derived ``channel_mixing`` states whether one feature's missing values can be
+imputed from other features. Every derived profile also lists, under
+``mask_readers``, the stages that read the observation mask as features.
 
 .. _pypots-cli-preparation:
 

@@ -120,16 +120,6 @@ class FiLM(BaseNNImputer):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies zero-filled values and an observation mask.
-        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding` reads each channel's mask with shared weights.
-
-    time_basis : observation_index
-        Uses ordered record positions.
-
-    variable_length : unsupported
-        Requires the configured number of time steps.
-
     training : from_scratch
         Fit learns the model parameters from training data.
 

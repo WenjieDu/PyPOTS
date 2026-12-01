@@ -121,14 +121,13 @@ def test_wiring_errors_name_the_stage(stages, extra, message):
 
 def test_profile_follows_graph_paths():
     profile = derive_profile(_spec(TWO_BRANCH))
-    assert "read the mask" in profile["capabilities"]["nan_input"]["note"]
-    assert "stage 1 (emb: saits_embedding)" in profile["capabilities"]["nan_input"]["note"]
+    assert profile["mask_readers"] == ["emb: saits_embedding"]
     covariate = profile["capabilities"]["covariate_use"]
     assert covariate["value"] == "supported" and "from stage 1 (emb: saits_embedding)" in covariate["note"]
 
     late = [TWO_BRANCH[0], {"id": "head", "block": "feature_linear", "inputs": ["linear"], "params": {"d_out": "K"}}]
     late_profile = derive_profile(_spec(late))
-    assert "no stage reads missing_mask" in late_profile["capabilities"]["nan_input"]["note"]
+    assert not late_profile["mask_readers"]
     assert (
         "only through the final stage (head: feature_linear)" in late_profile["capabilities"]["covariate_use"]["note"]
     )
@@ -168,7 +167,7 @@ def test_ports_decoder_and_merge_train():
     model = ComposedForecaster(_spec(DECOMPOSED), epochs=1, device="cpu", verbose=False)
     model.fit({"X": X, "X_pred": np.random.default_rng(2).normal(size=(8, 4, 1))})
     assert model.predict({"X": X})["forecasting"].shape == (8, 4, 1)
-    assert "read the mask" in derive_profile(_spec(DECOMPOSED))["capabilities"]["nan_input"]["note"]
+    assert derive_profile(_spec(DECOMPOSED))["mask_readers"]
 
 
 def test_dlinear_block_keeps_the_history_length_by_default():
@@ -228,7 +227,7 @@ def test_revin_round_trip_and_mask_role():
     observed = ~np.isnan(X)
     np.testing.assert_allclose(reconstruction[observed], X[observed], rtol=1e-4, atol=1e-4)
     # The mask feeds only RevIN's statistics, so the model cannot tell missing values from zeros.
-    assert "no stage reads missing_mask" in derive_profile(spec)["capabilities"]["nan_input"]["note"]
+    assert not derive_profile(spec)["mask_readers"]
 
 
 def test_revin_wraps_a_forecaster():

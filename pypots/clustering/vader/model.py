@@ -99,15 +99,6 @@ class VaDER(BaseNNClusterer):
 
     Capabilities
     ------------
-    nan_input : supported
-        DatasetForVaDER supplies masks used by implicit imputation and reconstruction; fitting uses no task labels.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 

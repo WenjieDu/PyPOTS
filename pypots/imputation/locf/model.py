@@ -49,16 +49,6 @@ class LOCF(BaseImputer):
 
     Capabilities
     ------------
-    nan_input : supported
-        NaNs are filled along each sample/feature time axis; leading and wholly missing histories depend on
-        first_step_imputation.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Input is a dense three-dimensional array; ragged-batch support is not established.
-
     training : fit_free
         No separate fit is required; prediction applies the algorithm to the supplied data.
 

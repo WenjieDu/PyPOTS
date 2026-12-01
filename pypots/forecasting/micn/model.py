@@ -114,16 +114,6 @@ class MICN(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks; the core embeds seasonal values with
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding` and adds back the trend.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
@@ -134,8 +124,8 @@ class MICN(BaseNNForecaster):
         Historical non-target channels can influence leading targets through the embedding; no future covariate
         input.
 
-    output_channels : Forecasts every input channel and returns the leading n_pred_features
-        Put targets first.
+    target_subset : supported
+        Forecasts every input channel and returns the leading n_pred_features. Put targets first.
 
     """
 

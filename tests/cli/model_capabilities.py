@@ -36,9 +36,6 @@ SCOPE = {
 }
 SUPPORT = {"supported", "unsupported", "unknown"}
 COMMON = {
-    "nan_input": SUPPORT,
-    "time_basis": {"observation_index", "timestamps", "time_deltas"},
-    "variable_length": SUPPORT,
     "training": {"from_scratch", "pretrained_finetune", "zero_shot", "fit_free"},
 }
 CHANNEL_CAPABILITIES = {
@@ -65,7 +62,7 @@ def test_scoped_model_capabilities():
             if task == "forecasting" or name in CHANNEL_SCOPE.get(task, ()):
                 vocabulary.update(CHANNEL_CAPABILITIES)
             if task == "forecasting":
-                vocabulary["output_channels"] = None
+                vocabulary["target_subset"] = SUPPORT
             assert set(caps) == set(vocabulary), identity
             sections = re.findall(
                 r"^Capabilities\n-{3,}\n(.*?)(?=^[A-Z][\w ]*\n-{3,}$|\Z)", doc, re.MULTILINE | re.DOTALL
@@ -86,9 +83,9 @@ def test_capability_parser_handles_sections_and_roles():
 
     Capabilities
     ------------
-    nan_input : supported
+    training : from_scratch
         Uses :class:`~pypots.data.BaseDataset`.
-    output_channels : all input channels
+    target_subset : supported
 
     Parameters
     ----------
@@ -96,7 +93,7 @@ def test_capability_parser_handles_sections_and_roles():
         History length.
     """)
     assert parsed["capabilities"] == {
-        "nan_input": {"value": "supported", "note": "Uses BaseDataset."},
-        "output_channels": {"value": "all input channels", "note": ""},
+        "training": {"value": "from_scratch", "note": "Uses BaseDataset."},
+        "target_subset": {"value": "supported", "note": ""},
     }
     assert parsed["parameters"]["n_steps"]["type"] == "int"

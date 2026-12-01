@@ -121,16 +121,6 @@ class Raindrop(BaseNNClassifier):
 
     Capabilities
     ------------
-    nan_input : supported
-        DatasetForGRUD supplies values and masks; the wrapper uses internally generated positions and full history
-        lengths.
-
-    time_basis : observation_index
-        The wrapper generates integer record positions for training and testing, not user timestamps.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 

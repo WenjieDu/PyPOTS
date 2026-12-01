@@ -99,16 +99,6 @@ class TS2Vec(BaseNNRepresentor):
 
     Capabilities
     ------------
-    nan_input : supported
-        The wrapper restores NaN after :class:`~pypots.data.BaseDataset`; TS2VecEncoder invalidates the
-        entire time step if any feature is missing, rather than masking individual features.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 

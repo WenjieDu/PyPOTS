@@ -113,16 +113,6 @@ class TimeMixer(BaseNNDetector):
 
     Capabilities
     ------------
-    nan_input : supported
-        DatasetForSAITS provides masks during fitting; the backbone receives only values. Optional
-        :func:`~pypots.nn.functional.nonstationary_norm` and reconstruction criteria use the mask.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 

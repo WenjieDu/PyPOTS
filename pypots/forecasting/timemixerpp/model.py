@@ -141,16 +141,6 @@ class TimeMixerPP(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks; the core discards the mask before
-        forecasting.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
@@ -162,8 +152,9 @@ class TimeMixerPP(BaseNNForecaster):
         Non-target history may affect forecasts with channel_independence=False or channel_mixing=True; otherwise
         channels are isolated.
 
-    output_channels : Leading n_pred_features input channels in independent mode
-        Joint mode projects to n_pred_features supervised outputs.
+    target_subset : supported
+        Leading n_pred_features input channels in independent mode. Joint mode projects to n_pred_features
+        supervised outputs.
 
     """
 

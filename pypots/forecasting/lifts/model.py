@@ -84,16 +84,6 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks; the filter substitutes noise at missing
-        entries and embeds values with the mask.
-
-    time_basis : observation_index
-        Rotary positions and latent transitions operate on record steps, not physical deltas.
-
-    variable_length : unknown
-        The wrapper explicitly validates fixed history shape; no ragged-batch contract is established.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
@@ -104,8 +94,8 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     covariate_use : unsupported
         All features are jointly forecast; no separate target subset or future covariate input is available.
 
-    output_channels : All input features
-        Forecasting is the sample mean and forecasting_samples contains Monte Carlo samples.
+    target_subset : unsupported
+        All input features. Forecasting is the sample mean and forecasting_samples contains Monte Carlo samples.
 
     """
 

@@ -21,6 +21,15 @@ from ..nn.modules.loss import Criterion
 class BaseForecaster(BaseModel):
     """Abstract class for all forecasting models.
 
+    Put the forecast targets in the first ``n_pred_features`` columns of ``X``, in the order of ``X_pred``.
+    Channel-independent models forecast every input channel from its own history and return the leading
+    ``n_pred_features`` channels, so with any other order they would forecast a target from another variable's
+    history. Models that project to the targets do not depend on the order, so the rule holds for every model.
+    A model's ``target_subset`` capability states whether it can forecast fewer channels than it takes as input.
+
+    Like every PyPOTS model, forecasters take missing values as NaN in ``X`` and read them through an observation
+    mask, and they need a fixed input length (``n_steps``).
+
     Parameters
     ----------
     device :

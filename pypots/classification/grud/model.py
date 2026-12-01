@@ -96,17 +96,6 @@ class GRUD(BaseNNClassifier):
 
     Capabilities
     ------------
-    nan_input : supported
-        DatasetForGRUD computes masks, LOCF values and empirical feature means; array means are dataset-wide,
-        lazy-file means sample-local and may differ for wholly unobserved features.
-
-    time_basis : observation_index
-        Deltas start at zero and accumulate record steps while the previous feature is missing; no physical time
-        units are supplied.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 

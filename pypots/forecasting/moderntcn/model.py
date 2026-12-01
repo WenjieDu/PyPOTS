@@ -139,16 +139,6 @@ class ModernTCN(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks; optional
-        :func:`~pypots.nn.functional.nonstationary_norm` uses the mask, but the backbone receives values only.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
@@ -158,8 +148,8 @@ class ModernTCN(BaseNNForecaster):
     covariate_use : supported
         Historical non-target channels can influence leading target channels via FFN2; no future covariate input.
 
-    output_channels : Forecasts every input channel and returns the leading n_pred_features
-        Put targets first.
+    target_subset : supported
+        Forecasts every input channel and returns the leading n_pred_features. Put targets first.
 
     """
 

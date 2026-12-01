@@ -126,17 +126,6 @@ class Transformer(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks to the encoder
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding`; the decoder uses fixed zero placeholders rather than
-        target values.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
@@ -148,7 +137,8 @@ class Transformer(BaseNNForecaster):
         Historical non-target channels may affect the projected outputs; the decoder does not accept future
         covariates.
 
-    output_channels : Projects to n_pred_features supervised outputs in the target order.
+    target_subset : supported
+        Projects to n_pred_features supervised outputs in the target order.
 
     """
 

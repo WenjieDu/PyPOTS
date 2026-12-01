@@ -90,9 +90,7 @@ def test_validation_requires_ground_truth():
 def test_cross_feature_claim_matches_behaviour(stages, status):
     profile = derive_profile(_spec(stages))
     assert profile["task"] == "imputation" and profile["model"] == "ComposedImputer"
-    assert ("Other features can affect imputation" in profile["capabilities"]["nan_input"]["note"]) == (
-        status == "supported"
-    )
+    assert profile["capabilities"]["channel_mixing"]["value"] == status
     assert "covariate_use" not in profile["capabilities"]
     X, _ = _data()
     model = ComposedImputer(_spec(stages), epochs=1, device="cpu", verbose=False)

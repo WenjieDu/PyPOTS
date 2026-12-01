@@ -69,15 +69,6 @@ class BTTF(BaseForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        The factorizer masks NaNs and fills them with zero; if no NaN occurs, zero values denote missing entries.
-
-    time_basis : observation_index
-        Integer time_lags are record offsets for autoregression, not physical elapsed times.
-
-    variable_length : unknown
-        No ragged-batch contract is established for the dense NumPy tensor.
-
     training : fit_free
         No separate fit is required; prediction applies the algorithm to the supplied data.
 
@@ -88,8 +79,9 @@ class BTTF(BaseForecaster):
         All channels are factorized jointly and returned; there is no separate target subset or future covariate
         API.
 
-    output_channels : All input features
-        Rolling predictions over the final pred_step positions of X, rounded up to a multiple of multi_step.
+    target_subset : unsupported
+        All input features. Rolling predictions over the final pred_step positions of X, rounded up to a
+        multiple of multi_step.
 
     """
 

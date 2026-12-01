@@ -126,16 +126,6 @@ class GPT4TS(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : unknown
-        :class:`~pypots.data.BaseDataset` supplies values and masks; the core passes the mask to temporal
-        embedding as x_mark_enc, not as a missingness mask.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : pretrained_finetune
         Loads GPT-2 weights and trains selected parameters and task layers.
 
@@ -147,8 +137,9 @@ class GPT4TS(BaseNNForecaster):
         Historical channels feed the joint value embedding; there is no separate future covariate API. Width
         compatibility is limited.
 
-    output_channels : Projects to n_pred_features but denormalizes with input-channel statistics
-        Differing widths may fail or broadcast.
+    target_subset : supported
+        Projects to n_pred_features but denormalizes with input-channel statistics. Differing widths may fail or
+        broadcast.
 
     """
 

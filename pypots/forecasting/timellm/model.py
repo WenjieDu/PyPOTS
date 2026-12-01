@@ -129,16 +129,6 @@ class TimeLLM(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks; RevIN receives values only and the
-        forecast prompt omits the mask.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : pretrained_finetune
         Loads a pretrained language model and trains task-specific layers with a frozen language-model backbone.
 
@@ -150,8 +140,8 @@ class TimeLLM(BaseNNForecaster):
         Forecasting produces every input channel; no target-only slice or future covariate input is applied, and
         there is no explicit joint conditioning on other histories.
 
-    output_channels : All input features regardless of n_pred_features
-        Subset targets are not implemented.
+    target_subset : unsupported
+        All input features regardless of n_pred_features. Subset targets are not implemented.
 
     """
 

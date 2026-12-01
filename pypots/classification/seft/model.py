@@ -116,16 +116,6 @@ class SeFT(BaseNNClassifier):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies a mask used as an attention key-padding mask over
-        feature/time elements.
-
-    time_basis : observation_index
-        The backbone generates a normalized uniform record-position grid, not actual input intervals.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 

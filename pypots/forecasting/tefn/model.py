@@ -102,17 +102,6 @@ class TEFN(BaseNNForecaster):
 
     Capabilities
     ------------
-    nan_input : supported
-        :class:`~pypots.data.BaseDataset` supplies values and masks to
-        :class:`~pypots.nn.modules.saits.SaitsEmbedding` on the time axis of each channel; optional
-        :func:`~pypots.nn.functional.nonstationary_norm` uses the mask.
-
-    time_basis : observation_index
-        Uses ordered record positions, not user-supplied timestamps or physical deltas.
-
-    variable_length : unknown
-        Missingness masks do not establish ragged-batch support.
-
     training : from_scratch
         Fit learns model parameters from the supplied training data.
 
@@ -124,8 +113,8 @@ class TEFN(BaseNNForecaster):
         Forecasts retain the leading target channels; other historical channels cannot influence them at inference
         with fixed weights.
 
-    output_channels : Forecasts every input channel and returns the leading n_pred_features
-        Put targets first.
+    target_subset : supported
+        Forecasts every input channel and returns the leading n_pred_features. Put targets first.
 
     """
 
