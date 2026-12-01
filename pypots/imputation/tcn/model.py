@@ -22,6 +22,11 @@ class TCN(BaseNNImputer):
     """The PyTorch implementation of the TCN model.
     TCN is originally proposed by Bai et al. in :cite:`bai2018tcn`.
 
+    From the original paper: The generic temporal convolutional network uses causal dilated convolutions and
+    residual blocks for sequence modeling. The receptive field increases with depth and dilation while maintaining
+    the temporal ordering of outputs. The paper evaluates the architecture against canonical recurrent networks on
+    synthetic and sequence-modeling benchmarks.
+
     Parameters
     ----------
     n_steps :

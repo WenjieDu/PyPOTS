@@ -6,12 +6,10 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from torch import nn
-
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
 from ...nn.modules.patchtst import PatchEmbedding, PatchtstEncoder, PredictionHead
-from ...nn.modules.saits import SaitsEmbedding, SaitsLoss
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding, SaitsLoss
 
 
 class _PatchTST(ModelCore):
@@ -39,7 +37,7 @@ class _PatchTST(ModelCore):
         n_patches = int((n_steps - patch_size) / patch_stride + 2)  # number of patches
         padding = patch_stride
 
-        self.saits_embedding = SaitsEmbedding(n_features * 2, d_model, with_pos=False)
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
         self.patch_embedding = PatchEmbedding(d_model, patch_size, patch_stride, padding, dropout)
         self.encoder = PatchtstEncoder(
             n_layers,
@@ -52,7 +50,6 @@ class _PatchTST(ModelCore):
             attn_dropout,
         )
         self.head = PredictionHead(d_model, n_patches, n_steps, dropout)
-        self.output_projection = nn.Linear(d_model, n_features)
         # apply SAITS loss function to PatchTST on the imputation task
         self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)
         if validation_metric.__class__.__name__ == "Criterion":
@@ -69,22 +66,16 @@ class _PatchTST(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        # WDU: the original PatchTST paper isn't proposed for imputation task. Hence the model doesn't take
-        # the missing mask into account, which means, in the process, the model doesn't know which part of
-        # the input data is missing, and this may hurt the model's imputation performance. Therefore, I apply the
-        # SAITS embedding method to project the concatenation of features and masks into a hidden space, as well as
-        # the output layers to project back from the hidden space to the original space.
         input_X = self.saits_embedding(X, missing_mask)
 
         # do patch  embedding
-        enc_out = self.patch_embedding(input_X.permute(0, 2, 1))  # [bz * d_model, n_patches, d_model]
+        enc_out = self.patch_embedding(input_X.permute(0, 2, 1))  # [bz * n_features, n_patches, d_model]
 
         # PatchTST encoder processing
-        enc_out, _attns = self.encoder(enc_out)
+        enc_out, _attns = self.encoder(enc_out, n_features=X.shape[-1])
 
         # project back the original data space
-        dec_out = self.head(enc_out)  # [bz, n_steps, d_model]
-        reconstruction = self.output_projection(dec_out)
+        reconstruction = self.head(enc_out)  # [bz, n_steps, n_features]
 
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
         results = {

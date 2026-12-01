@@ -22,6 +22,11 @@ from .core import _GPVAE
 class GPVAE(BaseNNImputer):
     """The PyTorch implementation of the GPVAE model :cite:`fortuin2020gpvae`.
 
+    From the original paper: GP-VAE combines a sequential variational autoencoder with a Gaussian process prior on
+    the latent time series. The latent representation evolves smoothly over time and supports nonlinear decoding to
+    the observed variables. Missing observations are handled in the variational objective, and posterior samples
+    provide uncertainty estimates for imputations.
+
     Parameters
     ----------
     n_steps :

@@ -20,6 +20,11 @@ from .core import _FiLM
 class FiLM(BaseNNForecaster):
     """The PyTorch implementation of the FiLM model :cite:`zhou2022film` for time series forecasting.
 
+    From the original paper: FiLM is a model for long-term forecasting that compresses historical observations into
+    a Legendre polynomial representation. A frequency-enhanced layer filters spectral components, with a low-rank
+    approximation to reduce computation. Multiscale experts combine forecasts derived from different historical
+    windows.
+
     Parameters
     ----------
     n_steps :

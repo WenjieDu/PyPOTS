@@ -22,6 +22,11 @@ class HELIX(BaseNNImputer):
     """The PyTorch implementation of the HELIX: Hybrid Encoding with Learnable Identity
     and Cross-dimensional Synthesis for Time Series Imputation :cite:`zhang2026helix`.
 
+    From the original paper: HELIX learns persistent identities for features in multivariate time series. Hybrid
+    temporal-feature attention uses these identities to capture correlations across time and variables. Multilevel
+    fusion combines intermediate representations and a joint reconstruction and masked-imputation objective trains
+    the network.
+
     Parameters
     ----------
     n_steps :

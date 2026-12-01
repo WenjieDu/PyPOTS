@@ -21,6 +21,11 @@ from ..base import BaseNNDetector
 class Autoformer(BaseNNDetector):
     """The PyTorch implementation of the Autoformer model :cite:`wu2021autoformer` on the anomaly detection task.
 
+    From the original paper: Autoformer is a forecasting architecture that incorporates progressive decomposition
+    within its layers. Its Auto-Correlation mechanism discovers dependencies between periodic sub-series and
+    aggregates time-delayed representations. The encoder and decoder separate trend and seasonal components during
+    prediction.
+
     Parameters
     ----------
     n_steps :

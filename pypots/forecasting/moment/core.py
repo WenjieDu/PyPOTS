@@ -13,7 +13,7 @@ from torch import nn
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
 from ...nn.modules.moment import MOMENT_CHECKPOINTS, BackboneMOMENT, CheckpointMOMENT
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
 from ...utils.logging import logger
 
 
@@ -101,7 +101,7 @@ class _MOMENT(ModelCore):
                 if not name.startswith("head"):
                     param.requires_grad = False
 
-        self.saits_embedding = SaitsEmbedding(n_features * 2, d_model, with_pos=False)
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
 
     def forward(
         self,

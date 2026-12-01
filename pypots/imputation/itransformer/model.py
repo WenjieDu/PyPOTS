@@ -23,6 +23,10 @@ class iTransformer(BaseNNImputer):
     """The PyTorch implementation of the iTransformer model.
     iTransformer is originally proposed by Liu et al. in :cite:`liu2024itransformer`.
 
+    From the original paper: iTransformer embeds the history of each variate as a token rather than embedding time
+    points as tokens. Attention models relations among variates, while feed-forward networks learn temporal
+    representations within tokens. A projection maps each token to its forecast horizon.
+
 
     Parameters
     ----------

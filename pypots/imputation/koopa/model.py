@@ -24,6 +24,10 @@ class Koopa(BaseNNImputer):
     """The PyTorch implementation of the Koopa model.
     Koopa is originally proposed by Liu et al. in :cite:`liu2023koopa`.
 
+    From the original paper: Koopa models non-stationary time series using Koopman operators. A Fourier filter
+    separates time-variant and time-invariant components. Stacked predictors encode temporal segments and advance
+    them through learned or locally estimated linear operators before decoding the forecasts.
+
     Parameters
     ----------
     n_steps :

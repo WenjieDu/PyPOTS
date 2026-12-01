@@ -22,6 +22,10 @@ class FreTS(BaseNNImputer):
     """The PyTorch implementation of the FreTS model.
     FreTS is originally proposed by Yi et al. in :cite:`yi2023frets`.
 
+    From the original paper: FreTS learns time series dependencies with multilayer perceptrons in the frequency
+    domain. Fourier transformations convert the channel and temporal dimensions into complex-valued spectra.
+    Separate spectral learners and an inverse transformation produce representations for forecasting.
+
     Parameters
     ----------
     n_steps :
@@ -31,7 +35,7 @@ class FreTS(BaseNNImputer):
         The number of features in the time-series data sample.
 
     embed_size :
-        The size of the embedding layer in the FreTS model.
+        The width of the shared value embedding and frequency learners.
         The default value is 128, the same as the fixed one in the original implementation.
 
     hidden_size :
@@ -39,7 +43,7 @@ class FreTS(BaseNNImputer):
         The default value is 256, the same as the fixed one in the original implementation
 
     channel_independence :
-        Whether to use the channel independence mechanism in the FreTS model.
+        If True, use only the temporal frequency learner. If False, also use the channel frequency learner.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

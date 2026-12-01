@@ -18,6 +18,11 @@ from .core import _TEFN
 class TEFN(BaseNNForecaster):
     """The PyTorch implementation of the TEFN forecasting model :cite:`zhan2025tefn`.
 
+    From the original paper: TEFN is a forecasting backbone derived from evidence theory and fuzzy reasoning. It
+    projects a time series along its temporal dimension and constructs basic probability assignments associated with
+    time and channel dimensions. The resulting evidence is combined through expectation-based fusion to produce a
+    forecast in the original scale.
+
     Parameters
     ----------
     n_steps :

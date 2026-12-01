@@ -20,6 +20,10 @@ from ..base import BaseNNDetector
 class Crossformer(BaseNNDetector):
     """The PyTorch implementation of the Crossformer model :cite:`zhang2023crossformer` for the anomaly detection task.
 
+    From the original paper: Crossformer models dependencies across time and variables in multivariate forecasting.
+    Dimension-segment-wise embedding preserves the temporal and variable axes of the input. A two-stage attention
+    layer processes those axes, and a hierarchical encoder-decoder combines information at different scales.
+
     Parameters
     ----------
     n_steps : int

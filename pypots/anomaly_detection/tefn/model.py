@@ -28,6 +28,11 @@ class TEFN(BaseNNDetector):
     n_steps :
         The number of time steps in the time-series data sample.
 
+    From the original paper: TEFN is a forecasting backbone derived from evidence theory and fuzzy reasoning. It
+    projects a time series along its temporal dimension and constructs basic probability assignments associated with
+    time and channel dimensions. The resulting evidence is combined through expectation-based fusion to produce a
+    forecast in the original scale.
+
     n_features :
         The number of features in the time-series data sample.
 

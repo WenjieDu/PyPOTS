@@ -21,6 +21,10 @@ from .core import _TKAN
 class TKAN(BaseNNImputer):
     """The PyTorch implementation of the TKAN model :cite:`genet2024tkan`.
 
+    From the original paper: TKAN combines recurrent memory with Kolmogorov-Arnold network layers. Recurrent KAN
+    layers maintain hidden states while gating mechanisms control information retention. The architecture is
+    evaluated for multistep forecasting of market trading volume.
+
     Parameters
     ----------
     n_steps :

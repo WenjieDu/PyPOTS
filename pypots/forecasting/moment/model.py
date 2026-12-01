@@ -18,6 +18,11 @@ from .core import _MOMENT
 class MOMENT(BaseNNForecaster):
     """The PyTorch implementation of the MOMENT forecasting model :cite:`goswami2024moment`.
 
+    From the original paper: MOMENT pretrains a family of Transformer encoders from scratch on a large collection of
+    public time series. The model uses patch embeddings and masked reconstruction to learn general representations.
+    Task-specific heads, linear probing, or zero-shot reconstruction support downstream analysis under limited
+    supervision.
+
     Parameters
     ----------
     n_steps :
@@ -30,8 +35,7 @@ class MOMENT(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of forecast features. Put the forecast targets first in the input columns when using
-        the MOMENT time-series checkpoint.
+        The number of forecast features. Put the forecast targets first in the input columns.
 
     term :
         The forecasting term. Use 'long' with the time-series checkpoint to train its forecast head.
@@ -60,7 +64,7 @@ class MOMENT(BaseNNForecaster):
         The hidden size of the feed-forward network.
 
     d_model :
-        The hidden size of the model backbone.
+        The patch embedding and encoder width in the legacy MOMENT path.
 
     d_ffn :
         The hidden size of the feed-forward network .

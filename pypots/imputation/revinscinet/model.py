@@ -22,6 +22,10 @@ class RevIN_SCINet(BaseNNImputer):
     """The PyTorch implementation of the RevIN_SCINet model.
     RevIN_SCINet is originally proposed by Kim et al. in :cite:`kim2022revin`.
 
+    From the original paper: Reversible instance normalization removes instance-specific statistics before a
+    forecasting model and restores them to its prediction. It includes a learnable affine transformation. The
+    original paper evaluates the normalization method with SCINet and other forecast backbones.
+
     Parameters
     ----------
     n_steps :

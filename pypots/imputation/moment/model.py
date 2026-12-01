@@ -22,6 +22,11 @@ from .core import _MOMENT
 class MOMENT(BaseNNImputer):
     """The PyTorch implementation of the MOMENT model :cite:`goswami2024moment`.
 
+    From the original paper: MOMENT pretrains a family of Transformer encoders from scratch on a large collection of
+    public time series. The model uses patch embeddings and masked reconstruction to learn general representations.
+    Task-specific heads, linear probing, or zero-shot reconstruction support downstream analysis under limited
+    supervision.
+
     Parameters
     ----------
     n_steps :
@@ -52,7 +57,7 @@ class MOMENT(BaseNNImputer):
         The hidden size of the feed-forward network.
 
     d_model :
-        The hidden size of the model backbone.
+        The patch embedding and encoder width in the legacy MOMENT path.
 
     d_ffn :
         The hidden size of the feed-forward network .

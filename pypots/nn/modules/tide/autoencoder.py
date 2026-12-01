@@ -67,7 +67,8 @@ class TiDE(nn.Module):
         hidden = self.encoder(enc_in)
         decoded = self.decoder(hidden).reshape(hidden.shape[0], self.n_steps, self.n_features)
         temporal_decoder_input = torch.cat([feature, decoded], dim=-1)
-        prediction = self.temporal_decoder(temporal_decoder_input)
+        # Normalizing a single output would erase the decoder's input signal.
+        prediction = self.temporal_decoder(temporal_decoder_input, normalize=self.n_features > 1)
         prediction += self.residual_proj(X)
         return prediction
 

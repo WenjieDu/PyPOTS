@@ -21,6 +21,10 @@ from ..base import BaseNNDetector
 class SCINet(BaseNNDetector):
     """The PyTorch implementation of the SCINet model :cite:`liu2022scinet` on the anomaly detection task.
 
+    From the original paper: SCINet recursively splits time series into odd and even subsequences and models them
+    with distinct convolutions. Interactive transformations exchange information between the subsequences. A
+    hierarchical tree of blocks, residual connections and a decoder generate forecasts.
+
     Parameters
     ----------
     n_steps :

@@ -22,6 +22,10 @@ class ETSformer(BaseNNImputer):
     """The PyTorch implementation of the ETSformer model.
     ETSformer is originally proposed by Woo et al. in :cite:`woo2023etsformer`.
 
+    From the original paper: ETSformer integrates exponential smoothing principles into a forecasting Transformer.
+    The encoder extracts level, growth and seasonal components with exponential smoothing attention and frequency
+    attention. The decoder extrapolates the components and combines them to form the forecast.
+
     Parameters
     ----------
     n_steps :

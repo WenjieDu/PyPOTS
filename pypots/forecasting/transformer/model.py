@@ -18,6 +18,11 @@ from .core import _Transformer
 class Transformer(BaseNNForecaster):
     """The PyTorch implementation of the Transformer model :cite:`vaswani2017Transformer`.
 
+    From the original paper: The Transformer is an encoder-decoder architecture for sequence transduction. It
+    replaces recurrent processing with self-attention and uses positional encoding to represent token order.
+    Encoder-decoder attention connects the source representation to an autoregressive decoder for machine
+    translation.
+
     Parameters
     ----------
     n_steps :

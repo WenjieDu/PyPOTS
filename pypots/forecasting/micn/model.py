@@ -18,6 +18,11 @@ from .core import _MICN
 class MICN(BaseNNForecaster):
     """The PyTorch implementation of the MICN model :cite:`wang2023micn` for time series forecasting.
 
+    From the original paper: MICN forecasts a time series by separating trend and seasonal components. Its seasonal
+    network uses multiscale branches with downsampled convolution for local features and isometric convolution for
+    global context. Branch outputs are merged and combined with a trend prediction based on regression or mean
+    estimation.
+
     Parameters
     ----------
     n_steps :

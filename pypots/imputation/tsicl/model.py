@@ -19,6 +19,10 @@ from .core import impute_with_tsicl
 class TSICL(BaseImputer):
     """The PyPOTS wrapper of the TS-ICL time-series foundation model :cite:`lenaour2026tsicl`.
 
+    From the original paper: TS-ICL treats time series imputation and forecasting as timestamp-aligned regression.
+    An encoder-regressor Transformer uses observed timestamps and values as in-context examples and predicts at
+    query timestamps. Synthetic causal dependency structures support covariate-aware probabilistic prediction.
+
     TS-ICL is a pretrained time-indexed foundation model that imputes **zero-shot**,
     without any gradient step: its architecture and pretrained checkpoint are vendored
     into PyPOTS (see ``pypots.nn.modules.tsicl``), and ``fit()`` is a no-op, the model

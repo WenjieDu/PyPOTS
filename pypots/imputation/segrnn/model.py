@@ -22,6 +22,12 @@ class SegRNN(BaseNNImputer):
     SegRNN is originally proposed by Shengsheng Lin et al. in :cite:`lin2026segrnn`.
     See detail in https://arxiv.org/abs/2308.11200 or https://github.com/lss-1138/SegRNN.
 
+    From the original paper: SegRNN adapts recurrent neural networks to long-term time series forecasting by
+    processing segments rather than individual time points. A recurrent encoder summarizes the historical sequence,
+    and a parallel decoder combines its hidden state with positional embeddings to predict future segments. The
+    model reconstructs the forecast sequence from these segments and uses a channel-independent strategy with
+    optional channel identifiers.
+
     Parameters
     ----------
     n_steps :

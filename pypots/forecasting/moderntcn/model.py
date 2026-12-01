@@ -18,6 +18,10 @@ from .core import _ModernTCN
 class ModernTCN(BaseNNForecaster):
     """The PyTorch implementation of the ModernTCN model :cite:`luo2024moderntcn`.
 
+    From the original paper: ModernTCN modernizes temporal convolutional networks for time series analysis. Large-
+    kernel depthwise convolutions model temporal dependence. Separate grouped convolutional feed-forward components
+    learn within-variable and cross-variable representations, which are used by task-specific heads.
+
     Parameters
     ----------
     n_steps :

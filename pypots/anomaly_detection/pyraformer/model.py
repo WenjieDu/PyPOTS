@@ -22,6 +22,10 @@ class Pyraformer(BaseNNDetector):
     """The PyTorch implementation of the Pyraformer model for the anomaly detection task.
     Pyraformer is originally proposed by Liu et al. in :cite:`liu2022pyraformer`.
 
+    From the original paper: Pyraformer uses a pyramidal attention module to represent temporal dependencies at
+    multiple resolutions. Coarser-scale nodes summarize finer-scale nodes, and neighboring nodes communicate within
+    each scale. Forecasting heads produce either single-step predictions or multi-step outputs.
+
     Parameters
     ----------
     n_steps : int

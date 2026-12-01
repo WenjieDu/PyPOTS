@@ -24,6 +24,11 @@ class GPT4TS(BaseNNImputer):
     """The PyTorch implementation of the GPT4TS model.
     GPT4TS is originally proposed by Zhou et al. in :cite:`zhou2023gpt4ts`.
 
+    From the original paper: The method adapts a pretrained language Transformer to time series tasks. Input and
+    output layers are adapted to numerical sequences while attention and feed-forward layers remain frozen. Patching
+    and channel-independent processing reduce the input burden, and different output heads support several analysis
+    tasks.
+
     Parameters
     ----------
     n_steps :

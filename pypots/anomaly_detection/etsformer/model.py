@@ -21,6 +21,10 @@ from ..base import BaseNNDetector
 class ETSformer(BaseNNDetector):
     """The PyTorch implementation of the ETSformer model for the anomaly detection task.
 
+    From the original paper: ETSformer integrates exponential smoothing principles into a forecasting Transformer.
+    The encoder extracts level, growth and seasonal components with exponential smoothing attention and frequency
+    attention. The decoder extrapolates the components and combines them to form the forecast.
+
     ETSformer is originally proposed by Woo et al. in :cite:`woo2023etsformer`.
 
     Parameters

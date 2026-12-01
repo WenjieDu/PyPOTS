@@ -23,6 +23,10 @@ from .data import DatasetForSAITS
 class SAITS(BaseNNImputer):
     """The PyTorch implementation of the SAITS model :cite:`du2023SAITS`.
 
+    From the original paper: SAITS imputes missing values using diagonally masked self-attention. Its architecture
+    combines representations from attention blocks using learned weights that depend on attention and missingness
+    information. The training objective jointly optimizes observed-value reconstruction and masked-value imputation.
+
     Parameters
     ----------
     n_steps :

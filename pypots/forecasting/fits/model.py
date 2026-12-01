@@ -18,6 +18,11 @@ from .core import _FITS
 class FITS(BaseNNForecaster):
     """The PyTorch implementation of the FITS forecasting model :cite:`xu2024fits`.
 
+    From the original paper: FITS treats time series forecasting and reconstruction as interpolation in the complex
+    frequency domain. It transforms normalized input segments into a frequency representation, removes selected high
+    frequency components, and learns an interpolation through a complex-valued linear layer. The interpolated
+    representation is transformed back to the time domain for forecasting or reconstruction-based anomaly detection.
+
     Parameters
     ----------
     n_steps :

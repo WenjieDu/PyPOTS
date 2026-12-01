@@ -22,6 +22,10 @@ class Crossformer(BaseNNImputer):
     """The PyTorch implementation of the Crossformer model.
     Crossformer is originally proposed by Zhang et al. in :cite:`zhang2023crossformer`.
 
+    From the original paper: Crossformer models dependencies across time and variables in multivariate forecasting.
+    Dimension-segment-wise embedding preserves the temporal and variable axes of the input. A two-stage attention
+    layer processes those axes, and a hierarchical encoder-decoder combines information at different scales.
+
     Parameters
     ----------
     n_steps :

@@ -20,6 +20,10 @@ from ..base import BaseNNDetector
 class Informer(BaseNNDetector):
     """The PyTorch implementation of the Informer model :cite:zhou2021informer for the anomaly detection task.
 
+    From the original paper: Informer is a Transformer architecture for long sequence forecasting. Its ProbSparse
+    self-attention selects informative queries and the encoder distills representations between layers. A
+    generative-style decoder produces the output sequence in a single forward operation.
+
     Parameters
     ----------
     n_steps : int

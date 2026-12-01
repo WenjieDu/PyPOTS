@@ -22,6 +22,11 @@ from .core import _BRITS
 class BRITS(BaseNNClassifier):
     """The PyTorch implementation of the BRITS model :cite:`cao2018BRITS`.
 
+    From the original paper: BRITS learns missing values as variables in a bidirectional recurrent dynamical system.
+    Its estimates combine historical information with correlations among features. Forward and backward recurrent
+    predictions are trained jointly, and the architecture can optimize imputation together with a downstream
+    prediction task.
+
     Parameters
     ----------
     n_steps :

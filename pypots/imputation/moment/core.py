@@ -12,7 +12,7 @@ import torch
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
 from ...nn.modules.moment import MOMENT_CHECKPOINTS, BackboneMOMENT, CheckpointMOMENT
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
 from ...utils.logging import logger
 
 
@@ -41,7 +41,6 @@ class _MOMENT(ModelCore):
     ):
         super().__init__()
         self.n_steps = n_steps
-        self.n_features = n_features
         self.training_loss = training_loss
         if validation_metric.__class__.__name__ == "Criterion":
             # in this case, we need validation_metric.lower_better in _train_model() so only pass Criterion()
@@ -90,7 +89,7 @@ class _MOMENT(ModelCore):
                 if not name.startswith("head"):
                     param.requires_grad = False
 
-        self.saits_embedding = SaitsEmbedding(n_features * 2, d_model, with_pos=False)
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
 
     def forward(
         self,
@@ -117,7 +116,6 @@ class _MOMENT(ModelCore):
             # MOMENT backbone processing
             reconstruction = self.backbone(input_X, input_mask=input_mask).reconstruction
             reconstruction = reconstruction.permute(0, 2, 1)
-            reconstruction = reconstruction[:, :, : self.n_features]
 
         # replace the observed part with values from X
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction

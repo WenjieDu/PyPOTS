@@ -21,6 +21,10 @@ from ..base import BaseNNDetector
 class PatchTST(BaseNNDetector):
     """The PyTorch implementation of the PatchTST model :cite:`nie2023patchtst` on the anomaly detection task.
 
+    From the original paper: PatchTST treats subseries patches as tokens for a Transformer encoder. Each input
+    variable is processed independently using shared embedding and Transformer weights. The same architecture can be
+    trained for direct forecasting or pretrained with masked patch reconstruction for downstream prediction.
+
     Parameters
     ----------
     n_steps :
@@ -42,7 +46,7 @@ class PatchTST(BaseNNDetector):
         The number of layers in the PatchTST model.
 
     d_model :
-        The dimension of the model.
+        The width of the patch embeddings and Transformer encoder.
 
     n_heads :
         The number of heads in each layer of PatchTST.

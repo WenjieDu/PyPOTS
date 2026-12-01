@@ -21,6 +21,10 @@ from ..base import BaseNNDetector
 class FEDformer(BaseNNDetector):
     """The PyTorch implementation of the FEDformer model for the anomaly detection task.
 
+    From the original paper: FEDformer combines series decomposition with frequency-enhanced Transformer blocks.
+    Seasonal and trend components are separated inside the network. Fourier or wavelet representations replace dense
+    temporal attention with a reduced set of spectral modes.
+
     FEDformer was originally proposed by Zhou et al. in :cite:`zhou2022fedformer`.
 
     Parameters

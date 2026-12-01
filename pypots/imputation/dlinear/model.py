@@ -24,6 +24,10 @@ class DLinear(BaseNNImputer):
     """The PyTorch implementation of the DLinear model.
     DLinear is originally proposed by Zeng et al. in :cite:`zeng2023dlinear`.
 
+    From the original paper: DLinear is a direct multi-step forecasting method built on temporal linear regression.
+    It separates an input sequence into trend and remainder components using a moving average. Each component is
+    mapped into the future independently along the temporal axis, and the resulting predictions are added together.
+
     Parameters
     ----------
     n_steps :

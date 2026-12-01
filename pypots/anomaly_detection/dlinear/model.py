@@ -23,6 +23,10 @@ from ..base import BaseNNDetector
 class DLinear(BaseNNDetector):
     """The PyTorch implementation of the DLinear model :cite:`zeng2023dlinear` on the anomaly detection task.
 
+    From the original paper: DLinear is a direct multi-step forecasting method built on temporal linear regression.
+    It separates an input sequence into trend and remainder components using a moving average. Each component is
+    mapped into the future independently along the temporal axis, and the resulting predictions are added together.
+
     Parameters
     ----------
     n_steps :

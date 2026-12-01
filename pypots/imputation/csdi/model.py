@@ -23,6 +23,11 @@ from .data import DatasetForCSDI, TestDatasetForCSDI
 class CSDI(BaseNNImputer):
     """The PyTorch implementation of the CSDI model :cite:`tashiro2021csdi`.
 
+    From the original paper: CSDI is a conditional score-based diffusion model for imputing missing values in
+    multivariate time series. It conditions a learned denoising process on observed values and uses masks to
+    distinguish the conditioning observations from imputation targets. Temporal and feature attention capture
+    dependencies, and generated samples can be used for probabilistic or deterministic predictions.
+
     Parameters
     ----------
     n_steps :
