@@ -121,3 +121,20 @@ def test_channel_isolation(model_class, params, result_key):
 def test_tide_d_model_is_deprecated():
     with pytest.warns(DeprecationWarning, match="d_model is deprecated and unused by TiDE"):
         TiDE(**SHARED, **TIDE)
+
+
+def test_tide_imputation_uses_observed_history_at_missing_steps():
+    with torch.random.fork_rng(devices=[]), torch.inference_mode():
+        torch.manual_seed(2024)
+        model = TiDE(**SHARED, **dict(TIDE, d_model=None)).model.eval()
+        X = torch.randn(BATCH_SIZE, N_STEPS, N_FEATURES)
+        mask = torch.ones_like(X)
+        mask[:, -1, 0] = 0
+        X[:, -1, 0] = 0
+        changed_X = X.clone()
+        changed_X[:, :-1, 0] += 2
+
+        original = model({"X": X, "missing_mask": mask})["imputation"]
+        changed = model({"X": changed_X, "missing_mask": mask})["imputation"]
+
+        assert not torch.allclose(original[:, -1, 0], changed[:, -1, 0])
