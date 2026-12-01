@@ -1,0 +1,189 @@
+"""Adapt public PyPOTS models to keyed sample predictions."""
+
+from dataclasses import dataclass
+from importlib.util import find_spec
+from inspect import signature
+
+import numpy as np
+from sklearn.cluster import KMeans
+from sklearn.linear_model import LogisticRegression
+
+from ..cli.utils import get_model_class, instantiate_candidate
+from ..model_recommendation import recommend_hyperparams
+from ..utils.random import set_random_seed
+
+REPRESENTATION = {"classification": "TS2Vec-LR", "clustering": "TS2Vec-KMeans"}
+
+
+class IneligibleSampleCandidate(ValueError):
+    """A requested model does not meet the sample backtest contract."""
+
+
+@dataclass(frozen=True)
+class SamplePrediction:
+    """Candidate output in the input sample order."""
+
+    predictions: np.ndarray
+    probabilities: np.ndarray | None = None
+    features: np.ndarray | None = None
+
+
+def ineligible_models(task):
+    """Report known exclusions before any model construction."""
+    if task != "classification":
+        return {}
+    excluded = {
+        "TS2Vec": "Its classifier head depends on training representations absent from its checkpoint; use TS2Vec-LR."
+    }
+    if find_spec("torch_geometric") is None:
+        excluded["Raindrop"] = "Requires the optional torch_geometric package."
+    return excluded
+
+
+def neural_class(task, name):
+    excluded = ineligible_models(task)
+    if name in excluded:
+        raise IneligibleSampleCandidate(excluded[name])
+    if name == REPRESENTATION[task]:
+        return get_model_class("representation", "TS2Vec")
+    try:
+        return get_model_class(task, name)
+    except ValueError as error:
+        raise IneligibleSampleCandidate(str(error)) from error
+
+
+def model_config(cls, task, name, train, plan, overrides, max_epochs):
+    samples, steps, features = train.shape
+    encoder = name == REPRESENTATION[task]
+    if encoder and steps < 2:
+        raise IneligibleSampleCandidate("TS2Vec requires at least two time steps.")
+    classes = len(plan["classes"])
+    recommended = recommend_hyperparams(
+        "representation" if encoder else task,
+        cls.__name__,
+        steps,
+        features,
+        samples,
+        missing_rate=float(np.isnan(train).mean()),
+        n_classes=classes or None,
+    )
+    accepted = signature(cls).parameters
+    dimensions = {"n_steps": steps, "n_features": features, "n_classes": classes, "n_clusters": plan["n_clusters"]}
+    locked = {key: value for key, value in dimensions.items() if key in accepted}
+    reserved = {"device", "saving_path", "model_saving_strategy", "training_time_limit"}
+    if reserved & overrides.keys() or any(overrides.get(key, value) != value for key, value in locked.items()):
+        raise ValueError(f"{name} overrides cannot change the plan dimensions, device, time budget or checkpoint path.")
+    unknown = overrides.keys() - accepted.keys()
+    if unknown:
+        raise ValueError(f"Unknown {name} options: {', '.join(sorted(unknown))}.")
+    model = {
+        key: value
+        for key, value in recommended["model"].items()
+        if key in accepted and key != "name" and not (isinstance(value, str) and value.startswith("<"))
+    }
+    defaults = {
+        "BRITS": {"rnn_hidden_size": 32},
+        "CRLI": {"n_generator_layers": 1, "rnn_hidden_size": 32},
+        "VaDER": {"rnn_hidden_size": 32, "d_mu_stddev": 8},
+        "TS2Vec": {"d_hidden": 32, "n_output_dims": 32, "n_layers": 2},
+    }
+    config = {**model, **defaults.get(cls.__name__, {}), **overrides, **locked}
+    config["epochs"] = min(config.get("epochs", max_epochs), max_epochs)
+    if type(config["epochs"]) is not int or config["epochs"] < 1:
+        raise ValueError("Set a positive integer for epochs.")
+    if "batch_size" not in config:
+        config["batch_size"] = recommended["training"].get("batch_size", 32)
+    required = [
+        key
+        for key, parameter in accepted.items()
+        if parameter.default is parameter.empty
+        and key not in config
+        and parameter.kind in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY)
+    ]
+    if required:
+        raise IneligibleSampleCandidate(f"Supply {name} constructor options in --configs: {', '.join(required)}.")
+    return config
+
+
+def _inputs(values, labels=None):
+    inputs = {"X": values.astype(np.float32, copy=False)}
+    if labels is not None:
+        inputs["y"] = labels
+    return inputs
+
+
+def _model(cls, config, device, seed, seconds=None):
+    set_random_seed(seed)
+    model = instantiate_candidate(
+        cls, dict(config, device=device, saving_path=None, model_saving_strategy=None, training_time_limit=seconds)
+    )
+    model._raise_on_training_error = True
+    return model
+
+
+def _predict(model, name, task, train, values, plan, folder):
+    inputs = _inputs(values)
+    if name == REPRESENTATION[task]:
+        embeddings = model.represent(_inputs(train.values), encoding_window="full_series")
+        evaluation = model.represent(inputs, encoding_window="full_series")
+        if task == "classification":
+            head = LogisticRegression(max_iter=1000, random_state=plan["seed"]).fit(embeddings, train.labels)
+            return SamplePrediction(head.predict(evaluation), head.predict_proba(evaluation))
+        head = KMeans(n_clusters=plan["n_clusters"], random_state=plan["seed"], n_init=10).fit(embeddings)
+        return SamplePrediction(head.predict(evaluation), features=evaluation)
+    if task == "classification":
+        result = model.predict(inputs)
+        return SamplePrediction(result["classification"], result.get("classification_proba"))
+    if name == "CRLI":
+        centers = np.load(folder / "centers.npy", allow_pickle=False)
+        result = model.predict(inputs, return_latent_vars=True, cluster_centers=centers)
+        return SamplePrediction(result["clustering"], features=result["latent_vars"]["clustering_latent"])
+    result = model.predict(inputs, return_latent_vars=True)
+    return SamplePrediction(result["clustering"], features=result["latent_vars"]["mu_tilde"])
+
+
+def fit_neural(name, train, validation, plan, identity, overrides, folder, seconds):
+    """Fit once, publish native model state, and predict validation rows."""
+    task = plan["protocol"]
+    cls = neural_class(task, name)
+    config = model_config(cls, task, name, train.values, plan, overrides, identity["max_epochs"])
+    model = _model(cls, config, identity["device"], plan["seed"], max(1, int(seconds)))
+    encoder = name == REPRESENTATION[task]
+    fit = _inputs(train.values, None if encoder else train.labels)
+    validation_set = None if encoder else _inputs(validation.values, validation.labels)
+    model.fit(fit, validation_set)
+    if name == "CRLI":
+        # CRLI's public fit does not fit the downstream k-means estimator.
+        model.predict(fit)
+        core = model.model.module if isinstance(model.device, list) else model.model
+        np.save(folder / "centers.npy", core.kmeans.cluster_centers_, allow_pickle=False)
+    result = _predict(model, name, task, train, validation.values, plan, folder)
+    model.save(str(folder / "model.pypots"))
+    details = {
+        "config": config,
+        "best_epoch": model.best_epoch,
+        "epochs": getattr(model, "_epochs_completed", None),
+        "n_parameters": sum(parameter.numel() for parameter in model.model.parameters()),
+        "missing_values": "native",
+        "variable_length": False,
+    }
+    if encoder:
+        details.update(encoder="TS2Vec", head="logistic regression" if task == "classification" else "k-means")
+    if task == "clustering":
+        details["silhouette_space"] = (
+            "TS2Vec full-series embeddings"
+            if encoder
+            else "CRLI clustering latent"
+            if name == "CRLI"
+            else "VaDER latent means"
+        )
+    return result, details
+
+
+def predict_neural(record, train, values, plan, identity, folder):
+    """Predict from a saved PyPOTS checkpoint and its training-bound head."""
+    task, name = plan["protocol"], record["method"]
+    cls = neural_class(task, name)
+    model = _model(cls, record["config"], identity["device"], plan["seed"])
+    model.load(str(folder / "model.pypots"))
+    return _predict(model, name, task, train, values, plan, folder)
