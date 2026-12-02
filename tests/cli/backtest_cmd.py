@@ -511,6 +511,44 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     assert len(_read(run / "manifest.json")["test_access"]) == 1
 
 
+@pytest.mark.parametrize(
+    ("metric", "margin"),
+    [("MAE", 0), ("macro_mae", -1), ("macro_mae", float("inf"))],
+)
+def test_select_reports_invalid_metric_and_margin_separately(tmp_path, metric, margin):
+    from pypots.forecasting.backtest.selection import (
+        FORECAST_SELECTION_METRICS,
+        SelectionUsageError,
+        select,
+    )
+
+    with pytest.raises(SelectionUsageError) as caught:
+        select(
+            source=tmp_path / "unused.csv",
+            plan_path=tmp_path / "unused.json",
+            output=tmp_path / "run",
+            baselines_only=True,
+            configs=None,
+            period="4",
+            targets_only="off",
+            budget_seconds=60,
+            max_epochs=1,
+            device="cpu",
+            seed=42,
+            resume=False,
+            command=["test-selection-validation"],
+            selection_metric=metric,
+            tie_margin=margin,
+        )
+    if metric == "MAE":
+        assert (
+            str(caught.value)
+            == f"Invalid forecast selection metric 'MAE'. Choose from: {', '.join(FORECAST_SELECTION_METRICS)}."
+        )
+    else:
+        assert str(caught.value) == f"Invalid forecast tie margin {margin!r}. Give a finite nonnegative value."
+
+
 def test_baselines_only_resume_can_add_candidates(source_plan, tmp_path):
     from pypots.forecasting.backtest.selection import select
 
