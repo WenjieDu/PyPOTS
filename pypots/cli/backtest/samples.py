@@ -1,4 +1,7 @@
-"""Sample task commands under the existing backtest group."""
+"""Shared classification and clustering commands for backtesting."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
 
 import json
 import sys
@@ -8,8 +11,8 @@ from pathlib import Path
 
 import click
 
-from ._backtest_views import RESCORE, RESCORE_REASON, SELECT_OUTPUT
-from .utils import load_config
+from ..configuration import load_config
+from .options import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 
 _SOURCE = click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
@@ -75,7 +78,7 @@ def sample_backtest(task):
     @_command
     def select(ctx, candidates, configs, **options):
         """Fit models and compare validation predictions."""
-        from ..sample_backtest.run import select as select_run
+        from ...sample_backtest.run import select as select_run
 
         return select_run(
             **options,
@@ -94,7 +97,7 @@ def sample_backtest(task):
     @_command
     def test(ctx, output, rescore, reason):
         """Evaluate the frozen candidates once on test."""
-        from ..sample_backtest.run import test_run
+        from ...sample_backtest.run import test_run
 
         return test_run(output, task=task, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
 
@@ -106,7 +109,7 @@ def sample_backtest(task):
         """Verify run hashes and reproduce recorded scores."""
         from ai4ts.evaluation.samples import verify_run
 
-        from ..forecasting.backtest.artifacts import run_lock
+        from ...forecasting.backtest.artifacts import run_lock
 
         with run_lock(output):
             return verify_run(output, task=task)
@@ -139,7 +142,7 @@ def sample_backtest(task):
         """Render the sample backtest report."""
         from ai4ts.evaluation.receipts import read_json, write_text
 
-        from ..sample_backtest.views import render_report
+        from ...sample_backtest.views import render_report
 
         if read_json(output / "plan.json")["protocol"] != task:
             raise ValueError(f"Expected a {task} run.")

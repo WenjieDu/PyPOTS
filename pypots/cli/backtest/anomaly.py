@@ -1,12 +1,15 @@
-"""Anomaly score evaluation commands under the existing backtest group."""
+"""Anomaly detection commands for backtesting."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
 
 from pathlib import Path
 
 import click
 
-from ._backtest_views import RESCORE, RESCORE_REASON, SELECT_OUTPUT
-from ._imputation_backtest import _JSON, _RUN, _command
-from .utils import load_config
+from ..configuration import load_config
+from .imputation import _JSON, _RUN, _command
+from .options import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 
 
 @click.group(help="Compare threshold-free anomaly scores on an AI4TS anomaly protocol")
@@ -35,7 +38,7 @@ def select(ctx, source, plan_path, candidates, configs, seed, quantile, anomaly_
     from ai4ts.evaluation.anomaly import build_plan
     from ai4ts.evaluation.receipts import read_json
 
-    from ..anomaly_detection.backtest.run import select as select_run
+    from ...anomaly_detection.backtest.run import select as select_run
 
     if plan_path and (
         quantile is not None or anomaly_rate is not None or ctx.get_parameter_source("seed").name == "COMMANDLINE"
@@ -64,7 +67,7 @@ def select(ctx, source, plan_path, candidates, configs, seed, quantile, anomaly_
 @click.pass_context
 @_command
 def test(ctx, output, rescore, reason):
-    from ..anomaly_detection.backtest.run import test_run
+    from ...anomaly_detection.backtest.run import test_run
 
     return test_run(output, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
 
@@ -76,7 +79,7 @@ def test(ctx, output, rescore, reason):
 def verify(output):
     from ai4ts.evaluation.anomaly import verify_run
 
-    from ..forecasting.backtest.artifacts import run_lock
+    from ...forecasting.backtest.artifacts import run_lock
 
     with run_lock(output):
         return verify_run(output)
@@ -108,7 +111,7 @@ def show(output, section):
 def report(output, path, check):
     from ai4ts.evaluation.receipts import write_text
 
-    from ..anomaly_detection.backtest.views import render_report
+    from ...anomaly_detection.backtest.views import render_report
 
     content = render_report(output)
     if path is None:

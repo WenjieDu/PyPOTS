@@ -1,16 +1,13 @@
-"""
-CLI command to run predictions with trained PyPOTS models.
-"""
+"""CLI command to predict with a trained model."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import inspect
-
 import click
 
-from .compose import _SPEC_PATH, resolve_model_spec
-from .utils import SUPPORTED_TASKS, get_model_class, load_config, load_user_model_class
+from .compose import _SPEC_PATH
+from .model_registry import SUPPORTED_TASKS
+from .prediction import predict_model
 
 
 @click.command(name="predict", help="Run predictions with a trained PyPOTS model")
@@ -51,74 +48,12 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config, load_user_mode
 @click.option("--file_type", default="hdf5", type=str, help="Input file type for the test set (default: hdf5)")
 def predict(model_path, test_set, config, task, model, model_spec, model_class_ref, output, device, file_type):
     """Execute the predict command."""
+
     import numpy as np
 
     from ..utils.logging import logger
 
-    # Load config if provided
-    cfg = {}
-    if config is not None:
-        cfg = load_config(config)
-
-    # Resolve task and model name from config or CLI args
-    resolved_task = task or cfg.get("task")
-    model_config = cfg.get("model", {})
-    model_name = model or model_config.get("name")
-    if model_class_ref is not None:
-        if model_spec is not None or model_name is not None:
-            raise click.UsageError(
-                "--model-class cannot be combined with those options. "
-                "To use --model-class, drop --model and --model-spec and remove model.name from --config."
-            )
-        model_class = load_user_model_class(model_class_ref, resolved_task)
-        model_kwargs = dict(model_config)
-    elif model_spec is not None:
-        model_class, model_kwargs = resolve_model_spec(model_spec, resolved_task, model_name, model_config)
-    else:
-        assert resolved_task is not None, "Task must be specified via --task or in the config file"
-        assert model_name is not None, "Model name must be specified via --model or in the config file (model.name)"
-        logger.info(f"Resolving model class '{model_name}' for task '{resolved_task}'...")
-        model_class = get_model_class(resolved_task, model_name)
-        model_kwargs = {k: v for k, v in model_config.items() if k != "name"}
-
-    # Apply training params that are part of model constructor
-    training_config = cfg.get("training", {})
-    for key in ["epochs", "batch_size", "patience", "saving_path", "model_saving_strategy", "verbose"]:
-        if key in training_config:
-            model_kwargs[key] = training_config[key]
-
-    # Apply device
-    resolved_device = device or cfg.get("device")
-    if resolved_device is not None:
-        model_kwargs["device"] = resolved_device
-
-    # Filter kwargs to only those accepted by the model's __init__
-    sig = inspect.signature(model_class.__init__)
-    accepted_params = set(sig.parameters.keys()) - {"self"}
-    has_var_keyword = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
-    if not has_var_keyword:
-        model_kwargs = {k: v for k, v in model_kwargs.items() if k in accepted_params}
-
-    logger.info(f"Instantiating {model_class.__name__} for loading...")
-    model_instance = model_class(**model_kwargs)
-
-    # Restore the trained model from disk
-    logger.info(f"Loading model from '{model_path}'...")
-    try:
-        model_instance.load(model_path)
-    except (OSError, RuntimeError, TypeError, ValueError) as error:
-        if model_spec is not None:
-            raise click.ClickException(str(error)) from error
-        raise
-
-    # Run prediction
-    logger.info(f"Running prediction on '{test_set}' (file_type={file_type})...")
-    try:
-        results = model_instance.predict(test_set, file_type=file_type)
-    except (OSError, ValueError) as error:
-        if model_spec is not None:
-            raise click.ClickException(str(error)) from error
-        raise
+    results = predict_model(model_path, test_set, config, task, model, model_spec, model_class_ref, device, file_type)
 
     # Print a summary of results
     logger.info("Prediction finished. Results summary:")

@@ -1,4 +1,7 @@
-"""Imputation commands under the existing backtest group."""
+"""Imputation commands for backtesting."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
 
 import sys
 from contextlib import redirect_stdout
@@ -7,8 +10,8 @@ from pathlib import Path
 
 import click
 
-from ._backtest_views import RESCORE, RESCORE_REASON, SELECT_OUTPUT
-from .utils import load_config
+from ..configuration import load_config
+from .options import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
 _JSON = click.option("--json", "json_output", is_flag=True)
@@ -17,7 +20,7 @@ _JSON = click.option("--json", "json_output", is_flag=True)
 def _command(fn):
     @wraps(fn)
     def invoke(*args, json_output=False, **kwargs):
-        from .backtest import _json
+        from .presentation import _json
 
         try:
             with redirect_stdout(sys.stderr):
@@ -70,7 +73,7 @@ def imputation():
 @click.pass_context
 @_command
 def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length, **options):
-    from ..imputation.backtest.run import select as select_run
+    from ...imputation.backtest.run import select as select_run
 
     return select_run(
         **options,
@@ -89,7 +92,7 @@ def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length
 @click.pass_context
 @_command
 def test(ctx, output, rescore, reason):
-    from ..imputation.backtest.run import test_run
+    from ...imputation.backtest.run import test_run
 
     return test_run(output, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
 
@@ -99,8 +102,8 @@ def test(ctx, output, rescore, reason):
 @_JSON
 @_command
 def verify(output):
-    from ..forecasting.backtest.artifacts import run_lock
-    from ..imputation.backtest.verification import verify_run
+    from ...forecasting.backtest.artifacts import run_lock
+    from ...imputation.backtest.verification import verify_run
 
     with run_lock(output):
         return verify_run(output)
@@ -114,7 +117,7 @@ def verify(output):
 def show(output, section):
     from ai4ts.evaluation.receipts import read_json, read_receipts
 
-    from ..forecasting.backtest.attempts import test_attempts
+    from ...forecasting.backtest.attempts import test_attempts
 
     selection, tested, _ = read_receipts(output, selection=section != "test", test=section != "validation")
     if section == "test":
@@ -139,7 +142,7 @@ def show(output, section):
 def report(output, path, check):
     from ai4ts.evaluation.receipts import write_text
 
-    from ..imputation.backtest.views import render_report
+    from ...imputation.backtest.views import render_report
 
     if path.resolve().is_relative_to(output.resolve()):
         raise ValueError("Write the Markdown report outside the sealed backtest run.")

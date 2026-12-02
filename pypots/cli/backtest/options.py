@@ -1,0 +1,44 @@
+"""Shared Click options for sealed backtest runs."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
+
+import json
+from pathlib import Path
+
+import click
+
+_RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
+_JSON = click.option("--json", "json_output", is_flag=True, help="Emit only a compact JSON object on stdout")
+
+
+def _standalone_output(ctx, param, output):
+    for ancestor in output.resolve().parents:
+        manifest = ancestor / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            record = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and {"selection_status", "test_access"} <= record.keys():
+            raise click.BadParameter(
+                f"{output} is inside an existing backtest run at {ancestor}. "
+                "Use a sibling --output_dir so this selection cannot change another run's artifacts.",
+                ctx=ctx,
+                param=param,
+            )
+    return output
+
+
+SELECT_OUTPUT = click.option(
+    "--output_dir",
+    "output",
+    required=True,
+    type=click.Path(file_okay=False, path_type=Path),
+    callback=_standalone_output,
+)
+
+
+RESCORE = click.option("--rescore", is_flag=True, help="Score the same frozen selection again.")
+RESCORE_REASON = click.option("--reason", help="Reason for rescoring the frozen selection.")

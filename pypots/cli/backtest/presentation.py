@@ -1,49 +1,15 @@
-"""Bounded CLI views of saved backtest receipts and progress."""
+"""Bounded text and JSON views of forecasting backtest receipts."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
 import csv
 import json
+import shlex
 import tempfile
-from datetime import datetime, timezone
 from pathlib import Path
 
 import click
-from filelock import FileLock, Timeout
-
-
-def _standalone_output(ctx, param, output):
-    for ancestor in output.resolve().parents:
-        manifest = ancestor / "manifest.json"
-        if not manifest.is_file():
-            continue
-        try:
-            record = json.loads(manifest.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
-        if isinstance(record, dict) and {"selection_status", "test_access"} <= record.keys():
-            raise click.BadParameter(
-                f"{output} is inside an existing backtest run at {ancestor}. "
-                "Use a sibling --output_dir so this selection cannot change another run's artifacts.",
-                ctx=ctx,
-                param=param,
-            )
-    return output
-
-
-SELECT_OUTPUT = click.option(
-    "--output_dir",
-    "output",
-    required=True,
-    type=click.Path(file_okay=False, path_type=Path),
-    callback=_standalone_output,
-)
-
-
-RESCORE = click.option("--rescore", is_flag=True, help="Score the same frozen selection again.")
-RESCORE_REASON = click.option("--reason", help="Reason for rescoring the frozen selection.")
-
 
 SECTIONS = ("summary", "validation", "cost", "test", "entities")
 PAGE_SIZE = 10
@@ -155,7 +121,7 @@ def show_run(run, section, offset):
     if section == "test":
         from ai4ts.evaluation.receipts import read_json
 
-        from ..forecasting.backtest.attempts import test_attempts
+        from ...forecasting.backtest.attempts import test_attempts
 
         attempts = test_attempts(read_json(run / "manifest.json"))
         if tested is None:
@@ -255,52 +221,38 @@ def render_report(run):
     return "\n\n".join(parts) + "\n"
 
 
-def _select_running(run):
-    lock = run / ".lock"
-    if lock.exists():
-        try:
-            with FileLock(lock, timeout=0):
-                return False
-        except Timeout:
-            return True
-    return False
+def _json(value):
+    click.echo(json.dumps(value, allow_nan=False, separators=(",", ":")))
 
 
-def run_status(run):
-    from ai4ts.evaluation.receipts import read_json
+def _show_command(output, section):
+    return shlex.join(["pypots-cli", "backtest", "show", "--run", str(output), "--section", section])
 
-    state = read_json(run / "run.json") if (run / "run.json").is_file() else {}
-    manifest = read_json(run / "manifest.json") if (run / "manifest.json").is_file() else {}
-    identity = state.get("identity", {})
-    planned = {f"{name}/{variant}" for name in state.get("candidates", {}) for variant in identity.get("variants", [])}
-    done, current, epoch, trial, last_error, last = set(), None, None, None, None, {}
-    path = run / "progress.jsonl"
-    if path.is_file():
-        with path.open(encoding="utf-8") as stream:
-            for line in stream:
-                last = json.loads(line)
-                event, method = last["event"], last["method"]
-                if event in ("selection_started", "completed", "reused", "selected"):
-                    current, epoch, trial = None, None, None
-                if event in ("completed", "reused"):
-                    done.add(method)
-                if event in ("started", "training", "epoch"):
-                    current, epoch, trial = method, last.get("epoch"), last.get("trial")
-                if last.get("message"):
-                    last_error = {"method": method, "message": last["message"][:300]}
-    finished = manifest.get("selection_status") == "completed"
-    running = not finished and _select_running(run)
-    elapsed = last.get("budget_seconds_used", 0)
-    if running and last.get("timestamp"):
-        elapsed += max(0, (datetime.now(timezone.utc) - datetime.fromisoformat(last["timestamp"])).total_seconds())
+
+def _selection_summary(output, summary):
+    if summary["status"] == "estimated":
+        rows = summary["candidates"]
+        return {
+            **summary,
+            "candidates": [
+                {**row, **({"message": row["message"][:300]} if row.get("message") else {})} for row in rows[:6]
+            ],
+            "candidates_total": len(rows),
+            "paths": {"estimate": str(output / "estimate.json")},
+            "next_steps": {"retry": "Drop --estimate_only and choose an adequate --budget_seconds to select."},
+        }
+    rows = summary["validation"]
+    winner = summary["selected_method"]
+    preview = rows[:18]
+    if all(row["method"] != winner for row in preview):
+        preview[-1] = next(row for row in rows if row["method"] == winner)
     return {
-        "status": "finished" if finished else "running" if running else "interrupted" if state else "not_started",
-        "done": len(done & planned),
-        "remaining": len(planned - done),
-        "current_candidate": current,
-        "epoch": epoch,
-        "trial": trial,
-        "elapsed_seconds": elapsed,
-        "budget_seconds": identity.get("budget_seconds"),
-        "last_error": last_error,
+        "status": summary["status"],
+        "selected_method": winner,
+        **({"baselines_only": True} if summary.get("baselines_only") else {}),
+        "validation": [{k: row[k] for k in ("method", "status", "macro_mae")} for row in preview],
+        "validation_total": len(rows),
+        "budget": summary["budget"],
+        "paths": {"selection": str(output / "selection.json")},
+        "next_steps": {**next_steps_view(summary["next_steps"]), "command": _show_command(output, "summary")},
     }
