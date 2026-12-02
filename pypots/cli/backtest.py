@@ -105,7 +105,7 @@ backtest.add_command(sample_backtest("clustering"))
 )
 @click.option("--device", default="cpu", show_default=True)
 @click.option("--seed", type=click.IntRange(min=0, max=2**32 - 1), default=2024, show_default=True)
-@click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
+@views.SELECT_OUTPUT
 @click.option("--estimate_only", is_flag=True, help="Probe candidates and write estimate.json without training")
 @click.option("--resume", is_flag=True, help="Reuse completed candidates from a matching run")
 @click.option("--tune_trials", type=click.IntRange(min=1), help="Optuna trials per candidate and variant")

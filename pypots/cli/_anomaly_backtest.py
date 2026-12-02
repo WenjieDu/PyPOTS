@@ -4,6 +4,7 @@ from pathlib import Path
 
 import click
 
+from ._backtest_views import SELECT_OUTPUT
 from ._imputation_backtest import _JSON, _RUN, _command
 from .utils import load_config
 
@@ -16,7 +17,7 @@ def anomaly():
 @anomaly.command()
 @click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--plan", "plan_path", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
+@SELECT_OUTPUT
 @click.option("--candidates", default="DLinear", help="Comma-separated PyPOTS detectors.")
 @click.option("--configs", type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--max_epochs", type=click.IntRange(min=1), default=10, show_default=True)

@@ -7,6 +7,7 @@ from pathlib import Path
 
 import click
 
+from ._backtest_views import SELECT_OUTPUT
 from .utils import load_config
 
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
@@ -52,7 +53,7 @@ def imputation():
 @imputation.command()
 @click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--plan", "plan_path", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
+@SELECT_OUTPUT
 @click.option("--candidates", help="Comma-separated neural models. LOCF, Mean and Lerp always run.")
 @click.option(
     "--configs", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="YAML/JSON model overrides"

@@ -72,3 +72,32 @@ def test_imputation_workflow(setup, tmp_path):
     (run / "test_imputations.csv").write_text("tampered\n")
     result = invoke("verify", "--run", run)
     assert result.exit_code != 0 and "Artifact hash mismatch" in result.output
+
+
+@pytest.mark.parametrize(
+    "subcommand",
+    (
+        ("select",),
+        ("imputation", "select"),
+        ("anomaly", "select"),
+        ("classification", "select"),
+        ("clustering", "select"),
+    ),
+)
+def test_select_rejects_an_output_below_an_existing_run(tmp_path, subcommand):
+    source = tmp_path / "source.csv"
+    source.touch()
+    parent = tmp_path / "backtest"
+    parent.mkdir()
+    (parent / "manifest.json").write_text(json.dumps({"selection_status": "completed", "test_access": []}))
+    output = parent / "deep" / "nested"
+    args = ["backtest", *subcommand, "--input", str(source), "--output_dir", str(output)]
+    if subcommand[0] != "anomaly":
+        args += ["--plan", str(source)]
+    if subcommand[0] in ("classification", "clustering"):
+        args += ["--candidates", "example"]
+    result = CliRunner().invoke(cli, args)
+    assert result.exit_code != 0
+    assert "inside an existing backtest run" in result.output
+    assert "sibling" in result.output
+    assert not output.parent.exists()

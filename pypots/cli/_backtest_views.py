@@ -9,7 +9,37 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+import click
 from filelock import FileLock, Timeout
+
+
+def _standalone_output(ctx, param, output):
+    for ancestor in output.resolve().parents:
+        manifest = ancestor / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            record = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and {"selection_status", "test_access"} <= record.keys():
+            raise click.BadParameter(
+                f"{output} is inside an existing backtest run at {ancestor}. "
+                "Use a sibling --output_dir so this selection cannot change another run's artifacts.",
+                ctx=ctx,
+                param=param,
+            )
+    return output
+
+
+SELECT_OUTPUT = click.option(
+    "--output_dir",
+    "output",
+    required=True,
+    type=click.Path(file_okay=False, path_type=Path),
+    callback=_standalone_output,
+)
+
 
 SECTIONS = ("summary", "validation", "cost", "test", "entities")
 PAGE_SIZE = 10
