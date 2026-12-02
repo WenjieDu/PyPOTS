@@ -29,6 +29,20 @@ def render_report(output):
         if holdout["block_length"] is not None:
             pattern += f" of {holdout['block_length']} observations"
         lines += [f"Holdout: {holdout['rate']:.1%} {pattern}, seed {holdout['seed']}.", ""]
+        if pattern == "natural":
+            lines += [
+                f"Realised mask rate: {holdout['realised_rate']:.2%} of observed cells.",
+                "",
+                "Training gap lengths (observations and counts):",
+                "",
+            ]
+            for feature, lengths in holdout["gap_lengths"].items():
+                counts = ", ".join(f"{length}: {count}" for length, count in lengths.items())
+                lines += [f"- {feature}: {counts or 'no training gaps'}"]
+            lines += ["", "Training co-missing groups (event counts):", ""]
+            for group in holdout["co_missing_groups"]:
+                lines += [f"- {', '.join(group['features'])}: {group['events']}"]
+            lines += [""]
         counts = result["counts"]
         lines += [
             (

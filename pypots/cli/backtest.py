@@ -105,7 +105,7 @@ backtest.add_command(sample_backtest("clustering"))
 )
 @click.option("--device", default="cpu", show_default=True)
 @click.option("--seed", type=click.IntRange(min=0, max=2**32 - 1), default=2024, show_default=True)
-@click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
+@views.SELECT_OUTPUT
 @click.option("--estimate_only", is_flag=True, help="Probe candidates and write estimate.json without training")
 @click.option("--resume", is_flag=True, help="Reuse completed candidates from a matching run")
 @click.option("--tune_trials", type=click.IntRange(min=1), help="Optuna trials per candidate and variant")
@@ -190,15 +190,18 @@ def _seconds(value):
 @_RUN
 @click.option("--bootstrap", "replicates", type=click.IntRange(min=1), default=1000, show_default=True)
 @click.option("--block", default="7d", show_default=True, help="Moving block duration or positive origin count")
-@click.option("--force_reevaluate", "force", is_flag=True, help="Record a new test access after a prior attempt")
+@views.RESCORE
+@views.RESCORE_REASON
 @_JSON
 @click.pass_context
-def test(ctx, output, replicates, block, force, json_output):
+def test(ctx, output, replicates, block, rescore, reason, json_output):
     try:
         with redirect_stdout(sys.stderr):
             from ..forecasting.backtest.heldout import test_run
 
-            result = test_run(output, replicates, block, force, ctx.meta["backtest_command"])
+            result = test_run(
+                output, replicates, block, command=ctx.meta["backtest_command"], rescore=rescore, reason=reason
+            )
     except (ValueError, OSError, KeyError, RuntimeError) as error:
         raise click.ClickException(str(error)) from error
     if json_output:

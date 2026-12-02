@@ -7,6 +7,7 @@ from pathlib import Path
 
 import click
 
+from ._backtest_views import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 from .utils import load_config
 
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
@@ -52,13 +53,13 @@ def imputation():
 @imputation.command()
 @click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--plan", "plan_path", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--output_dir", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
+@SELECT_OUTPUT
 @click.option("--candidates", help="Comma-separated neural models. LOCF, Mean and Lerp always run.")
 @click.option(
     "--configs", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="YAML/JSON model overrides"
 )
 @click.option("--holdout_rate", type=click.FloatRange(0, 1, min_open=True, max_open=True))
-@click.option("--holdout_pattern", type=click.Choice(["points", "blocks"]), default="points")
+@click.option("--holdout_pattern", type=click.Choice(["natural", "points", "blocks"]), default="points")
 @click.option("--block_length", type=click.IntRange(min=1))
 @click.option("--max_epochs", type=click.IntRange(min=1), default=20)
 @click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800)
@@ -82,14 +83,15 @@ def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length
 
 @imputation.command()
 @_RUN
-@click.option("--force_reevaluate", "force", is_flag=True)
+@RESCORE
+@RESCORE_REASON
 @_JSON
 @click.pass_context
 @_command
-def test(ctx, output, force):
+def test(ctx, output, rescore, reason):
     from ..imputation.backtest.run import test_run
 
-    return test_run(output, force=force, command=ctx.meta["backtest_command"])
+    return test_run(output, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
 
 
 @imputation.command()
@@ -97,9 +99,8 @@ def test(ctx, output, force):
 @_JSON
 @_command
 def verify(output):
-    from ai4ts.evaluation.imputation import verify_run
-
     from ..forecasting.backtest.artifacts import run_lock
+    from ..imputation.backtest.verification import verify_run
 
     with run_lock(output):
         return verify_run(output)
@@ -111,11 +112,16 @@ def verify(output):
 @_JSON
 @_command
 def show(output, section):
-    from ai4ts.evaluation.receipts import read_receipts
+    from ai4ts.evaluation.receipts import read_json, read_receipts
+
+    from ..forecasting.backtest.attempts import test_attempts
 
     selection, tested, _ = read_receipts(output, selection=section != "test", test=section != "validation")
     if section == "test":
-        return tested or {"status": "not_tested"}
+        return {
+            **(tested or {"status": "not_tested"}),
+            "test_attempts": test_attempts(read_json(output / "manifest.json")),
+        }
     if section == "validation":
         return selection
     return {

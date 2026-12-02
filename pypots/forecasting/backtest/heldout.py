@@ -4,21 +4,21 @@
 # License: BSD-3-Clause
 
 from ai4ts.evaluation.positions import positions_from_registry
-from ai4ts.evaluation.receipts import begin_test, complete_test, read_json, read_run, require_unaccessed, write_json
+from ai4ts.evaluation.receipts import complete_test, read_json, read_run, write_json
 from ai4ts.evaluation.scoring import block_steps, raw_forecasts, test_report
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from .artifacts import run_lock
+from .attempts import scoring_attempt
 from .baselines import baseline_predictions
 from .candidates import build_candidate
 from .data import model_data, prepare_test
 
 
-def test_run(output, replicates, block, force, command, *, predict_external=None):
+def test_run(output, replicates, block, force=False, command=(), *, predict_external=None, rescore=False, reason=None):
     """Record access before preparing or predicting on the test split."""
     with run_lock(output):
         manifest, source, plan = read_run(output)
-        require_unaccessed(manifest["test_access"], force, "record a new attempt")
         selection = read_json(output / "selection.json")
         candidates = [row for row in selection["candidates"] if row["status"] in ("trained", "evaluated")]
         if predict_external is None and any(row["status"] == "evaluated" for row in candidates):
@@ -30,54 +30,53 @@ def test_run(output, replicates, block, force, command, *, predict_external=None
             "block_origins": block_steps(plan, block),
             "seed": manifest["seed"],
         }
-        manifest = begin_test(output, bootstrap, force, command)
-
-        selected = selection["selected_method"]
-        train_rows = plan["split"]["rows"]["train"]
-        prepared, raw = prepare_test(source, plan, state)
-        registry = prepared["registry"]
-        positions = positions_from_registry(raw, plan, "test", registry)
-        tables = baseline_predictions(raw, positions, train_rows, selection["protocol"]["seasonal_period"]["steps"])
-        baselines = list(tables)
-        failures = {}
-        selected_candidate = None
-        for candidate in candidates:
-            method = candidate["method"]
-            if method == selected:
-                selected_candidate = candidate
-            try:
-                if candidate["status"] == "trained":
-                    table = _candidate_forecast(output, manifest["device"], candidate, prepared, positions)
-                else:
-                    table = predict_external(candidate, raw, train_rows, positions)
-            except Exception as error:
+        with scoring_attempt(output, manifest, bootstrap, command, rescore=rescore or force, reason=reason) as manifest:
+            selected = selection["selected_method"]
+            train_rows = plan["split"]["rows"]["train"]
+            prepared, raw = prepare_test(source, plan, state)
+            registry = prepared["registry"]
+            positions = positions_from_registry(raw, plan, "test", registry)
+            tables = baseline_predictions(raw, positions, train_rows, selection["protocol"]["seasonal_period"]["steps"])
+            baselines = list(tables)
+            failures = {}
+            selected_candidate = None
+            for candidate in candidates:
+                method = candidate["method"]
                 if method == selected:
-                    raise RuntimeError(f"Selected model {method} failed on test: {error}") from error
-                failures[method] = {"status": "failed", "error_type": type(error).__name__, "message": str(error)}
-            else:
-                tables[method] = table
+                    selected_candidate = candidate
+                try:
+                    if candidate["status"] == "trained":
+                        table = _candidate_forecast(output, manifest["device"], candidate, prepared, positions)
+                    else:
+                        table = predict_external(candidate, raw, train_rows, positions)
+                except Exception as error:
+                    if method == selected:
+                        raise RuntimeError(f"Selected model {method} failed on test: {error}") from error
+                    failures[method] = {"status": "failed", "error_type": type(error).__name__, "message": str(error)}
+                else:
+                    tables[method] = table
 
-        report = test_report(
-            tables,
-            selected,
-            baselines,
-            raw,
-            train_rows,
-            positions,
-            bootstrap,
-            failures,
-            selected_candidate,
-        )
-        write_json(output / "test_registry.json", registry.to_dict())
-        protocol_receipt = write_tables(output / "test_forecasts.csv", positions, tables)
-        write_json(output / "test.json", report)
-        complete_test(output, manifest, protocol_receipt)
-        return {
-            "status": report["status"],
-            "selected_method": selected,
-            "metrics": {k: v for k, v in report["selected"]["metrics"].items() if isinstance(v, float)},
-            "comparison": report["comparison"],
-        }
+            report = test_report(
+                tables,
+                selected,
+                baselines,
+                raw,
+                train_rows,
+                positions,
+                bootstrap,
+                failures,
+                selected_candidate,
+            )
+            write_json(output / "test_registry.json", registry.to_dict())
+            protocol_receipt = write_tables(output / "test_forecasts.csv", positions, tables)
+            write_json(output / "test.json", report)
+            complete_test(output, manifest, protocol_receipt)
+            return {
+                "status": report["status"],
+                "selected_method": selected,
+                "metrics": {k: v for k, v in report["selected"]["metrics"].items() if isinstance(v, float)},
+                "comparison": report["comparison"],
+            }
 
 
 def _candidate_forecast(output, device, candidate, prepared, positions):

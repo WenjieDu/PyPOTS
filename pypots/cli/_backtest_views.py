@@ -9,7 +9,41 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
+import click
 from filelock import FileLock, Timeout
+
+
+def _standalone_output(ctx, param, output):
+    for ancestor in output.resolve().parents:
+        manifest = ancestor / "manifest.json"
+        if not manifest.is_file():
+            continue
+        try:
+            record = json.loads(manifest.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if isinstance(record, dict) and {"selection_status", "test_access"} <= record.keys():
+            raise click.BadParameter(
+                f"{output} is inside an existing backtest run at {ancestor}. "
+                "Use a sibling --output_dir so this selection cannot change another run's artifacts.",
+                ctx=ctx,
+                param=param,
+            )
+    return output
+
+
+SELECT_OUTPUT = click.option(
+    "--output_dir",
+    "output",
+    required=True,
+    type=click.Path(file_okay=False, path_type=Path),
+    callback=_standalone_output,
+)
+
+
+RESCORE = click.option("--rescore", is_flag=True, help="Score the same frozen selection again.")
+RESCORE_REASON = click.option("--reason", help="Reason for rescoring the frozen selection.")
+
 
 SECTIONS = ("summary", "validation", "cost", "test", "entities")
 PAGE_SIZE = 10
@@ -118,15 +152,23 @@ def show_run(run, section, offset):
         return _page(_validation_rows(selected), offset)
     if section == "cost":
         return _page(_cost_rows(selected), offset)
-    if tested is None:
-        return {"status": "not_tested"}
     if section == "test":
+        from ai4ts.evaluation.receipts import read_json
+
+        from ..forecasting.backtest.attempts import test_attempts
+
+        attempts = test_attempts(read_json(run / "manifest.json"))
+        if tested is None:
+            return {"status": "not_tested", "test_attempts": attempts}
         return {
             "status": tested["status"],
             "selected_method": tested["selected_method"],
             "rows": _test_rows(tested),
             "comparisons": test_comparisons(tested["comparison"]),
+            "test_attempts": attempts,
         }
+    if tested is None:
+        return {"status": "not_tested"}
     rows = _entity_rows(tested)
     path = Path(tempfile.mkdtemp(prefix="pypots-backtest-")) / "entities.csv"
     with path.open("w", encoding="utf-8", newline="") as stream:
