@@ -1,0 +1,952 @@
+Usage: pypots-cli [OPTIONS] COMMAND [ARGS]...
+
+  PyPOTS: machine learning for partially observed time series.
+
+  Imputation, forecasting, classification, clustering, anomaly detection and
+  representation learning, with native support for missing values. Model facts
+  come from the installed version, so prefer these commands over web docs.
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  backtest   Compare forecasts and baselines on held-out time series
+  benchmark  Benchmark multiple models on the same dataset and compare metrics
+  block      List and describe composable neural network blocks
+  compose    Validate and describe declarative model specs
+  data       Data management: prepare, reconstruct, convert, split, describe,
+             load, list
+  dev        CLI tools helping develop PyPOTS code
+  doc        CLI tools helping build PyPOTS documentation
+  env        CLI tools helping users and developer setup python environments for
+             running and developing PyPOTS
+  evaluate   Evaluate model predictions against ground truth
+  info       Display PyPOTS version, environment, and device information
+  model      Model facts and management: list, describe, profile, inspect,
+             config
+  predict    Run predictions with a trained PyPOTS model
+  recommend  Recommend model hyperparameters based on data properties
+  train      Train a PyPOTS model from a YAML/JSON configuration file
+  tune       Run hyperparameter optimization for a PyPOTS model via Optuna
+
+  Choose a model (agents: start here):
+    pypots-cli model list --json                          models by task, with summaries
+    pypots-cli model describe --task T --name M --json    parameters, references, data keys
+    pypots-cli model profile --task T --name M --json     alias for model describe capabilities
+
+  Prepare data, train and evaluate:
+    pypots-cli data prepare ...       CSV to model-ready H5 (with ai4ts-cli plans)
+    pypots-cli recommend ...          hyperparameters from data properties
+    pypots-cli train / predict / evaluate / backtest / benchmark / tune
+    pypots-cli backtest select ...    compare forecasts and baselines on validation
+
+  Assemble a network from blocks (forecasting, imputation):
+    pypots-cli block list --json            catalogued blocks and their contracts
+    pypots-cli compose schema --json        spec format
+    pypots-cli compose validate SPEC --json / compose profile SPEC --json
+    pypots-cli train --model-spec SPEC ...
+
+  Run "pypots-cli COMMAND --help" for details. Docs: https://docs.pypots.com
+
+Usage: pypots-cli backtest [OPTIONS] COMMAND [ARGS]...
+
+  Compare forecasts and baselines on held-out time series
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  anomaly         Compare threshold-free anomaly scores on an AI4TS anomaly...
+  classification  Compare classification candidates on a held-out sample...
+  clustering      Compare clustering candidates on a held-out sample split.
+  imputation      Compare point imputers on an AI4TS imputation plan
+  report          Write or check a Markdown report from saved backtest results
+  select          Select a forecasting model or baseline on validation
+  show            Read a compact section of saved backtest results
+  status          Show selection progress without reading training logs
+  test            Evaluate the frozen selection and baselines on test
+  verify          Verify backtest hashes and recompute reported metrics
+
+Usage: pypots-cli backtest anomaly [OPTIONS] COMMAND [ARGS]...
+
+  Compare threshold-free anomaly scores on an AI4TS anomaly protocol
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  report
+  select
+  show
+  test
+  verify
+
+Usage: pypots-cli backtest anomaly report [OPTIONS]
+
+Options:
+  --run DIRECTORY  [required]
+  --output FILE
+  --check
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest anomaly select [OPTIONS]
+
+Options:
+  --input FILE                    [required]
+  --plan FILE
+  --output_dir DIRECTORY          [required]
+  --candidates TEXT               Comma-separated PyPOTS detectors.
+  --configs FILE
+  --max_epochs INTEGER RANGE      [default: 10; x>=1]
+  --budget_seconds FLOAT RANGE    [x>0]
+  --window INTEGER RANGE          [x>=2]
+  --device TEXT
+  --seed INTEGER RANGE            [0<=x<=4294967295]
+  --threshold_quantile FLOAT RANGE
+                                  [0<=x<=1]
+  --anomaly_rate FLOAT RANGE      [0<x<=1]
+  --resume
+  --json
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest anomaly show [OPTIONS]
+
+Options:
+  --run DIRECTORY                 [required]
+  --section [summary|validation|test]
+  --json
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest anomaly test [OPTIONS]
+
+Options:
+  --run DIRECTORY  [required]
+  --rescore        Score the same frozen selection again.
+  --reason TEXT    Reason for rescoring the frozen selection.
+  --json
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest anomaly verify [OPTIONS]
+
+Options:
+  --run DIRECTORY  [required]
+  --json
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest classification [OPTIONS] COMMAND [ARGS]...
+
+  Compare classification candidates on a held-out sample split.
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  plan    Create an AI4TS sample split plan.
+  report  Render the sample backtest report.
+  select  Fit models and compare validation predictions.
+  show    Show the validation or test receipt.
+  test    Evaluate the frozen candidates once on test.
+  verify  Verify run hashes and reproduce recorded scores.
+
+Usage: pypots-cli backtest classification plan [OPTIONS]
+
+  Create an AI4TS sample split plan.
+
+Options:
+  --input FILE                    [required]
+  --output FILE                   [required]
+  --seed INTEGER RANGE            [0<=x<=4294967295]
+  --validation_fraction FLOAT RANGE
+                                  [0<x<1]
+  --test_fraction FLOAT RANGE     [0<x<1]
+  --n_clusters INTEGER RANGE      [x>=2]
+  --json
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest classification report [OPTIONS]
+
+  Render the sample backtest report.
+
+Options:
+  --run DIRECTORY  [required]
+  --output FILE
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest classification select [OPTIONS]
+
+  Fit models and compare validation predictions.
+
+Options:
+  --input FILE                  [required]
+  --plan FILE                   [required]
+  --output_dir DIRECTORY        [required]
+  --candidates TEXT             Comma-separated neural models.  [required]
+  --configs FILE
+  --max_epochs INTEGER RANGE    [x>=1]
+  --budget_seconds FLOAT RANGE  [x>0]
+  --device TEXT
+  --seed INTEGER RANGE          [0<=x<=4294967295]
+  --resume
+  --json
+  --help                        Show this message and exit.
+
+Usage: pypots-cli backtest classification show [OPTIONS]
+
+  Show the validation or test receipt.
+
+Options:
+  --run DIRECTORY                 [required]
+  --section [summary|validation|test]
+  --json
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest classification test [OPTIONS]
+
+  Evaluate the frozen candidates once on test.
+
+Options:
+  --run DIRECTORY  [required]
+  --rescore        Score the same frozen selection again.
+  --reason TEXT    Reason for rescoring the frozen selection.
+  --json
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest classification verify [OPTIONS]
+
+  Verify run hashes and reproduce recorded scores.
+
+Options:
+  --run DIRECTORY  [required]
+  --json
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest clustering [OPTIONS] COMMAND [ARGS]...
+
+  Compare clustering candidates on a held-out sample split.
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  plan    Create an AI4TS sample split plan.
+  report  Render the sample backtest report.
+  select  Fit models and compare validation predictions.
+  show    Show the validation or test receipt.
+  test    Evaluate the frozen candidates once on test.
+  verify  Verify run hashes and reproduce recorded scores.
+
+Usage: pypots-cli backtest clustering plan [OPTIONS]
+
+  Create an AI4TS sample split plan.
+
+Options:
+  --input FILE                    [required]
+  --output FILE                   [required]
+  --seed INTEGER RANGE            [0<=x<=4294967295]
+  --validation_fraction FLOAT RANGE
+                                  [0<x<1]
+  --test_fraction FLOAT RANGE     [0<x<1]
+  --n_clusters INTEGER RANGE      [x>=2]
+  --json
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest clustering report [OPTIONS]
+
+  Render the sample backtest report.
+
+Options:
+  --run DIRECTORY  [required]
+  --output FILE
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest clustering select [OPTIONS]
+
+  Fit models and compare validation predictions.
+
+Options:
+  --input FILE                  [required]
+  --plan FILE                   [required]
+  --output_dir DIRECTORY        [required]
+  --candidates TEXT             Comma-separated neural models.  [required]
+  --configs FILE
+  --max_epochs INTEGER RANGE    [x>=1]
+  --budget_seconds FLOAT RANGE  [x>0]
+  --device TEXT
+  --seed INTEGER RANGE          [0<=x<=4294967295]
+  --resume
+  --json
+  --help                        Show this message and exit.
+
+Usage: pypots-cli backtest clustering show [OPTIONS]
+
+  Show the validation or test receipt.
+
+Options:
+  --run DIRECTORY                 [required]
+  --section [summary|validation|test]
+  --json
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest clustering test [OPTIONS]
+
+  Evaluate the frozen candidates once on test.
+
+Options:
+  --run DIRECTORY  [required]
+  --rescore        Score the same frozen selection again.
+  --reason TEXT    Reason for rescoring the frozen selection.
+  --json
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest clustering verify [OPTIONS]
+
+  Verify run hashes and reproduce recorded scores.
+
+Options:
+  --run DIRECTORY  [required]
+  --json
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest imputation [OPTIONS] COMMAND [ARGS]...
+
+  Compare point imputers on an AI4TS imputation plan
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  report
+  select
+  show
+  test
+  verify
+
+Usage: pypots-cli backtest imputation report [OPTIONS]
+
+Options:
+  --run DIRECTORY  [required]
+  --output FILE    [required]
+  --check
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest imputation select [OPTIONS]
+
+Options:
+  --input FILE                    [required]
+  --plan FILE                     [required]
+  --output_dir DIRECTORY          [required]
+  --candidates TEXT               Comma-separated neural models. LOCF, Mean and
+                                  Lerp always run.
+  --configs FILE                  YAML/JSON model overrides
+  --holdout_rate FLOAT RANGE      [0<x<1]
+  --holdout_pattern [natural|points|blocks]
+  --block_length INTEGER RANGE    [x>=1]
+  --max_epochs INTEGER RANGE      [x>=1]
+  --budget_seconds FLOAT RANGE    [x>0]
+  --device TEXT
+  --seed INTEGER RANGE            [0<=x<=4294967295]
+  --resume
+  --json
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest imputation show [OPTIONS]
+
+Options:
+  --run DIRECTORY                 [required]
+  --section [summary|validation|test]
+  --json
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest imputation test [OPTIONS]
+
+Options:
+  --run DIRECTORY  [required]
+  --rescore        Score the same frozen selection again.
+  --reason TEXT    Reason for rescoring the frozen selection.
+  --json
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest imputation verify [OPTIONS]
+
+Options:
+  --run DIRECTORY  [required]
+  --json
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest report [OPTIONS]
+
+  Write or check a Markdown report from saved backtest results
+
+Options:
+  --run DIRECTORY  [required]
+  --output FILE    Markdown file outside --run  [required]
+  --check          Fail if the file differs from the current artifact-backed
+                   report
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest select [OPTIONS]
+
+  Select a forecasting model or baseline on validation
+
+Options:
+  --input FILE                    [required]
+  --plan FILE                     [required]
+  --candidates TEXT               Comma-separated forecasting models (required
+                                  unless --baselines_only)
+  --baselines_only                Evaluate persistence and seasonal naive
+                                  without models
+  --configs DIRECTORY             YAML/JSON overrides
+  --seasonal_period TEXT          Season length in observation steps or as a
+                                  duration, such as 24h
+  --targets_only [auto|on|off|only]
+                                  Use auto for covariate plans, on for both
+                                  variants, off for full, or only for target-
+                                  only history  [default: auto]
+  --budget_seconds FLOAT RANGE    Total wall-clock budget, split evenly across
+                                  the remaining candidates and variants. A
+                                  candidate stops at the end of the epoch in
+                                  which its share runs out and keeps its best
+                                  validation checkpoint.  [default: 1800; x>0]
+  --max_epochs INTEGER RANGE      Per-candidate cap on epochs. Without
+                                  --configs, candidates train up to 100 epochs
+                                  and stop early after 10 epochs without
+                                  validation improvement (patience).  [x>=1]
+  --device TEXT                   [default: cpu]
+  --seed INTEGER RANGE            [default: 2024; 0<=x<=4294967295]
+  --output_dir DIRECTORY          [required]
+  --estimate_only                 Probe candidates and write estimate.json
+                                  without training
+  --resume                        Reuse completed candidates from a matching run
+  --tune_trials INTEGER RANGE     Optuna trials per candidate and variant
+                                  [x>=1]
+  --search_space FILE             Optuna YAML/JSON search space
+  --force_reevaluate              Allow selection after recorded test access
+  --json                          Emit only a compact JSON object on stdout
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest show [OPTIONS]
+
+  Read a compact section of saved backtest results
+
+Options:
+  --run DIRECTORY                 [required]
+  --section [summary|validation|cost|test|entities]
+                                  [default: summary]
+  --offset INTEGER RANGE          Start the next page at this row offset  [x>=0]
+  --json                          Emit only a compact JSON object on stdout
+  --help                          Show this message and exit.
+
+Usage: pypots-cli backtest status [OPTIONS]
+
+  Show selection progress without reading training logs
+
+Options:
+  --run DIRECTORY  [required]
+  --json           Emit only a compact JSON object on stdout
+  --help           Show this message and exit.
+
+Usage: pypots-cli backtest test [OPTIONS]
+
+  Evaluate the frozen selection and baselines on test
+
+Options:
+  --run DIRECTORY            [required]
+  --bootstrap INTEGER RANGE  [default: 1000; x>=1]
+  --block TEXT               Moving block duration or positive origin count
+                             [default: 7d]
+  --rescore                  Score the same frozen selection again.
+  --reason TEXT              Reason for rescoring the frozen selection.
+  --json                     Emit only a compact JSON object on stdout
+  --help                     Show this message and exit.
+
+Usage: pypots-cli backtest verify [OPTIONS]
+
+  Verify backtest hashes and recompute reported metrics
+
+Options:
+  --run DIRECTORY  [required]
+  --json           Emit only a compact JSON object on stdout
+  --help           Show this message and exit.
+
+Usage: pypots-cli benchmark [OPTIONS]
+
+  Benchmark multiple models on the same dataset and compare metrics
+
+Options:
+  --config PATH         Path to YAML/JSON benchmark configuration file
+                        [required]
+  --device TEXT         Override device for all models (e.g. cpu, cuda:0)
+  --seed INTEGER        Override random seed for reproducibility
+  --output TEXT         Override output file path for benchmark results JSON
+  --artifacts_dir PATH  New directory for per-candidate predictions, config and
+                        checkpoint
+  --help                Show this message and exit.
+
+Usage: pypots-cli block [OPTIONS] COMMAND [ARGS]...
+
+  List and describe composable neural network blocks
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  coverage  Report which nn.modules classes are catalogued, excluded or not...
+  describe  Show the full contract for one block
+  list      List available blocks, optionally filtered by task
+
+Usage: pypots-cli block coverage [OPTIONS]
+
+  Report which nn.modules classes are catalogued, excluded or not yet triaged
+
+Options:
+  --json  Emit a compact JSON object
+  --help  Show this message and exit.
+
+Usage: pypots-cli block describe [OPTIONS] NAME
+
+  Show the full contract for one block
+
+Options:
+  --json  Emit a compact JSON object
+  --help  Show this message and exit.
+
+Usage: pypots-cli block list [OPTIONS]
+
+  List available blocks, optionally filtered by task
+
+Options:
+  --task TEXT  Include only blocks that cover this task
+  --json       Emit a JSON array
+  --help       Show this message and exit.
+
+Usage: pypots-cli compose [OPTIONS] COMMAND [ARGS]...
+
+  Validate and describe declarative model specs
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  profile   Derive capabilities from a forecasting or imputation spec
+  schema    Show the JSON Schema for forecasting or imputation specs
+  validate  Check a forecasting or imputation spec before building the model
+
+Usage: pypots-cli compose profile [OPTIONS] SPEC_PATH
+
+  Derive capabilities from a forecasting or imputation spec
+
+Options:
+  --json  Emit a compact JSON object
+  --help  Show this message and exit.
+
+Usage: pypots-cli compose schema [OPTIONS]
+
+  Show the JSON Schema for forecasting or imputation specs
+
+Options:
+  --task [forecasting|imputation]
+                                  Spec task (default forecasting)
+  --json                          Emit a compact JSON object
+  --help                          Show this message and exit.
+
+Usage: pypots-cli compose validate [OPTIONS] SPEC_PATH
+
+  Check a forecasting or imputation spec before building the model
+
+Options:
+  --json          Emit a compact JSON object
+  --count-params  Build blocks after validation to count parameters
+  --help          Show this message and exit.
+
+Usage: pypots-cli data [OPTIONS] COMMAND [ARGS]...
+
+  Data management: prepare, reconstruct, convert, split, describe, load, list
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  convert      Pack arrays into H5 or convert legacy PKL files
+  describe     Inspect and describe H5 dataset statistics
+  list         List benchmark datasets and indicate which have a PyPOTS H5...
+  load         Load a benchmark dataset and save as train/val/test H5 files
+  prepare      Convert CSV data to PyPOTS H5 format with proper data...
+  reconstruct  Reassemble prediction windows or restore an imputation CSV...
+  split        Randomly split unbound H5 samples into train/val/test sets
+
+Usage: pypots-cli data convert [OPTIONS]
+
+  Pack arrays into H5 or convert legacy PKL files
+
+Options:
+  --input PATH   Input file path  [required]
+  --output TEXT  Output file path  [required]
+  --help         Show this message and exit.
+
+Usage: pypots-cli data describe [OPTIONS]
+
+  Inspect and describe H5 dataset statistics
+
+Options:
+  --input PATH  Input H5 file path  [required]
+  --json        Output in JSON format (for machine consumption)
+  --help        Show this message and exit.
+
+Usage: pypots-cli data list [OPTIONS]
+
+  List benchmark datasets and indicate which have a PyPOTS H5 loader
+
+Options:
+  --help  Show this message and exit.
+
+Usage: pypots-cli data load [OPTIONS]
+
+  Load a benchmark dataset and save as train/val/test H5 files
+
+Options:
+  --dataset TEXT                  Benchmark dataset name to load (e.g.,
+                                  physionet_2012)  [required]
+  --output_dir TEXT               Output directory for saving dataset splits
+                                  [required]
+  --subset TEXT                   Dataset subset to load (e.g., set-a for
+                                  physionet_2012)
+  --rate FLOAT                    Artificially missing rate for benchmark
+                                  dataset (default: 0.1)
+  --n_steps INTEGER               Number of time steps for benchmark dataset
+  --preprocessing [standard-v1]   Preserve standard benchmark state
+  --seed INTEGER                  Actual NumPy masking seed for standard-v1
+  --pattern [point|subseq|block]  Missing pattern for benchmark dataset
+                                  (default: point)
+  --help                          Show this message and exit.
+
+Usage: pypots-cli data prepare [OPTIONS]
+
+  Convert CSV data to PyPOTS H5 format with proper data structure for model
+  training
+
+Options:
+  --input PATH                    Single input CSV file path (use with --output
+                                  and --set_type)
+  --output TEXT                   Single output H5 file path (use with --input)
+  --train PATH                    Training CSV file path (batch mode)
+  --val PATH                      Validation CSV file path (batch mode)
+  --test PATH                     Test CSV file path (batch mode)
+  --output_dir TEXT               Output directory for batch mode (saves
+                                  train.h5, val.h5, test.h5)
+  --task [imputation|classification|forecasting|clustering|anomaly_detection|representation]
+                                  Target task type (determines which keys to
+                                  generate in H5)
+  --set_type [train|val|test|full]
+                                  Dataset split type (single-file mode). If not
+                                  specified, auto-detected from filename.
+  --missing_rate FLOAT            Artificial missing rate for val/test sets
+                                  (default: 0.1)
+  --window_size INTEGER           Fixed window size for sliding window (auto-
+                                  determined if omitted)
+  --seed INTEGER                  Random seed for reproducibility (default:
+                                  2024)
+  --schema_mapping PATH           JSON file with confirmed AI4TS column roles
+  --require_pipeline              Require source-aware AI4TS support and a
+                                  training CSV in batch mode.
+  --allow_irregular               Explicitly analyze irregular observations by
+                                  record index
+  --preprocessing [standard-v1]   Opt-in training-only scaling
+  --scaler PATH                   Saved training scaler JSON for standardized
+                                  val/test/full
+  --task_state PATH               Saved classification/forecasting training
+                                  state JSON
+  --n_pred_steps INTEGER RANGE    Forecast horizon after the historical window
+                                  [x>=1]
+  --target_features TEXT          Comma-separated ordered forecasting feature
+                                  subset
+  --feature_units PATH            JSON confirmed feature units or source
+                                  declaration
+  --unit_state PATH               Saved training units JSON for evaluation
+                                  inputs
+  --plan PATH                     Ready source-bound ingestion plan JSON
+  --help                          Show this message and exit.
+
+Usage: pypots-cli data reconstruct [OPTIONS]
+
+  Reassemble prediction windows or restore an imputation CSV with --source_csv.
+
+Options:
+  --predictions PATH  Predictions H5 with a task output key (e.g. imputation) or
+                      legacy X  [required]
+  --registry PATH     Path to window registry JSON file (generated by 'data
+                      prepare')  [required]
+  --output TEXT       Output CSV file path for reconstructed data  [required]
+  --key TEXT          Prediction key (default: declared task key, then legacy X)
+  --source_csv PATH   Original CSV for bound imputation export. Without it,
+                      write generic feature columns.
+  --help              Show this message and exit.
+
+Usage: pypots-cli data split [OPTIONS]
+
+  Randomly split unbound H5 samples into train/val/test sets
+
+Options:
+  --input PATH         Input H5 file path  [required]
+  --output_dir TEXT    Output directory for saving splits  [required]
+  --train_ratio FLOAT  Training set ratio (default: 0.7)
+  --val_ratio FLOAT    Validation set ratio (default: 0.1)
+  --test_ratio FLOAT   Test set ratio (default: 0.2)
+  --seed INTEGER       Random seed for reproducible splitting (default: 2024)
+  --help               Show this message and exit.
+
+Usage: pypots-cli dev [OPTIONS]
+
+  CLI tools helping develop PyPOTS code
+
+Options:
+  --build                         Build PyPOTS into a wheel and package the
+                                  source code into a .tar.gz file for
+                                  distribution
+  -c, --cleanup                   Delete all caches and building files
+  --run_tests, --run-tests        Run all test cases
+  -k TEXT                         The -k option of pytest. Description of -k
+                                  option in pytest: only run tests which match
+                                  the given substring expression. An expression
+                                  is a python evaluatable expression where all
+                                  names are substring-matched against test names
+                                  and their parent classes. Example: -k
+                                  'test_method or test_other' matches all test
+                                  functions and classes whose name contains
+                                  'test_method' or 'test_other', while -k 'not
+                                  test_method' matches those that don't contain
+                                  'test_method' in their names. -k 'not
+                                  test_method and not test_other' will eliminate
+                                  the matches. Additionally keywords are matched
+                                  to classes and functions containing extra
+                                  names in their 'extra_keyword_matches' set, as
+                                  well as functions which have names assigned
+                                  directly to them. The matching is case-
+                                  insensitive.
+  --show-coverage, --show_coverage
+                                  Show the code coverage report after running
+                                  tests
+  --lint-code, --lint_code        Format and lint code with Ruff
+  --help                          Show this message and exit.
+
+Usage: pypots-cli doc [OPTIONS]
+
+  CLI tools helping build PyPOTS documentation
+
+Options:
+  --gene-rst, --gene_rst    Generate rst (reStructuredText) documentation
+                            according to the latest code on Github
+  -b, --branch [main|dev]   Code on which branch will be used for documentation
+                            generating
+  --gene-html, --gene_html  Generate the sphinx documentation into static HTML
+                            files
+  --view-doc, --view_doc    Deploy the generated HTML documentation locally for
+                            view
+  -p, --port INTEGER        Use which port to deploy the web server for doc view
+  -c, --cleanup             Delete all caches and static resources like HTML and
+                            CSS files
+  --help                    Show this message and exit.
+
+Usage: pypots-cli env [OPTIONS]
+
+  CLI tools helping users and developer setup python environments for running
+  and developing PyPOTS
+
+Options:
+  --install [dev|full|doc|test|optional]
+                                  Install specified dependencies in the current
+                                  python environment  [required]
+  --tool [conda|pip]              Setup the environment with pip or conda, have
+                                  to be specific  [required]
+  --help                          Show this message and exit.
+
+Usage: pypots-cli evaluate [OPTIONS]
+
+  Evaluate model predictions against ground truth
+
+Options:
+  --predictions PATH              Path to prediction results H5 file (as saved
+                                  by predict command)  [required]
+  --ground_truth PATH             Path to ground truth data H5 file  [required]
+  --task [imputation|classification|forecasting|anomaly_detection|clustering]
+                                  Task type for evaluation: imputation,
+                                  classification, forecasting,
+                                  anomaly_detection, clustering  [required]
+  --metrics TEXT                  Comma-separated metric names to compute
+                                  (default: all applicable metrics for the task)
+  --output TEXT                   Path to save evaluation results as JSON
+                                  (optional; if not given, only prints)
+  --help                          Show this message and exit.
+
+Usage: pypots-cli info [OPTIONS]
+
+  Display PyPOTS version, environment, and device information
+
+Options:
+  --help  Show this message and exit.
+
+Usage: pypots-cli model [OPTIONS] COMMAND [ARGS]...
+
+  Model facts and management: list, describe, profile, inspect, config
+
+Options:
+  --help  Show this message and exit.
+
+Commands:
+  config    Generate a template configuration file for a model
+  describe  Show detailed information about a specific model
+  inspect   Inspect a saved .pypots model file
+  list      List available models, optionally filtered by task
+  profile   Alias for the capabilities in model describe
+
+Usage: pypots-cli model config [OPTIONS]
+
+  Generate a template configuration file for a model
+
+Options:
+  --name TEXT                     Model class name (e.g. SAITS, BRITS)
+                                  [required]
+  --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
+                                  Task type to specify the model  [required]
+  --output TEXT                   Output file path for generated config
+                                  (supports .yaml, .yml, .json)
+  --help                          Show this message and exit.
+
+Usage: pypots-cli model describe [OPTIONS]
+
+  Show detailed information about a specific model
+
+Options:
+  --name TEXT                     Model class name (e.g. SAITS, BRITS)
+                                  [required]
+  --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
+                                  Task type to specify the model  [required]
+  --json                          Emit machine-readable model documentation
+  --help                          Show this message and exit.
+
+Usage: pypots-cli model inspect [OPTIONS]
+
+  Inspect a saved .pypots model file
+
+Options:
+  --path PATH  Path to a saved .pypots model file  [required]
+  --help       Show this message and exit.
+
+Usage: pypots-cli model list [OPTIONS]
+
+  List available models, optionally filtered by task
+
+Options:
+  --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
+                                  Task type to filter models
+  --json                          Emit a JSON array of model summaries
+  --help                          Show this message and exit.
+
+Usage: pypots-cli model profile [OPTIONS]
+
+  Alias for the capabilities in model describe
+
+Options:
+  --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
+                                  [required]
+  --name TEXT                     [required]
+  --json
+  --help                          Show this message and exit.
+
+Usage: pypots-cli predict [OPTIONS]
+
+  Run predictions with a trained PyPOTS model
+
+Options:
+  --model_path PATH               Path to the saved .pypots model file
+                                  [required]
+  --test_set PATH                 Path to the test data (H5 file)  [required]
+  --config PATH                   Path to the config file used for training
+                                  (recommended, needed for correct model
+                                  architecture)
+  --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
+                                  Task type override (read from config if not
+                                  given)
+  --model TEXT                    Model class name override (read from config if
+                                  not given)
+  --model-spec FILE               Validate against the forecasting or imputation
+                                  spec in the composed checkpoint
+  --model-class TEXT              Load a user-written model class, FILE.py:Class
+                                  or package.module:Class (imports and runs that
+                                  code)
+  --output TEXT                   Path to save prediction results as an H5 file.
+                                  If not given, only print a summary.
+  --device TEXT                   Device override (e.g. 'cpu', 'cuda:0')
+  --file_type TEXT                Input file type for the test set (default:
+                                  hdf5)
+  --help                          Show this message and exit.
+
+Usage: pypots-cli recommend [OPTIONS]
+
+  Recommend model hyperparameters based on data properties
+
+Options:
+  --task [imputation|classification|forecasting|clustering|anomaly_detection]
+                                  Target task type  [required]
+  --model TEXT                    Model name (default: recommended model for the
+                                  task)
+  --models TEXT                   Comma-separated forecasting model names, or
+                                  all
+  --output_dir DIRECTORY          Directory for validated configs
+  --device TEXT                   Device for forecasting configuration
+                                  validation  [default: cpu]
+  --json                          Emit a JSON summary
+  --data FILE                     Prepared training data (.h5 or .hdf5)
+  --n_steps INTEGER RANGE         Training window length (without --data)
+                                  [x>=1]
+  --n_features INTEGER RANGE      Number of model input features (without
+                                  --data)  [x>=1]
+  --n_samples INTEGER RANGE       Number of training samples (without --data)
+                                  [x>=1]
+  --n_classes INTEGER RANGE       Number of classes for
+                                  classification/clustering  [x>=1]
+  --output TEXT                   Save recommended config to YAML file
+  --help                          Show this message and exit.
+
+Usage: pypots-cli train [OPTIONS]
+
+  Train a PyPOTS model from a YAML/JSON configuration file
+
+Options:
+  --config PATH                   Path to a YAML or JSON configuration file
+  --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
+                                  Override the task type specified in the config
+                                  file
+  --model TEXT                    Override the model name specified in the
+                                  config file
+  --model-spec FILE               Use a declarative forecasting or imputation
+                                  spec as the model architecture
+  --model-class TEXT              Train a user-written model class,
+                                  FILE.py:Class or package.module:Class (imports
+                                  and runs that code)
+  --train_set TEXT                Override the path to training data (H5 file)
+  --val_set TEXT                  Override the path to validation data (H5 file)
+  --epochs INTEGER                Override the number of training epochs
+  --batch_size INTEGER            Override the batch size for training
+  --device TEXT                   Override the device to use (e.g. 'cpu',
+                                  'cuda:0', 'mps')
+  --saving_path TEXT              Override the model saving path
+  --seed INTEGER                  Random seed for reproducibility
+  --help                          Show this message and exit.
+
+Usage: pypots-cli tune [OPTIONS]
+
+  Run hyperparameter optimization for a PyPOTS model via Optuna
+
+Options:
+  --config PATH                   Path to a YAML or JSON tuning configuration
+                                  file  [required]
+  --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
+                                  Override the task type specified in the config
+                                  file
+  --model TEXT                    Override the model name specified in the
+                                  config file
+  --n_trials INTEGER              Override the maximum number of tuning trials
+                                  (default: 50)
+  --device TEXT                   Override the device to use (e.g. 'cpu',
+                                  'cuda:0')
+  --help                          Show this message and exit.

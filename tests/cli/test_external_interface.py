@@ -1,0 +1,42 @@
+"""Import paths used by AgenticTSA, captured from its source and tests."""
+
+# License: BSD-3-Clause
+
+from importlib import import_module
+
+import pytest
+
+EXTERNAL_IMPORTS = (
+    ("pypots.anomaly_detection.backtest.run", "ExternalCandidate"),
+    ("pypots.anomaly_detection.backtest.run", "select"),
+    ("pypots.anomaly_detection.backtest.run", "test_run"),
+    ("pypots.anomaly_detection.backtest.views", "render_report"),
+    ("pypots.cli.backtest", "backtest"),
+    ("pypots.cli.pypots_cli", "cli"),
+    ("pypots.cli.utils", "get_model_class"),
+    ("pypots.forecasting.backtest.artifacts", "run_lock"),
+    ("pypots.forecasting.backtest.attempts", "test_attempts"),
+    ("pypots.forecasting.backtest.baselines", "baseline_predictions"),
+    ("pypots.forecasting.backtest.candidates", "build_candidate"),
+    ("pypots.forecasting.backtest.heldout", "test_run"),
+    ("pypots.forecasting.backtest.selection", "select"),
+    ("pypots.forecasting.backtest.verification", "verify_run"),
+    ("pypots.imputation.backtest.candidates", "build_model"),
+    ("pypots.imputation.backtest.candidates", "model_class"),
+    ("pypots.imputation.backtest.run", "FittedCandidate"),
+    ("pypots.imputation.backtest.run", "select"),
+    ("pypots.imputation.backtest.run", "test_run"),
+    ("pypots.imputation.backtest.verification", "verify_run"),
+    ("pypots.imputation.backtest.views", "render_report"),
+    ("pypots.sample_backtest.candidates", "IneligibleSampleCandidate"),
+    ("pypots.sample_backtest.candidates", "SamplePrediction"),
+    ("pypots.sample_backtest.run", "SampleCandidate"),
+    ("pypots.sample_backtest.run", "select"),
+    ("pypots.sample_backtest.run", "test_run"),
+    ("pypots.sample_backtest.views", "render_report"),
+)
+
+
+@pytest.mark.parametrize(("module", "name"), EXTERNAL_IMPORTS)
+def test_external_import(module, name):
+    assert getattr(import_module(module), name) is not None
