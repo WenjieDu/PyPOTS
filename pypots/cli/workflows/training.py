@@ -8,7 +8,7 @@ from pathlib import Path
 
 import click
 
-from .base import training_log
+from ..base import training_log
 from .composition import resolve_model_spec
 from .configuration import load_config, merge_config_with_overrides
 from .model_registry import get_optimizer_class, load_user_model_class
@@ -31,7 +31,7 @@ def run_training(
     get_model_class,
 ):
     """Resolve and train the model through the native PyPOTS API."""
-    from ..utils.logging import logger
+    from ...utils.logging import logger
 
     # Step 1: Load configuration from file
     if config is None and model_spec is None and model_class_ref is None:
@@ -46,7 +46,7 @@ def run_training(
     # Step 3: Set random seed if provided
     seed_val = cfg.get("seed", None)
     if seed_val is not None:
-        from ..utils.random import set_random_seed
+        from ...utils.random import set_random_seed
 
         set_random_seed(seed_val)
         logger.info(f"Random seed set to {seed_val}")

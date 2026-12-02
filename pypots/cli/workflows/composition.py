@@ -8,7 +8,7 @@ import json
 import click
 
 
-def _read_spec(path):
+def read_spec(path):
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -17,10 +17,10 @@ def resolve_model_spec(path, task, model_name, model_config):
     if model_name is not None or model_config:
         raise click.UsageError("To use --model-spec, drop --model and remove the model section from --config.")
 
-    from ..compose import validate_spec
+    from ...compose import validate_spec
 
     try:
-        spec = _read_spec(path)
+        spec = read_spec(path)
         validate_spec(spec)
     except (OSError, ValueError) as error:
         raise click.ClickException(str(error)) from error
@@ -28,6 +28,6 @@ def resolve_model_spec(path, task, model_name, model_config):
         raise click.UsageError(
             f"--model-spec describes a {spec['task']} model. Set --task {spec['task']} or use a {task} spec."
         )
-    from ..compose import ComposedForecaster, ComposedImputer
+    from ...compose import ComposedForecaster, ComposedImputer
 
     return (ComposedImputer if spec["task"] == "imputation" else ComposedForecaster), {"spec": spec}

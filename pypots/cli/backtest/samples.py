@@ -11,7 +11,7 @@ from pathlib import Path
 
 import click
 
-from ..configuration import load_config
+from ..workflows.configuration import load_config
 from .options import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 
 _SOURCE = click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))

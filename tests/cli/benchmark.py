@@ -16,7 +16,7 @@ import pytest
 import yaml
 from click.testing import CliRunner
 
-from pypots.cli.benchmark import _resolve_output_path, benchmark
+from pypots.cli.benchmark import benchmark, resolve_output_path
 from tests.cli.config import PROJECT_ROOT_DIR
 from tests.global_test_config import (
     GENERAL_H5_TEST_SET_PATH,
@@ -78,16 +78,16 @@ class TestPyPOTSCLIBenchmark(unittest.TestCase):
 
     def test_1_config_output_is_contained(self):
         nested = Path(self.temp_dir) / "results" / "benchmark.json"
-        resolved = _resolve_output_path(self.config_path, "results/benchmark.json", None)
+        resolved = resolve_output_path(self.config_path, "results/benchmark.json", None)
         assert resolved == str(nested.resolve())
 
     def test_2_config_output_rejects_traversal(self):
         with pytest.raises(click.BadParameter, match="must stay within the config directory"):
-            _resolve_output_path(self.config_path, "../benchmark.json", None)
+            resolve_output_path(self.config_path, "../benchmark.json", None)
 
     def test_3_cli_output_may_explicitly_leave_config_directory(self):
         outside = Path(self.temp_dir).parent / "explicit-benchmark.json"
-        resolved = _resolve_output_path(self.config_path, "ignored.json", str(outside))
+        resolved = resolve_output_path(self.config_path, "ignored.json", str(outside))
         assert resolved == str(outside.resolve())
 
 
@@ -97,7 +97,7 @@ def _artifact_config(tmp_path):
     import numpy as np
     import pandas as pd
 
-    from pypots.cli.data import _prepare_with_pipeline
+    from pypots.cli.data import prepare_with_pipeline
     from pypots.utils.logging import logger
 
     source = tmp_path / "source.csv"
@@ -107,7 +107,7 @@ def _artifact_config(tmp_path):
     paths = {}
     for role, rows in [("train", list(range(42))), ("val", list(range(42, 48)))]:
         path = tmp_path / f"{role}.h5"
-        _prepare_with_pipeline(
+        prepare_with_pipeline(
             str(source),
             str(path),
             "imputation",
@@ -201,14 +201,14 @@ def test_failed_candidate_preserves_completed_artifacts(tmp_path, monkeypatch):
     assert (artifacts / "LOCF" / "predictions.h5").is_file()
     assert set(json.loads((artifacts / "results.json").read_text())["results"]) == {"LOCF"}
     assert "simulated neural failure" in json.loads((artifacts / "failures.json").read_text())["SAITS"]["message"]
-    from pypots.cli.data import _validate_bound_predictions
+    from pypots.cli.data import validate_bound_predictions
     from pypots.data.saving.h5 import load_dict_from_h5, save_dict_into_h5
 
     original = load_dict_from_h5(paths["val"])
     wrong = tmp_path / "wrong.h5"
     save_dict_into_h5(original, str(wrong))
     with pytest.raises(ValueError, match="fingerprint mismatch"):
-        _validate_bound_predictions(str(artifacts / "LOCF" / "predictions.h5"), str(wrong))
+        validate_bound_predictions(str(artifacts / "LOCF" / "predictions.h5"), str(wrong))
 
 
 if __name__ == "__main__":

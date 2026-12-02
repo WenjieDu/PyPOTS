@@ -9,12 +9,12 @@ from pathlib import Path
 
 import click
 
-from .base import training_log
+from ..base import training_log
 from .configuration import load_config, merge_config_with_overrides
 from .model_registry import filter_model_kwargs, get_model_class, instantiate_candidate
 
 
-def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics_list: list) -> dict:
+def compute_metrics(task: str, prediction_results: dict, test_set: str, metrics_list: list) -> dict:
     """Compute requested metrics for a single model's predictions.
 
     Parameters
@@ -37,35 +37,35 @@ def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics
     metrics = {}
     if task in ("imputation", "forecasting"):
         from .evaluation.ground_truth import load_imputation_ground_truth
-        from .evaluation.regression import _evaluate_imputation_forecasting
+        from .evaluation.regression import evaluate_imputation_forecasting
 
-        return _evaluate_imputation_forecasting(
+        return evaluate_imputation_forecasting(
             task, prediction_results, load_imputation_ground_truth(test_set), [name.lower() for name in metrics_list]
         )
 
     if task == "classification":
-        from .evaluation.classification import _evaluate_classification
+        from .evaluation.classification import evaluate_classification
         from .evaluation.ground_truth import load_imputation_ground_truth
 
-        return _evaluate_classification(
+        return evaluate_classification(
             prediction_results, load_imputation_ground_truth(test_set), [name.lower() for name in metrics_list]
         )
 
     if task in ("clustering", "anomaly_detection"):
-        from .evaluation.anomaly import _evaluate_anomaly
-        from .evaluation.clustering import _evaluate_clustering
+        from .evaluation.anomaly import evaluate_anomaly
+        from .evaluation.clustering import evaluate_clustering
         from .evaluation.ground_truth import load_imputation_ground_truth
 
-        evaluator = _evaluate_clustering if task == "clustering" else _evaluate_anomaly
+        evaluator = evaluate_clustering if task == "clustering" else evaluate_anomaly
         return evaluator(prediction_results, load_imputation_ground_truth(test_set), [m.lower() for m in metrics_list])
-    from ..utils.logging import logger as _logger
+    from ...utils.logging import logger as _logger
 
     _logger.warning(f"Metric computation not implemented for task '{task}'. Returning empty metrics.")
 
     return metrics
 
 
-def _save_results(output_path: str, task: str, all_results: dict):
+def write_benchmark_results(output_path: str, task: str, all_results: dict):
     """Save benchmark results to a JSON file.
 
     Parameters
@@ -84,12 +84,12 @@ def _save_results(output_path: str, task: str, all_results: dict):
     with open(output_path, "w", encoding="utf-8") as f:
         json.dump(output, f, indent=2)
 
-    from ..utils.logging import logger
+    from ...utils.logging import logger
 
     logger.info(f"Benchmark results saved to {output_path}")
 
 
-def _resolve_output_path(config_path: str, configured_output: str | None, cli_output: str | None) -> str | None:
+def resolve_output_path(config_path: str, configured_output: str | None, cli_output: str | None) -> str | None:
     """Resolve benchmark output while containing paths sourced from config files.
 
     A path passed explicitly with ``--output`` is an intentional user choice and
@@ -118,7 +118,7 @@ def _resolve_output_path(config_path: str, configured_output: str | None, cli_ou
     return str(candidate)
 
 
-def _checkup(config_path: str):
+def validate_benchmark_config(config_path: str):
     """Validate the benchmark configuration before running."""
     cfg = load_config(config_path)
 
@@ -142,12 +142,12 @@ def _checkup(config_path: str):
 
 def run_benchmark(config, device, seed, output, artifacts_dir):
     """Run the requested benchmark and return its results and output path."""
-    from ..utils.logging import logger
-    from ..utils.random import set_random_seed
+    from ...utils.logging import logger
+    from ...utils.random import set_random_seed
 
     # Load config and merge CLI overrides
     cfg = load_config(config)
-    output_path = _resolve_output_path(config, cfg.get("output"), output)
+    output_path = resolve_output_path(config, cfg.get("output"), output)
     cfg = merge_config_with_overrides(cfg, {"device": device, "seed": seed})
 
     task = cfg["task"]
@@ -162,7 +162,7 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
     logger.info(f"Random seed set to {resolved_seed}")
 
     # Validate all models exist before starting any training
-    _checkup(config)
+    validate_benchmark_config(config)
     logger.info(f"Benchmark starting — task: {task}, models: {[m['name'] for m in models_cfg]}")
 
     # Load data paths
@@ -195,7 +195,7 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
 
         try:
             model = instantiate_candidate(model_class, kwargs)
-            from ..base import BaseNNModel
+            from ...base import BaseNNModel
 
             if task != "imputation" or isinstance(model, BaseNNModel):
                 logger.info(f"Training model {model_name}...")
@@ -204,9 +204,9 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
                     model.fit(train_set=train_set, val_set=val_set)
             logger.info(f"Predicting with model {model_name}...")
             results = model.predict(test_set)
-            model_metrics = _compute_metrics(task, results, test_set, metrics_list)
+            model_metrics = compute_metrics(task, results, test_set, metrics_list)
             if artifact_root:
-                from ..data.saving.h5 import save_bound_predictions
+                from ...data.saving.h5 import save_bound_predictions
 
                 candidate = artifact_root / model_name
                 candidate.mkdir()
@@ -240,6 +240,6 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
         if artifact_root:
             with open(artifact_root / "failures.json", "w", encoding="utf-8") as stream:
                 json.dump(failures, stream, indent=2)
-            _save_results(str(artifact_root / "results.json"), task, all_results)
+            write_benchmark_results(str(artifact_root / "results.json"), task, all_results)
 
     return task, all_results, metrics_list, output_path

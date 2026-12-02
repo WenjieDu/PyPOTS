@@ -3,7 +3,7 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from ...cli.configuration import load_config
+from ...cli.workflows.configuration import load_config
 from .candidates import forecast_config, forecast_properties
 from .data import model_data
 

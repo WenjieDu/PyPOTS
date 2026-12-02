@@ -8,8 +8,10 @@ from pathlib import Path
 
 import click
 
-_RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
-_JSON = click.option("--json", "json_output", is_flag=True, help="Emit only a compact JSON object on stdout")
+RUN_OPTION = click.option(
+    "--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path)
+)
+JSON_OPTION = click.option("--json", "json_output", is_flag=True, help="Emit only a compact JSON object on stdout")
 
 
 def _standalone_output(ctx, param, output):

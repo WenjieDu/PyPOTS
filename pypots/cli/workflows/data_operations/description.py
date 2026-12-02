@@ -8,7 +8,7 @@ def describe_h5(input_path, logger):
     """Describe an H5 file."""
     import numpy as np
 
-    from ...data.saving.h5 import load_dict_from_h5
+    from ....data.saving.h5 import load_dict_from_h5
 
     logger.info(f"Describing H5 dataset: {input_path}")
 

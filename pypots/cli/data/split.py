@@ -5,7 +5,7 @@
 
 import click
 
-from ..data_operations.partitioning import split_data
+from ..workflows.data_operations.partitioning import split_data
 
 
 @click.command(name="split", help="Randomly split unbound H5 samples into train/val/test sets")

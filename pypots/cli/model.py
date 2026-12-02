@@ -15,7 +15,7 @@ from .base import safe_print
 TASK_CHOICES = ["imputation", "classification", "forecasting", "anomaly_detection", "clustering", "representation"]
 
 
-def _save_yaml(data: dict, path: str):
+def save_yaml(data: dict, path: str):
     """Save a dictionary as a YAML file."""
     try:
         import yaml
@@ -27,6 +27,9 @@ def _save_yaml(data: dict, path: str):
     from ..utils.logging import logger
 
     logger.info(f"Config template saved to {path}")
+
+
+_save_yaml = save_yaml
 
 
 def _format_file_size(size_bytes: int) -> str:
@@ -243,7 +246,7 @@ def model_config(name, task, output):
     if output:
         ext = os.path.splitext(output)[1].lower()
         if ext in (".yaml", ".yml"):
-            _save_yaml(template, output)
+            save_yaml(template, output)
         elif ext == ".json":
             with open(output, "w", encoding="utf-8") as f:
                 json.dump(template, f, indent=2, default=str)

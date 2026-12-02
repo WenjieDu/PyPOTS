@@ -8,14 +8,14 @@ import os
 
 import click
 
-from .preparation import _require_source_bridge
+from .preparation import require_source_bridge
 
 
 def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
     """Export a source-bound or generic reconstruction."""
     import pandas as pd
 
-    from ...utils.logging import logger
+    from ....utils.logging import logger
 
     try:
         from ai4ts.data_protocols.pipeline import reconstruct_from_predictions
@@ -25,7 +25,7 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
             "The 'ai4ts' package is required for data reconstruction. Install it with: pip install ai4ts"
         )
 
-    from ...data.saving.h5 import load_dict_from_h5
+    from ....data.saving.h5 import load_dict_from_h5
 
     logger.info(f"Loading predictions from: {predictions}")
     loaded = load_dict_from_h5(predictions)
@@ -53,13 +53,13 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
     logger.info(f"Registry: {registry.n_windows} windows, strategy={registry.strategy}")
 
     if source_csv:
-        _require_source_bridge()
+        require_source_bridge()
         import tempfile
 
         import h5py
         from ai4ts.data_protocols.pipeline import reconstruct_semantic_csv
 
-        from ..evaluate import load_imputation_ground_truth
+        from ..evaluation.ground_truth import load_imputation_ground_truth
 
         load_imputation_ground_truth(predictions)
         with h5py.File(predictions) as handle:

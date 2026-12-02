@@ -10,17 +10,19 @@ from pathlib import Path
 
 import click
 
-from ..configuration import load_config
+from ..workflows.configuration import load_config
 from .options import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 
-_RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
-_JSON = click.option("--json", "json_output", is_flag=True)
+RUN_OPTION = click.option(
+    "--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path)
+)
+JSON_OPTION = click.option("--json", "json_output", is_flag=True)
 
 
-def _command(fn):
+def imputation_command(fn):
     @wraps(fn)
     def invoke(*args, json_output=False, **kwargs):
-        from .presentation import _json
+        from ..workflows.backtest_presentation import echo_json
 
         try:
             with redirect_stdout(sys.stderr):
@@ -28,7 +30,7 @@ def _command(fn):
         except (ValueError, OSError, KeyError, TypeError, RuntimeError, ImportError) as error:
             raise click.ClickException(str(error)) from error
         if json_output:
-            _json(result)
+            echo_json(result)
         elif isinstance(result, str):
             click.echo(result)
         else:
@@ -69,9 +71,9 @@ def imputation():
 @click.option("--device", default="cpu")
 @click.option("--seed", type=click.IntRange(0, 2**32 - 1), default=2024)
 @click.option("--resume", is_flag=True)
-@_JSON
+@JSON_OPTION
 @click.pass_context
-@_command
+@imputation_command
 def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length, **options):
     from ...imputation.backtest.run import select as select_run
 
@@ -85,12 +87,12 @@ def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length
 
 
 @imputation.command()
-@_RUN
+@RUN_OPTION
 @RESCORE
 @RESCORE_REASON
-@_JSON
+@JSON_OPTION
 @click.pass_context
-@_command
+@imputation_command
 def test(ctx, output, rescore, reason):
     from ...imputation.backtest.run import test_run
 
@@ -98,9 +100,9 @@ def test(ctx, output, rescore, reason):
 
 
 @imputation.command()
-@_RUN
-@_JSON
-@_command
+@RUN_OPTION
+@JSON_OPTION
+@imputation_command
 def verify(output):
     from ...forecasting.backtest.artifacts import run_lock
     from ...imputation.backtest.verification import verify_run
@@ -110,10 +112,10 @@ def verify(output):
 
 
 @imputation.command()
-@_RUN
+@RUN_OPTION
 @click.option("--section", type=click.Choice(["summary", "validation", "test"]), default="summary")
-@_JSON
-@_command
+@JSON_OPTION
+@imputation_command
 def show(output, section):
     from ai4ts.evaluation.receipts import read_json, read_receipts
 
@@ -135,10 +137,10 @@ def show(output, section):
 
 
 @imputation.command()
-@_RUN
+@RUN_OPTION
 @click.option("--output", "path", required=True, type=click.Path(dir_okay=False, path_type=Path))
 @click.option("--check", is_flag=True)
-@_command
+@imputation_command
 def report(output, path, check):
     from ai4ts.evaluation.receipts import write_text
 

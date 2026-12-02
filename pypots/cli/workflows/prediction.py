@@ -14,7 +14,7 @@ from .model_registry import get_model_class, load_user_model_class
 
 def predict_model(model_path, test_set, config, task, model, model_spec, model_class_ref, device, file_type):
     """Restore a model and return its results for the given data."""
-    from ..utils.logging import logger
+    from ...utils.logging import logger
 
     # Load config if provided
     cfg = {}

@@ -7,15 +7,15 @@ import shlex
 
 import click
 
-from .options import _JSON, _RUN
-from .presentation import SECTIONS, _json, show_run, table
+from ..workflows.backtest_presentation import SECTIONS, echo_json, show_run, table
+from .options import JSON_OPTION, RUN_OPTION
 
 
 @click.command(help="Read a compact section of saved backtest results")
-@_RUN
+@RUN_OPTION
 @click.option("--section", type=click.Choice(SECTIONS), default="summary", show_default=True)
 @click.option("--offset", type=click.IntRange(min=0), default=0, help="Start the next page at this row offset")
-@_JSON
+@JSON_OPTION
 def show(output, section, offset, json_output):
     try:
         result = show_run(output, section, offset)
@@ -26,7 +26,7 @@ def show(output, section, offset, json_output):
             "command": shlex.join(["pypots-cli", "backtest", "test", "--run", str(output)]),
         }
     if json_output:
-        _json(result)
+        echo_json(result)
     elif section == "summary":
         budget = result["budget"]
         click.echo(f"{result['status']} — {result['selected_method']}")

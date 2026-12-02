@@ -10,7 +10,7 @@ import shlex
 import click
 
 from ..base import safe_print
-from ..data_operations.preparation import _require_source_bridge, prepare_files
+from ..workflows.data_operations.preparation import prepare_files, require_source_bridge
 
 
 @click.command(
@@ -139,7 +139,7 @@ def data_prepare(
         or unit_state
         or task in ("classification", "forecasting", "clustering", "anomaly_detection", "representation")
     ):
-        _require_source_bridge()
+        require_source_bridge()
     if task_state:
         with open(task_state) as stream:
             task_state = json.load(stream)

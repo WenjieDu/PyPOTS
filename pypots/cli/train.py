@@ -5,9 +5,9 @@
 
 import click
 
-from .compose import _SPEC_PATH
-from .model_registry import SUPPORTED_TASKS, get_model_class
-from .training import run_training
+from .compose import SPEC_PATH
+from .workflows.model_registry import SUPPORTED_TASKS, get_model_class
+from .workflows.training import run_training
 
 
 @click.command(name="train", help="Train a PyPOTS model from a YAML/JSON configuration file")
@@ -20,7 +20,7 @@ from .training import run_training
 )
 @click.option("--model", default=None, type=str, help="Override the model name specified in the config file")
 @click.option(
-    "--model-spec", type=_SPEC_PATH, help="Use a declarative forecasting or imputation spec as the model architecture"
+    "--model-spec", type=SPEC_PATH, help="Use a declarative forecasting or imputation spec as the model architecture"
 )
 @click.option(
     "--model-class",

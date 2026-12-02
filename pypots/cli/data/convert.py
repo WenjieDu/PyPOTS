@@ -5,7 +5,7 @@
 
 import click
 
-from ..data_operations.conversion import convert_data
+from ..workflows.data_operations.conversion import convert_data
 
 
 @click.command(name="convert", help="Pack arrays into H5 or convert legacy PKL files")

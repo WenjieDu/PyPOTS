@@ -8,7 +8,7 @@ from ai4ts.data_protocols.preprocessing import fit_scaler, transform_values
 from ai4ts.evaluation.anomaly import score
 from ai4ts.evaluation.tables import prediction_table
 
-from ...cli.model_registry import filter_model_kwargs, get_model_class
+from ...cli.workflows.model_registry import filter_model_kwargs, get_model_class
 from ...imputation.backtest.candidates import build_model
 from ...model_recommendation import recommend_hyperparams
 from ..base import BaseNNDetector

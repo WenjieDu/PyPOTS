@@ -8,7 +8,7 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression
 
-from ..cli.model_registry import get_model_class, instantiate_candidate
+from ..cli.workflows.model_registry import get_model_class, instantiate_candidate
 from ..model_recommendation import recommend_hyperparams
 from ..utils.random import set_random_seed
 

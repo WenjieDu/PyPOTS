@@ -10,7 +10,7 @@ from pathlib import Path
 import click
 
 
-def _get_data_properties(data_path):
+def get_data_properties(data_path):
     """Extract dimensions and missingness from prepared training windows."""
     import h5py
     import numpy as np
@@ -61,7 +61,7 @@ def _get_data_properties(data_path):
 
 
 # default model for each task
-_DEFAULT_MODELS = {
+DEFAULT_MODELS = {
     "imputation": "SAITS",
     "classification": "TimesNet",
     "forecasting": "TEFN",
@@ -72,18 +72,18 @@ _DEFAULT_MODELS = {
 
 def recommend_configuration(task, model_name, data_path, n_steps, n_features, n_samples, n_classes, output_path):
     """Resolve features and persist a recommendation when requested."""
-    from ..model_recommendation import recommend_hyperparams
-    from ..utils.logging import logger
+    from ...model_recommendation import recommend_hyperparams
+    from ...utils.logging import logger
 
     # resolve model name
     if model_name is None:
-        model_name = _DEFAULT_MODELS.get(task, "SAITS")
+        model_name = DEFAULT_MODELS.get(task, "SAITS")
         logger.info(f"No model specified. Using default for '{task}': {model_name}")
 
     # get data properties
     if data_path is not None:
         logger.info(f"Extracting data properties from {data_path}")
-        props = _get_data_properties(data_path)
+        props = get_data_properties(data_path)
         n_steps = props["n_steps"]
         n_features = props["n_features"]
         n_samples = props["n_samples"]
@@ -109,14 +109,14 @@ def recommend_configuration(task, model_name, data_path, n_steps, n_features, n_
         raise click.BadParameter(str(error), param_hint="--model") from error
 
     if data_path is not None:
-        _bind_config_data(config, data_path)
+        bind_config_data(config, data_path)
     if output_path:
-        _save_config(config, Path(output_path))
+        save_config(config, Path(output_path))
 
     return config, model_name, n_steps, n_features, n_samples, n_classes, missing_rate
 
 
-def _bind_config_data(config, data_path):
+def bind_config_data(config, data_path):
     training_path = Path(data_path).absolute()
     validation_path = training_path.with_name(f"val{training_path.suffix}")
     config["data"]["train_set"] = str(training_path)
@@ -125,7 +125,7 @@ def _bind_config_data(config, data_path):
     )
 
 
-def _save_config(config, path):
+def save_config(config, path):
     import yaml
 
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -133,11 +133,11 @@ def _save_config(config, path):
         yaml.safe_dump(config, stream, sort_keys=False, allow_unicode=True)
 
 
-def _validate_forecasting(data_path, model_name, models, output_path, output_dir, device):
+def validate_forecasting_configs(data_path, model_name, models, output_path, output_dir, device):
     import h5py
     import numpy as np
 
-    from ..forecasting.backtest.candidates import (
+    from ...forecasting.backtest.candidates import (
         IneligibleCandidate,
         build_candidate,
         forecast_config,
@@ -155,7 +155,7 @@ def _validate_forecasting(data_path, model_name, models, output_path, output_dir
         else (
             [name.strip() for name in models.split(",")]
             if models is not None
-            else [model_name or _DEFAULT_MODELS["forecasting"]]
+            else [model_name or DEFAULT_MODELS["forecasting"]]
         )
     )
     if len(names) != len(set(names)) or any(name not in available for name in names):
@@ -221,7 +221,7 @@ def _validate_forecasting(data_path, model_name, models, output_path, output_dir
         model = None
         try:
             config = forecast_config(name, properties)
-            _bind_config_data(config, data_path)
+            bind_config_data(config, data_path)
             config["device"] = device
             model = build_candidate(name, config, data, device, seed=2024)
             record.update(probe_candidate(model, data), status="ok")
@@ -236,7 +236,7 @@ def _validate_forecasting(data_path, model_name, models, output_path, output_dir
         if record["status"] == "ok":
             path = output_dir / f"{name}.yaml" if output_dir else Path(output_path) if output_path else None
             if path is not None:
-                _save_config(config, path)
+                save_config(config, path)
             record.update(config=config, config_path=str(path) if path else None)
         records.append(record)
     return {"data_properties": dict(properties, target_features=targets), "device": device, "models": records}

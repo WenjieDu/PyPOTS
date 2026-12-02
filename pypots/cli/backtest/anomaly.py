@@ -7,8 +7,8 @@ from pathlib import Path
 
 import click
 
-from ..configuration import load_config
-from .imputation import _JSON, _RUN, _command
+from ..workflows.configuration import load_config
+from .imputation import JSON_OPTION, RUN_OPTION, imputation_command
 from .options import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 
 
@@ -31,9 +31,9 @@ def anomaly():
 @click.option("--threshold_quantile", "quantile", type=click.FloatRange(0, 1))
 @click.option("--anomaly_rate", type=click.FloatRange(0, 1, min_open=True))
 @click.option("--resume", is_flag=True)
-@_JSON
+@JSON_OPTION
 @click.pass_context
-@_command
+@imputation_command
 def select(ctx, source, plan_path, candidates, configs, seed, quantile, anomaly_rate, **options):
     from ai4ts.evaluation.anomaly import build_plan
     from ai4ts.evaluation.receipts import read_json
@@ -60,12 +60,12 @@ def select(ctx, source, plan_path, candidates, configs, seed, quantile, anomaly_
 
 
 @anomaly.command()
-@_RUN
+@RUN_OPTION
 @RESCORE
 @RESCORE_REASON
-@_JSON
+@JSON_OPTION
 @click.pass_context
-@_command
+@imputation_command
 def test(ctx, output, rescore, reason):
     from ...anomaly_detection.backtest.run import test_run
 
@@ -73,9 +73,9 @@ def test(ctx, output, rescore, reason):
 
 
 @anomaly.command()
-@_RUN
-@_JSON
-@_command
+@RUN_OPTION
+@JSON_OPTION
+@imputation_command
 def verify(output):
     from ai4ts.evaluation.anomaly import verify_run
 
@@ -86,10 +86,10 @@ def verify(output):
 
 
 @anomaly.command()
-@_RUN
+@RUN_OPTION
 @click.option("--section", type=click.Choice(["summary", "validation", "test"]), default="summary")
-@_JSON
-@_command
+@JSON_OPTION
+@imputation_command
 def show(output, section):
     from ai4ts.evaluation.receipts import read_receipts
 
@@ -104,10 +104,10 @@ def show(output, section):
 
 
 @anomaly.command()
-@_RUN
+@RUN_OPTION
 @click.option("--output", "path", type=click.Path(dir_okay=False, path_type=Path))
 @click.option("--check", is_flag=True)
-@_command
+@imputation_command
 def report(output, path, check):
     from ai4ts.evaluation.receipts import write_text
 

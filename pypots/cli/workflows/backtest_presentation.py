@@ -221,15 +221,15 @@ def render_report(run):
     return "\n\n".join(parts) + "\n"
 
 
-def _json(value):
+def echo_json(value):
     click.echo(json.dumps(value, allow_nan=False, separators=(",", ":")))
 
 
-def _show_command(output, section):
+def show_command(output, section):
     return shlex.join(["pypots-cli", "backtest", "show", "--run", str(output), "--section", section])
 
 
-def _selection_summary(output, summary):
+def selection_summary(output, summary):
     if summary["status"] == "estimated":
         rows = summary["candidates"]
         return {
@@ -254,5 +254,5 @@ def _selection_summary(output, summary):
         "validation_total": len(rows),
         "budget": summary["budget"],
         "paths": {"selection": str(output / "selection.json")},
-        "next_steps": {**next_steps_view(summary["next_steps"]), "command": _show_command(output, "summary")},
+        "next_steps": {**next_steps_view(summary["next_steps"]), "command": show_command(output, "summary")},
     }

@@ -4,7 +4,7 @@
 # License: BSD-3-Clause
 
 
-def _evaluate_classification(pred_data, gt_data, metrics_to_compute):
+def evaluate_classification(pred_data, gt_data, metrics_to_compute):
     """Score trained class indices; retain legacy class-1 positive metrics."""
     import numpy as np
     from sklearn import metrics

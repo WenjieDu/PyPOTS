@@ -8,19 +8,28 @@ import json
 import click
 
 from .base import safe_print
-from .benchmarking import (
-    _checkup,
-    _compute_metrics,
-    _resolve_output_path,
-    _save_results,
+from .workflows.benchmarking import (
+    compute_metrics,
+    resolve_output_path,
     run_benchmark,
+    validate_benchmark_config,
+    write_benchmark_results,
 )
+
+# Retain the original helper imports for existing callers.
+_checkup = validate_benchmark_config
+_compute_metrics = compute_metrics
+_resolve_output_path = resolve_output_path
+_save_results = write_benchmark_results
 
 __all__ = [
     "_checkup",
     "_compute_metrics",
     "_resolve_output_path",
     "benchmark",
+    "compute_metrics",
+    "resolve_output_path",
+    "validate_benchmark_config",
 ]
 
 
@@ -100,5 +109,5 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
 
     # Save results to JSON if output path is specified
     if output_path:
-        _save_results(output_path, task, all_results)
+        write_benchmark_results(output_path, task, all_results)
     return all_results

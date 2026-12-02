@@ -6,7 +6,7 @@
 import click
 
 from ..base import safe_print
-from ..data_operations.reconstruction import reconstruct_data
+from ..workflows.data_operations.reconstruction import reconstruct_data
 
 
 @click.command(

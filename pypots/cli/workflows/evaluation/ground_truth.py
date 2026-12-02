@@ -6,6 +6,6 @@
 
 def load_imputation_ground_truth(path):
     """Load HDF5 scoring arrays and their validated metadata."""
-    from ...data.saving.h5 import load_bound_h5
+    from ....data.saving.h5 import load_bound_h5
 
     return load_bound_h5(path)

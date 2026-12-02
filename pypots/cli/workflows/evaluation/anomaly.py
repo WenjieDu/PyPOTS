@@ -4,7 +4,7 @@
 # License: BSD-3-Clause
 
 
-def _evaluate_anomaly(pred_data, gt_data, metrics_to_compute):
+def evaluate_anomaly(pred_data, gt_data, metrics_to_compute):
     """Evaluate genuine point labels and continuous scores, never class probabilities."""
     import numpy as np
     from sklearn import metrics

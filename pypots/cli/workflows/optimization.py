@@ -7,12 +7,12 @@ import inspect
 import sys
 from pathlib import Path
 
-from .base import training_log
+from ..base import training_log
 from .configuration import load_config, merge_config_with_overrides
 from .model_registry import get_model_class, get_model_init_params, get_optimizer_class
 
 # Mapping from config sampler names to Optuna sampler classes
-_SAMPLER_MAPPING = {
+SAMPLER_MAPPING = {
     "TPE": "TPESampler",
     "Random": "RandomSampler",
     "CmaEs": "CmaEsSampler",
@@ -20,7 +20,7 @@ _SAMPLER_MAPPING = {
 }
 
 # Mapping from config pruner names to Optuna pruner classes
-_PRUNER_MAPPING = {
+PRUNER_MAPPING = {
     "MedianPruner": "MedianPruner",
     "PercentilePruner": "PercentilePruner",
     "HyperbandPruner": "HyperbandPruner",
@@ -28,10 +28,10 @@ _PRUNER_MAPPING = {
 }
 
 # GAN models use G_optimizer and D_optimizer instead of a single optimizer
-_GAN_OPTIMIZER_PARAMS = {"G_optimizer", "D_optimizer"}
+GAN_OPTIMIZER_PARAMETERS = {"G_optimizer", "D_optimizer"}
 
 
-def _suggest_param(trial, name: str, param_cfg: dict):
+def suggest_parameter(trial, name: str, param_cfg: dict):
     """Use ``trial.suggest_*()`` to sample a hyperparameter value.
 
     Parameters
@@ -72,7 +72,7 @@ def _suggest_param(trial, name: str, param_cfg: dict):
         )
 
 
-def _create_sampler(sampler_name: str, search_space: dict | None = None, **sampler_options):
+def create_sampler(sampler_name: str, search_space: dict | None = None, **sampler_options):
     """Create an Optuna sampler instance from its config name.
 
     Parameters
@@ -91,10 +91,10 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None, **sampl
     """
     import optuna
 
-    assert sampler_name in _SAMPLER_MAPPING, (
-        f"Unknown sampler '{sampler_name}'. Supported samplers: {list(_SAMPLER_MAPPING.keys())}"
+    assert sampler_name in SAMPLER_MAPPING, (
+        f"Unknown sampler '{sampler_name}'. Supported samplers: {list(SAMPLER_MAPPING.keys())}"
     )
-    cls_name = _SAMPLER_MAPPING[sampler_name]
+    cls_name = SAMPLER_MAPPING[sampler_name]
     sampler_cls = getattr(optuna.samplers, cls_name)
     if sampler_name == "Grid":
         assert search_space is not None, "GridSampler requires the full search_space"
@@ -113,7 +113,7 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None, **sampl
     return sampler_cls(**sampler_options)
 
 
-def _create_pruner(pruner_name: str):
+def create_pruner(pruner_name: str):
     """Create an Optuna pruner instance from its config name.
 
     Parameters
@@ -128,10 +128,10 @@ def _create_pruner(pruner_name: str):
     """
     import optuna
 
-    assert pruner_name in _PRUNER_MAPPING, (
-        f"Unknown pruner '{pruner_name}'. Supported pruners: {list(_PRUNER_MAPPING.keys())}"
+    assert pruner_name in PRUNER_MAPPING, (
+        f"Unknown pruner '{pruner_name}'. Supported pruners: {list(PRUNER_MAPPING.keys())}"
     )
-    cls_name = _PRUNER_MAPPING[pruner_name]
+    cls_name = PRUNER_MAPPING[pruner_name]
     return getattr(optuna.pruners, cls_name)()
 
 
@@ -139,7 +139,7 @@ def optimize(config, task, model, n_trials, device, *, report_progress, report_r
     """Run hyperparameter optimization and return the completed study."""
     import optuna
 
-    from ..utils.logging import logger
+    from ...utils.logging import logger
 
     # Suppress Optuna's verbose logging; let PyPOTS logger handle output
     optuna.logging.set_verbosity(optuna.logging.WARNING)
@@ -216,7 +216,7 @@ def optimize(config, task, model, n_trials, device, *, report_progress, report_r
 
     # Set random seed if provided
     if seed is not None:
-        from ..utils.random import set_random_seed
+        from ...utils.random import set_random_seed
 
         set_random_seed(seed)
         logger.info(f"Random seed set to {seed}")
@@ -248,7 +248,7 @@ def optimize(config, task, model, n_trials, device, *, report_progress, report_r
     optimizer_config = training_config.get("optimizer", None)
 
     # Check if the model is a GAN (has G_optimizer / D_optimizer params)
-    is_gan_model = bool(_GAN_OPTIMIZER_PARAMS & model_param_names)
+    is_gan_model = bool(GAN_OPTIMIZER_PARAMETERS & model_param_names)
 
     # Determine the direction for optimization
     direction = tuner_config.get("direction", "minimize")
@@ -258,10 +258,10 @@ def optimize(config, task, model, n_trials, device, *, report_progress, report_r
     # Step 7: Create Optuna study
     # ------------------------------------------------------------------
     sampler_name = tuner_config.get("sampler", "TPE")
-    sampler = _create_sampler(sampler_name, search_space)
+    sampler = create_sampler(sampler_name, search_space)
 
     pruner_name = tuner_config.get("pruner", None)
-    pruner = _create_pruner(pruner_name) if pruner_name else None
+    pruner = create_pruner(pruner_name) if pruner_name else None
 
     study_kwargs = {
         "direction": direction,
@@ -284,7 +284,7 @@ def optimize(config, task, model, n_trials, device, *, report_progress, report_r
         # With the same seed, identical hyperparameters produce identical
         # model initializations, making trial comparisons fair.
         if seed is not None:
-            from ..utils.random import set_random_seed
+            from ...utils.random import set_random_seed
 
             set_random_seed(seed)
 
@@ -292,7 +292,7 @@ def optimize(config, task, model, n_trials, device, *, report_progress, report_r
         trial_kwargs = {}
         sampled_lr = None
         for param_name, param_cfg in search_space.items():
-            value = _suggest_param(trial, param_name, param_cfg)
+            value = suggest_parameter(trial, param_name, param_cfg)
             if param_name == "lr":
                 sampled_lr = value
             else:

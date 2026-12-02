@@ -8,7 +8,7 @@ import os
 
 import click
 
-_BENCHMARK_PROCESSORS = {
+BENCHMARK_PROCESSORS = {
     "physionet_2012": "preprocess_physionet2012",
     "physionet_2019": "preprocess_physionet2019",
     "beijing_air_quality": "preprocess_beijing_air_quality",
@@ -23,8 +23,8 @@ _BENCHMARK_PROCESSORS = {
 }
 
 
-def _benchmark_processor(dataset, processors):
-    name = "preprocess_ucr_uea_datasets" if dataset.startswith("ucr_uea_") else _BENCHMARK_PROCESSORS.get(dataset)
+def benchmark_processor(dataset, processors):
+    name = "preprocess_ucr_uea_datasets" if dataset.startswith("ucr_uea_") else BENCHMARK_PROCESSORS.get(dataset)
     return getattr(processors, name, None) if name else None
 
 
@@ -32,7 +32,7 @@ def load_benchmark_dataset(dataset, output_dir, subset, rate, n_steps, pattern, 
     """Load the selected benchmark and write its model inputs and metadata."""
     import numpy as np
 
-    from ...utils.logging import logger
+    from ....utils.logging import logger
 
     try:
         import benchpots.datasets as bpd
@@ -55,7 +55,7 @@ def load_benchmark_dataset(dataset, output_dir, subset, rate, n_steps, pattern, 
         n_steps = n_steps or 24
     logger.info(f"Loading benchmark dataset: {dataset_name}")
 
-    preprocess_func = _benchmark_processor(dataset_name, bpd)
+    preprocess_func = benchmark_processor(dataset_name, bpd)
     if not callable(preprocess_func):
         raise click.UsageError(
             f"No BenchPOTS H5 loader for {dataset_name!r}. Run pypots-cli data list to see available loaders."
@@ -96,7 +96,7 @@ def load_benchmark_dataset(dataset, output_dir, subset, rate, n_steps, pattern, 
 
         from ai4ts.data_protocols.preprocessing import scaler_state, state_sha256, training_sha256
 
-        from ...data.saving.h5 import _file_sha256
+        from ....data.saving.h5 import _file_sha256
 
         rng_state = np.random.get_state()
         try:
@@ -129,7 +129,7 @@ def load_benchmark_dataset(dataset, output_dir, subset, rate, n_steps, pattern, 
         result = preprocess_func(**kwargs)
 
     # save as H5 files
-    from ...data.saving.h5 import save_dict_into_h5
+    from ....data.saving.h5 import save_dict_into_h5
 
     os.makedirs(output_dir, exist_ok=True)
 

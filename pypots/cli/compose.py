@@ -8,9 +8,10 @@ from pathlib import Path
 
 import click
 
-from .composition import _read_spec, resolve_model_spec
+from .workflows.composition import read_spec, resolve_model_spec
 
 __all__ = [
+    "SPEC_PATH",
     "compose",
     "compose_profile",
     "compose_schema",
@@ -18,7 +19,9 @@ __all__ = [
     "resolve_model_spec",
 ]
 
-_SPEC_PATH = click.Path(exists=True, dir_okay=False, path_type=Path)
+SPEC_PATH = click.Path(exists=True, dir_okay=False, path_type=Path)
+_SPEC_PATH = SPEC_PATH
+_read_spec = read_spec
 
 
 @click.group(name="compose", help="Validate and describe declarative model specs")
@@ -27,7 +30,7 @@ def compose():
 
 
 @compose.command(name="validate", help="Check a forecasting or imputation spec before building the model")
-@click.argument("spec_path", type=_SPEC_PATH)
+@click.argument("spec_path", type=SPEC_PATH)
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
 @click.option("--count-params", is_flag=True, help="Build blocks after validation to count parameters")
 @click.pass_context
@@ -35,7 +38,7 @@ def compose_validate(ctx, spec_path, json_output, count_params):
     from ..compose import validate_spec
 
     try:
-        report = validate_spec(_read_spec(spec_path), count_params=count_params)
+        report = validate_spec(read_spec(spec_path), count_params=count_params)
     except (OSError, ValueError) as error:
         if not json_output:
             raise click.ClickException(str(error)) from error
@@ -59,14 +62,14 @@ def compose_schema(task, json_output):
 
 
 @compose.command(name="profile", help="Derive capabilities from a forecasting or imputation spec")
-@click.argument("spec_path", type=_SPEC_PATH)
+@click.argument("spec_path", type=SPEC_PATH)
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
 @click.pass_context
 def compose_profile(ctx, spec_path, json_output):
     from ..compose import derive_profile
 
     try:
-        profile = derive_profile(_read_spec(spec_path))
+        profile = derive_profile(read_spec(spec_path))
     except (OSError, ValueError) as error:
         if not json_output:
             raise click.ClickException(str(error)) from error

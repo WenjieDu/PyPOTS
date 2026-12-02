@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from pypots.cli.base import safe_print
-from pypots.cli.model import _save_yaml
+from pypots.cli.model import save_yaml
 from pypots.cli.utils import load_config
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -99,5 +99,5 @@ def test_load_config_accepts_utf8_bom_and_unicode(tmp_path):
 def test_model_yaml_writer_uses_utf8(tmp_path):
     pytest.importorskip("yaml")
     path = tmp_path / "模型-✅.yaml"
-    _save_yaml({"name": "完成 🚀"}, str(path))
+    save_yaml({"name": "完成 🚀"}, str(path))
     assert "完成 🚀" in path.read_text(encoding="utf-8")

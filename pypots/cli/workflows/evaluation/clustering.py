@@ -4,12 +4,12 @@
 # License: BSD-3-Clause
 
 
-def _evaluate_clustering(pred_data, gt_data, metrics_to_compute):
+def evaluate_clustering(pred_data, gt_data, metrics_to_compute):
     """Score sample partitions; internal metrics require explicitly supplied 2D geometry."""
     import numpy as np
     from sklearn import metrics
 
-    from ...nn.functional import calc_external_cluster_validation_metrics
+    from ....nn.functional import calc_external_cluster_validation_metrics
 
     labels = np.asarray(pred_data.get("clustering", []))
     if (

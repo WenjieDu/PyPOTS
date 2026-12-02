@@ -20,7 +20,7 @@ from ai4ts.evaluation.receipts import TEST_ARTIFACTS, write_bytes, write_json, w
 from ai4ts.evaluation.scoring import FORECAST_SELECTION_METRICS, forecast_selection_winner, score
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
-from ...cli.model_registry import list_available_models
+from ...cli.workflows.model_registry import list_available_models
 from .artifacts import lock_run, progress, read_candidate, recorded_budget, versions
 from .baselines import baseline_predictions
 from .budget import STOP_REASONS, _estimate_candidates, _measure, _record_cost, _time_share, budget_summary

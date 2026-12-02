@@ -6,13 +6,13 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.cli.data import (
-    _prepare_with_pipeline,
-    _save_bound_predictions,
-    _validate_bound_predictions,
     data_prepare,
     data_reconstruct,
+    prepare_with_pipeline,
+    save_bound_predictions,
+    validate_bound_predictions,
 )
-from pypots.cli.evaluate import _evaluate_imputation_forecasting, load_imputation_ground_truth
+from pypots.cli.evaluate import evaluate_imputation_forecasting, load_imputation_ground_truth
 from pypots.utils.logging import logger
 
 
@@ -33,8 +33,8 @@ def test_units_metric_order_numerical_equivalence_and_prediction_binding(tmp_pat
     if task == "forecasting":
         base.update(n_pred_steps=2, target_features=["b", "a"])
     old, new = tmp_path / "old.h5", tmp_path / "new.h5"
-    _prepare_with_pipeline(source, str(old), **base)
-    _prepare_with_pipeline(source, str(new), feature_units={"a": "m", "b": "s"}, **base)
+    prepare_with_pipeline(source, str(old), **base)
+    prepare_with_pipeline(source, str(new), feature_units={"a": "m", "b": "s"}, **base)
     old_data, new_data = load_imputation_ground_truth(old), load_imputation_ground_truth(new)
     for key in ("X", "X_ori", "valid_mask", "indicating_mask", "X_pred"):
         if key in old_data:
@@ -42,8 +42,8 @@ def test_units_metric_order_numerical_equivalence_and_prediction_binding(tmp_pat
     assert old_data["scaler_state"] == new_data["scaler_state"]
     truth = new_data["X_ori"] if task == "imputation" else new_data["X_pred"]
     prediction = {task: np.nan_to_num(truth) + 1}
-    old_metrics = _evaluate_imputation_forecasting(task, prediction, old_data, ["mae", "mse", "rmse"])
-    metrics = _evaluate_imputation_forecasting(task, prediction, new_data, ["mae", "mse", "rmse"])
+    old_metrics = evaluate_imputation_forecasting(task, prediction, old_data, ["mae", "mse", "rmse"])
+    metrics = evaluate_imputation_forecasting(task, prediction, new_data, ["mae", "mse", "rmse"])
     for key in ("mae", "mse", "rmse", "raw", "standardized", "scored_positions"):
         assert metrics[key] == old_metrics[key]
     items = metrics["per_feature" if task == "imputation" else "per_target"]
@@ -52,14 +52,14 @@ def test_units_metric_order_numerical_equivalence_and_prediction_binding(tmp_pat
     assert items[0]["metric_units"]["raw"]["mse"] == f"({items[0]['unit']})^2"
     assert metrics["raw_aggregate_unit"].startswith("mixed")
     pred_path = tmp_path / "prediction.h5"
-    _save_bound_predictions(prediction, pred_path, new)
-    _validate_bound_predictions(pred_path, new)
+    save_bound_predictions(prediction, pred_path, new)
+    validate_bound_predictions(pred_path, new)
     with h5py.File(pred_path, "a") as file:
         changed = json.loads(file.attrs["feature_semantics"])
         changed["units"]["a"] = "km"
         file.attrs["feature_semantics"] = json.dumps(changed)
     with pytest.raises(ValueError, match="binding"):
-        _validate_bound_predictions(pred_path, new)
+        validate_bound_predictions(pred_path, new)
     if task == "imputation":
         result = CliRunner().invoke(
             data_reconstruct,
@@ -82,7 +82,7 @@ def test_declared_units_fail_closed(tmp_path, damage):
     source = tmp_path / "source.csv"
     source.write_text("a,b\n1,2\n3,4\n5,6\n7,8\n")
     target = tmp_path / "data.h5"
-    _prepare_with_pipeline(
+    prepare_with_pipeline(
         source,
         str(target),
         "imputation",

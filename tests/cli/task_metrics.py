@@ -7,8 +7,8 @@ import numpy as np
 import pytest
 from sklearn import metrics
 
-from pypots.cli.benchmark import _compute_metrics
-from pypots.cli.evaluate import _evaluate_classification, _evaluate_forecasting, load_imputation_ground_truth
+from pypots.cli.benchmark import compute_metrics
+from pypots.cli.evaluate import evaluate_classification, evaluate_forecasting, load_imputation_ground_truth
 from pypots.data.saving.h5 import save_dict_into_h5
 
 
@@ -19,7 +19,7 @@ def test_classification_probabilities_macro_support_and_entry_points(tmp_path, n
     probs[np.arange(8), (truth + 1) % n_classes] = 0.9
     predicted = probs.argmax(axis=1)
     requested = ["accuracy", "macro_f1", "support", "confusion_matrix", "f1", "roc_auc", "pr_auc"]
-    result = _evaluate_classification(
+    result = evaluate_classification(
         {"classification_proba": probs, "classification": predicted}, {"y": truth}, requested
     )
     assert result["accuracy"] == metrics.accuracy_score(truth, predicted)
@@ -34,32 +34,32 @@ def test_classification_probabilities_macro_support_and_entry_points(tmp_path, n
     assert result["f1"] == metrics.f1_score(truth == 1, predicted == 1, zero_division=0)
     path = tmp_path / "truth.h5"
     save_dict_into_h5({"y": truth}, str(path))
-    assert _compute_metrics("classification", {"classification_proba": probs}, path, requested) == result
+    assert compute_metrics("classification", {"classification_proba": probs}, path, requested) == result
     with pytest.raises(ValueError, match="hard classes"):
-        _evaluate_classification({"classification": predicted}, {"y": truth}, requested)
+        evaluate_classification({"classification": predicted}, {"y": truth}, requested)
     with pytest.raises(ValueError, match="disagree"):
-        _evaluate_classification({"classification_proba": probs, "classification": truth}, {"y": truth}, requested)
+        evaluate_classification({"classification_proba": probs, "classification": truth}, {"y": truth}, requested)
 
 
 def test_classification_subset_undefined_auc_and_bad_probabilities():
     gt = {"y": [2, 2], "task_state": {"classes": ["a", "b", "c"]}}
     probs = np.array([[0.1, 0.2, 0.7], [0.1, 0.2, 0.7]])
-    result = _evaluate_classification(
+    result = evaluate_classification(
         {"classification_proba": probs}, gt, ["macro_f1", "support", "confusion_matrix", "roc_auc", "pr_auc"]
     )
     assert result["macro_f1"] == 1 / 3 and result["support"] == [0, 0, 2]
     assert result["roc_auc"] is None and result["pr_auc"] is None and result["undefined_metrics"]
     for invalid in (probs * 2, probs * np.nan, np.ones((2, 2)) / 2):
         with pytest.raises(ValueError):
-            _evaluate_classification({"classification_proba": invalid}, gt, ["macro_f1"])
+            evaluate_classification({"classification_proba": invalid}, gt, ["macro_f1"])
 
 
 def test_legacy_binary_probability_threshold_and_target_shape():
     probabilities, truth = np.array([0.3, 0.5, 0.7, 0.2]), np.array([0, 1, 1, 0])
-    result = _evaluate_classification({"classification": probabilities}, {"y": truth}, ["accuracy", "f1", "roc_auc"])
+    result = evaluate_classification({"classification": probabilities}, {"y": truth}, ["accuracy", "f1", "roc_auc"])
     assert result["accuracy"] == 1 and result["f1"] == 1 and result["roc_auc"] == 1
     with pytest.raises(ValueError, match="sample labels"):
-        _evaluate_classification({"classification_proba": probabilities}, {"y": np.ones((2, 2))}, ["accuracy"])
+        evaluate_classification({"classification_proba": probabilities}, {"y": np.ones((2, 2))}, ["accuracy"])
 
 
 def test_forecast_two_scales_known_future_counts_and_bindings(tmp_path):
@@ -77,7 +77,7 @@ def test_forecast_two_scales_known_future_counts_and_bindings(tmp_path):
         "X_ori": np.ones((1, 16, 3)) * 999,
         "indicating_mask": np.zeros((1, 16, 3)),
     }
-    result = _evaluate_forecasting(predicted, gt, ["mae", "mse", "rmse"])
+    result = evaluate_forecasting(predicted, gt, ["mae", "mse", "rmse"])
     assert result["standardized"]["mae"] == 1 and result["scored_positions"] == 3
     assert result["raw"]["mae"] == 34 and result["raw"]["mse"] == 10002 / 3
     assert [v["scored_positions"] for v in result["per_target"]] == [1, 2]
@@ -109,17 +109,17 @@ def test_forecast_two_scales_known_future_counts_and_bindings(tmp_path):
                 "n_pred_steps": 3,
             }
         )
-    assert _compute_metrics("forecasting", predicted, path, ["mae", "mse", "rmse"]) == result
+    assert compute_metrics("forecasting", predicted, path, ["mae", "mse", "rmse"]) == result
     with h5py.File(path, "a") as handle:
         state["target_features"] = ["a", "c"]
         handle.attrs["task_state"] = json.dumps(state)
     with pytest.raises(ValueError, match="binding"):
         load_imputation_ground_truth(path)
     with pytest.raises(ValueError, match="X_pred"):
-        _evaluate_forecasting(predicted, {"X_ori": future}, ["mae"])
+        evaluate_forecasting(predicted, {"X_ori": future}, ["mae"])
     with pytest.raises(ValueError, match="shapes"):
-        _evaluate_forecasting(predicted, dict(gt, X_pred=future[:, :2]), ["mae"])
-    unknown = _evaluate_forecasting(predicted, {"X_pred": future * np.nan}, ["mae"])
+        evaluate_forecasting(predicted, dict(gt, X_pred=future[:, :2]), ["mae"])
+    unknown = evaluate_forecasting(predicted, {"X_pred": future * np.nan}, ["mae"])
     assert unknown["mae"] is None and unknown["status"] == "not_evaluated"
     with pytest.raises(ValueError, match="validity"):
-        _evaluate_forecasting(predicted, dict(gt, X_pred_valid_mask=np.ones((1, 2, 2))), ["mae"])
+        evaluate_forecasting(predicted, dict(gt, X_pred_valid_mask=np.ones((1, 2, 2))), ["mae"])

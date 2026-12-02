@@ -10,8 +10,8 @@ from pathlib import Path
 import click
 
 from ..base import safe_print, training_log
-from .options import _JSON, SELECT_OUTPUT
-from .presentation import _json, _selection_summary, _show_command
+from ..workflows.backtest_presentation import echo_json, selection_summary, show_command
+from .options import JSON_OPTION, SELECT_OUTPUT
 
 
 @click.command(name="select", help="Select a forecasting model or baseline on validation")
@@ -52,7 +52,7 @@ from .presentation import _json, _selection_summary, _show_command
     "--search_space", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Optuna YAML/JSON search space"
 )
 @click.option("--force_reevaluate", "force", is_flag=True, help="Allow selection after recorded test access")
-@_JSON
+@JSON_OPTION
 @click.pass_context
 def select(ctx, tune_trials, json_output, **options):
     output = options["output"]
@@ -76,7 +76,7 @@ def select(ctx, tune_trials, json_output, **options):
     except (ValueError, OSError) as error:
         raise click.ClickException(str(error)) from error
     if json_output:
-        _json(_selection_summary(options["output"].resolve(), summary))
+        echo_json(selection_summary(options["output"].resolve(), summary))
     elif options["estimate_only"]:
         if summary["estimate_scope"] == "anchor_configurations":
             click.echo("Estimates cover the anchor configuration for each candidate and variant before trial sampling.")
@@ -118,7 +118,7 @@ def select(ctx, tune_trials, json_output, **options):
             click.echo(f"{suggestion['method']}  {suggestion['message']}")
             click.echo(suggestion["command"])
         click.echo(f"Results saved in {output}")
-        click.echo(_show_command(output, "summary"))
+        click.echo(show_command(output, "summary"))
 
 
 def _seconds(value):

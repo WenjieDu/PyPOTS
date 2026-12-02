@@ -93,7 +93,7 @@ def test_recommend_recovers_prepared_training_roles(tmp_path, damage, remedy):
 
 
 def test_candidate_and_tuning_remedies():
-    from pypots.cli.tune import _create_sampler
+    from pypots.cli.tune import create_sampler
     from pypots.cli.utils import filter_model_kwargs, resolve_criterion_params
     from pypots.forecasting.backtest.candidates import IneligibleCandidate, _check_probe_shape, build_candidate
     from pypots.forecasting.dlinear import DLinear
@@ -110,25 +110,25 @@ def test_candidate_and_tuning_remedies():
     with pytest.raises(ValueError, match="Remove these keys from the model or training configuration"):
         filter_model_kwargs(DLinear, {"bogus": 1}, strict=True)
     with pytest.raises(ValueError, match=re.escape("Set search_space.lr.type to categorical")):
-        _create_sampler("Grid", {"lr": {"type": "float"}})
+        create_sampler("Grid", {"lr": {"type": "float"}})
 
 
 def test_scoring_remedies_require_the_bound_inputs():
     from pypots.cli.evaluate import (
-        _evaluate_classification,
-        _evaluate_clustering,
-        _evaluate_forecasting,
+        evaluate_classification,
+        evaluate_clustering,
+        evaluate_forecasting,
         imputation_scoring_mask,
     )
 
     with pytest.raises(ValueError, match="forecasting H5 used as --test_set"):
-        _evaluate_forecasting({}, {}, ["mae"])
+        evaluate_forecasting({}, {}, ["mae"])
     with pytest.raises(ValueError, match="prepared held-out imputation H5 as --ground_truth"):
         imputation_scoring_mask({"X": np.ones((1, 2, 1)), "X_ori": np.ones((1, 2, 1))})
     with pytest.raises(ValueError, match="--predictions to an H5 with classification_proba"):
-        _evaluate_classification({"classification": np.array([0, 1])}, {"y": np.array([0, 1])}, ["roc_auc"])
+        evaluate_classification({"classification": np.array([0, 1])}, {"y": np.array([0, 1])}, ["roc_auc"])
     with pytest.raises(ValueError, match="--predictions to an H5 with one finite z vector"):
-        _evaluate_clustering({"clustering": np.array([0, 1])}, {}, ["silhouette"])
+        evaluate_clustering({"clustering": np.array([0, 1])}, {}, ["silhouette"])
 
 
 def test_data_plan_flag_and_array_copy(tmp_path, monkeypatch):

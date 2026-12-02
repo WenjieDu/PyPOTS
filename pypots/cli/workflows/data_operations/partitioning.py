@@ -13,8 +13,8 @@ def split_data(input_path, output_dir, train_ratio, val_ratio, test_ratio, seed)
     import h5py
     import numpy as np
 
-    from ...data.saving.h5 import load_dict_from_h5, save_dict_into_h5
-    from ...utils.logging import logger
+    from ....data.saving.h5 import load_dict_from_h5, save_dict_into_h5
+    from ....utils.logging import logger
 
     ratio_sum = train_ratio + val_ratio + test_ratio
     if abs(ratio_sum - 1.0) > 1e-6:

@@ -9,7 +9,7 @@ import os
 import click
 
 from ..base import safe_print
-from ..data_operations.description import describe_h5
+from ..workflows.data_operations.description import describe_h5
 
 
 @click.command(name="describe", help="Inspect and describe H5 dataset statistics")
@@ -26,10 +26,10 @@ def data_describe(input_path, json_output):
         raise click.BadParameter("For CSV files, use ai4ts-cli data profile --input CSV.")
     if input_ext not in (".h5", ".hdf5"):
         raise click.BadParameter(f"Unsupported file format '{input_ext}'. Supported: .h5, .hdf5")
-    _describe_h5(input_path, json_output, logger)
+    render_h5_description(input_path, json_output, logger)
 
 
-def _describe_h5(input_path, json_output, logger):
+def render_h5_description(input_path, json_output, logger):
     """Render an H5 description in the requested format."""
     import numpy as np
 

@@ -6,7 +6,7 @@
 import click
 
 from ..base import safe_print
-from ..data_operations.benchmarks import load_benchmark_dataset
+from ..workflows.data_operations.benchmarks import load_benchmark_dataset
 
 
 @click.command(name="load", help="Load a benchmark dataset and save as train/val/test H5 files")

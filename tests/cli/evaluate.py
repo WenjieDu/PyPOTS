@@ -84,8 +84,8 @@ class TestPyPOTSCLIEvaluate(unittest.TestCase):
 
 
 def test_imputation_masks_and_entry_consistency(tmp_path):
-    from pypots.cli.benchmark import _compute_metrics
-    from pypots.cli.evaluate import _evaluate_imputation_forecasting
+    from pypots.cli.benchmark import compute_metrics
+    from pypots.cli.evaluate import evaluate_imputation_forecasting
 
     target = np.array([[[1.0], [np.nan], [3.0], [np.nan]]])
     inputs = np.array([[[np.nan], [np.nan], [3.0], [np.nan]]])
@@ -96,15 +96,15 @@ def test_imputation_masks_and_entry_consistency(tmp_path):
     save_dict_into_h5(gt, str(path))
     metrics = ["mae", "mse", "rmse"]
     expected = dict.fromkeys(metrics, 1.0)
-    assert _evaluate_imputation_forecasting("imputation", pred, gt, metrics) == expected
-    assert _compute_metrics("imputation", pred, str(path), metrics) == expected
+    assert evaluate_imputation_forecasting("imputation", pred, gt, metrics) == expected
+    assert compute_metrics("imputation", pred, str(path), metrics) == expected
     for mask in [np.zeros_like(target), np.ones_like(target), np.ones((1, 2, 1)), np.full_like(target, 0.5)]:
         with pytest.raises(ValueError):
-            _evaluate_imputation_forecasting("imputation", pred, dict(gt, indicating_mask=mask), metrics)
+            evaluate_imputation_forecasting("imputation", pred, dict(gt, indicating_mask=mask), metrics)
     with pytest.raises(ValueError, match="Non-finite"):
-        _evaluate_imputation_forecasting("imputation", {"imputation": target * np.nan}, gt, metrics)
+        evaluate_imputation_forecasting("imputation", {"imputation": target * np.nan}, gt, metrics)
     with pytest.raises(ValueError, match="shapes"):
-        _evaluate_imputation_forecasting("imputation", {"imputation": np.ones((1, 2, 1))}, gt, metrics)
+        evaluate_imputation_forecasting("imputation", {"imputation": np.ones((1, 2, 1))}, gt, metrics)
 
 
 if __name__ == "__main__":
@@ -117,8 +117,8 @@ def test_dual_scale_metrics_share_masks_and_entry_points(tmp_path):
     import h5py
     from ai4ts.data_protocols.preprocessing import fit_scaler, state_sha256, transform_values
 
-    from pypots.cli.benchmark import _compute_metrics
-    from pypots.cli.evaluate import _evaluate_imputation_forecasting, load_imputation_ground_truth
+    from pypots.cli.benchmark import compute_metrics
+    from pypots.cli.evaluate import evaluate_imputation_forecasting, load_imputation_ground_truth
 
     state = fit_scaler([[0, 100], [2, 300]], ["small", "large"])
     target = np.array([[[0.0, 0.0], [1.0, np.nan], [np.nan, np.nan]]])
@@ -137,10 +137,10 @@ def test_dual_scale_metrics_share_masks_and_entry_points(tmp_path):
                 "feature_columns": ["small", "large"],
             }
         )
-    scores = _evaluate_imputation_forecasting(
+    scores = evaluate_imputation_forecasting(
         "imputation", predictions, load_imputation_ground_truth(path), ["mae", "mse", "rmse"]
     )
-    assert scores == _compute_metrics("imputation", predictions, str(path), ["mae", "mse", "rmse"])
+    assert scores == compute_metrics("imputation", predictions, str(path), ["mae", "mse", "rmse"])
     error = (
         transform_values(predictions["imputation"], state, inverse=True) - transform_values(target, state, inverse=True)
     )[mask]
@@ -153,4 +153,4 @@ def test_dual_scale_metrics_share_masks_and_entry_points(tmp_path):
         state["scale"][0] = 2
         handle.attrs["scaler_state"] = json.dumps(state)
     with pytest.raises(ValueError, match="binding"):
-        _compute_metrics("imputation", predictions, str(path), ["mae"])
+        compute_metrics("imputation", predictions, str(path), ["mae"])

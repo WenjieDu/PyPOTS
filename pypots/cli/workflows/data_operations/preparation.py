@@ -49,7 +49,7 @@ def prepare_files(
                 continue
             out_h5 = os.path.join(output_dir, f"{st}.h5")
             logger.info(f"Preparing {st} set: {fpath} -> {out_h5}")
-            summary = _prepare_with_pipeline(
+            summary = prepare_with_pipeline(
                 fpath,
                 out_h5,
                 task,
@@ -107,7 +107,7 @@ def prepare_files(
                 )
 
         logger.info(f"Preparing {set_type} set: {input_path} -> {output_path}")
-        summary = _prepare_with_pipeline(
+        summary = prepare_with_pipeline(
             input_path,
             output_path,
             task,
@@ -131,7 +131,7 @@ def prepare_files(
     return all_summaries
 
 
-def _require_source_bridge():
+def require_source_bridge():
     """Fail before training when the installed AI4TS bridge lacks source support."""
     import inspect
 
@@ -152,7 +152,7 @@ def _require_source_bridge():
         ) from error
 
 
-def _prepare_with_pipeline(
+def prepare_with_pipeline(
     input_path,
     output_path,
     task,
@@ -193,7 +193,7 @@ def _prepare_with_pipeline(
     else:
         kwargs_preprocessing = {}
 
-    from ...data.saving.h5 import save_dict_into_h5
+    from ....data.saving.h5 import save_dict_into_h5
 
     kwargs = dict(
         csv_path=input_path,
@@ -231,7 +231,7 @@ def _prepare_with_pipeline(
         kwargs.update(source_options)
     else:
         if schema_mapping is not None or allow_irregular or row_indices is not None or split_info is not None:
-            _require_source_bridge()
+            require_source_bridge()
         if set_type == "full":
             kwargs["set_type"] = "train"  # Legacy bridges only keep natural gaps for the training role.
     if ingestion_plan is not None:
@@ -314,13 +314,13 @@ def _prepare_with_pipeline(
     }
 
 
-def _save_bound_predictions(predictions, output_path, input_path):
-    from ...data.saving.h5 import save_bound_predictions
+def save_bound_predictions(predictions, output_path, input_path):
+    from ....data.saving import h5
 
-    return save_bound_predictions(predictions, output_path, input_path)
+    return h5.save_bound_predictions(predictions, output_path, input_path)
 
 
-def _validate_bound_predictions(prediction_path, input_path):
-    from ...data.saving.h5 import validate_bound_predictions
+def validate_bound_predictions(prediction_path, input_path):
+    from ....data.saving import h5
 
-    return validate_bound_predictions(prediction_path, input_path)
+    return h5.validate_bound_predictions(prediction_path, input_path)

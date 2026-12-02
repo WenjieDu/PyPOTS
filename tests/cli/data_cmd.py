@@ -404,12 +404,12 @@ def test_legacy_pipeline_signature_remains_usable(tmp_path, monkeypatch):
 
 
 def test_prepared_split_statistics_exclude_padding_and_other_entities(tmp_path):
-    from pypots.cli.data import _prepare_with_pipeline
+    from pypots.cli.data import prepare_with_pipeline
     from pypots.utils.logging import logger
 
     source = tmp_path / "source.csv"
     source.write_text("id,x\n001,1\n001,\n002,3\n002,4\n003,5\n003,6\n")
-    summary = _prepare_with_pipeline(
+    summary = prepare_with_pipeline(
         str(source),
         str(tmp_path / "train.h5"),
         "imputation",
@@ -485,7 +485,7 @@ def test_semantic_export_and_legacy_keys(tmp_path):
 
     import pandas as pd
 
-    from pypots.cli.data import _save_bound_predictions
+    from pypots.cli.data import save_bound_predictions
     from pypots.data.saving.h5 import load_dict_from_h5
 
     source = tmp_path / "source.csv"
@@ -516,7 +516,7 @@ def test_semantic_export_and_legacy_keys(tmp_path):
     assert prepared.exit_code == 0
     reg = tmp_path / "full_registry.json"
     shape = load_dict_from_h5(str(inputs))["X"].shape
-    _save_bound_predictions({"imputation": np.full(shape, 999.0)}, str(predictions), str(inputs))
+    save_bound_predictions({"imputation": np.full(shape, 999.0)}, str(predictions), str(inputs))
     output = tmp_path / "output.csv"
     args = ["reconstruct", "--predictions", str(predictions), "--registry", str(reg), "--output", str(output)]
     result = runner.invoke(data, args + ["--source_csv", str(source)], catch_exceptions=False)
@@ -586,14 +586,14 @@ def test_standard_bridge_scaler_bindings_and_inverse_csv(tmp_path):
 
     import h5py
 
-    from pypots.cli.data import _prepare_with_pipeline, _save_bound_predictions, data_reconstruct
+    from pypots.cli.data import data_reconstruct, prepare_with_pipeline, save_bound_predictions
     from pypots.utils.logging import logger
 
     source = tmp_path / "source.csv"
     source.write_text("id,x,note\n001,1.00,a\n001,,NA\n001,3.00,b\n")
     path = tmp_path / "full.h5"
     roles = {"sample_id_col": "id", "feature_cols": ["x"]}
-    train = _prepare_with_pipeline(
+    train = prepare_with_pipeline(
         str(source),
         str(tmp_path / "train.h5"),
         "imputation",
@@ -605,7 +605,7 @@ def test_standard_bridge_scaler_bindings_and_inverse_csv(tmp_path):
         schema_mapping=roles,
         preprocessing="standard-v1",
     )
-    _prepare_with_pipeline(
+    prepare_with_pipeline(
         str(source),
         str(path),
         "imputation",
@@ -619,7 +619,7 @@ def test_standard_bridge_scaler_bindings_and_inverse_csv(tmp_path):
         scaler_state=train["scaler_state"],
     )
     predicted = tmp_path / "pred.h5"
-    _save_bound_predictions({"imputation": np.zeros((1, 4, 1))}, predicted, path)
+    save_bound_predictions({"imputation": np.zeros((1, 4, 1))}, predicted, path)
     data_reconstruct.callback(
         str(predicted), str(tmp_path / "full_registry.json"), str(tmp_path / "out.csv"), None, str(source)
     )
@@ -690,7 +690,7 @@ def test_standard_beijing_load_equivalent_to_reference(tmp_path, monkeypatch):
 def test_standard_capability_missing_is_explicit(tmp_path, monkeypatch):
     from ai4ts.data_protocols import pipeline
 
-    from pypots.cli.data import _prepare_with_pipeline
+    from pypots.cli.data import prepare_with_pipeline
     from pypots.utils.logging import logger
 
     def old(csv_path, task, window_size, missing_rate, set_type, seed):
@@ -698,7 +698,7 @@ def test_standard_capability_missing_is_explicit(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pipeline, "prepare_for_pypots", old)
     with pytest.raises(Exception, match="lacks standard-v1"):
-        _prepare_with_pipeline(
+        prepare_with_pipeline(
             "unread.csv",
             str(tmp_path / "bad.h5"),
             "imputation",

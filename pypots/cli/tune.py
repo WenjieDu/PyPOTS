@@ -6,24 +6,38 @@
 import click
 
 from .base import safe_print
-from .model_registry import SUPPORTED_TASKS
-from .optimization import (
-    _GAN_OPTIMIZER_PARAMS,
-    _PRUNER_MAPPING,
-    _SAMPLER_MAPPING,
-    _create_pruner,
-    _create_sampler,
-    _suggest_param,
+from .workflows.model_registry import SUPPORTED_TASKS
+from .workflows.optimization import (
+    GAN_OPTIMIZER_PARAMETERS,
+    PRUNER_MAPPING,
+    SAMPLER_MAPPING,
+    create_pruner,
+    create_sampler,
     optimize,
+    suggest_parameter,
 )
 
+# Retain the original helper imports for existing callers.
+_GAN_OPTIMIZER_PARAMS = GAN_OPTIMIZER_PARAMETERS
+_PRUNER_MAPPING = PRUNER_MAPPING
+_SAMPLER_MAPPING = SAMPLER_MAPPING
+_create_pruner = create_pruner
+_create_sampler = create_sampler
+_suggest_param = suggest_parameter
+
 __all__ = [
+    "GAN_OPTIMIZER_PARAMETERS",
+    "PRUNER_MAPPING",
+    "SAMPLER_MAPPING",
     "_GAN_OPTIMIZER_PARAMS",
     "_PRUNER_MAPPING",
     "_SAMPLER_MAPPING",
     "_create_pruner",
     "_create_sampler",
     "_suggest_param",
+    "create_pruner",
+    "create_sampler",
+    "suggest_parameter",
     "tune",
 ]
 

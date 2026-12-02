@@ -13,7 +13,7 @@ def convert_data(input_path, output_path):
     """Convert an array or dictionary between the supported file formats."""
     import numpy as np
 
-    from ...utils.logging import logger
+    from ....utils.logging import logger
 
     input_ext = os.path.splitext(input_path)[1].lower()
     output_ext = os.path.splitext(output_path)[1].lower()
@@ -43,7 +43,7 @@ def convert_data(input_path, output_path):
         data = dict(np.load(input_path))
         logger.info(f"Loaded NumPy archive with keys: {list(data.keys())}")
     elif input_ext == ".pkl":
-        from ...data.saving.pickle import pickle_load
+        from ....data.saving.pickle import pickle_load
 
         data = pickle_load(input_path)
         if not isinstance(data, dict):
@@ -54,13 +54,13 @@ def convert_data(input_path, output_path):
 
     # save output data
     if output_ext == ".h5":
-        from ...data.saving.h5 import save_dict_into_h5
+        from ....data.saving.h5 import save_dict_into_h5
 
         save_dict_into_h5(data, output_path)
     elif output_ext == ".npy":
         np.save(output_path, data["X"])
     elif output_ext == ".pkl":
-        from ...data.saving.pickle import pickle_dump
+        from ....data.saving.pickle import pickle_dump
 
         pickle_dump(data, output_path)
     else:

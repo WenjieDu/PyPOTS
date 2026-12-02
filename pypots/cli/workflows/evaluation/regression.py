@@ -46,16 +46,16 @@ def imputation_scoring_mask(gt_data):
     return mask
 
 
-def _evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_compute):
+def evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_compute):
     """Evaluate imputation or forecasting predictions."""
     import numpy as np
     import torch
 
-    from ...nn.functional import calc_mae, calc_mre, calc_mse, calc_rmse
-    from ...utils.logging import logger
+    from ....nn.functional import calc_mae, calc_mre, calc_mse, calc_rmse
+    from ....utils.logging import logger
 
     if task == "forecasting":
-        return _evaluate_forecasting(pred_data, gt_data, metrics_to_compute)
+        return evaluate_forecasting(pred_data, gt_data, metrics_to_compute)
 
     if task == "imputation":
         mask = imputation_scoring_mask(gt_data)
@@ -109,13 +109,13 @@ def _evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_comput
                         ),
                     }
                 )
-        _describe_regression_units(scores, gt_data, "per_feature", mask, values, target)
+        describe_regression_units(scores, gt_data, "per_feature", mask, values, target)
         return scores
 
     raise ValueError(f"Not a regression task: {task}")
 
 
-def _evaluate_forecasting(pred_data, gt_data, metrics_to_compute):
+def evaluate_forecasting(pred_data, gt_data, metrics_to_compute):
     """Score known future targets, independently of historical input masking."""
     import numpy as np
 
@@ -171,11 +171,11 @@ def _evaluate_forecasting(pred_data, gt_data, metrics_to_compute):
                     "raw": errors(raw[..., i], raw_target[..., i], selected) if selected.any() else None,
                 }
             )
-    _describe_regression_units(result, gt_data, "per_target", mask, values, target)
+    describe_regression_units(result, gt_data, "per_target", mask, values, target)
     return result
 
 
-def _describe_regression_units(result, data, group, mask, values, target):
+def describe_regression_units(result, data, group, mask, values, target):
     """Describe metric units without changing existing numerical results."""
     import numpy as np
 

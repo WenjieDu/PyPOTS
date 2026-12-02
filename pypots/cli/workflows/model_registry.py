@@ -10,9 +10,9 @@ from importlib import import_module, util
 from types import ModuleType
 
 
-def _get_logger():
+def get_logger():
     """Lazy-load the PyPOTS logger to avoid triggering heavy imports at module level."""
-    from ..utils.logging import logger
+    from ...utils.logging import logger
 
     return logger
 
@@ -22,7 +22,7 @@ def resolve_criterion_params(params):
     result = dict(params)
     for key in ("training_loss", "validation_metric"):
         if isinstance(result.get(key), str):
-            from ..nn.modules.loss import MAE, MSE
+            from ...nn.modules.loss import MAE, MSE
 
             if result[key] not in ("MAE", "MSE"):
                 raise ValueError(f"Unsupported portable criterion: {result[key]}. Set {key} to MAE or MSE.")
@@ -43,7 +43,7 @@ def filter_model_kwargs(model_class, kwargs, *, strict=False):
                 f"Unknown {model_class.__name__} constructor options: {', '.join(sorted(skipped))}. "
                 "Remove these keys from the model or training configuration."
             )
-        _get_logger().warning(f"Skipping parameters not accepted by {model_class.__name__}: {skipped}")
+        get_logger().warning(f"Skipping parameters not accepted by {model_class.__name__}: {skipped}")
     return filtered
 
 
@@ -148,7 +148,7 @@ def get_optimizer_class(optimizer_name: str):
     return getattr(module, class_name)
 
 
-_TASK_BASES = {  # BaseNN* classes do not inherit the plain task bases, so accept either
+TASK_BASES = {  # BaseNN* classes do not inherit the plain task bases, so accept either
     "imputation": ("pypots.imputation.base", ("BaseImputer", "BaseNNImputer")),
     "classification": ("pypots.classification.base", ("BaseClassifier", "BaseNNClassifier")),
     "forecasting": ("pypots.forecasting.base", ("BaseForecaster", "BaseNNForecaster")),
@@ -191,14 +191,14 @@ def load_user_model_class(reference: str, task: str | None):
             f"could not import {source!r} for --model-class: {error}. Check the source path, imports and syntax."
         ) from error
     model_class = getattr(module, name, None)
-    base_module, base_names = _TASK_BASES[task]
+    base_module, base_names = TASK_BASES[task]
     bases = tuple(getattr(import_module(base_module), base_name) for base_name in base_names)
     if not (inspect.isclass(model_class) and issubclass(model_class, bases)):
         raise click.ClickException(
             f"{reference} is not a class derived from {' or '.join(base_names)} for task {task!r}. "
             f"Set --model-class to an existing subclass for --task {task}."
         )
-    _get_logger().warning(f"‼️ --model-class imports and runs user code from {source}")
+    get_logger().warning(f"‼️ --model-class imports and runs user code from {source}")
     return model_class
 
 
@@ -224,7 +224,7 @@ def list_available_models(task: str | None = None) -> dict:
             module = import_module(module_path)
             result[t] = list(getattr(module, "__all__", []))
         except ImportError:
-            _get_logger().warning(f"Could not import module for task '{t}', skipping.")
+            get_logger().warning(f"Could not import module for task '{t}', skipping.")
             result[t] = []
     return result
 

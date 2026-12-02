@@ -12,7 +12,12 @@ from time import perf_counter
 import numpy as np
 import torch
 
-from ...cli.model_registry import filter_model_kwargs, get_model_class, get_optimizer_class, instantiate_candidate
+from ...cli.workflows.model_registry import (
+    filter_model_kwargs,
+    get_model_class,
+    get_optimizer_class,
+    instantiate_candidate,
+)
 from ...model_recommendation import recommend_hyperparams
 from ...utils.devices import check_device_availability, device_module, parse_device_string, supports_device
 from ...utils.random import set_random_seed

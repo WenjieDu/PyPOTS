@@ -9,8 +9,8 @@ from copy import deepcopy
 
 from ai4ts.evaluation.receipts import artifact_hashes, read_json, write_json
 
-from ...cli.configuration import load_config
-from ...cli.optimization import _create_pruner, _create_sampler, _suggest_param
+from ...cli.workflows.configuration import load_config
+from ...cli.workflows.optimization import create_pruner, create_sampler, suggest_parameter
 from .artifacts import read_candidate
 from .budget import _record_cost, _record_error
 
@@ -30,7 +30,7 @@ def search_options(path):
         try:
             kind = spec["type"]
             example = spec["choices"][0] if kind == "categorical" else spec["low"]
-            _suggest_param(FixedTrial({name: example}), name, spec)
+            suggest_parameter(FixedTrial({name: example}), name, spec)
         except (IndexError, KeyError, TypeError, ValueError) as error:
             raise ValueError(f"Invalid --search_space distribution for {name}: {error}") from error
     return space
@@ -55,7 +55,7 @@ def default_space(config):
 def trial_config(trial, space, anchor):
     config = deepcopy(anchor)
     for key, distribution in space.items():
-        value = _suggest_param(trial, key, distribution)
+        value = suggest_parameter(trial, key, distribution)
         if key == "lr":
             optimizer = config["training"].get("optimizer") or {}
             config["training"]["optimizer"] = dict(optimizer, lr=value)
@@ -73,14 +73,14 @@ def study_for_seed(seed):
 
     return optuna.create_study(
         direction="minimize",
-        sampler=_create_sampler("TPE", seed=seed, n_startup_trials=3),
-        pruner=_create_pruner("NopPruner"),
+        sampler=create_sampler("TPE", seed=seed, n_startup_trials=3),
+        pruner=create_pruner("NopPruner"),
     )
 
 
 def replay_trial(trial, space, params):
     """Advance the seeded sampler through the distributions used by a saved trial."""
-    sampled = {key: _suggest_param(trial, key, space[key]) for key in params}
+    sampled = {key: suggest_parameter(trial, key, space[key]) for key in params}
     if sampled != params:
         raise ValueError("Saved trial parameters no longer reproduce. Use the original runtime or a new run.")
 

@@ -12,21 +12,32 @@ from pathlib import Path
 import click
 
 from .base import safe_print
-from .recommendation import (
-    _DEFAULT_MODELS,
-    _bind_config_data,
-    _get_data_properties,
-    _save_config,
-    _validate_forecasting,
+from .workflows.recommendation import (
+    DEFAULT_MODELS,
+    bind_config_data,
+    get_data_properties,
     recommend_configuration,
+    save_config,
+    validate_forecasting_configs,
 )
 
+# Retain the original helper imports for existing callers.
+_DEFAULT_MODELS = DEFAULT_MODELS
+_bind_config_data = bind_config_data
+_get_data_properties = get_data_properties
+_save_config = save_config
+_validate_forecasting = validate_forecasting_configs
+
 __all__ = [
+    "DEFAULT_MODELS",
     "_DEFAULT_MODELS",
     "_bind_config_data",
     "_get_data_properties",
     "_save_config",
+    "bind_config_data",
+    "get_data_properties",
     "recommend",
+    "save_config",
 ]
 
 
@@ -85,7 +96,7 @@ def recommend(
     if task == "forecasting" and data_path:
         try:
             with redirect_stdout(sys.stderr) if json_output else nullcontext():
-                summary = _validate_forecasting(data_path, model_name, models, output_path, output_dir, device)
+                summary = validate_forecasting_configs(data_path, model_name, models, output_path, output_dir, device)
         except (OSError, ValueError) as error:
             raise click.ClickException(str(error)) from error
         if json_output:

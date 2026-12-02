@@ -9,17 +9,25 @@ import os
 import click
 
 from .base import safe_print
-from .evaluation.anomaly import _evaluate_anomaly
-from .evaluation.classification import _evaluate_classification
-from .evaluation.clustering import _evaluate_clustering
-from .evaluation.ground_truth import load_imputation_ground_truth
-from .evaluation.regression import (
-    _describe_regression_units,
-    _evaluate_forecasting,
-    _evaluate_imputation_forecasting,
+from .workflows.evaluation.anomaly import evaluate_anomaly
+from .workflows.evaluation.classification import evaluate_classification
+from .workflows.evaluation.clustering import evaluate_clustering
+from .workflows.evaluation.ground_truth import load_imputation_ground_truth
+from .workflows.evaluation.regression import (
+    describe_regression_units,
+    evaluate_forecasting,
+    evaluate_imputation_forecasting,
     imputation_scoring_mask,
 )
-from .evaluation.workflow import TASK_CHOICES, TASK_METRICS, load_evaluation_data, score_predictions
+from .workflows.evaluation.workflow import TASK_CHOICES, TASK_METRICS, load_evaluation_data, score_predictions
+
+# Retain the original helper imports for existing callers.
+_evaluate_anomaly = evaluate_anomaly
+_evaluate_classification = evaluate_classification
+_evaluate_clustering = evaluate_clustering
+_describe_regression_units = describe_regression_units
+_evaluate_forecasting = evaluate_forecasting
+_evaluate_imputation_forecasting = evaluate_imputation_forecasting
 
 __all__ = [
     "_describe_regression_units",
@@ -28,7 +36,13 @@ __all__ = [
     "_evaluate_clustering",
     "_evaluate_forecasting",
     "_evaluate_imputation_forecasting",
+    "describe_regression_units",
     "evaluate",
+    "evaluate_anomaly",
+    "evaluate_classification",
+    "evaluate_clustering",
+    "evaluate_forecasting",
+    "evaluate_imputation_forecasting",
     "imputation_scoring_mask",
     "load_imputation_ground_truth",
 ]

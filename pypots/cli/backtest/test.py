@@ -8,17 +8,17 @@ from contextlib import redirect_stdout
 
 import click
 
-from .options import _JSON, _RUN, RESCORE, RESCORE_REASON
-from .presentation import _json, _show_command
+from ..workflows.backtest_presentation import echo_json, show_command
+from .options import JSON_OPTION, RESCORE, RESCORE_REASON, RUN_OPTION
 
 
 @click.command(name="test", help="Evaluate the frozen selection and baselines on test")
-@_RUN
+@RUN_OPTION
 @click.option("--bootstrap", "replicates", type=click.IntRange(min=1), default=1000, show_default=True)
 @click.option("--block", default="7d", show_default=True, help="Moving block duration or positive origin count")
 @RESCORE
 @RESCORE_REASON
-@_JSON
+@JSON_OPTION
 @click.pass_context
 def test(ctx, output, replicates, block, rescore, reason, json_output):
     try:
@@ -31,7 +31,7 @@ def test(ctx, output, replicates, block, rescore, reason, json_output):
     except (ValueError, OSError, KeyError, RuntimeError) as error:
         raise click.ClickException(str(error)) from error
     if json_output:
-        _json(
+        echo_json(
             {
                 **result,
                 "comparison": {
@@ -42,11 +42,11 @@ def test(ctx, output, replicates, block, rescore, reason, json_output):
                     for name, row in result["comparison"].items()
                 },
                 "paths": {"test": str(output.resolve() / "test.json")},
-                "next_steps": {"show_section": "test", "command": _show_command(output, "test")},
+                "next_steps": {"show_section": "test", "command": show_command(output, "test")},
             }
         )
     else:
         click.echo(f"{result['status']} — {result['selected_method']}")
         for name, value in result["metrics"].items():
             click.echo(f"{name}: {value:.6g}")
-        click.echo(_show_command(output, "test"))
+        click.echo(show_command(output, "test"))

@@ -5,9 +5,9 @@
 
 import click
 
-from .compose import _SPEC_PATH
-from .model_registry import SUPPORTED_TASKS
-from .prediction import predict_model
+from .compose import SPEC_PATH
+from .workflows.model_registry import SUPPORTED_TASKS
+from .workflows.prediction import predict_model
 
 
 @click.command(name="predict", help="Run predictions with a trained PyPOTS model")
@@ -28,7 +28,7 @@ from .prediction import predict_model
 @click.option("--model", default=None, type=str, help="Model class name override (read from config if not given)")
 @click.option(
     "--model-spec",
-    type=_SPEC_PATH,
+    type=SPEC_PATH,
     help="Validate against the forecasting or imputation spec in the composed checkpoint",
 )
 @click.option(

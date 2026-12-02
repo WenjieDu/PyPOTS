@@ -8,12 +8,12 @@ from pathlib import Path
 
 import click
 
-from .options import _RUN
-from .presentation import render_report
+from ..workflows.backtest_presentation import render_report
+from .options import RUN_OPTION
 
 
 @click.command(help="Write or check a Markdown report from saved backtest results")
-@_RUN
+@RUN_OPTION
 @click.option(
     "--output",
     "path",

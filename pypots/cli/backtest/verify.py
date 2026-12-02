@@ -8,13 +8,13 @@ from contextlib import redirect_stdout
 
 import click
 
-from .options import _JSON, _RUN
-from .presentation import _json, _show_command
+from ..workflows.backtest_presentation import echo_json, show_command
+from .options import JSON_OPTION, RUN_OPTION
 
 
 @click.command(name="verify", help="Verify backtest hashes and recompute reported metrics")
-@_RUN
-@_JSON
+@RUN_OPTION
+@JSON_OPTION
 def verify(output, json_output):
     try:
         with redirect_stdout(sys.stderr):
@@ -25,11 +25,11 @@ def verify(output, json_output):
         raise click.ClickException(str(error)) from error
     section = "test" if result["test"] else "validation"
     if json_output:
-        _json(
+        echo_json(
             {
                 **result,
                 "paths": {"manifest": str(output.resolve() / "manifest.json")},
-                "next_steps": {"show_section": section, "command": _show_command(output, section)},
+                "next_steps": {"show_section": section, "command": show_command(output, section)},
             }
         )
     else:

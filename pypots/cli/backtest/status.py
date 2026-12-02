@@ -5,13 +5,13 @@
 
 import click
 
-from .options import _JSON, _RUN
-from .presentation import _json
+from ..workflows.backtest_presentation import echo_json
+from .options import JSON_OPTION, RUN_OPTION
 
 
 @click.command(help="Show selection progress without reading training logs")
-@_RUN
-@_JSON
+@RUN_OPTION
+@JSON_OPTION
 def status(output, json_output):
     try:
         from ...forecasting.backtest.status import run_status
@@ -20,7 +20,7 @@ def status(output, json_output):
     except (ValueError, OSError, KeyError) as error:
         raise click.ClickException(str(error)) from error
     if json_output:
-        _json(result)
+        echo_json(result)
         return
     click.echo(f"{result['status']} — {result['done']} done, {result['remaining']} remaining")
     click.echo(f"Current candidate: {result['current_candidate'] or '-'}  Epoch: {result['epoch'] or '-'}")
