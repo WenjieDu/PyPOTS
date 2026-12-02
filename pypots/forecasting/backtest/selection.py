@@ -94,8 +94,11 @@ def select(
     It returns the tables, baseline records, candidate records and chosen row.
     """
     started = monotonic()
-    if selection_metric not in FORECAST_SELECTION_METRICS or not math.isfinite(tie_margin) or tie_margin < 0:
-        raise SelectionUsageError("Invalid forecast selection metric or tie margin.")
+    if selection_metric not in FORECAST_SELECTION_METRICS:
+        allowed = ", ".join(FORECAST_SELECTION_METRICS)
+        raise SelectionUsageError(f"Invalid forecast selection metric {selection_metric!r}. Choose from: {allowed}.")
+    if not math.isfinite(tie_margin) or tie_margin < 0:
+        raise SelectionUsageError(f"Invalid forecast tie margin {tie_margin!r}. Give a finite nonnegative value.")
     if (orchestrate is None) != (orchestrator_id is None):
         raise ValueError("Supply an orchestrator and its stable ID together.")
     if baselines_only and candidates is not None:
