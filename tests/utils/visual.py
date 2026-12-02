@@ -7,6 +7,7 @@ Test cases for the functions and classes in package `pypots.utils.visual`.
 
 import unittest
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 from pypots.imputation import LOCF
@@ -23,6 +24,22 @@ class TestVisual(unittest.TestCase):
 
     def test_plot_data(self):
         plot_data(self.X_with_missingness, self.X_ori, self.imputed_X, sample_idx=10)
+
+    def test_plot_data_single_row_or_column(self):
+        for n_rows, n_cols in [(1, 3), (3, 1), (1, 1)]:
+            plt.close("all")
+            plot_data(
+                self.X_with_missingness,
+                self.X_ori,
+                self.imputed_X,
+                sample_idx=10,
+                n_rows=n_rows,
+                n_cols=n_cols,
+            )
+            axes = plt.gcf().axes
+            assert len(axes) == n_rows * n_cols
+            assert all(len(ax.lines) == 3 for ax in axes[: min(n_rows * n_cols, self.X_ori.shape[-1])])
+        plt.close("all")
 
     def test_plot_missingness(self):
         plot_missingness(self.X_with_missingness, max_step=24, sample_idx=10)
