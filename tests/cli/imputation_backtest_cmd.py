@@ -101,3 +101,62 @@ def test_select_rejects_an_output_below_an_existing_run(tmp_path, subcommand):
     assert "inside an existing backtest run" in result.output
     assert "sibling" in result.output
     assert not output.parent.exists()
+
+
+def test_natural_holdout_transfers_training_lengths_and_groups_only(tmp_path):
+    from ai4ts.data_protocols.ingestion import create_ingestion_plan
+
+    from pypots.imputation.backtest.holdout import build_positions
+
+    frame = pd.DataFrame({"x": np.arange(480, dtype=float), "y": np.arange(480, dtype=float)})
+    for start in range(8, 365, 12):
+        frame.loc[start : start + 1, "x"] = np.nan
+        frame.loc[start : start + 3, "y"] = np.nan
+    frame.loc[360:, :] = np.arange(120)[:, None]
+    source = tmp_path / "natural.csv"
+
+    def plan_for(data):
+        data.to_csv(source, index=False)
+        return create_ingestion_plan(
+            source,
+            "imputation",
+            roles={"feature_cols": ["x", "y"]},
+            split_policy="row_order",
+            window_size=24,
+            missing_rate=0.2,
+            seed=7,
+        )
+
+    plan = plan_for(frame)
+    assert max(plan["split"]["rows"]["train"]) >= 320
+    test_rows = plan["split"]["rows"]["test"]
+    validation, _ = build_positions(source, plan, "val", pattern="natural")
+    test, _ = build_positions(source, plan, "test", pattern="natural")
+    for positions in (validation, test):
+        assert positions.settings["gap_lengths"]["x"] == {"2": sum(positions.settings["gap_lengths"]["x"].values())}
+        assert positions.settings["gap_lengths"]["y"] == {"4": sum(positions.settings["gap_lengths"]["y"].values())}
+        assert set(positions.settings["co_missing_groups"][0]["features"]) == {"x", "y"}
+        assert positions.settings["realised_rate"] == positions.counts["held_out"] / positions.counts["observed"]
+        by_feature = positions.frame.groupby("feature")["time_row"].apply(list)
+        for feature, length in (("x", 2), ("y", 4)):
+            rows = by_feature[feature]
+            spans = np.split(rows, np.flatnonzero(np.diff(rows) != 1) + 1)
+            assert {len(span) for span in spans} == {length}
+            if feature == "x":
+                assert list(by_feature.index) == ["x", "y"]
+        assert set(by_feature["x"]).issubset(by_feature["y"])
+
+    changed = frame.copy()
+    changed.loc[test_rows[::3], "x"] = np.nan
+    altered = plan_for(changed)
+    revalidated, _ = build_positions(source, altered, "val", pattern="natural")
+    assert revalidated.settings == validation.settings
+    pd.testing.assert_frame_equal(revalidated.frame, validation.frame)
+
+
+def test_natural_holdout_requires_training_gaps(setup):
+    from pypots.imputation.backtest.holdout import build_positions
+
+    source, plan, _ = setup
+    with pytest.raises(ValueError, match="training.*points.*blocks"):
+        build_positions(source, json.loads(plan.read_text()), "val", pattern="natural")

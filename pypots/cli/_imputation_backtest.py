@@ -59,7 +59,7 @@ def imputation():
     "--configs", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="YAML/JSON model overrides"
 )
 @click.option("--holdout_rate", type=click.FloatRange(0, 1, min_open=True, max_open=True))
-@click.option("--holdout_pattern", type=click.Choice(["points", "blocks"]), default="points")
+@click.option("--holdout_pattern", type=click.Choice(["natural", "points", "blocks"]), default="points")
 @click.option("--block_length", type=click.IntRange(min=1))
 @click.option("--max_epochs", type=click.IntRange(min=1), default=20)
 @click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800)
@@ -98,9 +98,8 @@ def test(ctx, output, force):
 @_JSON
 @_command
 def verify(output):
-    from ai4ts.evaluation.imputation import verify_run
-
     from ..forecasting.backtest.artifacts import run_lock
+    from ..imputation.backtest.verification import verify_run
 
     with run_lock(output):
         return verify_run(output)

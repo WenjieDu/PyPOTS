@@ -1,0 +1,44 @@
+"""Verify natural-mask imputation runs against the sealed source and training pattern."""
+
+from ai4ts.data_protocols.preprocessing import state_sha256
+from ai4ts.evaluation.imputation import prepare_training, score
+from ai4ts.evaluation.imputation import verify_run as verify_fixed_run
+from ai4ts.evaluation.receipts import IMPUTATION_TEST_ARTIFACTS, check_artifacts, read_json, read_receipts, read_run
+from ai4ts.evaluation.tables import read_tables
+from ai4ts.evaluation.verification import compare_values
+
+from .holdout import build_positions
+
+
+def verify_run(output):
+    """Check hashes, replay deterministic positions and recompute the stored scores."""
+    settings = read_json(output / "run.json")["holdout"]
+    if settings.get("pattern") != "natural":
+        return verify_fixed_run(output)
+    manifest, source, plan = read_run(output)
+    check_artifacts(output, manifest)
+    selection, tested, _ = read_receipts(output, selection=True, test=True)
+    train, scaler = prepare_training(source, plan)
+    compare_values(selection["scaler_sha256"], state_sha256(scaler), "scaler_sha256")
+    access, active = manifest["test_access"], manifest["active_test"]
+    if active is not None and tested is None:
+        raise ValueError("Test access is incomplete. Inspect the recorded attempt.")
+    if tested is not None:
+        compare_values(
+            access[active]["artifacts"],
+            {name: manifest["artifacts"][name] for name in IMPUTATION_TEST_ARTIFACTS},
+            "test_access.artifacts",
+        )
+    for role, result in (("val", selection), ("test", tested)):
+        if result is None:
+            continue
+        positions, _ = build_positions(source, plan, role, train=train, **settings)
+        compare_values(result["holdout"], positions.settings, f"{role}.holdout")
+        compare_values(result["counts"], positions.counts, f"{role}.counts")
+        receipt = dict(manifest["imputation_protocol"][role])
+        compare_values(receipt.pop("holdout"), positions.settings, f"{role}.manifest.holdout")
+        methods = {row["method"]: row["score"] for row in result["candidates"] if row["status"] == "evaluated"}
+        tables = read_tables(output / f"{role}_imputations.csv", positions, methods, receipt=receipt)
+        for name, table in tables.items():
+            compare_values(methods[name], score(table, positions, scaler), f"{role}.{name}")
+    return {"status": "verified", "artifacts_checked": len(manifest["artifacts"]), "test_accesses": len(access)}

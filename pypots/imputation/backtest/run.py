@@ -8,7 +8,7 @@ from time import monotonic
 import numpy as np
 from ai4ts.data_protocols.preprocessing import state_sha256, transform_values
 from ai4ts.data_protocols.registry import file_sha256
-from ai4ts.evaluation.imputation import build_positions, prepare_training, score
+from ai4ts.evaluation.imputation import prepare_training, score
 from ai4ts.evaluation.receipts import (
     IMPUTATION_TEST_ARTIFACTS,
     artifact_hashes,
@@ -34,6 +34,7 @@ from .candidates import (
     model_class,
     window_table,
 )
+from .holdout import build_positions
 
 
 @dataclass(frozen=True)
@@ -183,7 +184,7 @@ def select(
             write_json(state_path, {**state, "commands": [list(command)]})
             state["commands"] = [list(command)]
         train, scaler = prepare_training(source, plan)
-        positions, masked = build_positions(source, plan, "val", **state["holdout"])
+        positions, masked = build_positions(source, plan, "val", train=train, **state["holdout"])
         train_set = {"X": transform_values(train.values, scaler)}
         val_set = {"X": transform_values(masked.values, scaler), "X_ori": masked.values.copy()}
         val_set["X_ori"][positions.window_mask] = positions.truth
@@ -226,6 +227,8 @@ def select(
             "budget": {"seconds": budget_seconds, "used_seconds": used},
         }
         receipt = write_tables(output / "val_imputations.csv", positions, tables)
+        if positions.settings["pattern"] == "natural":
+            receipt["holdout"] = positions.settings
         write_json(output / "selection.json", result)
         write_manifest(output, state, plan.get("temporal_result"), [], receipt, protocol="imputation")
         return result
@@ -246,7 +249,7 @@ def test_run(output, *, external=None, force=False, command=()):
         train, scaler = prepare_training(source, plan)
         if state_sha256(scaler) != selection["scaler_sha256"]:
             raise ValueError("Training scaler differs from the selected run.")
-        positions, masked = build_positions(source, plan, "test", **state["holdout"])
+        positions, masked = build_positions(source, plan, "test", train=train, **state["holdout"])
         inputs = transform_values(masked.values, scaler)
         tables = baseline_tables(inputs, positions, scaler)
         rows = []
@@ -279,6 +282,8 @@ def test_run(output, *, external=None, force=False, command=()):
             "candidates": rows,
         }
         receipt = write_tables(output / "test_imputations.csv", positions, tables)
+        if positions.settings["pattern"] == "natural":
+            receipt["holdout"] = positions.settings
         write_json(output / "test.json", result)
         complete_test(output, manifest, receipt, protocol="imputation", test_artifacts=IMPUTATION_TEST_ARTIFACTS)
         return result
