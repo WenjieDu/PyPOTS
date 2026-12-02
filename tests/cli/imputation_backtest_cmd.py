@@ -36,7 +36,7 @@ def invoke(command, *args):
     return CliRunner().invoke(cli, ["backtest", "imputation", command, *map(str, args)])
 
 
-def test_imputation_workflow(setup, tmp_path):
+def test_imputation_workflow(setup, tmp_path, monkeypatch):
     source, plan, run = setup
     selected = invoke(
         "select",
@@ -60,12 +60,52 @@ def test_imputation_workflow(setup, tmp_path):
     assert rows["CSDI"]["status"] == "ineligible"
     assert not (run / "test_imputations.csv").exists()
     assert invoke("verify", "--run", run).exit_code == 0
-    for command in ("test", "verify", "show"):
-        result = invoke(command, "--run", run, "--json")
+    first = invoke("test", "--run", run, "--json")
+    assert first.exit_code == 0, first.output
+    manifest_path = run / "manifest.json"
+    first_manifest = manifest_path.read_bytes()
+    for command, options in (("verify", ()), ("show", ("--section", "test"))):
+        result = invoke(command, "--run", run, *options, "--json")
         assert result.exit_code == 0, result.output
+        assert manifest_path.read_bytes() == first_manifest
     repeated = invoke("test", "--run", run)
-    assert repeated.exit_code != 0 and "already accessed" in repeated.output
-    assert invoke("test", "--run", run, "--force_reevaluate").exit_code == 0
+    assert repeated.exit_code != 0 and "--rescore" in repeated.output
+    assert invoke("test", "--run", run, "--rescore").exit_code != 0
+    rescored = invoke("test", "--run", run, "--rescore", "--reason", "Check scoring.")
+    assert rescored.exit_code == 0, rescored.output
+    manifest = json.loads(manifest_path.read_bytes())
+    attempts = manifest["test_access"]
+    assert len(attempts) == 2 and attempts[1]["reason"] == "Check scoring."
+    assert attempts[0]["selection_sha256"] == attempts[1]["selection_sha256"]
+
+    from pypots.imputation.backtest import run as backend
+
+    def fail(*args):
+        raise ValueError("Synthetic scoring failure.")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(backend, "baseline_tables", fail)
+        failed = invoke("test", "--run", run, "--rescore", "--reason", "Exercise recovery.")
+    assert failed.exit_code != 0 and "Synthetic scoring failure." in failed.output
+    assert invoke("verify", "--run", run).exit_code == 0
+    viewed = invoke("show", "--run", run, "--section", "test", "--json")
+    assert json.loads(viewed.stdout)["test_attempts"][-1]["status"] == "failed"
+    assert json.loads(manifest_path.read_bytes())["active_test"] == 1
+
+    from hashlib import sha256
+
+    selection = run / "selection.json"
+    original_selection, original_manifest = selection.read_bytes(), manifest_path.read_bytes()
+    altered = json.loads(original_selection)
+    altered["note"] = "This produces a different selection digest."
+    selection.write_text(json.dumps(altered))
+    changed = json.loads(original_manifest)
+    changed["artifacts"]["selection.json"] = sha256(selection.read_bytes()).hexdigest()
+    manifest_path.write_text(json.dumps(changed))
+    denied = invoke("test", "--run", run, "--rescore", "--reason", "Changed selection.")
+    assert denied.exit_code != 0 and "selection digest" in denied.output
+    selection.write_bytes(original_selection)
+    manifest_path.write_bytes(original_manifest)
     report = tmp_path / "report.md"
     assert invoke("report", "--run", run, "--output", report).exit_code == 0
     assert "Per-feature MAE" in report.read_text()

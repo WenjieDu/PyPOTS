@@ -7,7 +7,7 @@ from pathlib import Path
 
 import click
 
-from ._backtest_views import SELECT_OUTPUT
+from ._backtest_views import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 from .utils import load_config
 
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
@@ -83,14 +83,15 @@ def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length
 
 @imputation.command()
 @_RUN
-@click.option("--force_reevaluate", "force", is_flag=True)
+@RESCORE
+@RESCORE_REASON
 @_JSON
 @click.pass_context
 @_command
-def test(ctx, output, force):
+def test(ctx, output, rescore, reason):
     from ..imputation.backtest.run import test_run
 
-    return test_run(output, force=force, command=ctx.meta["backtest_command"])
+    return test_run(output, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
 
 
 @imputation.command()
@@ -111,11 +112,16 @@ def verify(output):
 @_JSON
 @_command
 def show(output, section):
-    from ai4ts.evaluation.receipts import read_receipts
+    from ai4ts.evaluation.receipts import read_json, read_receipts
+
+    from ..forecasting.backtest.attempts import test_attempts
 
     selection, tested, _ = read_receipts(output, selection=section != "test", test=section != "validation")
     if section == "test":
-        return tested or {"status": "not_tested"}
+        return {
+            **(tested or {"status": "not_tested"}),
+            "test_attempts": test_attempts(read_json(output / "manifest.json")),
+        }
     if section == "validation":
         return selection
     return {

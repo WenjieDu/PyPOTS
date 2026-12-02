@@ -10,7 +10,6 @@ from ai4ts.data_protocols.registry import file_sha256
 from ai4ts.evaluation.anomaly import ANOMALY_TEST_ARTIFACTS, build_plan, build_positions, rank_csv, score
 from ai4ts.evaluation.receipts import (
     artifact_hashes,
-    begin_test,
     complete_test,
     read_json,
     read_receipts,
@@ -21,6 +20,7 @@ from ai4ts.evaluation.receipts import (
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from ...forecasting.backtest.artifacts import lock_run, read_candidate, run_lock, versions
+from ...forecasting.backtest.attempts import scoring_attempt
 from ...forecasting.backtest.candidates import forecasting_device
 from .candidates import neural_scores
 
@@ -197,12 +197,12 @@ def select(
         return result
 
 
-def test_run(output, *, external=None, force=False, command=()):
+def test_run(output, *, external=None, force=False, command=(), rescore=False, reason=None):
     """Open the held-out role once and score the frozen validation candidates."""
     output = Path(output)
     external = external or {}
     with run_lock(output):
-        _, source, plan = read_run(output)
+        manifest, source, plan = read_run(output)
         selection, _, _ = read_receipts(output, selection=True)
         state = read_json(output / "run.json")
         identity = state["identity"]
@@ -210,36 +210,49 @@ def test_run(output, *, external=None, force=False, command=()):
             raise ValueError("There is no test access or accuracy without labels.")
         if identity["external"] != _identity(external) or identity["versions"] != versions():
             raise ValueError("Test requires the same candidate versions and settings as validation.")
-        manifest = begin_test(output, None, force, command, test_artifacts=ANOMALY_TEST_ARTIFACTS)
-        positions, inputs = build_positions(source, plan, "test")
-        rows, tables = [], {}
-        validated = [row for row in selection["candidates"] if row["status"] == "evaluated"]
-        remaining = identity["budget_seconds"]
-        trainers = sum(row["kind"] == "trained" for row in validated)
-        for row in validated:
-            name = row["method"]
-            trained = row["kind"] == "trained"
-            result, table = _run_one(
-                name,
-                output / "candidates" / name,
-                inputs,
-                positions,
-                state,
-                external,
-                remaining / trainers if trained else None,
-                testing=True,
-                threshold=row["metrics"].get("threshold"),
-            )
-            if trained:
-                remaining -= result["elapsed_seconds"]
-                trainers -= 1
-            if table is None and name == selection["selected_method"]:
-                raise ValueError(f"The selected candidate {name} failed on test: {result['message']}")
-            if table is not None:
-                tables[name] = table
-            rows.append(result)
-        result = {"status": "tested", "selected_method": selection["selected_method"], "plan": plan, "candidates": rows}
-        receipt = write_tables(output / "test_anomaly_scores.csv", positions, tables)
-        write_json(output / "test.json", result)
-        complete_test(output, manifest, receipt, protocol="anomaly", test_artifacts=ANOMALY_TEST_ARTIFACTS)
-        return result
+        with scoring_attempt(
+            output,
+            manifest,
+            None,
+            command,
+            rescore=rescore or force,
+            reason=reason,
+            test_artifacts=ANOMALY_TEST_ARTIFACTS,
+        ) as manifest:
+            positions, inputs = build_positions(source, plan, "test")
+            rows, tables = [], {}
+            validated = [row for row in selection["candidates"] if row["status"] == "evaluated"]
+            remaining = identity["budget_seconds"]
+            trainers = sum(row["kind"] == "trained" for row in validated)
+            for row in validated:
+                name = row["method"]
+                trained = row["kind"] == "trained"
+                result, table = _run_one(
+                    name,
+                    output / "candidates" / name,
+                    inputs,
+                    positions,
+                    state,
+                    external,
+                    remaining / trainers if trained else None,
+                    testing=True,
+                    threshold=row["metrics"].get("threshold"),
+                )
+                if trained:
+                    remaining -= result["elapsed_seconds"]
+                    trainers -= 1
+                if table is None and name == selection["selected_method"]:
+                    raise ValueError(f"The selected candidate {name} failed on test: {result['message']}")
+                if table is not None:
+                    tables[name] = table
+                rows.append(result)
+            result = {
+                "status": "tested",
+                "selected_method": selection["selected_method"],
+                "plan": plan,
+                "candidates": rows,
+            }
+            receipt = write_tables(output / "test_anomaly_scores.csv", positions, tables)
+            write_json(output / "test.json", result)
+            complete_test(output, manifest, receipt, protocol="anomaly", test_artifacts=ANOMALY_TEST_ARTIFACTS)
+            return result

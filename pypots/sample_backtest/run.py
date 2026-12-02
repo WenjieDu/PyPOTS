@@ -12,7 +12,6 @@ import numpy as np
 from ai4ts.data_protocols.registry import file_sha256
 from ai4ts.evaluation.receipts import (
     artifact_hashes,
-    begin_test,
     check_artifacts,
     complete_test,
     read_json,
@@ -34,6 +33,7 @@ from ai4ts.evaluation.samples import (
 )
 
 from ..forecasting.backtest.artifacts import lock_run, progress, read_candidate, run_lock, versions
+from ..forecasting.backtest.attempts import scoring_attempt
 from ..forecasting.backtest.candidates import forecasting_device
 from .candidates import IneligibleSampleCandidate, SamplePrediction, fit_neural, ineligible_models, predict_neural
 
@@ -218,11 +218,11 @@ def select(
         return result
 
 
-def test_run(output, *, task, external=None, force=False, command=()):
+def test_run(output, *, task, external=None, force=False, command=(), rescore=False, reason=None):
     """Score the frozen candidate set within one recorded access to test samples."""
     output, external = Path(output), external or {}
     with run_lock(output):
-        _, source, plan = read_run(output)
+        manifest, source, plan = read_run(output)
         if plan["protocol"] != task:
             raise ValueError(f"Expected a {task} run, received {plan['protocol']}.")
         selection, _, _ = read_receipts(output, selection=True)
@@ -232,29 +232,37 @@ def test_run(output, *, task, external=None, force=False, command=()):
         if identity["versions"] != {**versions(), "scikit-learn": version("scikit-learn")}:
             raise ValueError("Test requires the same PyPOTS, AI4TS, Python, Torch, NumPy and scikit-learn versions.")
         validate_source(source, plan)
-        manifest = begin_test(output, None, force, command, test_artifacts=SAMPLE_TEST_ARTIFACTS)
-        train = load_split(source, plan, "train")
-        heldout = load_split(source, plan, "test")
-        positions = build_positions(source, plan, "test")
-        rows, tables = [], {}
-        for row in selection["candidates"]:
-            if row["status"] != "evaluated":
-                continue
-            started = monotonic()
-            name = row["method"]
-            if name in external:
-                result = external[name].predict(train, heldout.values)
-            else:
-                result = predict_neural(row, train, heldout.values, plan, identity, output / "candidates" / name)
-            tables[name], metrics = _evaluate(result, positions)
-            rows.append({**row, "score": metrics, "elapsed_seconds": monotonic() - started})
-        result = {
-            "status": "tested",
-            "selected_method": selection["selected_method"],
-            "sample_count": len(positions.ids),
-            "candidates": rows,
-        }
-        receipt = write_tables(output / "test_predictions.csv", positions, tables)
-        write_json(output / "test.json", result)
-        complete_test(output, manifest, receipt, protocol=task, test_artifacts=SAMPLE_TEST_ARTIFACTS)
-        return result
+        with scoring_attempt(
+            output,
+            manifest,
+            None,
+            command,
+            rescore=rescore or force,
+            reason=reason,
+            test_artifacts=SAMPLE_TEST_ARTIFACTS,
+        ) as manifest:
+            train = load_split(source, plan, "train")
+            heldout = load_split(source, plan, "test")
+            positions = build_positions(source, plan, "test")
+            rows, tables = [], {}
+            for row in selection["candidates"]:
+                if row["status"] != "evaluated":
+                    continue
+                started = monotonic()
+                name = row["method"]
+                if name in external:
+                    result = external[name].predict(train, heldout.values)
+                else:
+                    result = predict_neural(row, train, heldout.values, plan, identity, output / "candidates" / name)
+                tables[name], metrics = _evaluate(result, positions)
+                rows.append({**row, "score": metrics, "elapsed_seconds": monotonic() - started})
+            result = {
+                "status": "tested",
+                "selected_method": selection["selected_method"],
+                "sample_count": len(positions.ids),
+                "candidates": rows,
+            }
+            receipt = write_tables(output / "test_predictions.csv", positions, tables)
+            write_json(output / "test.json", result)
+            complete_test(output, manifest, receipt, protocol=task, test_artifacts=SAMPLE_TEST_ARTIFACTS)
+            return result

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import click
 
-from ._backtest_views import SELECT_OUTPUT
+from ._backtest_views import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 from .utils import load_config
 
 _SOURCE = click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
@@ -87,15 +87,16 @@ def sample_backtest(task):
 
     @group.command("test")
     @_RUN
-    @click.option("--force_reevaluate", "force", is_flag=True)
+    @RESCORE
+    @RESCORE_REASON
     @_JSON
     @click.pass_context
     @_command
-    def test(ctx, output, force):
+    def test(ctx, output, rescore, reason):
         """Evaluate the frozen candidates once on test."""
         from ..sample_backtest.run import test_run
 
-        return test_run(output, task=task, force=force, command=ctx.meta["backtest_command"])
+        return test_run(output, task=task, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
 
     @group.command("verify")
     @_RUN

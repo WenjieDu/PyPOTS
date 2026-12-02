@@ -4,7 +4,7 @@ from pathlib import Path
 
 import click
 
-from ._backtest_views import SELECT_OUTPUT
+from ._backtest_views import RESCORE, RESCORE_REASON, SELECT_OUTPUT
 from ._imputation_backtest import _JSON, _RUN, _command
 from .utils import load_config
 
@@ -58,14 +58,15 @@ def select(ctx, source, plan_path, candidates, configs, seed, quantile, anomaly_
 
 @anomaly.command()
 @_RUN
-@click.option("--force_reevaluate", "force", is_flag=True)
+@RESCORE
+@RESCORE_REASON
 @_JSON
 @click.pass_context
 @_command
-def test(ctx, output, force):
+def test(ctx, output, rescore, reason):
     from ..anomaly_detection.backtest.run import test_run
 
-    return test_run(output, force=force, command=ctx.meta["backtest_command"])
+    return test_run(output, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
 
 
 @anomaly.command()

@@ -41,6 +41,10 @@ SELECT_OUTPUT = click.option(
 )
 
 
+RESCORE = click.option("--rescore", is_flag=True, help="Score the same frozen selection again.")
+RESCORE_REASON = click.option("--reason", help="Reason for rescoring the frozen selection.")
+
+
 SECTIONS = ("summary", "validation", "cost", "test", "entities")
 PAGE_SIZE = 10
 COLUMNS = {
@@ -148,15 +152,23 @@ def show_run(run, section, offset):
         return _page(_validation_rows(selected), offset)
     if section == "cost":
         return _page(_cost_rows(selected), offset)
-    if tested is None:
-        return {"status": "not_tested"}
     if section == "test":
+        from ai4ts.evaluation.receipts import read_json
+
+        from ..forecasting.backtest.attempts import test_attempts
+
+        attempts = test_attempts(read_json(run / "manifest.json"))
+        if tested is None:
+            return {"status": "not_tested", "test_attempts": attempts}
         return {
             "status": tested["status"],
             "selected_method": tested["selected_method"],
             "rows": _test_rows(tested),
             "comparisons": test_comparisons(tested["comparison"]),
+            "test_attempts": attempts,
         }
+    if tested is None:
+        return {"status": "not_tested"}
     rows = _entity_rows(tested)
     path = Path(tempfile.mkdtemp(prefix="pypots-backtest-")) / "entities.csv"
     with path.open("w", encoding="utf-8", newline="") as stream:

@@ -600,11 +600,11 @@ def test_test_once_and_bootstrap_reproducibility(source_plan, tmp_path):
     assert report["non_selected_candidates"]
     assert set(report["comparison"]) == {"persistence", "seasonal_naive"}
     assert report["selected"]["negative_forecast_share"] is not None
-    for args in (_test_args(output), [*select_args, "--resume"]):
+    for args, flag in ((_test_args(output), "--rescore"), ([*select_args, "--resume"], "--force_reevaluate")):
         denied = CliRunner().invoke(cli, args)
         assert denied.exit_code != 0
-        assert "--force_reevaluate" in denied.output
-    _invoke(_test_args(output, "--force_reevaluate"))
+        assert flag in denied.output
+    _invoke(_test_args(output, "--rescore", "--reason", "Verify the same frozen selection"))
     assert _read(output / "test.json") == report
     assert [row["status"] for row in _read(output / "manifest.json")["test_access"]] == ["completed", "completed"]
     _invoke([*select_args, "--resume", "--force_reevaluate"])
@@ -634,7 +634,7 @@ cli.main(args=sys.argv[1:])
     assert CliRunner().invoke(cli, _test_args(output)).exit_code != 0
     incomplete = CliRunner().invoke(cli, ["backtest", "verify", "--run", str(output)])
     assert "incomplete" in incomplete.output
-    _invoke(_test_args(output, "--force_reevaluate"))
+    _invoke(_test_args(output, "--rescore", "--reason", "Verify the same frozen selection"))
     assert [row["status"] for row in _read(output / "manifest.json")["test_access"]] == ["incomplete", "completed"]
 
 
@@ -1222,7 +1222,7 @@ def test_select_json_is_bounded_and_quiet(source_plan, tmp_path, monkeypatch):
 def test_test_and_verify_json_are_quiet(tmp_path, monkeypatch):
     from pypots.forecasting.backtest import heldout, verification
 
-    def test_run(*_):
+    def test_run(*_, **_kwargs):
         print("test diagnostic")
         return {
             "status": "completed",

@@ -47,7 +47,7 @@ def test_anomaly_cli(tmp_path, version):
     assert json.loads(call("verify", "--run", output, "--json").stdout)["test_accesses"] == 0
     tested = json.loads(call("test", "--run", output, "--json").stdout)
     assert tested["candidates"][0]["metrics"] == val_row["metrics"]
-    assert "already accessed" in call("test", "--run", output, ok=False).output
+    assert "--rescore" in call("test", "--run", output, ok=False).output
     assert json.loads(call("verify", "--run", output, "--json").stdout)["test_accesses"] == 1
     report = call("report", "--run", output).output
     assert "Point PR-AUC" in report and "Legacy event F1" in report

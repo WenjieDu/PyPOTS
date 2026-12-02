@@ -49,4 +49,4 @@ def test_classification_representation_backtest(tmp_path, monkeypatch):
     assert run("test", "--run", output)["sample_count"] == 4
     assert run("verify", "--run", output)["test_accesses"] == 1
     repeat = runner.invoke(backtest, ["classification", "test", "--run", str(output)])
-    assert "already accessed" in repeat.output
+    assert "--rescore" in repeat.output
