@@ -1,41 +1,25 @@
-"""Reuse backtest locks and test receipts for classification and clustering."""
+"""Select sample-task candidates and expose the existing run interface."""
+
+# License: BSD-3-Clause
 
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
-from tempfile import TemporaryDirectory
-from time import monotonic
 
 import numpy as np
 from ai4ts.data_protocols.registry import file_sha256
-from ai4ts.evaluation.receipts import (
-    artifact_hashes,
-    check_artifacts,
-    complete_test,
-    read_json,
-    read_receipts,
-    read_run,
-    write_bytes,
-    write_json,
-    write_manifest,
-)
-from ai4ts.evaluation.samples import (
-    SAMPLE_TEST_ARTIFACTS,
-    build_positions,
-    load_split,
-    prediction_table,
-    read_tables,
-    score,
-    validate_source,
-    write_tables,
-)
+from ai4ts.evaluation.receipts import check_artifacts, read_json, read_receipts, write_bytes, write_json, write_manifest
+from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
-from ..forecasting.backtest.artifacts import lock_run, progress, read_candidate, run_lock, versions
-from ..forecasting.backtest.attempts import scoring_attempt
+from ..forecasting.backtest.artifacts import lock_run, progress, versions
 from ..forecasting.backtest.candidates import forecasting_device
-from .candidates import IneligibleSampleCandidate, SamplePrediction, fit_neural, ineligible_models, predict_neural
+from .candidate_evaluation import _description, _ranking, _validation_candidate
+from .candidates import SamplePrediction, fit_neural, ineligible_models
+from .heldout import test_run
+
+__all__ = ["SampleCandidate", "select", "test_run"]
 
 
 @dataclass(frozen=True)
@@ -45,63 +29,6 @@ class SampleCandidate:
     predict: Callable[..., SamplePrediction]
     metadata: dict
     kind: str = "fitted"
-
-
-def _description(external):
-    return {name: {"kind": adapter.kind, **adapter.metadata} for name, adapter in external.items()}
-
-
-def _evaluate(result, positions):
-    table = prediction_table(
-        positions, result.predictions, probabilities=result.probabilities, features=result.features
-    )
-    return table, score(table, positions)
-
-
-def _validation_candidate(name, root, positions, *, evaluate, metadata, seconds):
-    folder = root / name
-    if folder.is_dir():
-        record = read_candidate(folder)
-        receipt = record.pop("validation_receipt", None)
-        table = read_tables(folder / "validation.csv", positions, [name], receipt)[name] if receipt else None
-        return record, table
-    started = monotonic()
-    row = {"method": name, **metadata}
-    table, receipt = None, None
-    with TemporaryDirectory(dir=root, prefix=f".{name}-") as temporary:
-        staging = Path(temporary) / "candidate"
-        staging.mkdir()
-        try:
-            if row["kind"] != "fit_free" and not row.get("baseline") and seconds <= 0:
-                row["status"] = "over_budget"
-            else:
-                result, details = evaluate(staging)
-                table, metrics = _evaluate(result, positions)
-                receipt = write_tables(staging / "validation.csv", positions, {name: table})
-                row.update(details, status="evaluated", score=metrics)
-        except IneligibleSampleCandidate as error:
-            row.update(status="ineligible", message=str(error))
-        except Exception as error:  # noqa: BLE001 - isolate candidate failures
-            row.update(status="failed", message=f"{type(error).__name__}: {error}")
-        if row["status"] != "evaluated":
-            table, receipt = None, None
-            for item in staging.iterdir():
-                item.unlink()
-        row["elapsed_seconds"] = monotonic() - started
-        write_json(
-            staging / "result.json",
-            {**row, "validation_receipt": receipt, "artifact_hashes": artifact_hashes(staging)},
-        )
-        staging.rename(folder)
-    return row, table
-
-
-def _ranking(rows, plan):
-    metric = "macro_f1" if plan["protocol"] == "classification" else "ari"
-    evaluated = [row for row in rows if row["status"] == "evaluated"]
-    if plan["has_labels"]:
-        evaluated.sort(key=lambda row: (-row["score"][metric], row["method"]))
-    return [*evaluated, *(row for row in rows if row["status"] != "evaluated")]
 
 
 def select(
@@ -216,53 +143,3 @@ def select(
         write_json(output / "selection.json", result)
         write_manifest(output, state, None, [], receipt, protocol=task)
         return result
-
-
-def test_run(output, *, task, external=None, force=False, command=(), rescore=False, reason=None):
-    """Score the frozen candidate set within one recorded access to test samples."""
-    output, external = Path(output), external or {}
-    with run_lock(output):
-        manifest, source, plan = read_run(output)
-        if plan["protocol"] != task:
-            raise ValueError(f"Expected a {task} run, received {plan['protocol']}.")
-        selection, _, _ = read_receipts(output, selection=True)
-        identity = read_json(output / "run.json")["identity"]
-        if identity["external"] != _description(external):
-            raise ValueError("Test requires the same external adapters and versions used in selection.")
-        if identity["versions"] != {**versions(), "scikit-learn": version("scikit-learn")}:
-            raise ValueError("Test requires the same PyPOTS, AI4TS, Python, Torch, NumPy and scikit-learn versions.")
-        validate_source(source, plan)
-        with scoring_attempt(
-            output,
-            manifest,
-            None,
-            command,
-            rescore=rescore or force,
-            reason=reason,
-            test_artifacts=SAMPLE_TEST_ARTIFACTS,
-        ) as manifest:
-            train = load_split(source, plan, "train")
-            heldout = load_split(source, plan, "test")
-            positions = build_positions(source, plan, "test")
-            rows, tables = [], {}
-            for row in selection["candidates"]:
-                if row["status"] != "evaluated":
-                    continue
-                started = monotonic()
-                name = row["method"]
-                if name in external:
-                    result = external[name].predict(train, heldout.values)
-                else:
-                    result = predict_neural(row, train, heldout.values, plan, identity, output / "candidates" / name)
-                tables[name], metrics = _evaluate(result, positions)
-                rows.append({**row, "score": metrics, "elapsed_seconds": monotonic() - started})
-            result = {
-                "status": "tested",
-                "selected_method": selection["selected_method"],
-                "sample_count": len(positions.ids),
-                "candidates": rows,
-            }
-            receipt = write_tables(output / "test_predictions.csv", positions, tables)
-            write_json(output / "test.json", result)
-            complete_test(output, manifest, receipt, protocol=task, test_artifacts=SAMPLE_TEST_ARTIFACTS)
-            return result

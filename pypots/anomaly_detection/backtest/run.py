@@ -1,28 +1,23 @@
-"""Run a frozen AI4TS anomaly protocol with neural and external candidates."""
+"""Select anomaly detectors and expose the existing run interface."""
+
+# License: BSD-3-Clause
 
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from time import monotonic
 
 import numpy as np
 from ai4ts.data_protocols.registry import file_sha256
-from ai4ts.evaluation.anomaly import ANOMALY_TEST_ARTIFACTS, build_plan, build_positions, rank_csv, score
-from ai4ts.evaluation.receipts import (
-    artifact_hashes,
-    complete_test,
-    read_json,
-    read_receipts,
-    read_run,
-    write_json,
-    write_manifest,
-)
+from ai4ts.evaluation.anomaly import build_plan, build_positions, rank_csv
+from ai4ts.evaluation.receipts import artifact_hashes, read_json, read_receipts, write_json, write_manifest
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
-from ...forecasting.backtest.artifacts import lock_run, read_candidate, run_lock, versions
-from ...forecasting.backtest.attempts import scoring_attempt
+from ...forecasting.backtest.artifacts import lock_run, read_candidate, versions
 from ...forecasting.backtest.candidates import forecasting_device
-from .candidates import neural_scores
+from .candidates import _identity, _run_one
+from .heldout import test_run
+
+__all__ = ["ExternalCandidate", "select", "test_run"]
 
 
 @dataclass(frozen=True)
@@ -33,45 +28,6 @@ class ExternalCandidate:
     predict: Callable
     metadata: dict
     describe: Callable | None = None
-
-
-def _identity(external):
-    return {name: {"kind": adapter.kind, **adapter.metadata} for name, adapter in external.items()}
-
-
-def _run_one(name, folder, inputs, positions, state, external, budget, *, testing=False, threshold=None):
-    adapter = external.get(name)
-    row = {"method": name, "kind": adapter.kind if adapter else "trained", "status": "evaluated"}
-    if adapter:
-        row["details"] = adapter.metadata
-    started = monotonic()
-    table = None
-    try:
-        if adapter:
-            if adapter.describe is not None:
-                row["details"] = {
-                    **adapter.metadata,
-                    "reference_modes": {item.entity: adapter.describe(item) for item in inputs},
-                }
-            scores = [np.asarray(adapter.predict(item)) for item in inputs]
-            if any(array.shape != (len(item.values),) for array, item in zip(scores, inputs)):
-                raise ValueError("External detector must return one score per evaluation row of each entity.")
-            values = np.concatenate(scores)
-        else:
-            values, details = neural_scores(
-                name, inputs, folder, state, budget, load=testing and state["mode"] == "point"
-            )
-            row["details"] = details
-        table = prediction_table(positions, values)
-        if state["mode"] != "unlabelled":
-            row["metrics"] = score(table, positions, threshold=threshold)
-    except Exception as exc:
-        if row["kind"] == "fit_free":
-            raise
-        row.update(status="failed", message=f"{type(exc).__name__}: {exc}")
-        table = None
-    row["elapsed_seconds"] = monotonic() - started
-    return row, table
 
 
 def _primary(row):
@@ -195,64 +151,3 @@ def select(
         write_json(output / "selection.json", result)
         write_manifest(output, state, None, [], receipt, protocol="anomaly")
         return result
-
-
-def test_run(output, *, external=None, force=False, command=(), rescore=False, reason=None):
-    """Open the held-out role once and score the frozen validation candidates."""
-    output = Path(output)
-    external = external or {}
-    with run_lock(output):
-        manifest, source, plan = read_run(output)
-        selection, _, _ = read_receipts(output, selection=True)
-        state = read_json(output / "run.json")
-        identity = state["identity"]
-        if state["mode"] == "unlabelled":
-            raise ValueError("There is no test access or accuracy without labels.")
-        if identity["external"] != _identity(external) or identity["versions"] != versions():
-            raise ValueError("Test requires the same candidate versions and settings as validation.")
-        with scoring_attempt(
-            output,
-            manifest,
-            None,
-            command,
-            rescore=rescore or force,
-            reason=reason,
-            test_artifacts=ANOMALY_TEST_ARTIFACTS,
-        ) as manifest:
-            positions, inputs = build_positions(source, plan, "test")
-            rows, tables = [], {}
-            validated = [row for row in selection["candidates"] if row["status"] == "evaluated"]
-            remaining = identity["budget_seconds"]
-            trainers = sum(row["kind"] == "trained" for row in validated)
-            for row in validated:
-                name = row["method"]
-                trained = row["kind"] == "trained"
-                result, table = _run_one(
-                    name,
-                    output / "candidates" / name,
-                    inputs,
-                    positions,
-                    state,
-                    external,
-                    remaining / trainers if trained else None,
-                    testing=True,
-                    threshold=row["metrics"].get("threshold"),
-                )
-                if trained:
-                    remaining -= result["elapsed_seconds"]
-                    trainers -= 1
-                if table is None and name == selection["selected_method"]:
-                    raise ValueError(f"The selected candidate {name} failed on test: {result['message']}")
-                if table is not None:
-                    tables[name] = table
-                rows.append(result)
-            result = {
-                "status": "tested",
-                "selected_method": selection["selected_method"],
-                "plan": plan,
-                "candidates": rows,
-            }
-            receipt = write_tables(output / "test_anomaly_scores.csv", positions, tables)
-            write_json(output / "test.json", result)
-            complete_test(output, manifest, receipt, protocol="anomaly", test_artifacts=ANOMALY_TEST_ARTIFACTS)
-            return result

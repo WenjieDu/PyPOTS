@@ -1,0 +1,113 @@
+"""Bind resume state and assemble forecast selection receipts."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
+
+from ai4ts.data_protocols.registry import file_sha256
+from ai4ts.evaluation import FORECAST_PROTOCOL_VERSION
+from ai4ts.evaluation.receipts import TEST_ARTIFACTS, check_artifacts, read_json, require_unaccessed
+
+from .configuration import _feature_names, _override_paths
+
+
+def read_selection_run(output, state_path, resume, identity, source, force, baselines_only, names, variants, configs):
+    """Validate saved state and resolve candidate override paths."""
+    manifest_path = output / "manifest.json"
+    previous = read_json(manifest_path) if manifest_path.is_file() else None
+    access = previous.get("test_access", []) if previous is not None else []
+    require_unaccessed(access, force, "select again")
+    state = (
+        read_json(state_path)
+        if resume
+        else {
+            "identity": identity,
+            "candidates": {},
+            "commands": [],
+            "source": str(source.resolve()),
+        }
+    )
+    if state["identity"] != identity:
+        raise ValueError("Run inputs or execution settings changed. Use the original settings or a new --output_dir.")
+    if baselines_only and state["candidates"]:
+        raise ValueError("This run already has candidates. Use a new --output_dir for --baselines_only.")
+    names = list(dict.fromkeys([*state["candidates"], *names]))
+    paths = {name: _override_paths(configs, name, variants) for name in names}
+    for name, options in paths.items():
+        hashes = {variant: {path.name: file_sha256(path) for path in files} for variant, files in options.items()}
+        if name in state["candidates"] and hashes != state["candidates"][name]:
+            raise ValueError(f"{name} configuration changed. Restore the original configs or use a new --output_dir.")
+        state["candidates"][name] = hashes
+    if previous is not None and previous.get("selection_status") == "completed":
+        active = previous["active_test"]
+        interrupted_test = active is not None and access[active]["status"] == "incomplete"
+        check_artifacts(output, previous, ignore=TEST_ARTIFACTS if interrupted_test else ())
+    if previous is not None:
+        state["commands"] = previous["commands"]
+
+    return manifest_path, previous, access, state, names, paths
+
+
+def selection_protocol(plan, train, registry, positions, identity, orchestrator_id, selection_metric, tie_margin):
+    """Describe the selection protocol from the frozen settings and inputs."""
+    return {
+        **({"orchestrator": orchestrator_id} if orchestrator_id is not None else {}),
+        "version": FORECAST_PROTOCOL_VERSION,
+        "positions_sha256": positions.sha256,
+        "phase": "select",
+        "task": "forecasting",
+        "evaluation_role": "val",
+        "preprocessing": "standard-v1",
+        "selection_metric": selection_metric,
+        **({"tie_margin": tie_margin} if tie_margin else {}),
+        "scale": "raw",
+        "time_basis": plan["time_basis"],
+        "window_size": train["registry"].window_size,
+        "window_stride": train["registry"].window_stride,
+        "n_pred_steps": registry.n_pred_steps,
+        "split_policy": plan["split"]["policy"],
+        "target_features": registry.target_features,
+        "input_variants": {variant: _feature_names(train, variant) for variant in identity["variants"]},
+        "seasonal_period": identity["seasonal_period"],
+        "budget_seconds": identity["budget_seconds"],
+        "max_epochs": identity["max_epochs"],
+        "tune_trials": identity["tune_trials"],
+        "seed": identity["seed"],
+        "device": identity["device"],
+    }
+
+
+def selection_summary(status, winner, baselines_only, baselines, records, budget, next_steps):
+    """Return the selection outcome and lightweight candidate diagnostics."""
+    return {
+        "status": status,
+        "selected_method": winner["method"],
+        **({"baselines_only": True} if baselines_only else {}),
+        "validation": [
+            {
+                "method": row["method"],
+                "status": row["status"],
+                "macro_mae": row.get("validation", {}).get("macro_mae"),
+                **({"message": row["message"]} if "message" in row else {}),
+            }
+            for row in [*baselines, *records]
+        ],
+        "budget": budget,
+        "costs": [
+            {
+                key: row.get(key)
+                for key in (
+                    "model",
+                    "variant",
+                    "seconds_per_epoch",
+                    "actual_seconds_per_epoch",
+                    "epochs",
+                    "best_epoch",
+                    "stop_reason",
+                    "still_improving",
+                )
+            }
+            for row in records
+            if row.get("kind", "trained") == "trained"
+        ],
+        "next_steps": next_steps,
+    }

@@ -4,10 +4,15 @@
 # License: BSD-3-Clause
 
 import json
+import shutil
 from copy import deepcopy
 
-from ...cli.tune import _create_pruner, _create_sampler, _suggest_param
-from ...cli.utils import load_config
+from ai4ts.evaluation.receipts import artifact_hashes, read_json, write_json
+
+from ...cli.configuration import load_config
+from ...cli.optimization import _create_pruner, _create_sampler, _suggest_param
+from .artifacts import read_candidate
+from .budget import _record_cost, _record_error
 
 
 def search_options(path):
@@ -78,3 +83,115 @@ def replay_trial(trial, space, params):
     sampled = {key: _suggest_param(trial, key, space[key]) for key in params}
     if sampled != params:
         raise ValueError("Saved trial parameters no longer reproduce. Use the original runtime or a new run.")
+
+
+def _tune_candidate(
+    record,
+    anchor,
+    count,
+    space,
+    name,
+    splits,
+    staging,
+    device,
+    seed,
+    cap,
+    remaining,
+    fit,
+    emit,
+    selection_metric,
+    *,
+    clock,
+    measure,
+):
+    from optuna.trial import TrialState
+
+    study = study_for_seed(seed)
+    space = space or default_space(anchor)
+    trials = []
+    for _ in range(count):
+        trial = study.ask()
+        directory = staging / "trials" / str(trial.number)
+        if (directory / "result.json").is_file():
+            row = read_candidate(directory)
+            _record_cost(row)
+            replay_trial(trial, space, row["params"])
+            emit("trial_reused", record["method"], trial=trial.number, status=row["status"])
+        else:
+            row = _run_trial(
+                trial,
+                space,
+                anchor,
+                name,
+                splits,
+                directory,
+                device,
+                seed,
+                cap,
+                remaining,
+                fit,
+                clock=clock,
+                measure=measure,
+            )
+            if row["status"] == "trained":
+                row["forecast_column"] = f"{record['method']}/trial-{trial.number}"
+            pending = directory.with_name(f".{trial.number}.pending")
+            write_json(pending / "result.json", dict(row, artifact_hashes=artifact_hashes(pending)))
+            pending.rename(directory)
+            emit(
+                "trial_completed",
+                record["method"],
+                trial=trial.number,
+                status=row["status"],
+                message=row.get("message", "")[:300],
+            )
+        if row["status"] == "trained":
+            study.tell(trial, row["validation"][selection_metric])
+        else:
+            study.tell(trial, state=TrialState.FAIL)
+        trials.append(row)
+
+    record["trials"] = trials
+    trained = [trial for trial in trials if trial["status"] == "trained"]
+    if not trained:
+        record["status"] = "over_budget" if any(t["status"] == "over_budget" for t in trials) else "failed"
+        record["message"] = "No tuning trial completed. Check trial errors or increase the budget."
+        return anchor
+
+    best = study.best_trial.number
+    record["best_trial"] = best
+    record.update(
+        {
+            key: value
+            for key, value in trials[best].items()
+            if key not in ("number", "params", "elapsed_seconds", "forecast_column")
+        }
+    )
+    record["budget_stopped"] = any(trial["budget_stopped"] for trial in trials)
+    winner = staging / "trials" / str(best)
+    for filename in ("model.pypots", "predictions.npy"):
+        shutil.copyfile(winner / filename, staging / filename)
+    return read_json(winner / "config.json")
+
+
+def _run_trial(trial, space, anchor, name, splits, directory, device, seed, cap, remaining, fit, *, clock, measure):
+    pending = directory.with_name(f".{trial.number}.pending")
+    if pending.is_dir():
+        shutil.rmtree(pending)
+    pending.mkdir(parents=True)
+    row = {"number": trial.number, "epochs": 0, "budget_stopped": False}
+    started = clock()
+    if remaining() <= 0:
+        row["status"] = "over_budget"
+    else:
+        try:
+            config = trial_config(trial, space, anchor)
+            write_json(pending / "config.json", config)
+            measure(row, name, config, splits, device, seed, cap)
+        except Exception as error:  # noqa: BLE001 - one trial cannot abort the sweep
+            _record_error(row, "invalid_config", error)
+        else:
+            fit(row, config, pending, trial.number)
+    _record_cost(row)
+    row.update(params=trial.params, elapsed_seconds=clock() - started)
+    return row

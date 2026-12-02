@@ -6,7 +6,7 @@ import numpy as np
 from ai4ts.data_protocols.preprocessing import transform_values
 from ai4ts.evaluation.tables import prediction_table
 
-from ...cli.utils import filter_model_kwargs, get_model_class, get_optimizer_class, instantiate_candidate
+from ...cli.model_registry import filter_model_kwargs, get_model_class, get_optimizer_class, instantiate_candidate
 from ...model_recommendation import recommend_hyperparams
 from ...utils.random import set_random_seed
 from ..base import BaseNNImputer

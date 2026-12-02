@@ -1,0 +1,77 @@
+"""Resolve candidate inputs, defaults, and variant-specific overrides."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
+
+from ...cli.configuration import load_config
+from .candidates import forecast_config, forecast_properties
+from .data import model_data
+
+DEFAULT_EPOCHS = 100
+DEFAULT_PATIENCE = 10
+
+
+def _candidate_inputs(train, val, variants):
+    splits = {variant: (model_data(train, variant), model_data(val, variant)) for variant in variants}
+    properties = {variant: forecast_properties(split[0]) for variant, split in splits.items()}
+    if "full" not in properties:
+        properties["full"] = forecast_properties(model_data(train, "full"))
+    return splits, properties
+
+
+def _feature_names(prepared, variant):
+    registry = prepared["registry"]
+    return registry.target_features if variant == "targets_only" else registry.feature_columns
+
+
+def _override_paths(configs, name, variants):
+    if configs is None:
+        return dict.fromkeys(variants, ())
+    common = tuple(path for suffix in ("yaml", "yml", "json") if (path := configs / f"{name}.{suffix}").is_file())
+    return {
+        variant: common
+        + tuple(
+            path for suffix in ("yaml", "yml", "json") if (path := configs / f"{name}.{variant}.{suffix}").is_file()
+        )
+        for variant in variants
+    }
+
+
+def _candidate_config(name, variant, properties, overrides, device):
+    config = forecast_config(name, properties[variant])
+    config.pop("data")
+    config["device"] = device
+    seen = set()
+    supplied_patience = supplied_epochs = False
+    for path in overrides:
+        scope = path.stem
+        if scope in seen:
+            raise ValueError(f"Keep only one YAML or JSON override for {scope}.")
+        seen.add(scope)
+        patch = load_config(path)
+        if not isinstance(patch, dict) or patch.get("task", "forecasting") != "forecasting":
+            raise ValueError(f"Set {path.name} to a forecasting config mapping.")
+        for section in ("model", "training"):
+            options = patch.get(section, {})
+            if not isinstance(options, dict):
+                raise TypeError(f"Set the {section} section of {path.name} to a mapping.")
+            options = dict(options)
+            if section == "model" and options.get("name", name) != name:
+                raise ValueError(f"Set the model name in {path.name} to {name}.")
+            # A shared recommend config may describe the full input width.
+            if (
+                variant == "targets_only"
+                and scope == name
+                and options.get("n_features") == properties["full"]["n_features"]
+            ):
+                options.pop("n_features")
+            config[section].update(options)
+            supplied_patience |= section == "training" and "patience" in options
+            supplied_epochs |= section == "training" and "epochs" in options
+    # Backtest defaults: up to 100 epochs with early stopping after 10 epochs without validation improvement.
+    if not supplied_epochs:
+        config["training"]["epochs"] = DEFAULT_EPOCHS
+    if not supplied_patience:
+        config["training"]["patience"] = min(config["training"]["epochs"], DEFAULT_PATIENCE)
+    config["training"].update(saving_path=None, model_saving_strategy=None)
+    return config

@@ -5,8 +5,10 @@ from time import monotonic
 
 import numpy as np
 from ai4ts.data_protocols.preprocessing import fit_scaler, transform_values
+from ai4ts.evaluation.anomaly import score
+from ai4ts.evaluation.tables import prediction_table
 
-from ...cli.utils import filter_model_kwargs, get_model_class
+from ...cli.model_registry import filter_model_kwargs, get_model_class
 from ...imputation.backtest.candidates import build_model
 from ...model_recommendation import recommend_hyperparams
 from ..base import BaseNNDetector
@@ -83,3 +85,42 @@ def neural_scores(name, inputs, output, state, seconds, *, load=False):
         if not load:
             configurations[item.entity].update(epochs=model._epochs_completed, best_epoch=model.best_epoch)
     return np.concatenate(arrays), {"entity_configs": configurations}
+
+
+def _identity(external):
+    return {name: {"kind": adapter.kind, **adapter.metadata} for name, adapter in external.items()}
+
+
+def _run_one(name, folder, inputs, positions, state, external, budget, *, testing=False, threshold=None):
+    adapter = external.get(name)
+    row = {"method": name, "kind": adapter.kind if adapter else "trained", "status": "evaluated"}
+    if adapter:
+        row["details"] = adapter.metadata
+    started = monotonic()
+    table = None
+    try:
+        if adapter:
+            if adapter.describe is not None:
+                row["details"] = {
+                    **adapter.metadata,
+                    "reference_modes": {item.entity: adapter.describe(item) for item in inputs},
+                }
+            scores = [np.asarray(adapter.predict(item)) for item in inputs]
+            if any(array.shape != (len(item.values),) for array, item in zip(scores, inputs)):
+                raise ValueError("External detector must return one score per evaluation row of each entity.")
+            values = np.concatenate(scores)
+        else:
+            values, details = neural_scores(
+                name, inputs, folder, state, budget, load=testing and state["mode"] == "point"
+            )
+            row["details"] = details
+        table = prediction_table(positions, values)
+        if state["mode"] != "unlabelled":
+            row["metrics"] = score(table, positions, threshold=threshold)
+    except Exception as exc:
+        if row["kind"] == "fit_free":
+            raise
+        row.update(status="failed", message=f"{type(exc).__name__}: {exc}")
+        table = None
+    row["elapsed_seconds"] = monotonic() - started
+    return row, table
