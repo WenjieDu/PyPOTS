@@ -81,7 +81,8 @@ def test_old_ai4ts_plan_is_explicit_error(tmp_path, monkeypatch):
     original = builtins.__import__
 
     def legacy(name, *args, **kwargs):
-        if name == "ai4ts.data_protocols.ingestion":
+        # AI4TS moved ingestion plans to a subpackage; the plan command imports the new path.
+        if name in {"ai4ts.data_protocols.ingestion", "ai4ts.data_protocols.preparation.ingestion_plans"}:
             raise ImportError("old AI4TS")
         return original(name, *args, **kwargs)
 
