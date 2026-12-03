@@ -142,9 +142,14 @@ def run_training(
     )
 
     # Step 10: Train the model
+    log_directory = model_kwargs.get("saving_path")
+    if not log_directory:
+        log_directory = Path(config).parent if config is not None else saving_path
+        if not log_directory:
+            raise click.UsageError("Provide --saving_path when training without --config.")
     logger.info(f"Starting training with train_set='{resolved_train_set}', val_set='{resolved_val_set}'")
     try:
-        with training_log(model_kwargs.get("saving_path") or Path(config).parent):
+        with training_log(log_directory):
             model_instance.fit(train_set=resolved_train_set, val_set=resolved_val_set)
     except (OSError, ValueError) as error:
         if model_spec is not None:

@@ -127,3 +127,13 @@ def test_train_model_spec_and_named_model_are_exclusive(spec_path):
 
     result = CliRunner().invoke(cli, ["train", "--model-spec", str(spec_path), "--task", "imputation"])
     assert result.exit_code == 2 and "Set --task forecasting" in result.output
+
+
+def test_train_model_spec_requires_a_log_directory_without_config(tmp_path, spec_path):
+    train_set = tmp_path / "train.h5"
+    with h5py.File(train_set, "w") as handle:
+        handle["X"] = np.ones((2, 5, 3))
+        handle["X_pred"] = np.ones((2, 2, 1))
+    result = CliRunner().invoke(cli, ["train", "--model-spec", str(spec_path), "--train_set", str(train_set)])
+    assert result.exit_code == 2, (result.output, result.exception)
+    assert "Provide --saving_path when training without --config" in result.output

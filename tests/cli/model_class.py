@@ -134,3 +134,31 @@ def test_rejects_combination_with_model_name(workspace):
         ],
     )
     assert result.exit_code != 0 and "cannot be combined" in result.output
+
+
+def test_train_model_class_uses_explicit_log_directory_without_config(workspace):
+    source = workspace / "user_model.py"
+    source.write_text(
+        USER_MODEL
+        + "\n\nclass DefaultForecaster(LinearForecaster):\n"
+        + "    def __init__(self):\n"
+        + "        super().__init__(10, 3, 4, 1, device='cpu')\n",
+        encoding="utf-8",
+    )
+    runner = CliRunner()
+    args = [
+        "--task",
+        "forecasting",
+        "--model-class",
+        f"{source}:DefaultForecaster",
+        "--train_set",
+        str(workspace / "train.h5"),
+    ]
+    result = runner.invoke(train, args)
+    assert result.exit_code == 2, (result.output, result.exception)
+    assert "Provide --saving_path when training without --config" in result.output
+
+    log_dir = workspace / "logs"
+    result = runner.invoke(train, [*args, "--saving_path", str(log_dir)])
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert (log_dir / "training.log").is_file()

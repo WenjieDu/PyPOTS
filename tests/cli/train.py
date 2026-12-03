@@ -59,6 +59,7 @@ class TestPyPOTSCLITrain(unittest.TestCase):
         runner = CliRunner()
         result = runner.invoke(train, ["--config", self.config_path], catch_exceptions=False)
         assert result.exit_code == 0, result.output
+        assert os.path.isfile(os.path.join(self.temp_dir, "training.log"))
 
     @pytest.mark.xdist_group(name="cli-train")
     def test_1_train_with_overrides(self):
