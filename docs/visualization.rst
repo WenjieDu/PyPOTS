@@ -24,3 +24,27 @@ variable and overlays cluster means and their 95% confidence intervals.
 
 The legacy ``pypots.utils.visual.data.plot_data`` helper creates its own
 figure, returns ``None``, and sets Matplotlib's global font size.
+
+Forecasting
+-----------
+
+Pass historical data and a forecast to ``plot_forecast``. Step zero is the
+first forecast step. Forecast and history arrays must use the same feature
+order. Pass several sample indices to facet entities across rows and features
+across columns.
+
+The example uses the LIFT-S output layout. CSDI puts the four-dimensional
+draw array directly under ``forecasting``. A deterministic forecast can be
+passed as an array or under ``forecasting``. TS-ICL returns point forecasts
+through its public API. Quantiles obtained separately can be passed as a
+mapping such as ``quantiles={0.1: lower, 0.5: median, 0.9: upper}``.
+
+.. code-block:: python
+
+   import numpy as np
+   from pypots.utils.visual import plot_forecast
+
+   history = np.array([[[1.0], [2.0], [3.0]]])
+   samples = np.array([[[[3.0], [4.0]], [[4.0], [5.0]], [[5.0], [6.0]]]])
+   result = {"forecasting": samples.mean(axis=1), "forecasting_samples": samples}
+   figure = plot_forecast(history, result, ground_truth=[4.0, 5.0])

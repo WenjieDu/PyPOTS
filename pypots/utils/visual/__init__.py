@@ -8,6 +8,7 @@ Visualization utilities.
 from .attention_map import plot_attention
 from .clustering import plot_cluster_means, plot_clusters
 from .data import plot_missingness
+from .forecasting import plot_forecast
 
 __all__ = [
     "clustering",
@@ -15,5 +16,6 @@ __all__ = [
     "plot_attention",
     "plot_cluster_means",
     "plot_clusters",
+    "plot_forecast",
     "plot_missingness",
 ]

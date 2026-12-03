@@ -156,3 +156,62 @@ def test_plot_data_legacy_style_behavior():
     assert after.pop("font.size") == 16
     before.pop("font.size")
     assert after == before
+
+
+def test_plot_forecast_facets(monkeypatch):
+    from pypots.utils import visual
+
+    monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+    history = np.arange(12).reshape(2, 3, 2)
+    forecast = np.arange(8).reshape(2, 2, 2)
+    fig, axes = plt.subplots(2, 2)
+    before = plt.rcParams.copy()
+
+    assert visual.plot_forecast(history, forecast, forecast + 1, sample_idx=[1, 0], axes=axes) is fig
+    assert len(fig.axes) == 4
+    first = axes[0, 0]
+    assert first.get_title() == "Sample 1 · Feature 0"
+    assert first.get_xlabel() == "Time step"
+    assert [line.get_label() for line in first.lines] == ["History", "Forecast", "Ground truth"]
+    np.testing.assert_array_equal(first.lines[0].get_xdata(), [-3, -2, -1])
+    np.testing.assert_array_equal(first.lines[0].get_ydata(), history[1, :, 0])
+    np.testing.assert_array_equal(first.lines[2].get_xdata(), [0, 1])
+    np.testing.assert_array_equal(axes[1, 1].lines[1].get_ydata(), forecast[0, :, 1])
+    assert plt.rcParams.copy() == before
+
+
+@pytest.mark.parametrize("lifts", [False, True])
+def test_plot_forecast_sample_interval(lifts):
+    from pypots.utils import visual
+
+    samples = np.array([[[[0], [2]], [[2], [4]], [[4], [6]]]])
+    result = {"forecasting": samples}
+    if lifts:
+        result = {"forecasting": np.array([[[1], [3]]]), "forecasting_samples": samples}
+
+    fig = visual.plot_forecast([0, 1], result, interval=(0.25, 0.75))
+    ax = fig.axes[0]
+    np.testing.assert_array_equal(ax.lines[1].get_ydata(), [1, 3] if lifts else [2, 4])
+    band = ax.collections[0]
+    assert band.get_label() == "25%–75% sample quantiles"
+    assert set(band.get_paths()[0].vertices[:, 1]) == {1, 3, 5}
+
+
+def test_plot_forecast_explicit_quantiles():
+    from pypots.utils import visual
+
+    fig = visual.plot_forecast([1, 2], quantiles={0.9: [5, 6], 0.1: [1, 2], 0.5: [3, 4]})
+    ax = fig.axes[0]
+    np.testing.assert_array_equal(ax.lines[1].get_ydata(), [3, 4])
+    assert ax.collections[0].get_label() == "10%–90% quantiles"
+    with pytest.raises(ValueError, match="ground_truth"):
+        visual.plot_forecast([1, 2], [3, 4], [5])
+
+
+def test_plot_forecast_one_step_quantile_interval():
+    from pypots.utils import visual
+
+    fig = visual.plot_forecast([1, 2], quantiles={0.1: [2], 0.9: [4]})
+    ax = fig.axes[0]
+    assert len(ax.lines) == 1
+    np.testing.assert_array_equal(ax.collections[0].get_segments(), [[[0, 2], [0, 4]]])
