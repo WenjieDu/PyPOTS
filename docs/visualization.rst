@@ -60,7 +60,7 @@ variable and overlays cluster means with their 95% confidence intervals as bands
 ``plot_attention`` labels about a dozen time steps per axis and adds a colorbar.
 
 The legacy ``pypots.utils.visual.data.plot_data`` helper creates its own
-figure, returns ``None``, and sets Matplotlib's global font size.
+figure and returns ``None``.
 
 Forecasting
 -----------
