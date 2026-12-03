@@ -16,13 +16,11 @@ Checkpoint selection uses the training joint loss.
 # Created by Sanyou Wu <sw4180@cumc.columbia.edu>
 # License: BSD-3-Clause
 
-import time
-from copy import deepcopy
-
 import numpy as np
 import torch
 
 from ....utils.logging import logger
+from ....utils.training_record import cpu_model_state, epoch_loss_values
 
 
 def reference_parameter_order(backbone):
@@ -79,79 +77,84 @@ class ReferenceTrainingMixin:
         self.best_epoch = -1
         self.training_history_ = []
         self.training_time_exceeded = False
-        training_started = time.monotonic()
-        lowest = (float("inf"), -1, None)  # used only if the time limit ends training before an eligible epoch
-        step = 0
         data_parallel = isinstance(self.model, torch.nn.DataParallel)
-        for epoch in range(self.epochs):
-            self.model.train()
-            totals, forecasts, imputations = [], [], []
-            for data in train_dataloader:
-                inputs = self._assemble_input_for_training(data)
-                if data_parallel:
-                    # The reference enables self-masking for the entire batch if
-                    # any observed entry was held out, even across replicas.
-                    mask = inputs["missing_mask"].transpose(1, 2).contiguous().transpose(1, 2)
-                    keep = (torch.rand_like(mask) > self.self_mask_rate).to(mask.dtype)
-                    inputs["self_mask_keep"] = keep
-                    inputs["has_self_mask_targets"] = bool((mask * (1 - keep)).any())
-                self.optimizer.zero_grad()
-                results = self.model(inputs, calc_criterion=True)
-                if data_parallel:
-                    counts = results.pop("batch_size")
-                    weights = counts / counts.sum()
-                    results = {name: (value * weights).sum() for name, value in results.items()}
-                loss = results["loss"]
-                loss.backward()
-                self.optimizer.step()
-                totals.append(loss.item())
-                forecasts.append(results["forecast_loss"].item())
-                imputations.append(results["self_mask_loss"].item())
-                step += 1
-                if self.summary_writer is not None:
-                    self._save_log_into_tb_file(step, "training", dict(results))
-            mean_loss = float(np.mean(totals))
-            if not np.isfinite(mean_loss):
-                raise ValueError("LIFTS joint training produced a non-finite loss.")
-            # Exact source policy: zero-based epoch >= total_loops // 4.
-            improved = epoch >= self.epochs // 4 and mean_loss < self.best_loss
-            if improved:
-                self.best_loss = mean_loss
-                self.best_epoch = epoch + 1
-                self.best_model_dict = deepcopy(self.model.state_dict())
-            self.training_history_.append(
-                {
-                    "epoch": epoch + 1,
-                    "joint_loss": mean_loss,
-                    "forecast_loss": float(np.mean(forecasts)),
-                    "self_mask_loss": float(np.mean(imputations)),
-                    "checkpoint_eligible": epoch >= self.epochs // 4,
-                    "selected": improved,
-                }
-            )
-            if self.verbose:
-                logger.info(
-                    f"LIFTS epoch {epoch + 1:03d}/{self.epochs}: joint loss {mean_loss:.6f}; "
-                    f"best epoch {self.best_epoch}"
+        lowest = (float("inf"), -1, None, None)
+        with self._training_record(
+            train_dataloader,
+            val_dataloader,
+            lower_better=True,
+            monitor=("training", "joint_loss"),
+            early_stopping=False,
+        ) as record:
+            for epoch in range(self.epochs):
+                record.start_epoch()
+                self.model.train()
+                totals, forecasts, imputations = [], [], []
+                for data in train_dataloader:
+                    inputs = self._assemble_input_for_training(data)
+                    if data_parallel:
+                        # The reference enables self-masking for the entire batch if
+                        # any observed entry was held out, even across replicas.
+                        mask = inputs["missing_mask"].transpose(1, 2).contiguous().transpose(1, 2)
+                        keep = (torch.rand_like(mask) > self.self_mask_rate).to(mask.dtype)
+                        inputs["self_mask_keep"] = keep
+                        inputs["has_self_mask_targets"] = bool((mask * (1 - keep)).any())
+                    self.optimizer.zero_grad()
+                    results = self.model(inputs, calc_criterion=True)
+                    if data_parallel:
+                        counts = results.pop("batch_size")
+                        weights = counts / counts.sum()
+                        results = {name: (value * weights).sum() for name, value in results.items()}
+                    loss = results["loss"]
+                    loss.backward()
+                    self.optimizer.step()
+                    totals.append(loss.detach())
+                    forecasts.append(results["forecast_loss"].detach())
+                    imputations.append(results["self_mask_loss"].detach())
+                    record.step(results)
+                totals, forecasts, imputations = epoch_loss_values(totals, forecasts, imputations)
+                mean_loss = float(np.mean(totals))
+                # The reference makes zero-based epoch total_loops // 4 eligible.
+                eligible = epoch >= self.epochs // 4
+                stop = self._finish_training_epoch(
+                    record,
+                    epoch + 1,
+                    mean_loss,
+                    improved=lambda metric, eligible=eligible: eligible and metric < self.best_loss,
+                    saving_name=f"LIFTS_epoch{epoch + 1}_joint_loss{mean_loss:.6f}",
+                    require_finite=True,
                 )
-            self._auto_save_model_if_necessary(
-                confirm_saving=improved and self.model_saving_strategy == "better",
-                saving_name=f"LIFTS_epoch{epoch + 1}_joint_loss{mean_loss:.6f}",
-            )
-            if self.training_time_limit is not None and mean_loss < lowest[0]:
-                lowest = (mean_loss, epoch + 1, deepcopy(self.model.state_dict()))
-            if self._training_time_is_up(training_started):
-                self.training_time_exceeded = True
-                logger.info(
-                    f"Reached the training time limit of {self.training_time_limit} seconds after epoch {epoch + 1}. "
-                    "Terminating LIFTS training and keeping the best checkpoint so far..."
+                snapshot = record.snapshot
+                selection_metric = snapshot["metrics"]["selection_metric"]
+                self.training_history_.append(
+                    {
+                        "epoch": epoch + 1,
+                        "joint_loss": mean_loss,
+                        "forecast_loss": float(np.mean(forecasts)),
+                        "self_mask_loss": float(np.mean(imputations)),
+                        "checkpoint_eligible": eligible,
+                        "selected": snapshot["is_best"],
+                    }
                 )
-                if self.best_model_dict is None:
-                    logger.warning(
-                        "The time limit ended LIFTS training before its first eligible checkpoint epoch; "
-                        "keeping the lowest-loss epoch so far instead."
+                if self.verbose:
+                    logger.info(
+                        f"LIFTS epoch {epoch + 1:03d}/{self.epochs}: joint loss {mean_loss:.6f}; "
+                        f"best epoch {self.best_epoch}"
                     )
-                    self.best_loss, self.best_epoch, self.best_model_dict = lowest
-                break
-        if self.best_model_dict is None:
-            raise ValueError("No eligible LIFTS checkpoint was produced.")
+                if (
+                    self.training_time_limit is not None
+                    and self.best_model_dict is None
+                    and selection_metric < lowest[0]
+                ):
+                    lowest = (selection_metric, epoch + 1, cpu_model_state(self.model), snapshot)
+                if stop:
+                    if self.best_model_dict is None:
+                        logger.warning(
+                            "The time limit ended LIFTS training before its first eligible checkpoint epoch; "
+                            "keeping the lowest-loss epoch so far instead."
+                        )
+                        self.best_loss, self.best_epoch, self.best_model_dict, fallback = lowest
+                        record.select(fallback)
+                    break
+            if self.best_model_dict is None:
+                raise ValueError("No eligible LIFTS checkpoint was produced.")

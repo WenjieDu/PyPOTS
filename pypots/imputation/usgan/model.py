@@ -6,8 +6,6 @@ The implementation of USGAN for the partially-observed time-series imputation ta
 # Created by Jun Wang <jwangfx@connect.ust.hk> and Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from copy import deepcopy
-
 import numpy as np
 import torch
 from torch.utils.data import DataLoader
@@ -18,6 +16,7 @@ from ...nn.modules.loss import Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ...utils.logging import logger
+from ...utils.training_record import epoch_loss_values
 from ..base import BaseNNImputer
 from ..brits.data import DatasetForBRITS
 from .core import _USGAN
@@ -250,133 +249,114 @@ class USGAN(BaseNNImputer):
     ) -> None:
         # each training starts from the very beginning, so reset the loss and model dict here
         self.best_model_dict = None
+        self.training_time_exceeded = False
 
         if self.validation_metric.lower_better:
             self.best_loss = float("inf")
         else:
             self.best_loss = float("-inf")
 
+        monitor = ("validation", "imputation_mse") if val_dataloader is not None else ("training", "generation_loss")
+        record = self._training_record(
+            train_dataloader,
+            val_dataloader,
+            lower_better=self.validation_metric.lower_better,
+            monitor=monitor,
+        )
+
         try:
-            training_step = 0
-            for epoch in range(1, self.epochs + 1):
-                self.model.train()
-                step_train_loss_G_collector = []
-                step_train_loss_D_collector = []
-                for idx, data in enumerate(train_dataloader):
-                    training_step += 1
-                    inputs = self._assemble_input_for_training(data)
+            with record:
+                for epoch in range(1, self.epochs + 1):
+                    record.start_epoch()
+                    validation_metric = None
+                    self.model.train()
+                    log_steps = self.summary_writer is not None
+                    step_train_loss_G_collector = []
+                    step_train_loss_D_collector = []
+                    for idx, data in enumerate(train_dataloader):
+                        inputs = self._assemble_input_for_training(data)
 
-                    if idx % self.G_steps == 0:
-                        self.G_optimizer.zero_grad()
-                        results = self.model(inputs, training_object="generator")
-                        loss = results["loss"].sum()
-                        loss.backward()  # generation loss
-                        self.G_optimizer.step()
-                        step_train_loss_G_collector.append(loss.item())
+                        if idx % self.G_steps == 0:
+                            self.G_optimizer.zero_grad()
+                            results = self.model(inputs, training_object="generator")
+                            loss = results["loss"].sum()
+                            loss.backward()  # generation loss
+                            self.G_optimizer.step()
+                            step_train_loss_G_collector.append(loss.item() if log_steps else loss.detach())
 
-                    if idx % self.D_steps == 0:
-                        self.D_optimizer.zero_grad()
-                        results = self.model(inputs, training_object="discriminator")
-                        loss = results["loss"].sum()
-                        loss.backward(retain_graph=True)  # discrimination loss
-                        self.D_optimizer.step()
-                        step_train_loss_D_collector.append(loss.item())
+                        if idx % self.D_steps == 0:
+                            self.D_optimizer.zero_grad()
+                            results = self.model(inputs, training_object="discriminator")
+                            loss = results["loss"].sum()
+                            loss.backward(retain_graph=True)  # discrimination loss
+                            self.D_optimizer.step()
+                            step_train_loss_D_collector.append(loss.item() if log_steps else loss.detach())
 
-                    mean_step_train_D_loss = np.mean(step_train_loss_D_collector)
-                    mean_step_train_G_loss = np.mean(step_train_loss_G_collector)
+                        record.step(
+                            {
+                                "generation_loss": np.mean(step_train_loss_G_collector),
+                                "discrimination_loss": np.mean(step_train_loss_D_collector),
+                            }
+                            if log_steps
+                            else {}
+                        )
 
-                    # save training loss logs into the tensorboard file for every step if in need
-                    # Note: the `training_step` is not the actual number of steps that Discriminator and Generator get
-                    # trained, the actual number should be D_steps*training_step and G_steps*training_step accordingly
-                    if self.summary_writer is not None:
-                        loss_results = {
-                            "generation_loss": mean_step_train_G_loss,
-                            "discrimination_loss": mean_step_train_D_loss,
-                        }
-                        self._save_log_into_tb_file(training_step, "training", loss_results)
-                mean_epoch_train_D_loss = np.mean(step_train_loss_D_collector)
-                mean_epoch_train_G_loss = np.mean(step_train_loss_G_collector)
-
-                if val_dataloader is not None:
-                    self.model.eval()
                     imputation_loss_collector = []
-                    with torch.no_grad():
-                        for idx, data in enumerate(val_dataloader):
-                            inputs = self._assemble_input_for_validating(data)
-                            results = self.model(inputs)
-                            imputation_mse = (
-                                calc_mse(
-                                    results["imputation"],
-                                    inputs["X_ori"],
-                                    inputs["indicating_mask"],
+                    if val_dataloader is not None:
+                        self.model.eval()
+                        with torch.inference_mode():
+                            for idx, data in enumerate(val_dataloader):
+                                inputs = self._assemble_input_for_validating(data)
+                                results = self.model(inputs)
+                                imputation_mse = (
+                                    calc_mse(
+                                        results["imputation"],
+                                        inputs["X_ori"],
+                                        inputs["indicating_mask"],
+                                    )
+                                    .sum()
+                                    .detach()
                                 )
-                                .sum()
-                                .detach()
-                                .item()
-                            )
-                            imputation_loss_collector.append(imputation_mse)
+                                imputation_loss_collector.append(imputation_mse)
 
-                    mean_val_loss = np.mean(imputation_loss_collector)
-                    # save validation loss logs into the tensorboard file for every epoch if in need
-                    if self.summary_writer is not None:
-                        val_loss_dict = {
-                            "validating_loss": mean_val_loss,
-                        }
-                        self._save_log_into_tb_file(epoch, "validating", val_loss_dict)
-                    logger.info(
-                        f"Epoch {epoch:03d} - "
-                        f"generator training loss: {mean_epoch_train_G_loss:.4f}, "
-                        f"discriminator training loss: {mean_epoch_train_D_loss:.4f}, "
-                        f"validation loss: {mean_val_loss:.4f}"
+                    generation, discrimination, validation = epoch_loss_values(
+                        step_train_loss_G_collector, step_train_loss_D_collector, imputation_loss_collector
                     )
-                    mean_loss = mean_val_loss
-                else:
-                    logger.info(
-                        f"Epoch {epoch:03d} - "
-                        f"generator training loss: {mean_epoch_train_G_loss:.4f}, "
-                        f"discriminator training loss: {mean_epoch_train_D_loss:.4f}"
-                    )
-                    mean_loss = mean_epoch_train_G_loss
+                    mean_epoch_train_G_loss = np.mean(generation)
+                    mean_epoch_train_D_loss = np.mean(discrimination)
+                    if val_dataloader is not None:
+                        mean_val_loss = np.mean(validation)
+                        logger.info(
+                            f"Epoch {epoch:03d} - "
+                            f"generator training loss: {mean_epoch_train_G_loss:.4f}, "
+                            f"discriminator training loss: {mean_epoch_train_D_loss:.4f}, "
+                            f"validation loss: {mean_val_loss:.4f}"
+                        )
+                        validation_metric = mean_val_loss
+                    else:
+                        logger.info(
+                            f"Epoch {epoch:03d} - "
+                            f"generator training loss: {mean_epoch_train_G_loss:.4f}, "
+                            f"discriminator training loss: {mean_epoch_train_D_loss:.4f}"
+                        )
 
-                # under DDP, average the epoch metric across ranks so the
-                # early-stopping / best-epoch decisions below are identical on
-                # every rank and no rank breaks the loop while others still
-                # expect its collectives (no-op in single-process runs)
-                mean_loss = self._sync_epoch_loss_if_ddp(mean_loss)
-
-                if np.isnan(mean_loss):
-                    logger.warning(f"‼️ Attention: got NaN loss in Epoch {epoch}. This may lead to unexpected errors.")
-
-                if (self.validation_metric.lower_better and mean_loss < self.best_loss) or (
-                    not self.validation_metric.lower_better and mean_loss > self.best_loss
-                ):
-                    self.best_epoch = epoch
-                    self.best_loss = mean_loss
-                    self.best_model_dict = deepcopy(self.model.state_dict())
-                    self.patience = self.original_patience
-                else:
-                    self.patience -= 1
-
-                # save the model if necessary
-                self._auto_save_model_if_necessary(
-                    confirm_saving=self.best_epoch == epoch and self.model_saving_strategy == "better",
-                    saving_name=f"{self.__class__.__name__}_epoch{epoch}_{self.validation_metric_name}{mean_loss:.4f}",
-                )
-
-                if self.optuna_trial is not None:
-                    self.optuna_trial.report(mean_loss, epoch)
-                    if self.optuna_trial.should_prune():
-                        import optuna
-
-                        raise optuna.TrialPruned()
-
-                if self.patience == 0:
-                    logger.info("Exceeded the training patience. Terminating the training procedure...")
-                    break
+                    if self._finish_training_epoch(
+                        record,
+                        epoch,
+                        mean_epoch_train_G_loss,
+                        validation_metric,
+                        validation_results={"validating_loss": validation_metric}
+                        if val_dataloader is not None
+                        else None,
+                        prune_before_save=False,
+                    ):
+                        break
 
         except KeyboardInterrupt:  # if keyboard interrupt, only warning
             logger.warning("‼️ Training got interrupted by the user. Exist now ...")
-        except Exception as e:  # noqa: BLE001 - preserve recovery from interrupted training
+        except Exception as e:
+            if record.status == "pruned":
+                raise
             logger.error(f"❌ Exception: {e}")
             if self.best_model_dict is None:  # if no best model, raise error
                 raise RuntimeError(

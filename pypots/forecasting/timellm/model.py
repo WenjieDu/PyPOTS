@@ -6,8 +6,6 @@ The implementation of TimeLLM for the partially-observed time-series forecasting
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from copy import deepcopy
-
 import torch
 
 from ...nn.modules.loss import MSE, Criterion
@@ -221,16 +219,4 @@ class TimeLLM(BaseNNForecaster):
         self.optimizer.init_optimizer(self.model.parameters())
 
     def _organize_content_to_save(self):
-        from ...version import __version__ as pypots_version
-
-        if isinstance(self.device, list):
-            # to save a DataParallel model generically, save the model.module.state_dict()
-            model_state_dict = deepcopy(self.model.module.state_dict())
-        else:
-            model_state_dict = deepcopy(self.model.state_dict())
-        model_state_dict = {k: v for k, v in model_state_dict.items() if "llm" not in k}
-
-        all_attrs = {}
-        all_attrs["model_state_dict"] = model_state_dict
-        all_attrs["pypots_version"] = pypots_version
-        return all_attrs
+        return super()._organize_content_to_save(frozen_prefix="backbone.llm_model.")

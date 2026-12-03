@@ -16,7 +16,7 @@ from transformers import (
     LlamaTokenizer,
 )
 
-from ....utils.hf_offline import resolve_hf_repo_id
+from ....utils.hf_offline import load_pretrained_backbone, resolve_hf_repo_id
 from ..patchtst.layers import FlattenHead, PatchEmbedding
 from ..revin import RevIN
 from .layers import ReprogrammingLayer
@@ -70,34 +70,24 @@ class BackboneTimeLLM(nn.Module):
         assert task_name in SUPPORTED_TASKS, f"The task name must be one of {SUPPORTED_TASKS}."
 
         if llm_model_type == "LLaMA":
-            self.llm_model = LlamaModel.from_pretrained(
-                resolve_hf_repo_id("huggyllama/llama-7b"),
-                num_hidden_layers=n_layers,
-                output_attentions=True,
-                output_hidden_states=True,
-                # load_in_4bit=True
-            )
-            self.tokenizer = LlamaTokenizer.from_pretrained(resolve_hf_repo_id("huggyllama/llama-7b"))
-
+            model_type, tokenizer_type, repo_id = LlamaModel, LlamaTokenizer, "huggyllama/llama-7b"
         elif llm_model_type == "GPT2":
-            self.llm_model = GPT2Model.from_pretrained(
-                resolve_hf_repo_id("openai-community/gpt2"),
-                num_hidden_layers=n_layers,
-                output_attentions=True,
-                output_hidden_states=True,
-            )
-            self.tokenizer = GPT2Tokenizer.from_pretrained(resolve_hf_repo_id("openai-community/gpt2"))
-
+            model_type, tokenizer_type, repo_id = GPT2Model, GPT2Tokenizer, "openai-community/gpt2"
         elif llm_model_type == "BERT":
-            self.llm_model = BertModel.from_pretrained(
-                resolve_hf_repo_id("google-bert/bert-base-uncased"),
-                num_hidden_layers=n_layers,
-                output_attentions=True,
-                output_hidden_states=True,
-            )
-            self.tokenizer = BertTokenizer.from_pretrained(resolve_hf_repo_id("google-bert/bert-base-uncased"))
+            model_type, tokenizer_type, repo_id = BertModel, BertTokenizer, "google-bert/bert-base-uncased"
         else:
             raise ValueError("LLM model is not defined")
+
+        repo_id = resolve_hf_repo_id(repo_id)
+        self.llm_model, source = load_pretrained_backbone(
+            model_type,
+            repo_id,
+            num_hidden_layers=n_layers,
+            output_attentions=True,
+            output_hidden_states=True,
+        )
+        self._artifact_pretrained_sources = [source] if source else None
+        self.tokenizer = tokenizer_type.from_pretrained(repo_id)
 
         if self.tokenizer.eos_token:
             self.tokenizer.pad_token = self.tokenizer.eos_token

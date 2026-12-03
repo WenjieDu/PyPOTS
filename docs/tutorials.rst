@@ -172,6 +172,30 @@ The ecosystem libraries automatically download and preprocess the dataset.
    saits.save("save_it_here/saits_physionet2012.pypots")  # save the model for future use
    saits.load("save_it_here/saits_physionet2012.pypots")  # reload the serialized model file for following imputation or training
 
+Checkpoint security and migration
+---------------------------------
+
+New ``.pypots`` files use safetensors with JSON metadata. Use
+``model.save(path)`` and ``model.load(path)`` with an existing model, or
+``pypots.load_model(path, device="cpu")`` to restore a supported model
+from its artifact. The :doc:`model_artifact` guide covers inspection,
+compatibility information, CLI prediction, and pretrained requirements.
+
+PyPOTS refuses legacy PyTorch checkpoints by default. After verifying a
+legacy file's provenance, migrate it to a new path.
+
+.. code-block:: python
+
+   model.load("trusted_old_checkpoint.pypots", trusted_legacy=True)
+   model.save("new_checkpoint.pypots")
+   model.load("new_checkpoint.pypots")
+
+The legacy opt-in can execute code; never enable it for an untrusted file.
+CLI inspection and prediction provide an equivalent ``--trusted-legacy``
+flag for their legacy-file paths. Keep a copy of the legacy file if you
+need compatibility with an older PyPOTS release. Portable artifacts store
+weights and descriptive metadata for inference or fresh training.
+
 Explore PyPOTS by Task
 ----------------------
 

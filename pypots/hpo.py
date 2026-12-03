@@ -281,6 +281,7 @@ def optimize(
     deadline = None if timeout is None else started + timeout
     optuna = _load_optuna()
 
+    from pypots.base import BaseNNModel
     from pypots.utils.logging import logger
 
     model_name = model if isinstance(model, str) else model.__name__
@@ -328,6 +329,7 @@ def optimize(
         fixed["device"] = device
     accepted_params = inspect.signature(model_class.__init__).parameters
     has_var_keyword = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in accepted_params.values())
+    neural_model = isinstance(model_class, type) and issubclass(model_class, BaseNNModel)
     optimizer_names = (
         sorted(_GAN_OPTIMIZER_PARAMS) if _GAN_OPTIMIZER_PARAMS & constructor_params.keys() else ["optimizer"]
     )
@@ -349,7 +351,7 @@ def optimize(
             if max_epochs is not None:
                 epochs = kwargs.get("epochs", constructor_params["epochs"].default)
                 kwargs["epochs"] = max_epochs if epochs in (None, inspect.Parameter.empty) else min(epochs, max_epochs)
-            if trial is not None:
+            if trial is not None and ("optuna_trial" in accepted_params or has_var_keyword and not neural_model):
                 kwargs["optuna_trial"] = trial
             if deadline is not None and "training_time_limit" in constructor_params:
                 current_limit = kwargs.get("training_time_limit")
@@ -362,6 +364,8 @@ def optimize(
                 kwargs = {k: v for k, v in kwargs.items() if k in accepted_params}
 
             instance = model_class(**kwargs)
+            if trial is not None and neural_model:
+                instance.optuna_trial = trial
             instance.fit(train_set=train_set, val_set=val_set)
             return instance
 

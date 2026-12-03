@@ -12,6 +12,7 @@ import torch
 from torch import nn
 from torch.nn import functional as F
 
+from ....utils.hf_offline import snapshot_revision, weight_file_digest
 from ..transformer import PositionalEncoding
 from .masking import Masking
 from .modules import ForecastingHead, PatchEmbedding, Patching, PretrainHead, RevIN
@@ -72,7 +73,16 @@ class CheckpointMOMENT(nn.Module):
         snapshot = Path(snapshot_download(checkpoint, allow_patterns=["config.json", "model.safetensors"]))
         config = json.loads((snapshot / "config.json").read_text())
         model = cls(config, head_dropout=head_dropout)
-        state = load_file(snapshot / "model.safetensors")
+        weights = snapshot / "model.safetensors"
+        state = load_file(weights)
+        model._artifact_pretrained_sources = [
+            {
+                "source": "huggingface",
+                "identifier": checkpoint,
+                "revision": snapshot_revision(snapshot),
+                "files": [{"filename": weights.name, "sha256": weight_file_digest(weights)}],
+            }
+        ]
         state["patch_embedding.position_embedding.pos_table"] = state.pop("patch_embedding.position_embedding.pe")
         model.load_state_dict(state, strict=True)
         # The time-series patch embeddings bypass T5's language token lookup.

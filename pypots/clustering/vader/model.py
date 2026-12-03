@@ -6,8 +6,6 @@ The implementation of VaDER for the partially-observed time-series clustering ta
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from copy import deepcopy
-
 import numpy as np
 import torch
 from scipy.stats import multivariate_normal
@@ -18,6 +16,7 @@ from ...nn.modules.loss import Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ...utils.logging import logger
+from ...utils.training_record import epoch_loss_values
 from ..base import BaseNNClusterer
 from .core import _VaDER, inverse_softplus
 from .data import DatasetForVaDER
@@ -171,18 +170,111 @@ class VaDER(BaseNNClusterer):
     ) -> None:
         # each training starts from the very beginning, so reset the loss and model dict here
         self.best_model_dict = None
+        self.training_time_exceeded = False
 
         if self.validation_metric.lower_better:
             self.best_loss = float("inf")
         else:
             self.best_loss = float("-inf")
 
+        monitor = ("validation", "loss") if val_dataloader is not None else ("training", "loss")
+        record = self._training_record(
+            train_dataloader,
+            val_dataloader,
+            lower_better=self.validation_metric.lower_better,
+            monitor=monitor,
+        )
+        main_training = False
+
+        try:
+            with record:
+                record.phase("pretraining")
+                self._pretrain_for_gmm(train_dataloader, record)
+                record.phase("training")
+                main_training = True
+                for epoch in range(1, self.epochs + 1):
+                    record.start_epoch()
+                    validation_metric = None
+                    self.model.train()
+                    epoch_train_loss_collector = []
+                    epoch_val_loss_collector = []
+                    for idx, data in enumerate(train_dataloader):
+                        inputs = self._assemble_input_for_training(data)
+                        self.optimizer.zero_grad()
+                        results = self.model(inputs)
+                        loss = results["loss"].sum()
+                        loss.backward()
+                        self.optimizer.step()
+                        epoch_train_loss_collector.append(loss.detach())
+
+                        record.step(results)
+
+                    if val_dataloader is not None:
+                        self.model.eval()
+                        with torch.inference_mode():
+                            for idx, data in enumerate(val_dataloader):
+                                inputs = self._assemble_input_for_validating(data)
+                                results = self.model(inputs)
+                                loss = results["loss"]
+                                epoch_val_loss_collector.append(loss.sum().detach())
+
+                    training_losses, validation_losses = epoch_loss_values(
+                        epoch_train_loss_collector, epoch_val_loss_collector
+                    )
+                    mean_train_loss = np.mean(training_losses)
+                    if val_dataloader is not None:
+                        mean_val_loss = np.mean(validation_losses)
+
+                        logger.info(
+                            f"Epoch {epoch:03d} - "
+                            f"training loss ({self.training_loss_name}): {mean_train_loss:.4f}, "
+                            f"validation {self.validation_metric_name}: {mean_val_loss:.4f}"
+                        )
+                        validation_metric = mean_val_loss
+                    else:
+                        logger.info(
+                            f"Epoch {epoch:03d} - training loss ({self.training_loss_name}): {mean_train_loss:.4f}"
+                        )
+
+                    if self._finish_training_epoch(
+                        record,
+                        epoch,
+                        mean_train_loss,
+                        validation_metric,
+                        validation_results={"loss": validation_metric} if val_dataloader is not None else None,
+                        prune_before_save=False,
+                    ):
+                        break
+
+        except KeyboardInterrupt:  # if keyboard interrupt, only warning
+            if not main_training:
+                raise
+            logger.warning("‼️ Training got interrupted by the user. Exist now ...")
+        except Exception as e:
+            if record.status == "pruned" or not main_training:
+                raise
+            logger.error(f"❌ Exception: {e}")
+            if self.best_model_dict is None:  # if no best model, raise error
+                raise RuntimeError(
+                    "Training got interrupted. Model was not trained. Please investigate the error printed above."
+                )
+            else:
+                logger.warning(
+                    "Training got interrupted. Please investigate the error printed above.\n"
+                    "Model got trained and will load the best checkpoint so far for testing.\n"
+                    "If you don't want it, please try fit() again."
+                )
+
+        if np.isnan(self.best_loss) or self.best_loss.__eq__(float("inf")):
+            raise ValueError("Something is wrong. best_loss is Nan/Inf after training.")
+
+        logger.info(f"Finished training. The best model is from epoch#{self.best_epoch}.")
+
+    def _pretrain_for_gmm(self, train_dataloader, record):
         # pretrain to initialize parameters of GMM layer
-        pretraining_step = 0
         for epoch in range(self.pretrain_epochs):
             self.model.train()
             for idx, data in enumerate(train_dataloader):
-                pretraining_step += 1
                 inputs = self._assemble_input_for_training(data)
                 self.optimizer.zero_grad()
                 results = self.model(inputs, pretrain=True)
@@ -190,9 +282,7 @@ class VaDER(BaseNNClusterer):
                 loss.backward()
                 self.optimizer.step()
 
-                # save pre-training loss logs into the tensorboard file for every step if in need
-                if self.summary_writer is not None:
-                    self._save_log_into_tb_file(pretraining_step, "pretraining", results)
+                record.step(results)
 
         with torch.no_grad():
             sample_collector = []
@@ -255,113 +345,6 @@ class VaDER(BaseNNClusterer):
                     torch.from_numpy(var).to(device),
                     torch.from_numpy(phi).to(device),
                 )
-
-        try:
-            training_step = 0
-            for epoch in range(1, self.epochs + 1):
-                self.model.train()
-                epoch_train_loss_collector = []
-                for idx, data in enumerate(train_dataloader):
-                    training_step += 1
-                    inputs = self._assemble_input_for_training(data)
-                    self.optimizer.zero_grad()
-                    results = self.model(inputs)
-                    loss = results["loss"].sum()
-                    loss.backward()
-                    self.optimizer.step()
-                    epoch_train_loss_collector.append(loss.item())
-
-                    # save training loss logs into the tensorboard file for every step if in need
-                    if self.summary_writer is not None:
-                        self._save_log_into_tb_file(training_step, "training", results)
-
-                # mean training loss of the current epoch
-                mean_train_loss = np.mean(epoch_train_loss_collector)
-
-                if val_dataloader is not None:
-                    self.model.eval()
-                    epoch_val_loss_collector = []
-                    with torch.no_grad():
-                        for idx, data in enumerate(val_dataloader):
-                            inputs = self._assemble_input_for_validating(data)
-                            results = self.model(inputs)
-                            loss = results["loss"]
-                            epoch_val_loss_collector.append(loss.sum().item())
-
-                    mean_val_loss = np.mean(epoch_val_loss_collector)
-
-                    # save validation loss logs into the tensorboard file for every epoch if in need
-                    if self.summary_writer is not None:
-                        val_loss_dict = {
-                            "loss": mean_val_loss,
-                        }
-                        self._save_log_into_tb_file(epoch, "validating", val_loss_dict)
-
-                    logger.info(
-                        f"Epoch {epoch:03d} - "
-                        f"training loss ({self.training_loss_name}): {mean_train_loss:.4f}, "
-                        f"validation {self.validation_metric_name}: {mean_val_loss:.4f}"
-                    )
-                    mean_loss = mean_val_loss
-                else:
-                    logger.info(f"Epoch {epoch:03d} - training loss ({self.training_loss_name}): {mean_train_loss:.4f}")
-                    mean_loss = mean_train_loss
-
-                # under DDP, average the epoch metric across ranks so the
-                # early-stopping / best-epoch decisions below are identical on
-                # every rank and no rank breaks the loop while others still
-                # expect its collectives (no-op in single-process runs)
-                mean_loss = self._sync_epoch_loss_if_ddp(mean_loss)
-
-                if np.isnan(mean_loss):
-                    logger.warning(f"‼️ Attention: got NaN loss in Epoch {epoch}. This may lead to unexpected errors.")
-
-                if (self.validation_metric.lower_better and mean_loss < self.best_loss) or (
-                    not self.validation_metric.lower_better and mean_loss > self.best_loss
-                ):
-                    self.best_epoch = epoch
-                    self.best_loss = mean_loss
-                    self.best_model_dict = deepcopy(self.model.state_dict())
-                    self.patience = self.original_patience
-                else:
-                    self.patience -= 1
-
-                # save the model if necessary
-                self._auto_save_model_if_necessary(
-                    confirm_saving=self.best_epoch == epoch and self.model_saving_strategy == "better",
-                    saving_name=f"{self.__class__.__name__}_epoch{epoch}_{self.validation_metric_name}{mean_loss:.4f}",
-                )
-
-                if self.optuna_trial is not None:
-                    self.optuna_trial.report(mean_loss, epoch)
-                    if self.optuna_trial.should_prune():
-                        import optuna
-
-                        raise optuna.TrialPruned()
-
-                if self.patience == 0:
-                    logger.info("Exceeded the training patience. Terminating the training procedure...")
-                    break
-
-        except KeyboardInterrupt:  # if keyboard interrupt, only warning
-            logger.warning("‼️ Training got interrupted by the user. Exist now ...")
-        except Exception as e:  # noqa: BLE001 - preserve recovery from interrupted training
-            logger.error(f"❌ Exception: {e}")
-            if self.best_model_dict is None:  # if no best model, raise error
-                raise RuntimeError(
-                    "Training got interrupted. Model was not trained. Please investigate the error printed above."
-                )
-            else:
-                logger.warning(
-                    "Training got interrupted. Please investigate the error printed above.\n"
-                    "Model got trained and will load the best checkpoint so far for testing.\n"
-                    "If you don't want it, please try fit() again."
-                )
-
-        if np.isnan(self.best_loss) or self.best_loss.__eq__(float("inf")):
-            raise ValueError("Something is wrong. best_loss is Nan/Inf after training.")
-
-        logger.info(f"Finished training. The best model is from epoch#{self.best_epoch}.")
 
     def fit(
         self,

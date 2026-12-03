@@ -66,6 +66,7 @@ The current list is:
 * scikit-learn
 * transformers<=4.57.6
 * torch>=1.10.0
+* safetensors>=0.4.3
 * tsdb>=0.8
 * pygrinder>=0.7
 * benchpots>=1

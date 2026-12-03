@@ -7,6 +7,7 @@ CLI command for model management (list, describe, inspect, config).
 
 import json
 import os
+from math import prod
 
 import click
 
@@ -102,72 +103,63 @@ def model_describe(name, task):
 
 @model.command(name="inspect", help="Inspect a saved .pypots model file")
 @click.option("--path", required=True, type=click.Path(exists=True), help="Path to a saved .pypots model file")
-def model_inspect(path):
-    """Inspect a saved .pypots model file."""
-    try:
-        import torch
-    except ImportError:
-        from ..utils.logging import logger
-
-        logger.error("PyTorch is required to inspect model files. Install it with: pip install torch")
-        return
+@click.option("--trusted-legacy", is_flag=True, help="Allow code-executing legacy deserialization; trusted files only.")
+@click.option("--check-compatibility", is_flag=True, help="Report preliminary static compatibility diagnostics.")
+@click.option("--verify-integrity", is_flag=True, help="Stream and verify the tensor-payload SHA256 digest.")
+@click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
+def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, as_json):
+    """Inspect a model artifact without loading its weights by default."""
+    from ..utils.model_artifact import inspect_model
 
     try:
-        file_size = os.path.getsize(path)
-        checkpoint = torch.load(path, map_location="cpu")
+        shapes = {}
+        if trusted_legacy:
+            if check_compatibility or verify_integrity:
+                raise ValueError("Static compatibility and integrity checks require a new-format artifact.")
+            from ..utils.checkpoint import load_checkpoint
 
-        safe_print("\n" + "=" * 70)
-        safe_print(f"Model file: {path}")
-        safe_print(f"File size: {_format_file_size(file_size)}")
-        safe_print("=" * 70)
+            checkpoint = load_checkpoint(path, trusted_legacy=True)
+            if not isinstance(checkpoint, dict):
+                raise TypeError("Full-module legacy files must be migrated with BaseModel.load() and save().")
+            report = checkpoint.get("metadata")
+            if not as_json:
+                shapes = {
+                    name: list(tensor.shape)
+                    for name, tensor in checkpoint.get("model_state_dict", {}).items()
+                    if hasattr(tensor, "shape")
+                }
+            if report is None:
+                # Only the old descriptive fields, never arbitrary object conversion.
+                from ..utils.artifact import normalize_metadata
 
-        # Print metadata
-        model_class = checkpoint.get("model_class")
-        pypots_version = checkpoint.get("pypots_version")
-        save_timestamp = checkpoint.get("save_timestamp")
-        hyperparameters = checkpoint.get("hyperparameters")
+                report = normalize_metadata(
+                    {
+                        key: checkpoint[key]
+                        for key in ("model_class", "pypots_version", "hyperparameters", "save_timestamp")
+                        if key in checkpoint
+                    }
+                )
+        else:
+            report = inspect_model(path, check_compatibility=check_compatibility, verify_integrity=verify_integrity)
+            if not as_json and (not check_compatibility or report["metadata"] is not None):
+                from ..utils.checkpoint import checkpoint_tensor_shapes
 
-        if model_class or pypots_version or save_timestamp:
-            safe_print("\nMetadata:")
-            safe_print("-" * 70)
-            if model_class:
-                safe_print(f"  Model class:    {model_class}")
-            if pypots_version:
-                safe_print(f"  PyPOTS version: {pypots_version}")
-            if save_timestamp:
-                safe_print(f"  Saved at:       {save_timestamp}")
-
-        if hyperparameters:
-            safe_print(f"\nHyperparameters ({len(hyperparameters)} entries):")
-            safe_print("-" * 70)
-            for k, v in sorted(hyperparameters.items()):
-                safe_print(f"  {k}: {v}")
-
-        # Print top-level keys
-        meta_keys = {"model_state_dict", "pypots_version", "model_class", "hyperparameters", "save_timestamp"}
-        other_keys = [k for k in checkpoint if k not in meta_keys]
-        if other_keys:
-            safe_print(f"\nOther checkpoint keys: {other_keys}")
-
-        # Print model state dict layer info
-        if "model_state_dict" in checkpoint:
-            state_dict = checkpoint["model_state_dict"]
-            total_params = sum(t.numel() for t in state_dict.values() if hasattr(t, "numel"))
-            safe_print(f"\nModel state dict ({len(state_dict)} layers, {total_params:,} parameters):")
-            safe_print("-" * 70)
-            safe_print(f"{'Layer Name':<50} {'Shape'}")
-            safe_print("-" * 70)
-            for layer_name, tensor in state_dict.items():
-                shape_str = str(list(tensor.shape)) if hasattr(tensor, "shape") else str(type(tensor))
-                safe_print(f"{layer_name:<50} {shape_str}")
-            safe_print("-" * 70)
-
-        safe_print()
-
-    except Exception as e:  # noqa: BLE001 - report checkpoint inspection failures at the CLI boundary
-        from ..utils.logging import logger
-
-        logger.error(f"Failed to inspect model file '{path}': {e}")
+                shapes = checkpoint_tensor_shapes(path)
+        if not as_json:
+            click.echo(f"Model file: {path}")
+            click.echo(f"File size: {_format_file_size(os.path.getsize(path))}")
+        click.echo(json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False))
+        if shapes:
+            size = sum(prod(shape) for shape in shapes.values())
+            click.echo(f"\nModel state dict ({len(shapes)} layers, {size:,} parameters):")
+            for name, shape in shapes.items():
+                safe_print(f"{name!r:<50} {shape}")
+    except Exception as e:
+        raise click.ClickException(f"Failed to inspect model file '{path}': {e}") from e
+    if (check_compatibility and report["metadata"] is None) or (
+        verify_integrity and report["compatibility"]["checks"]["integrity"] == "incompatible"
+    ):
+        raise click.exceptions.Exit(1)
 
 
 @model.command(name="config", help="Generate a template configuration file for a model")
