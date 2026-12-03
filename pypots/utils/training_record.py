@@ -137,6 +137,7 @@ class TrainingRecord:
         self._phase = "training"
         self._pretraining_step = 0
         self._reason = "max_epochs"
+        self._run = None
 
     def __enter__(self):
         self._run = _start_training(
@@ -160,7 +161,7 @@ class TrainingRecord:
 
     @property
     def status(self):
-        return self._run["result"]["status"]
+        return self._run["result"]["status"] if self._run is not None else None
 
     def phase(self, name):
         if name == "training" and self._phase == "pretraining":

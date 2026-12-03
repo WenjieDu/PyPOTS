@@ -248,7 +248,7 @@ class VaDER(BaseNNClusterer):
                 raise
             logger.warning("‼️ Training got interrupted by the user. Exist now ...")
         except Exception as e:
-            if not main_training:
+            if record.status == "pruned" or not main_training:
                 raise
             logger.error(f"❌ Exception: {e}")
             if self.best_model_dict is None:  # if no best model, raise error

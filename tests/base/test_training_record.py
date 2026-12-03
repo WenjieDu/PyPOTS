@@ -100,3 +100,21 @@ def test_recorder_exit_states(error, stop, status, reason):
     assert set(losses) == {"loss", "value"}
     model.summary_writer.add_scalar.assert_called_once_with("training/loss", losses["loss"], 1)
     model.summary_writer.flush.assert_called_once()
+
+
+def test_hpo_records_pruned_trials(monkeypatch):
+    from pypots import hpo
+
+    monkeypatch.setattr(hpo, "_create_pruner", lambda _: optuna.pruners.ThresholdPruner(upper=-1))
+    result = hpo.optimize(
+        SAITS,
+        task="imputation",
+        fixed_params={"n_steps": 4, "n_features": 2, "epochs": 2, "device": "cpu", **_MODELS[SAITS]},
+        search_space={"lr": {"type": "float", "low": 0.001, "high": 0.001}},
+        train_set=_data(),
+        val_set=_data(),
+        pruner="median",
+        n_trials=2,
+    )
+    assert [trial.status for trial in result.trials] == ["PRUNED", "PRUNED"]
+    assert result.best_trial_number is None

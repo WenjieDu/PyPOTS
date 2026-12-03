@@ -7,6 +7,8 @@ import json
 from unittest.mock import patch
 
 import numpy as np
+import optuna
+import pytest
 import torch
 
 import pypots
@@ -188,7 +190,10 @@ def test_better_saving_and_pruning(tmp_path):
 
     model = _model(saving_path=str(tmp_path / "better"), model_saving_strategy="better")
     model.optuna_trial = Trial()
-    with patch.object(model, "_sync_epoch_loss_if_ddp", side_effect=[1.0, 2.0]):
+    with (
+        patch.object(model, "_sync_epoch_loss_if_ddp", side_effect=[1.0, 2.0]),
+        pytest.raises(optuna.TrialPruned),
+    ):
         model.fit(_data())
     files = list((tmp_path / "better").rglob("SAITS_epoch*.pypots"))
     assert len(files) == 1
@@ -199,7 +204,8 @@ def test_better_saving_and_pruning(tmp_path):
     training = pypots.inspect_model(final)["training"]
     assert training["result"]["status"] == "pruned"
     assert training["result"]["stop_reason"] == "trial_pruned"
-    assert training["snapshot"]["saved_epoch"] == 1
+    assert training["model_selection"]["best_epoch"] == 1
+    assert training["snapshot"] is None
 
 
 def test_partial_llm_state_retains_trainable_backbone_weights():

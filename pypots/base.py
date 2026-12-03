@@ -1111,7 +1111,9 @@ class BaseNNModel(BaseModel):
 
         except KeyboardInterrupt:  # if keyboard interrupt, only warning
             logger.warning("‼️ Training got interrupted by the user. Exist now ...")
-        except Exception as e:  # noqa: BLE001 - preserve recovery from interrupted training
+        except Exception as e:
+            if record.status == "pruned":
+                raise
             logger.error(f"❌ Exception: {e}")
             if self.best_model_dict is None:  # if no best model, raise error
                 raise RuntimeError(
