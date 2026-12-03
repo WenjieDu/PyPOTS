@@ -10,6 +10,7 @@ __all__ = [
     "file",
     "logging",
     # "metrics", # deprecated and everything is moved to nn.functional, hence do not import it by default
+    "probe",
     "random",
     "visual",
 ]
