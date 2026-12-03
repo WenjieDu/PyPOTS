@@ -12,9 +12,24 @@ from .configuration import load_config
 from .model_registry import get_model_class, load_user_model_class
 
 
-def predict_model(model_path, test_set, config, task, model, model_spec, model_class_ref, device, file_type):
+def predict_model(
+    model_path, test_set, config, task, model, model_spec, model_class_ref, device, file_type, *, trusted_legacy=False
+):
     """Restore a model and return its results for the given data."""
     from ...utils.logging import logger
+
+    if all(value is None for value in (config, task, model, model_spec, model_class_ref)):
+        # A self-describing artifact carries its own constructor; restore it without a configuration.
+        if trusted_legacy:
+            raise click.ClickException("Trusted legacy prediction requires --config or explicit --task and --model.")
+        from ... import load_model
+
+        try:
+            model_instance = load_model(model_path, device=device or "cpu")
+        except (ValueError, OSError) as error:
+            raise click.ClickException(str(error)) from error
+        logger.info(f"Running prediction on '{test_set}' (file_type={file_type})...")
+        return model_instance.predict(test_set, file_type=file_type)
 
     # Load config if provided
     cfg = {}
@@ -72,7 +87,7 @@ def predict_model(model_path, test_set, config, task, model, model_spec, model_c
 
             model_instance = load_composed(model_path, expected_spec=model_kwargs.pop("spec"), **model_kwargs)
         else:
-            model_instance.load(model_path)
+            model_instance.load(model_path, trusted_legacy=trusted_legacy)
     except (OSError, RuntimeError, TypeError, ValueError) as error:
         if model_spec is not None:
             raise click.ClickException(str(error)) from error

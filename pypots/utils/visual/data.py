@@ -67,22 +67,24 @@ def plot_data(
     n_k = n_rows * n_cols
     K = np.min([n_features, n_k])
     L = n_steps
-    plt.rcParams["font.size"] = 16
-    _fig, axes = plt.subplots(nrows=n_rows, ncols=n_cols, figsize=(fig_size[0], fig_size[1]), squeeze=False)
+    # rc_context keeps the larger font inside this figure instead of changing the user's global settings
+    with plt.rc_context({"font.size": 16}):
+        _fig, axes = plt.subplots(nrows=n_rows, ncols=n_cols, figsize=(fig_size[0], fig_size[1]), squeeze=False)
 
-    for k in range(K):
-        df = pd.DataFrame({"x": np.arange(0, L), "val": X_imputed[sample_idx, :, k]})
-        df1 = pd.DataFrame({"x": np.arange(0, L), "val": X[sample_idx, :, k]})
-        df2 = pd.DataFrame({"x": np.arange(0, L), "val": X_ori[sample_idx, :, k]})
-        row = k // n_cols
-        col = k % n_cols
-        axes[row][col].plot(df1.x, df1.val, color="r", marker="x", linestyle="None")
-        axes[row][col].plot(df2.x, df2.val, color="b", marker="o", linestyle="None")
-        axes[row][col].plot(df.x, df.val, color="g", linestyle="solid")
-        if col == 0:
-            plt.setp(axes[row, 0], ylabel="value")
-        if row == -1:
-            plt.setp(axes[-1, col], xlabel="time")
+        for k in range(K):
+            df = pd.DataFrame({"x": np.arange(0, L), "val": X_imputed[sample_idx, :, k]})
+            df1 = pd.DataFrame({"x": np.arange(0, L), "val": X[sample_idx, :, k]})
+            df2 = pd.DataFrame({"x": np.arange(0, L), "val": X_ori[sample_idx, :, k]})
+            row = k // n_cols
+            col = k % n_cols
+            axes[row][col].plot(df1.x, df1.val, color="r", marker="x", linestyle="None")
+            axes[row][col].plot(df2.x, df2.val, color="b", marker="o", linestyle="None")
+            axes[row][col].plot(df.x, df.val, color="g", linestyle="solid")
+            if col == 0:
+                plt.setp(axes[row, 0], ylabel="value")
+            # label the lowest plotted panel of each column, which is above the last row when it is partly empty
+            if k + n_cols >= K:
+                plt.setp(axes[row, col], xlabel="time")
 
     logger.info("Plotting finished. Please invoke matplotlib.pyplot.show() to display the plot.")
 

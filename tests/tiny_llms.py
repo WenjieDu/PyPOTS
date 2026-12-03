@@ -41,7 +41,7 @@ class _WordTokenizer:
 
 @contextmanager
 def tiny_t5():
-    """Replace ``T5EncoderModel.from_pretrained``, e.g. ``t5-small`` for the legacy MOMENT path."""
+    """Replace the T5 backbone loader on the legacy MOMENT path."""
     config = T5Config(
         vocab_size=_VOCAB_SIZE,
         d_model=TINY_T5_WIDTH,
@@ -51,13 +51,16 @@ def tiny_t5():
         num_heads=2,
         dropout_rate=0.0,
     )
-    with patch.object(T5EncoderModel, "from_pretrained", side_effect=lambda *args, **kwargs: T5EncoderModel(config)):
+    with patch(
+        "pypots.nn.modules.moment.backbone.load_pretrained_backbone",
+        side_effect=lambda *args, **kwargs: (T5EncoderModel(config), None),
+    ):
         yield
 
 
 @contextmanager
 def tiny_gpt2(width: int, tokenizer: bool = False):
-    """Replace ``GPT2Model.from_pretrained`` and, optionally, ``GPT2Tokenizer.from_pretrained``."""
+    """Replace the GPT-2 backbone loader and, optionally, the tokenizer loader."""
     config = GPT2Config(
         vocab_size=_VOCAB_SIZE,
         n_positions=1024,
@@ -66,7 +69,14 @@ def tiny_gpt2(width: int, tokenizer: bool = False):
         n_head=2,
         n_inner=32,
     )
-    with patch.object(GPT2Model, "from_pretrained", side_effect=lambda *args, **kwargs: GPT2Model(config)):
+
+    def load_tiny(*args, **kwargs):
+        return GPT2Model(config), None
+
+    with (
+        patch("pypots.nn.modules.gpt4ts.backbone.load_pretrained_backbone", side_effect=load_tiny),
+        patch("pypots.nn.modules.timellm.backbone.load_pretrained_backbone", side_effect=load_tiny),
+    ):
         if not tokenizer:
             yield
             return

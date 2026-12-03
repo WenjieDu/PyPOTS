@@ -10,7 +10,7 @@ from math import ceil
 import torch
 from torch import nn
 
-from ....utils.hf_offline import resolve_hf_repo_id
+from ....utils.hf_offline import load_pretrained_backbone, resolve_hf_repo_id
 from ....utils.logging import logger
 from .masking import Masking
 from .modules import (
@@ -178,7 +178,8 @@ class BackboneMOMENT(nn.Module):
             transformer_backbone = T5Model(model_config)
             logger.info(f"Initializing randomly initialized transformer from {backbone_id}.")
         else:
-            transformer_backbone = T5EncoderModel.from_pretrained(backbone_id)
+            transformer_backbone, source = load_pretrained_backbone(T5EncoderModel, backbone_id)
+            self._artifact_pretrained_sources = [source] if source else None
             logger.info(f"Initializing pre-trained transformer from {backbone_id}.")
 
         if configs.transformer_type == "encoder_only":

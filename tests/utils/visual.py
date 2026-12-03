@@ -69,6 +69,26 @@ def test_plot_data_single_row_or_column(n_rows, n_cols):
         assert [line.get_marker() for line in ax.lines[:2]] == ["x", "o"]
 
 
+@pytest.mark.parametrize(
+    ("n_features", "expected"),
+    [
+        # the last panel of the bottom row is empty
+        (5, [["", "", "time"], ["time", "time", ""]]),
+        # more features than panels
+        (7, [["", "", ""], ["time", "time", "time"]]),
+        # fewer features than columns
+        (2, [["time", "time", ""], ["", "", ""]]),
+    ],
+)
+def test_plot_data_labels_time_on_lowest_panels(n_features, expected):
+    values = np.arange(4 * n_features, dtype=float).reshape(1, 4, n_features)
+
+    plot_data(values, values, values, sample_idx=0, n_rows=2, n_cols=3)
+
+    xlabels = [[ax.get_xlabel() for ax in row] for row in np.reshape(plt.gcf().axes, (2, 3))]
+    assert xlabels == expected
+
+
 @pytest.mark.parametrize("batched", [False, True])
 def test_plot_missingness_defaults(batched):
     mask = np.ones((48, 2), dtype=bool)
@@ -189,10 +209,11 @@ def test_plot_data_legacy_style_behavior():
     before = dict(plt.rcParams.copy())
     data = np.ones((1, 2, 1))
     plot_data(data, data, data, sample_idx=0, n_rows=1, n_cols=1)
-    after = dict(plt.rcParams.copy())
-    assert after.pop("font.size") == 16
-    before.pop("font.size")
-    assert after == before
+    fig = plt.gcf()
+    fig.canvas.draw()
+    # the larger font stays local to the figure, including tick labels created at draw time
+    assert dict(plt.rcParams.copy()) == before
+    assert {label.get_fontsize() for label in fig.axes[0].get_xticklabels()} == {16}
 
 
 @pytest.fixture

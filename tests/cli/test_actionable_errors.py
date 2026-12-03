@@ -201,14 +201,12 @@ def test_incomplete_receipt_remedies(tmp_path, manifest, remedy):
 
 
 def test_invalid_checkpoint_names_the_cli_option(tmp_path, monkeypatch):
-    from pypots.utils.logging import logger
 
     checkpoint = tmp_path / "corrupt.pypots"
     checkpoint.touch()
-    diagnostics = []
-    monkeypatch.setattr(logger, "error", diagnostics.append)
-    CliRunner().invoke(cli, ["model", "inspect", "--path", str(checkpoint)])
-    assert any("Check that --path points to a readable PyPOTS checkpoint" in message for message in diagnostics)
+    result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(checkpoint)])
+    assert result.exit_code != 0
+    assert "Check that --path points to a readable PyPOTS checkpoint" in result.output
 
 
 def test_developer_root_and_conda_remedies(tmp_path, monkeypatch):

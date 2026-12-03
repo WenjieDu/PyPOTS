@@ -46,14 +46,28 @@ from .workflows.prediction import predict_model
 )
 @click.option("--device", default=None, type=str, help="Device override (e.g. 'cpu', 'cuda:0')")
 @click.option("--file_type", default="hdf5", type=str, help="Input file type for the test set (default: hdf5)")
-def predict(model_path, test_set, config, task, model, model_spec, model_class_ref, output, device, file_type):
+@click.option("--trusted-legacy", is_flag=True, help="Allow code-executing legacy deserialization; trusted files only.")
+def predict(
+    model_path, test_set, config, task, model, model_spec, model_class_ref, output, device, file_type, trusted_legacy
+):
     """Execute the predict command."""
 
     import numpy as np
 
     from ..utils.logging import logger
 
-    results = predict_model(model_path, test_set, config, task, model, model_spec, model_class_ref, device, file_type)
+    results = predict_model(
+        model_path,
+        test_set,
+        config,
+        task,
+        model,
+        model_spec,
+        model_class_ref,
+        device,
+        file_type,
+        trusted_legacy=trusted_legacy,
+    )
 
     # Print a summary of results
     logger.info("Prediction finished. Results summary:")
