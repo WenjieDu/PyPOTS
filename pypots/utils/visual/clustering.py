@@ -12,6 +12,7 @@ import pandas as pd
 import scipy.stats as st
 
 from ._axes import _panel_axes
+from ._style import _plot_style
 
 
 def get_cluster_members(test_data: np.ndarray, class_predictions: np.ndarray) -> dict[int, np.ndarray]:
@@ -86,7 +87,7 @@ def clusters_for_plotting(
     return dict_to_plot
 
 
-def plot_clusters(dict_to_plot: dict[int, dict], *, axes=None) -> plt.Figure:
+def plot_clusters(dict_to_plot: dict[int, dict], *, axes=None, style: str | None = "pypots") -> plt.Figure:
     """Plot the members of each cluster in one panel per variable.
 
     Parameters
@@ -98,6 +99,9 @@ def plot_clusters(dict_to_plot: dict[int, dict], *, axes=None) -> plt.Figure:
         One existing Matplotlib axes per cluster and variable pair, in
         dictionary order. If omitted, create a figure.
 
+    style :
+        Use the "pypots" style or pass None to inherit the current Matplotlib settings.
+
     Returns
     -------
     Figure
@@ -106,17 +110,18 @@ def plot_clusters(dict_to_plot: dict[int, dict], *, axes=None) -> plt.Figure:
     panels = [(i, j, series) for i, variables in dict_to_plot.items() for j, series in variables.items()]
     if not panels:
         raise ValueError("dict_to_plot must contain at least one cluster and variable pair.")
-    fig, axes = _panel_axes(len(panels), 1, axes, figsize=(10, 3 * len(panels)), layout="constrained")
-    for ax, (cluster, variable, members) in zip(axes, panels):
-        for values in members:
-            series = np.asarray(values, dtype=float)
-            observed = np.isfinite(series)
-            ax.plot(np.flatnonzero(observed), series[observed], ".-")
+    with _plot_style(style):
+        fig, axes = _panel_axes(len(panels), 1, axes, figsize=(10, 3 * len(panels)), layout="constrained")
+        for ax, (cluster, variable, members) in zip(axes, panels):
+            for values in members:
+                series = np.asarray(values, dtype=float)
+                observed = np.isfinite(series)
+                ax.plot(np.flatnonzero(observed), series[observed], ".-")
 
-        ax.set(title=f"Cluster {cluster:d}", ylabel=f"Var {variable:d}")
-        ax.set_xticks(np.arange(max(map(len, members), default=0)))
-        ax.text(0.93, 0.93, f"n = {len(members):d}", ha="center", va="center", transform=ax.transAxes)
-    return fig
+            ax.set(title=f"Cluster {cluster:d}", ylabel=f"Var {variable:d}")
+            ax.set_xticks(np.arange(max(map(len, members), default=0)))
+            ax.text(0.93, 0.93, f"n = {len(members):d}", ha="center", va="center", transform=ax.transAxes)
+        return fig
 
 
 def get_cluster_means(dict_to_plot: dict[int, dict]) -> dict[int, dict]:
@@ -192,7 +197,7 @@ def get_cluster_means(dict_to_plot: dict[int, dict]) -> dict[int, dict]:
     return cluster_means
 
 
-def plot_cluster_means(cluster_means: dict[int, dict], *, axes=None) -> plt.Figure:
+def plot_cluster_means(cluster_means: dict[int, dict], *, axes=None, style: str | None = "pypots") -> plt.Figure:
     """Plot cluster means and 95% confidence intervals for each variable.
 
     Parameters
@@ -204,6 +209,9 @@ def plot_cluster_means(cluster_means: dict[int, dict], *, axes=None) -> plt.Figu
         One existing Matplotlib axes per variable, in dictionary order.
         If omitted, create a figure.
 
+    style :
+        Use the "pypots" style or pass None to inherit the current Matplotlib settings.
+
     Returns
     -------
     Figure
@@ -211,20 +219,21 @@ def plot_cluster_means(cluster_means: dict[int, dict], *, axes=None) -> plt.Figu
     """
     if not cluster_means:
         raise ValueError("cluster_means must contain at least one variable.")
-    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
-    fig, axes = _panel_axes(len(cluster_means), 1, axes, figsize=(10, 3 * len(cluster_means)), layout="constrained")
-    for ax, (variable, clusters) in zip(axes, cluster_means.items()):
-        for cluster, summary in clusters.items():
-            color = colors[cluster % len(colors)]
-            for name, style in (("mean", ".-"), ("CI_low", "--"), ("CI_high", "--")):
-                series = np.asarray(summary[name], dtype=float)
-                observed = np.isfinite(series)
-                label = f"Cluster {cluster:d} mean (n = {summary['n']:d})" if name == "mean" else None
-                ax.plot(np.flatnonzero(observed), series[observed], style, color=color, label=label)
+    with _plot_style(style):
+        colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+        fig, axes = _panel_axes(len(cluster_means), 1, axes, figsize=(10, 3 * len(cluster_means)), layout="constrained")
+        for ax, (variable, clusters) in zip(axes, cluster_means.items()):
+            for cluster, summary in clusters.items():
+                color = colors[cluster % len(colors)]
+                for name, linestyle in (("mean", ".-"), ("CI_low", "--"), ("CI_high", "--")):
+                    series = np.asarray(summary[name], dtype=float)
+                    observed = np.isfinite(series)
+                    label = f"Cluster {cluster:d} mean (n = {summary['n']:d})" if name == "mean" else None
+                    ax.plot(np.flatnonzero(observed), series[observed], linestyle, color=color, label=label)
 
-        ax.set(title=f"Var {variable:d}", xlabel="Timepoint")
-        ax.set_xticks(np.arange(max((len(summary["mean"]) for summary in clusters.values()), default=0)))
-        handles, _ = ax.get_legend_handles_labels()
-        handles.append(mlines.Line2D([], [], color="gray", linestyle="--", linewidth=1.5, label="95% CI"))
-        ax.legend(handles=handles)
-    return fig
+            ax.set(title=f"Var {variable:d}", xlabel="Timepoint")
+            ax.set_xticks(np.arange(max((len(summary["mean"]) for summary in clusters.values()), default=0)))
+            handles, _ = ax.get_legend_handles_labels()
+            handles.append(mlines.Line2D([], [], color="gray", linestyle="--", linewidth=1.5, label="95% CI"))
+            ax.legend(handles=handles)
+        return fig

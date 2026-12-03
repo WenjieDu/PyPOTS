@@ -4,6 +4,8 @@
 
 import numpy as np
 
+from ._style import SEMANTIC_COLORS
+
 
 def _series_batch(values, name):
     series = np.asarray(values)
@@ -34,7 +36,8 @@ def _quantile_label(lower, upper):
     return f"{100 * lower:g}%–{100 * upper:g}%"
 
 
-def _draw_interval(ax, steps, lower, upper, color, label):
+def _draw_interval(ax, steps, lower, upper, label):
+    color = SEMANTIC_COLORS["uncertainty"]
     if len(steps) == 1:
         ax.vlines(steps, lower, upper, alpha=0.5, color=color, label=label)
     else:

@@ -8,6 +8,19 @@ documented order. These utilities do not display figures or change global
 plotting settings. Use ``matplotlib.pyplot.show()`` to display a figure
 interactively.
 
+Plotting style
+--------------
+
+Plots use ``style="pypots"`` by default. It sets DejaVu Sans typography,
+line widths, horizontal grid lines, frameless legends and a figure DPI of
+110. The categorical cycle uses the Okabe–Ito palette. Attention uses
+viridis, and missing fractions use cividis.
+
+Pass ``style=None`` to inherit the current Matplotlib rc settings. Semantic
+colors stay fixed across styles so that observed values, reference values,
+estimates, uncertainty intervals and anomaly marks remain recognizable
+across figures. Heatmaps suppress grid lines to keep their cells readable.
+
 Existing data and model plots
 -----------------------------
 

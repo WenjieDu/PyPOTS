@@ -9,6 +9,7 @@ import numpy as np
 
 from ._axes import _panel_axes
 from ._series import _run_bounds, _series_batch
+from ._style import SEMANTIC_COLORS, _plot_style
 
 
 def _time_vector(values, name, sample_shape, sample_idx):
@@ -33,6 +34,7 @@ def plot_anomalies(
     sample_idx: int = 0,
     feature_idx: int = 0,
     axes=None,
+    style: str | None = "pypots",
 ) -> plt.Figure:
     """Plot a series, optional anomaly scores, and shaded anomaly segments.
 
@@ -63,6 +65,9 @@ def plot_anomalies(
         Existing axes, in series then score order. Supply one axes if
         scores are omitted and two otherwise. If omitted, create a figure.
 
+    style :
+        Use the "pypots" style or pass None to inherit the current Matplotlib settings.
+
     Returns
     -------
     Figure
@@ -86,7 +91,10 @@ def plot_anomalies(
         predicted = scores > threshold
 
     segments = []
-    for values, name, color in ((truth, "True anomaly", "C2"), (predicted, "Predicted anomaly", "C3")):
+    for values, name, color in (
+        (truth, "True anomaly", SEMANTIC_COLORS["true_anomaly"]),
+        (predicted, "Predicted anomaly", SEMANTIC_COLORS["predicted_anomaly"]),
+    ):
         if values is not None:
             if not np.all((values == 0) | (values == 1)):
                 raise ValueError(f"{name} labels must contain only 0 or 1.")
@@ -97,20 +105,21 @@ def plot_anomalies(
             )
 
     n_rows = 1 if scores is None else 2
-    fig, axes = _panel_axes(n_rows, 1, axes, figsize=(9, 2.7 * n_rows), sharex=True, layout="constrained")
-    steps = np.arange(len(trace))
-    axes[0].plot(steps, trace, ".-", label="Series")
-    axes[0].set_ylabel("Value")
-    if scores is not None:
-        axes[1].plot(steps, scores, ".-", color="C1", label="Anomaly score")
-        if threshold is not None:
-            axes[1].axhline(threshold, color="gray", linestyle="--", label="Threshold")
-        axes[1].set_ylabel("Anomaly score")
+    with _plot_style(style):
+        fig, axes = _panel_axes(n_rows, 1, axes, figsize=(9, 2.7 * n_rows), sharex=True, layout="constrained")
+        steps = np.arange(len(trace))
+        axes[0].plot(steps, trace, ".-", color=SEMANTIC_COLORS["observed"], label="Series")
+        axes[0].set_ylabel("Value")
+        if scores is not None:
+            axes[1].plot(steps, scores, ".-", color=SEMANTIC_COLORS["anomaly_score"], label="Anomaly score")
+            if threshold is not None:
+                axes[1].axhline(threshold, color="gray", linestyle="--", label="Threshold")
+            axes[1].set_ylabel("Anomaly score")
 
-    for ax in axes:
-        for start, stop, color, label in segments:
-            ax.axvspan(start, stop, color=color, alpha=0.2, label=label)
-        ax.set_xlim(-0.5, len(trace) - 0.5)
-        ax.legend()
-    axes[-1].set_xlabel("Time step")
-    return fig
+        for ax in axes:
+            for start, stop, color, label in segments:
+                ax.axvspan(start, stop, color=color, alpha=0.2, label=label)
+            ax.set_xlim(-0.5, len(trace) - 0.5)
+            ax.legend()
+        axes[-1].set_xlabel("Time step")
+        return fig

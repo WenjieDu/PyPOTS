@@ -3,6 +3,7 @@
 # License: BSD-3-Clause
 
 from collections.abc import Mapping
+from itertools import cycle
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -11,6 +12,7 @@ from matplotlib.ticker import MaxNLocator
 
 from ._axes import _panel_axes
 from ._series import _draw_interval, _interval_levels, _quantile_label, _run_bounds, _sample_draws, _series_batch
+from ._style import SEMANTIC_COLORS, _plot_style
 
 
 def _matching_series(values, name, shape):
@@ -22,7 +24,7 @@ def _matching_series(values, name, shape):
 
 def _plot_observed(ax, steps, observed):
     present = ~np.isnan(observed)
-    ax.plot(steps[present], observed[present], "o", color="black", label="Observed")
+    ax.plot(steps[present], observed[present], "o", color=SEMANTIC_COLORS["observed"], label="Observed")
 
 
 def plot_imputation_uncertainty(
@@ -33,6 +35,7 @@ def plot_imputation_uncertainty(
     sample_idx: int = 0,
     feature_idx: int = 0,
     ax: Axes | None = None,
+    style: str | None = "pypots",
 ) -> plt.Figure:
     """Plot observed values and the uncertainty of sampled imputations.
 
@@ -57,6 +60,9 @@ def plot_imputation_uncertainty(
     ax :
         Existing axes for the series. If omitted, create a figure.
 
+    style :
+        Use the "pypots" style or pass None to inherit the current Matplotlib settings.
+
     Returns
     -------
     Figure
@@ -78,17 +84,20 @@ def plot_imputation_uncertainty(
     estimate = median if point is None else point[sample_idx, :, feature_idx]
     series = observed[sample_idx, :, feature_idx]
 
-    fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
-    steps = np.arange(len(series))
-    _draw_interval(ax, steps, lower, upper, "C0", f"{_quantile_label(*interval)} sample quantiles")
-    ax.plot(steps, estimate, ".-", color="C0", label="Imputed")
-    _plot_observed(ax, steps, series)
-    ax.set(xlabel="Time step", ylabel="Value")
-    ax.legend()
-    return fig
+    with _plot_style(style):
+        fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
+        steps = np.arange(len(series))
+        _draw_interval(ax, steps, lower, upper, f"{_quantile_label(*interval)} sample quantiles")
+        ax.plot(steps, estimate, ".-", color=SEMANTIC_COLORS["imputed"], label="Imputed")
+        _plot_observed(ax, steps, series)
+        ax.set(xlabel="Time step", ylabel="Value")
+        ax.legend()
+        return fig
 
 
-def plot_imputation_error_by_gap(ground_truth, imputed, indicating_mask, *, ax: Axes | None = None) -> plt.Figure:
+def plot_imputation_error_by_gap(
+    ground_truth, imputed, indicating_mask, *, ax: Axes | None = None, style: str | None = "pypots"
+) -> plt.Figure:
     """Plot pointwise mean absolute error by artificial gap length.
 
     Parameters
@@ -105,6 +114,9 @@ def plot_imputation_error_by_gap(ground_truth, imputed, indicating_mask, *, ax: 
         finite. Other values do not contribute to the error.
     ax :
         Existing axes for the MAE bars. If omitted, create a figure.
+
+    style :
+        Use the "pypots" style or pass None to inherit the current Matplotlib settings.
 
     Returns
     -------
@@ -132,12 +144,13 @@ def plot_imputation_error_by_gap(ground_truth, imputed, indicating_mask, *, ax: 
                 error_sums[length] += np.abs(delta).sum()
                 point_counts[length] += length
 
-    fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
-    lengths = np.flatnonzero(point_counts)
-    ax.bar(lengths, error_sums[lengths] / point_counts[lengths])
-    ax.set(xlabel="Gap length (steps)", ylabel="MAE")
-    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
-    return fig
+    with _plot_style(style):
+        fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
+        lengths = np.flatnonzero(point_counts)
+        ax.bar(lengths, error_sums[lengths] / point_counts[lengths])
+        ax.set(xlabel="Gap length (steps)", ylabel="MAE")
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        return fig
 
 
 def plot_imputer_comparison(
@@ -148,6 +161,7 @@ def plot_imputer_comparison(
     sample_idx: int = 0,
     feature_idx: int = 0,
     ax: Axes | None = None,
+    style: str | None = "pypots",
 ) -> plt.Figure:
     """Overlay imputed point estimates for one series.
 
@@ -168,6 +182,9 @@ def plot_imputer_comparison(
     ax :
         Existing axes for the comparison. If omitted, create a figure.
 
+    style :
+        Use the "pypots" style or pass None to inherit the current Matplotlib settings.
+
     Returns
     -------
     Figure
@@ -184,13 +201,14 @@ def plot_imputer_comparison(
     if ground_truth is not None:
         ground_truth = _matching_series(ground_truth, "ground_truth", observed.shape)[sample_idx, :, feature_idx]
 
-    fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
-    steps = np.arange(len(series))
-    for name, estimate in estimates.items():
-        ax.plot(steps, estimate, ".-", label=name)
-    if ground_truth is not None:
-        ax.plot(steps, ground_truth, "k--", label="Ground truth")
-    _plot_observed(ax, steps, series)
-    ax.set(xlabel="Time step", ylabel="Value")
-    ax.legend()
-    return fig
+    with _plot_style(style):
+        fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
+        steps = np.arange(len(series))
+        for (name, estimate), line_format in zip(estimates.items(), cycle((".-", "o--", "s-.", "^:"))):
+            ax.plot(steps, estimate, line_format, color=SEMANTIC_COLORS["imputed"], label=name)
+        if ground_truth is not None:
+            ax.plot(steps, ground_truth, "--", color=SEMANTIC_COLORS["ground_truth"], label="Ground truth")
+        _plot_observed(ax, steps, series)
+        ax.set(xlabel="Time step", ylabel="Value")
+        ax.legend()
+        return fig

@@ -9,6 +9,7 @@ import numpy as np
 
 from ._axes import _panel_axes
 from ._series import _draw_interval, _interval_levels, _quantile_label, _sample_draws, _series_batch
+from ._style import SEMANTIC_COLORS, _plot_style
 
 
 def plot_forecast(
@@ -20,6 +21,7 @@ def plot_forecast(
     interval: tuple[float, float] = (0.1, 0.9),
     sample_idx=0,
     axes=None,
+    style: str | None = "pypots",
 ) -> plt.Figure:
     """Plot forecast context, predictions, ground truth, and optional uncertainty.
 
@@ -48,6 +50,9 @@ def plot_forecast(
         feature order.
     axes :
         Existing axes in row-major order. If omitted, create a figure.
+
+    style :
+        Use the "pypots" style or pass None to inherit the current Matplotlib settings.
 
     Returns
     -------
@@ -107,33 +112,41 @@ def plot_forecast(
     ):
         raise ValueError("sample_idx must contain valid sample indices.")
 
-    fig, panels = _panel_axes(
-        len(samples), n_features, axes, figsize=(4 * n_features, 3 * len(samples)), layout="constrained"
-    )
-    context_steps = np.arange(-history.shape[1], 0)
-    forecast_steps = np.arange(n_steps)
-    for row, sample in zip(panels.reshape(len(samples), n_features), samples):
-        for feature, ax in enumerate(row):
-            ax.plot(context_steps, history[sample, :, feature], ".-", label="History")
-            estimate = None if point is None else point[sample, :, feature]
-            if draws is not None:
-                lower, median, upper = np.quantile(draws[sample, :, :, feature], levels, axis=0)
-                _draw_interval(ax, forecast_steps, lower, upper, "C1", f"{_quantile_label(low, high)} sample quantiles")
-                if estimate is None:
-                    estimate = median
-            elif quantiles is not None:
-                _draw_interval(
-                    ax,
-                    forecast_steps,
-                    quantiles[low][sample, :, feature],
-                    quantiles[high][sample, :, feature],
-                    "C1",
-                    f"{_quantile_label(low, high)} quantiles",
+    with _plot_style(style):
+        fig, panels = _panel_axes(
+            len(samples), n_features, axes, figsize=(4 * n_features, 3 * len(samples)), layout="constrained"
+        )
+        context_steps = np.arange(-history.shape[1], 0)
+        forecast_steps = np.arange(n_steps)
+        for row, sample in zip(panels.reshape(len(samples), n_features), samples):
+            for feature, ax in enumerate(row):
+                ax.plot(
+                    context_steps, history[sample, :, feature], ".-", color=SEMANTIC_COLORS["observed"], label="History"
                 )
-            if estimate is not None:
-                ax.plot(forecast_steps, estimate, ".-", color="C1", label="Forecast")
-            if ground_truth is not None:
-                ax.plot(forecast_steps, ground_truth[sample, :, feature], ".-", color="C2", label="Ground truth")
-            ax.set(title=f"Sample {sample} · Feature {feature}", xlabel="Time step", ylabel="Value")
-            ax.legend()
-    return fig
+                estimate = None if point is None else point[sample, :, feature]
+                if draws is not None:
+                    lower, median, upper = np.quantile(draws[sample, :, :, feature], levels, axis=0)
+                    _draw_interval(ax, forecast_steps, lower, upper, f"{_quantile_label(low, high)} sample quantiles")
+                    if estimate is None:
+                        estimate = median
+                elif quantiles is not None:
+                    _draw_interval(
+                        ax,
+                        forecast_steps,
+                        quantiles[low][sample, :, feature],
+                        quantiles[high][sample, :, feature],
+                        f"{_quantile_label(low, high)} quantiles",
+                    )
+                if estimate is not None:
+                    ax.plot(forecast_steps, estimate, ".-", color=SEMANTIC_COLORS["forecast"], label="Forecast")
+                if ground_truth is not None:
+                    ax.plot(
+                        forecast_steps,
+                        ground_truth[sample, :, feature],
+                        ".-",
+                        color=SEMANTIC_COLORS["ground_truth"],
+                        label="Ground truth",
+                    )
+                ax.set(title=f"Sample {sample} · Feature {feature}", xlabel="Time step", ylabel="Value")
+                ax.legend()
+        return fig

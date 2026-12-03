@@ -11,6 +11,7 @@ import pandas as pd
 
 from ..logging import logger
 from ._axes import _panel_axes
+from ._style import SEMANTIC_COLORS, _plot_style
 
 
 def plot_data(
@@ -93,9 +94,10 @@ def plot_missingness(
     *,
     time: np.ndarray | None = None,
     axes=None,
+    style: str | None = "pypots",
 ) -> plt.Figure:
     """Plot the missingness pattern of one multivariate timeseries. For each feature,
-    the observed timestamp is marked with blue '|'. The distribution of sequence lengths is also plotted.
+    the observed timestamp is marked with '|'. The distribution of sequence lengths is also plotted.
     Hereby, the sequence length is defined as the number of observed timestamps in one feature.
 
     Parameters
@@ -120,6 +122,9 @@ def plot_missingness(
     axes :
         Two existing Matplotlib axes for the arrival times and histogram, in
         that order. If omitted, create a figure.
+
+    style :
+        Use the "pypots" style or pass None to inherit the current Matplotlib settings.
 
     Returns
     -------
@@ -153,27 +158,25 @@ def plot_missingness(
     steps = np.arange(n_steps) if time is None else np.asarray(time)
     if steps.shape != (n_steps,):
         raise ValueError("time must have one coordinate per step.")
-    fig, axes = _panel_axes(1, 2, axes, figsize=(12, 3.5), dpi=200)
-    for feature_idx, observed in enumerate(mask_sample.T):
-        t = steps[observed == 1]
-        axes[0].scatter(t, np.full(len(t), feature_idx), alpha=1, c="C0", marker="|")
-    axes[0].set_title("Visualization of arrival times", fontsize=9)
-    axes[0].set_xlabel("Time", fontsize=7)
-    axes[0].set_ylabel("Features #", fontsize=7)
-    if time is None:
-        axes[0].set_xlim(-1, n_steps)
-    axes[0].tick_params(axis="both", labelsize=7)
+    with _plot_style(style):
+        fig, axes = _panel_axes(1, 2, axes, figsize=(12, 3.5), layout="constrained")
+        for feature_idx, observed in enumerate(mask_sample.T):
+            t = steps[observed == 1]
+            axes[0].scatter(t, np.full(len(t), feature_idx), color=SEMANTIC_COLORS["observed"], marker="|")
+        axes[0].set_title("Visualization of arrival times")
+        axes[0].set_xlabel("Time")
+        axes[0].set_ylabel("Features #")
+        if time is None:
+            axes[0].set_xlim(-1, n_steps)
 
-    axes[1].set_title("Distribution of sequence lengths", fontsize=9)
-    axes[1].hist(
-        np.count_nonzero(mask_sample, axis=0),
-        bins=n_steps,
-        color="C1",
-        range=(min_step, n_steps if max_step is None else max_step),
-    )
-    axes[1].set_xlabel(r"Sequence length", fontsize=7)
-    axes[1].set_ylabel("Frequency", fontsize=7)
-    axes[1].tick_params(axis="both", labelsize=7)
+        axes[1].set_title("Distribution of sequence lengths")
+        axes[1].hist(
+            np.count_nonzero(mask_sample, axis=0),
+            bins=n_steps,
+            range=(min_step, n_steps if max_step is None else max_step),
+        )
+        axes[1].set_xlabel("Sequence length")
+        axes[1].set_ylabel("Frequency")
 
-    logger.info("Plotting finished. Please invoke matplotlib.pyplot.show() to display the plot.")
-    return fig
+        logger.info("Plotting finished. Please invoke matplotlib.pyplot.show() to display the plot.")
+        return fig

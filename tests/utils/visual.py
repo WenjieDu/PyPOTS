@@ -376,3 +376,17 @@ def test_plot_anomalies_detector_result():
         visual.plot_anomalies(series, threshold=0.25)
     with pytest.raises(ValueError, match="0 or 1"):
         visual.plot_anomalies(series, predicted_anomalies=[[0, 1, 0], [0, 0, 2]], sample_idx=1)
+
+
+@pytest.mark.parametrize("style", ["pypots", None])
+def test_plot_style_is_local(style):
+    from tests.utils.visual_cases import example_plots
+
+    with plt.rc_context({"figure.dpi": 143, "font.family": "serif"}):
+        before = plt.rcParams.copy()
+        for plot, args, kwargs in example_plots():
+            fig = plot(*args, **kwargs, style=style)
+            assert plt.rcParams.copy() == before
+            assert fig.get_dpi() == (110 if style == "pypots" else 143)
+            assert fig.axes[0].title.get_fontfamily() == (["DejaVu Sans"] if style == "pypots" else ["serif"])
+            plt.close(fig)
