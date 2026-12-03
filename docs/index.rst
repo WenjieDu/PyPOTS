@@ -363,6 +363,7 @@ We welcome feedback and ideas from everyone working on real-world time series.
 
    install
    tutorials
+   hyperparameter_tuning
 
 .. toctree::
    :maxdepth: 4

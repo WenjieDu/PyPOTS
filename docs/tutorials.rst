@@ -52,7 +52,8 @@ Hyperparameter optimization from Python
 as the model's ``fit()`` method. Use the ``pypots-cli hpo`` command's
 ``search_space`` schema to define integer, float, and categorical parameters.
 The ``HPOResult`` includes the best validation metric, sampled parameters, and
-each trial's status and duration. See
+each trial's status and duration. See :ref:`hyperparameter-tuning` for
+suggested ranges, model constraints, and a YAML example. See
 `issue #1004 <https://github.com/WenjieDu/PyPOTS/issues/1004>`__.
 
 .. code-block:: python
