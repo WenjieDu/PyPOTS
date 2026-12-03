@@ -9,7 +9,7 @@ from einops import rearrange
 from torch import nn
 from transformers.models.gpt2.modeling_gpt2 import GPT2Model
 
-from ....utils.hf_offline import pretrained_weight_options, resolve_hf_repo_id
+from ....utils.hf_offline import load_pretrained_backbone, resolve_hf_repo_id
 from ..transformer.embedding import DataEmbedding
 
 
@@ -55,12 +55,13 @@ class BackboneGPT4TS(nn.Module):
             dropout,
         )
 
-        self.gpt2 = GPT2Model.from_pretrained(
+        self.gpt2, source = load_pretrained_backbone(
+            GPT2Model,
             resolve_hf_repo_id("gpt2"),
             output_attentions=True,
             output_hidden_states=True,
-            **pretrained_weight_options(),
         )
+        self._artifact_pretrained_sources = [source] if source else None
         self.gpt2.h = self.gpt2.h[:n_layers]
 
         for i, (name, param) in enumerate(self.gpt2.named_parameters()):

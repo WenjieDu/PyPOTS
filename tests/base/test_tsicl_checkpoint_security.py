@@ -27,8 +27,15 @@ def test_pinned_and_explicit_trust_load_same_bytes(tmp_path):
     with patch.dict("pypots.nn.modules.tsicl.inference_utils._OFFICIAL_CHECKPOINTS", {"test.ckpt": digest}):
         result = load_tsicl_checkpoint(str(path), "test.ckpt", False)
     assert result["config"]["max_context_len"] == 16
+    (official,) = result["_pypots_source"]
+    assert official["identifier"] == "taharnbl/TS-ICL"
+    assert official["revision"] == "19c94031439fb31f36ce395088ee50a6762d3774"
+    assert official["files"] == [{"filename": "test.ckpt", "sha256": digest}]
     result = load_tsicl_checkpoint(str(path), "test.ckpt", False, trusted_checkpoint=True)
     assert result["config"]["max_context_len"] == 16
+    (local,) = result["_pypots_source"]
+    assert local["source"] == "local" and local["revision"] is None
+    assert local["files"] == official["files"]
 
 
 @pytest.mark.parametrize(

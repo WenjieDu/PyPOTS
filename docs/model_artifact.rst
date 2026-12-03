@@ -45,6 +45,12 @@ PyTorch 2.6+ and Transformers 4.57.6+. Older combinations require safetensors.
 TS-ICL loads an official revision- and digest-pinned checkpoint from the Hub
 or from disk. A custom TS-ICL checkpoint requires explicit trust.
 
+Backbone provenance records the Hugging Face repository, the resolved commit
+hash and the SHA256 of each weight file. For sharded models, there is one entry
+per weight shard. The checksum covers the whole source file before any model
+truncation or fine-tuning. A trusted TS-ICL file supplied directly from disk
+can have only a local filename and checksum if its upstream source is unknown.
+
 JSON contract
 -------------
 
@@ -89,6 +95,8 @@ training fields when the corresponding lifecycle events are observed.
        utc_offset_at_save, pypots_git_commit, pretrained_backbones, migration.
        All timestamps are UTC ISO 8601; timezone is an IANA identifier or null
        and the offset is the actual offset at save time.
+       Each pretrained backbone records a source, identifier, revision and a
+       list of files with filename and SHA256. A missing revision is null.
    * - state
      - type (full, partial, or unknown), tensor_count, tensor_size_bytes
        (stored bytes), dtypes (logical tensor types), omitted_keys,
@@ -96,7 +104,8 @@ training fields when the corresponding lifecycle events are observed.
        The codec validates tensor counts, bytes, logical dtypes, and the
        declared omissions. When known, external weight declarations record
        the source, identifier and revision. Instance loading checks them
-       against the supplied model before replacing any weights.
+       against the supplied model before replacing any weights. If file
+       digests are present, they must match as well.
    * - user_metadata
      - User-provided JSON object, never interpreted as code or constructor
        configuration.

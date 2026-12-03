@@ -3,7 +3,6 @@
 # License: BSD-3-Clause
 
 import json
-from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -94,7 +93,14 @@ def test_partial_pretrained_restore_requires_matching_source(tmp_path, monkeypat
         core = torch.nn.Module()
         core.backbone = torch.nn.Module()
         core.backbone.gpt2 = torch.nn.Linear(2, 2)
-        core.backbone.gpt2.config = SimpleNamespace(_commit_hash="a" * 40)
+        core.backbone._artifact_pretrained_sources = [
+            {
+                "source": "huggingface",
+                "identifier": "openai-community/gpt2",
+                "revision": "a" * 40,
+                "files": [{"filename": "model.safetensors", "sha256": "b" * 64}],
+            }
+        ]
         core.backbone.gpt2.weight.requires_grad_(False)
         return core
 
@@ -123,11 +129,16 @@ def test_partial_pretrained_restore_requires_matching_source(tmp_path, monkeypat
         pypots.load_model(path)
     external = target.model.backbone.gpt2
     initial_bias = external.bias.clone()
-    external.config._commit_hash = "b" * 40
+    dependency = target.model.backbone._artifact_pretrained_sources[0]
+    dependency["revision"] = "b" * 40
     with pytest.raises(ValueError, match="requires external weights"):
         target.load(path)
     assert torch.equal(initial_bias, external.bias)
-    external.config._commit_hash = "a" * 40
+    dependency["revision"] = "a" * 40
+    dependency["files"][0]["sha256"] = "a" * 64
+    with pytest.raises(ValueError, match="requires external weights"):
+        target.load(path)
+    dependency["files"][0]["sha256"] = "b" * 64
     frozen = external.weight.clone()
     target.load(path)
     assert torch.equal(external.weight, frozen)

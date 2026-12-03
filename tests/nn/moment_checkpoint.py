@@ -5,6 +5,7 @@ Test cases for MOMENT checkpoint loading, mostly with a tiny offline fixture.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import hashlib
 import json
 
 import pytest
@@ -31,6 +32,8 @@ CONFIG = {
 
 @pytest.fixture
 def snapshot(tmp_path):
+    tmp_path = tmp_path / "snapshots" / ("a" * 40)
+    tmp_path.mkdir(parents=True)
     model = CheckpointMOMENT(CONFIG)
     state = {key: value.contiguous() for key, value in model.state_dict().items()}
     state["patch_embedding.position_embedding.pe"] = state.pop("patch_embedding.position_embedding.pos_table")
@@ -43,6 +46,19 @@ def test_loads_the_reconstructor_and_replaces_only_the_forecast_head(snapshot, m
     path, original = snapshot
     monkeypatch.setattr("huggingface_hub.snapshot_download", lambda *args, **kwargs: str(path))
     reconstruction = CheckpointMOMENT.from_pretrained()
+    assert reconstruction._artifact_pretrained_sources == [
+        {
+            "source": "huggingface",
+            "identifier": "AutonLab/MOMENT-1-small",
+            "revision": "a" * 40,
+            "files": [
+                {
+                    "filename": "model.safetensors",
+                    "sha256": hashlib.sha256((path / "model.safetensors").read_bytes()).hexdigest(),
+                }
+            ],
+        }
+    ]
     forecast = CheckpointMOMENT.from_pretrained(forecast_horizon=3, finetuning_mode="linear-probing")
     for key, value in original.state_dict().items():
         torch.testing.assert_close(reconstruction.state_dict()[key], value)
@@ -116,6 +132,7 @@ def test_random_patch_mask_hides_only_patch_aligned_observations():
 def test_public_forecaster_uses_real_target_channels(snapshot, monkeypatch, tmp_path):
     import numpy as np
 
+    from pypots import inspect_model
     from pypots.forecasting import MOMENT
 
     path, _ = snapshot
@@ -157,6 +174,9 @@ def test_public_forecaster_uses_real_target_channels(snapshot, monkeypatch, tmp_
     np.testing.assert_array_equal(model.predict({"X": X})["forecasting"], expected)
     checkpoint = str(tmp_path / "forecast.pypots")
     model.save(checkpoint)
+    (source,) = inspect_model(checkpoint)["provenance"]["pretrained_backbones"]
+    assert source["revision"] == "a" * 40
+    assert source["files"][0]["sha256"] == hashlib.sha256((path / "model.safetensors").read_bytes()).hexdigest()
     restored = MOMENT(**settings)
     restored.load(checkpoint)
     np.testing.assert_array_equal(restored.predict({"X": X})["forecasting"], expected)
@@ -217,7 +237,9 @@ def test_legacy_long_term_forecast_encodes_the_history_only(monkeypatch):
     from pypots.forecasting import MOMENT
 
     tiny = T5EncoderModel(T5Config.from_dict(CONFIG["t5_config"]))
-    monkeypatch.setattr(T5EncoderModel, "from_pretrained", lambda *args, **kwargs: tiny)
+    monkeypatch.setattr(
+        "pypots.nn.modules.moment.backbone.load_pretrained_backbone", lambda *args, **kwargs: (tiny, None)
+    )
     model = MOMENT(
         n_steps=8,
         n_features=2,

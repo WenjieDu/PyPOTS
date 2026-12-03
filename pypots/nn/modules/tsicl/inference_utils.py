@@ -59,6 +59,7 @@ import numpy as np
 import torch
 from torch import nn
 
+from ....utils.hf_offline import snapshot_revision
 from ....utils.logging import logger
 
 # Where the checkpoint's Hydra-style ``_target_`` dotted paths (e.g. "tsicl.model.encoder.PerceiverEncoder")
@@ -184,17 +185,19 @@ def load_tsicl_checkpoint(
     checkpoint = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
     if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("config"), dict):
         raise TypeError("The checkpoint does not contain a valid model configuration.")
-    checkpoint["_pypots_source"] = None
-    if digest == _OFFICIAL_CHECKPOINTS.get(filename):
-        checkpoint["_pypots_source"] = [
-            {
-                "source": "huggingface",
-                "identifier": HF_REPO_ID,
-                "filename": filename,
-                "revision": _OFFICIAL_REVISION,
-                "sha256": digest,
-            }
-        ]
+    official = digest == _OFFICIAL_CHECKPOINTS.get(filename)
+    from_hub = official or model_path is None or destination is not None
+    weight_name = filename if from_hub else resolved_path.name
+    checkpoint["_pypots_source"] = [
+        {
+            "source": "huggingface" if from_hub else "local",
+            "identifier": HF_REPO_ID if from_hub else weight_name,
+            "revision": _OFFICIAL_REVISION if official else snapshot_revision(resolved_path) if from_hub else None,
+            "filename": weight_name,
+            "sha256": digest,
+            "files": [{"filename": weight_name, "sha256": digest}],
+        }
+    ]
     if model_path is not None and destination is not None:
         # Do not overwrite a file which appeared during the download.
         with destination.open("xb") as output:

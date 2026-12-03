@@ -9,7 +9,8 @@ import platform
 from collections import OrderedDict
 from datetime import datetime, timezone
 from importlib.metadata import PackageNotFoundError, version
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+from re import fullmatch
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -150,6 +151,47 @@ def new_metadata(*, name=None, task=None, user_metadata=None, created_timestamp=
     }
 
 
+def _validate_weight_sources(sources):
+    if sources is None:
+        return
+    if not isinstance(sources, list):
+        raise TypeError("Invalid external weight requirements.")
+    for source in sources:
+        if (
+            not isinstance(source, dict)
+            or not isinstance(source.get("source"), str)
+            or not isinstance(source.get("identifier"), str)
+            or any(value is not None and not isinstance(value, str) for key, value in source.items() if key != "files")
+        ):
+            raise ValueError("Invalid external weight source.")
+        if "files" not in source:
+            continue
+        revision = source.get("revision")
+        if revision is not None and not fullmatch(r"[0-9a-f]{40}", revision):
+            raise ValueError("External weight revisions must be commit hashes.")
+        files = source["files"]
+        if not isinstance(files, list) or not files:
+            raise ValueError("External weight sources must list their weight files.")
+        filenames = set()
+        for file in files:
+            if not isinstance(file, dict) or set(file) != {"filename", "sha256"}:
+                raise ValueError("Invalid external weight file.")
+            name, digest = file["filename"], file["sha256"]
+            if (
+                not isinstance(name, str)
+                or not name
+                or name == "."
+                or "\\" in name
+                or PurePosixPath(name).is_absolute()
+                or ".." in PurePosixPath(name).parts
+                or name in filenames
+                or not isinstance(digest, str)
+                or not fullmatch(r"[0-9a-f]{64}", digest)
+            ):
+                raise ValueError("Invalid external weight filename or digest.")
+            filenames.add(name)
+
+
 def validate_metadata(metadata):
     """Validate the v1 envelope and safety-critical codec fields."""
     metadata = normalize_metadata(metadata)
@@ -207,18 +249,8 @@ def validate_metadata(metadata):
         raise ValueError("Full state must declare no omitted keys.")
     if state["type"] == "partial" and not state["omitted_keys"]:
         raise ValueError("Partial state must declare omitted keys.")
-    dependencies = state.get("external_dependencies")
-    if dependencies is not None and (
-        not isinstance(dependencies, list)
-        or not all(
-            isinstance(source, dict)
-            and isinstance(source.get("source"), str)
-            and isinstance(source.get("identifier"), str)
-            and all(value is None or isinstance(value, str) for value in source.values())
-            for source in dependencies
-        )
-    ):
-        raise ValueError("Invalid external weight requirements.")
+    _validate_weight_sources(state["external_dependencies"])
+    _validate_weight_sources(metadata["provenance"].get("pretrained_backbones"))
     integrity = state.get("integrity")
     if integrity is not None and (
         not isinstance(integrity, dict)

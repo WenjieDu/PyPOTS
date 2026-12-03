@@ -462,7 +462,7 @@ class BaseModel(ABC):
             }
         dependencies = self._artifact_external_dependencies()
         if dependencies is None and registered_class is type(self) and not custom:
-            dependencies = pretrained_sources(self, model)
+            dependencies = pretrained_sources(model)
         metadata["state"].update(type=state_type, omitted_keys=omitted)
         metadata["state"]["external_dependencies"] = dependencies if omitted else []
         metadata["provenance"]["pretrained_backbones"] = dependencies
@@ -586,7 +586,7 @@ class BaseModel(ABC):
                 if missing:
                     from .utils.artifact_registry import pretrained_sources
 
-                    current_sources = self._artifact_external_dependencies() or pretrained_sources(self, model) or []
+                    current_sources = self._artifact_external_dependencies() or pretrained_sources(model) or []
                     for required in declared["external_dependencies"] or ():
                         if not any(
                             all(source.get(key) == value for key, value in required.items() if value is not None)

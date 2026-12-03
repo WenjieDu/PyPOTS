@@ -3,7 +3,6 @@
 # License: BSD-3-Clause
 
 from inspect import Parameter, signature
-from re import fullmatch
 
 from ._model_registry import get_model_class, list_available_models
 from .artifact import TASKS, normalize_metadata
@@ -12,11 +11,6 @@ from .artifact_capture import COMPONENT_PARAMETERS, RUNTIME_PARAMETERS, capture_
 _RESTORERS = {}
 _ALIASES = {}
 _PRETRAINED = {"GPT4TS", "MOMENT", "TimeLLM", "TSICL"}
-_LLM_SOURCES = {
-    "GPT2": "openai-community/gpt2",
-    "BERT": "google-bert/bert-base-uncased",
-    "LLaMA": "huggyllama/llama-7b",
-}
 _RUNTIME_ARGUMENTS = {"device", "verbose"}
 
 
@@ -105,27 +99,9 @@ def restoration_limit(task, name, model_class, state_type, *, registered=False):
     return None
 
 
-def pretrained_sources(model, core):
-    """Describe known Hugging Face sources without collecting local paths."""
-    name = type(model).__name__
-    config = None
-    if name == "GPT4TS":
-        source = _LLM_SOURCES["GPT2"]
-        config = getattr(core.backbone.gpt2, "config", None)
-    elif name == "TimeLLM":
-        source = _LLM_SOURCES.get(model.llm_model_type)
-        config = getattr(core.backbone.llm_model, "config", None)
-    elif name == "MOMENT":
-        from ..nn.modules.moment import MOMENT_CHECKPOINTS, SUPPORTED_HUGGINGFACE_MODELS
-
-        known = (*MOMENT_CHECKPOINTS, *SUPPORTED_HUGGINGFACE_MODELS)
-        source = model.transformer_backbone if model.transformer_backbone in known else None
-    else:
-        return None
-    revision = getattr(config, "_commit_hash", None)
-    if not isinstance(revision, str) or not fullmatch(r"[0-9a-f]{40}", revision):
-        revision = None
-    return [{"source": "huggingface", "identifier": source, "revision": revision}] if source else None
+def pretrained_sources(core):
+    """Read source records captured while the backbone loaded its weights."""
+    return getattr(getattr(core, "backbone", None), "_artifact_pretrained_sources", None)
 
 
 def _signature_parameters(callable_object):
