@@ -24,6 +24,25 @@ never fall back to legacy deserialization. Inspection is read-only and
 requires neither model construction nor network access. The model registry,
 not file-controlled imports, defines the set of restorable implementations.
 
+Checkpoint entry points
+-----------------------
+
+Instance saves and training saves, including those started by
+``pypots-cli train``, write PyPOTS artifacts to local paths. Instance loading,
+inspection, and CLI prediction read local files that the caller supplies.
+A file kept on a local disk may still have come from an untrusted source.
+
+Forecasting and imputation backtests on the separate backtest branch write
+local PyPOTS artifacts during candidate evaluation and read them for held-out
+prediction. Backtest receipts and checksums cover reproducibility. Apply the
+same provenance check before migrating an older saved candidate for reuse.
+
+Pretrained inputs have separate producers and entry points. MOMENT-1 reads
+Hugging Face config and safetensors files. GPT4TS, TimeLLM, and legacy MOMENT
+backbones fetch or reuse separately distributed Hugging Face weights. TS-ICL
+loads an official digest-pinned checkpoint from the Hub or from disk, with
+an explicit trust decision for custom files.
+
 JSON contract
 -------------
 
