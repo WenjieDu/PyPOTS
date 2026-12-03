@@ -106,3 +106,53 @@ def test_plot_attention_draws_ticks_and_keeps_style_local():
     assert heatmap.get_xlim() == (0, 4)
     assert heatmap.collections[0].colorbar.ax is colorbar
     assert plt.rcParams.copy() == before
+
+
+@pytest.mark.parametrize("function", ["missingness", "clusters", "cluster_means", "attention"])
+def test_public_plot_contract(function, monkeypatch):
+    from pypots.utils import visual
+
+    monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+    panels = 2 if function == "missingness" else 1
+    fig, axes = plt.subplots(1, panels, squeeze=False)
+    before = plt.rcParams.copy()
+    plt.figure()
+    figures = plt.get_fignums()
+
+    if function == "missingness":
+        result = visual.plot_missingness(np.ones((3, 2)), axes=axes)
+        assert len(axes[0, 0].collections) == 2
+    elif function == "clusters":
+        result = visual.plot_clusters({0: {0: [[1, 2, 3]]}}, axes=axes)
+        assert len(axes[0, 0].lines) == 1
+    elif function == "cluster_means":
+        summary = {"mean": [2, 3], "CI_low": [1, 2], "CI_high": [3, 4], "n": 2}
+        result = visual.plot_cluster_means({0: {0: summary}}, axes=axes)
+        assert len(axes[0, 0].lines) == 3
+    else:
+        result = visual.plot_attention([0, 1], np.eye(2), fontscale=2, ax=axes[0, 0])
+        assert len(axes[0, 0].collections) == 1
+
+    assert result is fig
+    assert plt.get_fignums() == figures
+    assert plt.rcParams.copy() == before
+
+
+def test_plot_rejects_wrong_or_mixed_axes():
+    first = plt.figure().add_subplot()
+    second = plt.figure().add_subplot()
+    with pytest.raises(ValueError, match="2 distinct Axes"):
+        plot_missingness(np.ones((3, 2)), axes=first)
+    with pytest.raises(ValueError, match="same figure"):
+        plot_missingness(np.ones((3, 2)), axes=[first, second])
+
+
+def test_plot_data_legacy_style_behavior():
+    plt.rcParams["font.size"] = 8
+    before = dict(plt.rcParams.copy())
+    data = np.ones((1, 2, 1))
+    plot_data(data, data, data, sample_idx=0, n_rows=1, n_cols=1)
+    after = dict(plt.rcParams.copy())
+    assert after.pop("font.size") == 16
+    before.pop("font.size")
+    assert after == before

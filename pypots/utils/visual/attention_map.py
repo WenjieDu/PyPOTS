@@ -7,10 +7,15 @@ Utilities for attention map visualization.
 
 import matplotlib.pyplot as plt
 import numpy as np
+from matplotlib.axes import Axes
 from numpy.typing import ArrayLike
 
+from ._axes import _panel_axes
 
-def plot_attention(timeSteps: ArrayLike, attention: np.ndarray, fontscale: float | None = None) -> plt.Figure:
+
+def plot_attention(
+    timeSteps: ArrayLike, attention: np.ndarray, fontscale: float | None = None, *, ax: Axes | None = None
+) -> plt.Figure:
     """Visualize the map of attention weights from Transformer-based models.
 
     Parameters
@@ -24,6 +29,9 @@ def plot_attention(timeSteps: ArrayLike, attention: np.ndarray, fontscale: float
     fontscale :
         Scale factor for heatmap and colorbar tick labels.
 
+    ax :
+        Existing Matplotlib axes for the heatmap. If omitted, create a figure.
+
     Returns
     -------
     Figure
@@ -34,7 +42,7 @@ def plot_attention(timeSteps: ArrayLike, attention: np.ndarray, fontscale: float
 
     assert attention.ndim == 2, "The attention matrix is not two-dimensional"
     labels = [str(step) for step in timeSteps]
-    fig, ax = plt.subplots()
+    fig, (ax,) = _panel_axes(1, 1, ax)
     sns.heatmap(attention, ax=ax, xticklabels=labels, yticklabels=labels, linewidths=0, cbar=True)
     ax.set_xticks(ax.get_xticks()[::2], labels=labels[::2])
     ax.set_yticks(ax.get_yticks()[::2], labels=labels[::2])

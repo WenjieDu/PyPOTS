@@ -370,6 +370,7 @@ We welcome feedback and ideas from everyone working on real-world time series.
    :caption: User Docs of PyPOTS
 
    model_api
+   visualization
    npu
    distributed
    pypots

@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from ..logging import logger
+from ._axes import _panel_axes
 
 
 def plot_data(
@@ -91,6 +92,7 @@ def plot_missingness(
     sample_idx: int | None = None,
     *,
     time: np.ndarray | None = None,
+    axes=None,
 ) -> plt.Figure:
     """Plot the missingness pattern of one multivariate timeseries. For each feature,
     the observed timestamp is marked with blue '|'. The distribution of sequence lengths is also plotted.
@@ -114,6 +116,10 @@ def plot_missingness(
 
     time :
         Coordinates of the time steps. Defaults to the zero-based indices.
+
+    axes :
+        Two existing Matplotlib axes for the arrival times and histogram, in
+        that order. If omitted, create a figure.
 
     Returns
     -------
@@ -147,7 +153,7 @@ def plot_missingness(
     steps = np.arange(n_steps) if time is None else np.asarray(time)
     if steps.shape != (n_steps,):
         raise ValueError("time must have one coordinate per step.")
-    fig, axes = plt.subplots(figsize=[12, 3.5], dpi=200, nrows=1, ncols=2)
+    fig, axes = _panel_axes(1, 2, axes, figsize=(12, 3.5), dpi=200)
     for feature_idx, observed in enumerate(mask_sample.T):
         t = steps[observed == 1]
         axes[0].scatter(t, np.full(len(t), feature_idx), alpha=1, c="C0", marker="|")
