@@ -23,13 +23,7 @@ from torch.utils.tensorboard import SummaryWriter
 from .nn.functional import autocast
 from .nn.modules.loss import Criterion
 from .utils.artifact import new_metadata, utc_timestamp
-from .utils.artifact_capture import (
-    attach_training,
-    begin_training,
-    capture_constructor,
-    finish_training,
-    observe_epoch,
-)
+from .utils.artifact_capture import attach_training, capture_constructor
 from .utils.checkpoint import load_checkpoint, save_checkpoint
 from .utils.devices import (
     check_device_availability,
@@ -41,6 +35,7 @@ from .utils.devices import (
 from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
 from .utils.logging import logger, quiet_logging
+from .utils.training_record import TrainingRecord
 
 # public entry points whose logging follows the model's own ``verbose`` setting
 _VERBOSITY_SCOPED = (
@@ -957,6 +952,13 @@ class BaseNNModel(BaseModel):
         """
         raise NotImplementedError
 
+    def _training_record(self, train_loader, val_loader, *, lower_better=None, monitor=None, early_stopping=True):
+        if lower_better is None:
+            lower_better = self.validation_metric.lower_better if val_loader is not None else True
+        return TrainingRecord(
+            self, train_loader, val_loader, lower_better=lower_better, monitor=monitor, early_stopping=early_stopping
+        )
+
     def _train_model(
         self,
         train_dataloader: DataLoader,
@@ -967,135 +969,118 @@ class BaseNNModel(BaseModel):
         self.best_epoch = -1
         self.patience = self.original_patience
         lower_better = self.validation_metric.lower_better if val_dataloader is not None else True
-        begin_training(self, train_dataloader, val_dataloader, lower_better=lower_better)
         self.training_time_exceeded = False
-        training_started = time.monotonic()
-
-        if lower_better:
-            self.best_loss = float("inf")
-        else:
-            self.best_loss = float("-inf")
+        self.best_loss = float("inf") if lower_better else float("-inf")
+        record = self._training_record(train_dataloader, val_dataloader, lower_better=lower_better)
 
         try:
-            training_step = 0
-            for epoch in range(1, self.epochs + 1):
-                self._artifact_training["snapshot"] = None
-                self.model.train()
-                epoch_train_loss_collector = []
-                for idx, data in enumerate(train_dataloader):
-                    training_step += 1
-                    inputs = self._assemble_input_for_training(data)
+            with record:
+                for epoch in range(1, self.epochs + 1):
+                    record.start_epoch()
+                    mean_val_metric = None
+                    self.model.train()
+                    epoch_train_loss_collector = []
+                    for idx, data in enumerate(train_dataloader):
+                        inputs = self._assemble_input_for_training(data)
 
-                    with autocast(self._autocast_device_type, enabled=self.amp_enabled):
-                        self.optimizer.zero_grad()
-                        results = self.model(inputs, calc_criterion=True)
-                        loss = results["loss"].sum()
-                        loss.backward()
-                        self.optimizer.step()
-                    self._artifact_training["result"]["global_step"] += 1
-                    epoch_train_loss_collector.append(loss.item())
+                        with autocast(self._autocast_device_type, enabled=self.amp_enabled):
+                            self.optimizer.zero_grad()
+                            results = self.model(inputs, calc_criterion=True)
+                            loss = results["loss"].sum()
+                            loss.backward()
+                            self.optimizer.step()
+                        epoch_train_loss_collector.append(loss.item())
 
-                    # save training loss logs into the tensorboard file for every step if in need
-                    if self.summary_writer is not None:
-                        self._save_log_into_tb_file(training_step, "training", results)
-                # mean training loss of the current epoch
-                mean_train_loss = np.mean(epoch_train_loss_collector)
+                        record.step(results)
+                    # mean training loss of the current epoch
+                    mean_train_loss = np.mean(epoch_train_loss_collector)
 
-                if val_dataloader is not None:
-                    self.model.eval()
-                    val_metric_collector = []
-                    with torch.no_grad():
-                        for idx, data in enumerate(val_dataloader):
-                            inputs = self._assemble_input_for_validating(data)
+                    if val_dataloader is not None:
+                        self.model.eval()
+                        val_metric_collector = []
+                        with torch.no_grad():
+                            for idx, data in enumerate(val_dataloader):
+                                inputs = self._assemble_input_for_validating(data)
 
-                            with autocast(self._autocast_device_type, enabled=self.amp_enabled):
-                                results = self.model(inputs, calc_criterion=True)
+                                with autocast(self._autocast_device_type, enabled=self.amp_enabled):
+                                    results = self.model(inputs, calc_criterion=True)
 
-                            val_metric = results["metric"].sum()
-                            val_metric_collector.append(val_metric.detach().item())
+                                val_metric = results["metric"].sum()
+                                val_metric_collector.append(val_metric.detach().item())
 
-                    mean_val_metric = np.mean(val_metric_collector)
+                        mean_val_metric = np.mean(val_metric_collector)
 
-                    # save validation loss logs into the tensorboard file for every epoch if in need
-                    if self.summary_writer is not None:
-                        val_metric_dict = {
-                            self.validation_metric_name: mean_val_metric,
-                        }
-                        self._save_log_into_tb_file(epoch, "validating", val_metric_dict)
+                        logger.info(
+                            f"Epoch {epoch:03d} - "
+                            f"training loss ({self.training_loss_name}): {mean_train_loss:.4f}, "
+                            f"validation {self.validation_metric_name}: {mean_val_metric:.4f}"
+                        )
+                        mean_loss = mean_val_metric
+                    else:
+                        logger.info(
+                            f"Epoch {epoch:03d} - training loss ({self.training_loss_name}): {mean_train_loss:.4f}"
+                        )
+                        mean_loss = mean_train_loss
 
-                    logger.info(
-                        f"Epoch {epoch:03d} - "
-                        f"training loss ({self.training_loss_name}): {mean_train_loss:.4f}, "
-                        f"validation {self.validation_metric_name}: {mean_val_metric:.4f}"
+                    # under DDP, average the epoch metric across ranks so that the
+                    # early-stopping / best-epoch decisions below are identical on
+                    # every rank and no rank breaks the loop while others still
+                    # expect its collectives (no-op in single-process runs)
+                    mean_loss = self._sync_epoch_loss_if_ddp(mean_loss)
+
+                    if np.isnan(mean_loss):
+                        logger.warning(f"‼️ Got NaN loss in epoch#{epoch}. This may lead to unexpected errors.")
+
+                    improved = (lower_better and mean_loss < self.best_loss) or (
+                        not lower_better and mean_loss > self.best_loss
                     )
-                    mean_loss = mean_val_metric
-                else:
-                    logger.info(f"Epoch {epoch:03d} - training loss ({self.training_loss_name}): {mean_train_loss:.4f}")
-                    mean_loss = mean_train_loss
+                    if improved:
+                        self.best_epoch = epoch
+                        self.best_loss = mean_loss
+                        self.best_model_dict = deepcopy(self.model.state_dict())
+                        self.patience = self.original_patience
+                    else:
+                        self.patience -= 1
 
-                # under DDP, average the epoch metric across ranks so that the
-                # early-stopping / best-epoch decisions below are identical on
-                # every rank and no rank breaks the loop while others still
-                # expect its collectives (no-op in single-process runs)
-                mean_loss = self._sync_epoch_loss_if_ddp(mean_loss)
-
-                if np.isnan(mean_loss):
-                    logger.warning(f"‼️ Got NaN loss in epoch#{epoch}. This may lead to unexpected errors.")
-
-                improved = (lower_better and mean_loss < self.best_loss) or (
-                    not lower_better and mean_loss > self.best_loss
-                )
-                if improved:
-                    self.best_epoch = epoch
-                    self.best_loss = mean_loss
-                    self.best_model_dict = deepcopy(self.model.state_dict())
-                    self.patience = self.original_patience
-                else:
-                    self.patience -= 1
-
-                observe_epoch(
-                    self,
-                    epoch,
-                    mean_train_loss,
-                    mean_val_metric if val_dataloader is not None else None,
-                    mean_loss,
-                    improved,
-                )
-                # save the model if necessary
-                self._auto_save_model_if_necessary(
-                    confirm_saving=self.best_epoch == epoch and self.model_saving_strategy == "better",
-                    saving_name=f"{self.__class__.__name__}_epoch{epoch}_{self.validation_metric_name}{mean_loss:.4f}",
-                )
-
-                if self.optuna_trial is not None:
-                    self.optuna_trial.report(mean_loss, epoch)
-                    if self.optuna_trial.should_prune():
-                        import optuna
-
-                        raise optuna.TrialPruned()
-
-                if self.patience == 0:
-                    logger.info("Exceeded the training patience. Terminating the training procedure...")
-                    finish_training(self, "completed", "early_stopping")
-                    break
-                if self._training_time_is_up(training_started):
-                    self.training_time_exceeded = True
-                    logger.info(
-                        f"Reached the training time limit of {self.training_time_limit} seconds after epoch {epoch}. "
-                        "Terminating the training procedure and keeping the best model so far..."
+                    record.epoch(
+                        epoch,
+                        train_loss=mean_train_loss,
+                        val_metric=mean_val_metric,
+                        selection_value=mean_loss,
+                        improved=improved,
+                        validation_results={self.validation_metric_name: mean_val_metric}
+                        if val_dataloader is not None
+                        else None,
                     )
-                    finish_training(self, "completed", "time_limit")
-                    break
-            else:
-                finish_training(self, "completed", "max_epochs")
+                    # save the model if necessary
+                    self._auto_save_model_if_necessary(
+                        confirm_saving=self.best_epoch == epoch and self.model_saving_strategy == "better",
+                        saving_name=f"{self.__class__.__name__}_epoch{epoch}_{self.validation_metric_name}{mean_loss:.4f}",
+                    )
+
+                    if self.optuna_trial is not None:
+                        self.optuna_trial.report(mean_loss, epoch)
+                        if self.optuna_trial.should_prune():
+                            import optuna
+
+                            raise optuna.TrialPruned()
+
+                    if self.patience == 0:
+                        logger.info("Exceeded the training patience. Terminating the training procedure...")
+                        record.stop("early_stopping")
+                        break
+                    if self._training_time_is_up(record.started):
+                        self.training_time_exceeded = True
+                        logger.info(
+                            f"Reached the training time limit of {self.training_time_limit} seconds after epoch {epoch}. "
+                            "Terminating the training procedure and keeping the best model so far..."
+                        )
+                        record.stop("time_limit")
+                        break
 
         except KeyboardInterrupt:  # if keyboard interrupt, only warning
-            finish_training(self, "interrupted", "user_interrupt")
             logger.warning("‼️ Training got interrupted by the user. Exist now ...")
         except Exception as e:  # noqa: BLE001 - preserve recovery from interrupted training
-            # Preserve the existing best-so-far recovery behavior.
-            is_pruned = type(e).__module__.startswith("optuna") and type(e).__name__ == "TrialPruned"
-            finish_training(self, "pruned" if is_pruned else "failed", "trial_pruned" if is_pruned else "exception")
             logger.error(f"❌ Exception: {e}")
             if self.best_model_dict is None:  # if no best model, raise error
                 raise RuntimeError(
@@ -1109,9 +1094,10 @@ class BaseNNModel(BaseModel):
                 )
 
         if not np.isfinite(self.best_loss) or self.best_model_dict is None:
-            if self._artifact_training["result"]["status"] == "completed":
-                finish_training(self, "failed", "exception")
-            raise ValueError("Something is wrong. No finite best model was obtained after training.")
+            error = ValueError("Something is wrong. No finite best model was obtained after training.")
+            if record.status == "completed":
+                record.fail(error)
+            raise error
 
         logger.info(f"Finished training. The best model is from epoch#{self.best_epoch}.")
 

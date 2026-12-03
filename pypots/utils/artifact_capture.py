@@ -3,16 +3,13 @@
 # License: BSD-3-Clause
 
 import inspect
-import math
 from copy import deepcopy
 from functools import wraps
 from time import monotonic
-from uuid import uuid4
 
 import torch
 
-from .artifact import TASKS, normalize_metadata, utc_timestamp
-from .distributed import ddp_world_size
+from .artifact import TASKS, normalize_metadata
 
 # Runtime settings, paths, free text and external objects must never become
 # automatic restoration arguments. Only explicitly enumerated string-valued
@@ -153,112 +150,6 @@ def capture_constructor(cls, *, registered=False):
 
     initialize._pypots_constructor_capture = cls
     cls.__init__ = initialize
-
-
-def _finite(value):
-    return float(value) if math.isfinite(float(value)) else None
-
-
-def begin_training(model, train_loader, val_loader, *, lower_better):
-    """Record the standard loop's actual initial configuration."""
-    device = model.device[0] if isinstance(model.device, list) else model.device
-    ddp = isinstance(model.model, torch.nn.parallel.DistributedDataParallel)
-    parallel = isinstance(model.model, torch.nn.DataParallel)
-    patience = model.original_patience
-    metadata = {
-        "run_id": str(uuid4()),
-        "started": utc_timestamp(),
-        "finished": None,
-        "monotonic_start": monotonic(),
-        "config": {
-            "max_epochs": model.epochs,
-            "training_time_limit": model.training_time_limit,
-            "batch_size": train_loader.batch_size,
-            "random_seed": None,
-            "optimizer": component_description(model.optimizer),
-            "training_loss": component_description(model.training_loss),
-            "validation_metric": component_description(model.validation_metric),
-            "lr_scheduler": component_description(getattr(model.optimizer, "lr_scheduler", None)),
-            "early_stopping": {
-                "enabled": patience >= 0,
-                "patience": patience if patience >= 0 else None,
-                "min_delta": 0,
-            },
-            "amp_enabled": model.amp_enabled,
-            "deterministic": torch.are_deterministic_algorithms_enabled(),
-        },
-        "execution": {
-            "device_type": device.type,
-            "distributed_strategy": "ddp" if ddp else "data_parallel" if parallel else "single",
-            "world_size": ddp_world_size() if ddp else len(model.device) if parallel else 1,
-            "precision": None,
-        },
-        "result": {
-            "status": "in_progress",
-            "stop_reason": None,
-            "completed_epochs": 0,
-            "global_step": 0,
-            "duration_seconds": None,
-        },
-        "model_selection": {
-            "monitor": {
-                "split": "validation" if val_loader is not None else "training",
-                "metric": model.validation_metric_name if val_loader is not None else model.training_loss_name,
-                "mode": "min" if lower_better else "max",
-            },
-            "best_epoch": None,
-            "best_metric_value": None,
-        },
-        "snapshot": None,
-        "best_snapshot": None,
-        "training_dataset": _dataset_count(train_loader),
-        "validation_dataset": _dataset_count(val_loader),
-    }
-    torch_optimizer = getattr(model.optimizer, "torch_optimizer", None)
-    if torch_optimizer is not None:
-        metadata["config"]["initial_learning_rates"] = [_finite(group["lr"]) for group in torch_optimizer.param_groups]
-    model._artifact_training = metadata
-
-
-def _dataset_count(loader):
-    if loader is None:
-        return None
-    try:
-        return {"n_samples": len(loader.dataset)}
-    except TypeError:
-        return None
-
-
-def observe_epoch(model, epoch, train_loss, val_metric, selection_value, improved):
-    run = model._artifact_training
-    run["result"]["completed_epochs"] = epoch
-    # The existing DDP loop synchronizes the selection metric only.
-    # Never represent other rank-local metrics as global.
-    if run["execution"]["distributed_strategy"] == "ddp":
-        if run["model_selection"]["monitor"]["split"] == "validation":
-            train_loss, val_metric = None, selection_value
-        else:
-            train_loss, val_metric = selection_value, None
-    snapshot = {
-        "saved_epoch": epoch,
-        "saving_strategy": model.model_saving_strategy,
-        "is_best": bool(improved),
-        "metrics": {
-            "training_loss": _finite(train_loss) if train_loss is not None else None,
-            "validation_metric": _finite(val_metric) if val_metric is not None else None,
-            "selection_metric": _finite(selection_value),
-        },
-    }
-    run["snapshot"] = snapshot
-    if improved:
-        run["best_snapshot"] = deepcopy(snapshot)
-        run["model_selection"].update(best_epoch=epoch, best_metric_value=_finite(selection_value))
-
-
-def finish_training(model, status, reason):
-    run = model._artifact_training
-    run["result"].update(status=status, stop_reason=reason, duration_seconds=monotonic() - run["monotonic_start"])
-    run["finished"] = utc_timestamp()
 
 
 def _matches_best(model, state):

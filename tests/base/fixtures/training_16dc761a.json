@@ -1,0 +1,260 @@
+{
+  "SAITS/False": {
+    "best_epoch": 1,
+    "best_loss": 1.6343467235565186,
+    "steps": {
+      "training/loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/MIT_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/ORT_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "SAITS/True": {
+    "best_epoch": 2,
+    "best_loss": 0.5569888800382614,
+    "steps": {
+      "training/loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/MIT_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/ORT_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "USGAN/False": {
+    "best_epoch": 1,
+    "best_loss": 1.0136281847953796,
+    "steps": {
+      "training/discrimination_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/generation_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "USGAN/True": {
+    "best_epoch": 2,
+    "best_loss": 0.6069768518209457,
+    "steps": {
+      "training/discrimination_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/generation_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "validating/validating_loss": [
+        1,
+        2
+      ]
+    }
+  },
+  "CRLI/False": {
+    "best_epoch": 2,
+    "best_loss": 2.363676389058431,
+    "steps": {
+      "training/discrimination_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/generation_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "CRLI/True": {
+    "best_epoch": 2,
+    "best_loss": 2.3524832725524902,
+    "steps": {
+      "training/discrimination_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/generation_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "validating/generation_loss": [
+        1,
+        2
+      ]
+    }
+  },
+  "VaDER/False": {
+    "best_epoch": 1,
+    "best_loss": 1.5320985317230225,
+    "steps": {
+      "pretraining/loss": [
+        1,
+        2,
+        3
+      ],
+      "training/loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "VaDER/True": {
+    "best_epoch": 2,
+    "best_loss": 1.5039523045221965,
+    "steps": {
+      "pretraining/loss": [
+        1,
+        2,
+        3
+      ],
+      "training/loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "validating/loss": [
+        1,
+        2
+      ]
+    }
+  },
+  "LIFTS/False": {
+    "best_epoch": 2,
+    "best_loss": 27.096700032552082,
+    "steps": {
+      "training/self_mask_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/forecast_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  },
+  "LIFTS/True": {
+    "best_epoch": 2,
+    "best_loss": 27.096700032552082,
+    "steps": {
+      "training/self_mask_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/forecast_loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "training/loss": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ]
+    }
+  }
+}

@@ -1,0 +1,102 @@
+"""Training lifecycle, TensorBoard and selection regressions."""
+
+# License: BSD-3-Clause
+
+import json
+from pathlib import Path
+from unittest.mock import Mock
+
+import numpy as np
+import optuna
+import pytest
+import torch
+from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+from torch.utils.data import DataLoader
+
+import pypots
+from pypots.clustering import CRLI, VaDER
+from pypots.imputation import LIFTS, SAITS, USGAN
+
+_MODELS = {
+    SAITS: {"n_layers": 1, "d_model": 4, "n_heads": 1, "d_k": 4, "d_v": 4, "d_ffn": 8},
+    USGAN: {"rnn_hidden_size": 4, "G_steps": 2},
+    CRLI: {"n_clusters": 2, "n_generator_layers": 1, "rnn_hidden_size": 4, "D_steps": 2},
+    VaDER: {"n_clusters": 2, "rnn_hidden_size": 4, "d_mu_stddev": 2, "pretrain_epochs": 1},
+    LIFTS: {"d_model": 4, "d_latent": 2, "d_ffn": 8, "n_heads": 1, "n_layers": 1, "n_inner_layers": 1},
+}
+
+
+def _data():
+    x_ori = np.random.default_rng(4242).normal(size=(6, 4, 2)).astype(np.float32)
+    x = x_ori.copy()
+    x[:, 0, 1] = np.nan
+    return {"X": x, "X_ori": x_ori}
+
+
+def _build(cls, **overrides):
+    torch.manual_seed(123)
+    np.random.seed(123)
+    params = {"n_steps": 4, "n_features": 2, "device": "cpu", "verbose": False, "epochs": 2, "batch_size": 2}
+    return cls(**(params | _MODELS[cls] | overrides))
+
+
+_BASELINE = json.loads(Path(__file__).with_name("fixtures").joinpath("training_16dc761a.json").read_text())
+
+
+@pytest.mark.parametrize("cls", [SAITS])
+@pytest.mark.parametrize("validate", [False, True])
+def test_epoch_and_tensorboard_baseline(tmp_path, cls, validate):
+    model = _build(cls, saving_path=str(tmp_path), model_saving_strategy=None)
+    model.fit(_data(), _data() if validate else None)
+    (file,) = tmp_path.rglob("events.out.tfevents.*")
+    event = EventAccumulator(str(file)).Reload()
+    steps = {tag: [sample.step for sample in event.Scalars(tag)] for tag in event.Tags()["scalars"]}
+    expected = _BASELINE[f"{cls.__name__}/{validate}"]
+    assert steps == expected["steps"]
+    assert model.best_epoch == expected["best_epoch"]
+    assert model.best_loss == pytest.approx(expected["best_loss"], rel=1e-5)
+    path = tmp_path / "model.pypots"
+    model.save(path)
+    training = pypots.inspect_model(path)["training"]
+    assert training["result"]["completed_epochs"] == model.epochs
+    assert training["result"]["global_step"] == 6
+    assert training["result"]["stop_reason"] == "max_epochs"
+    assert training["model_selection"]["best_epoch"] == model.best_epoch
+    assert training["model_selection"]["best_metric_value"] == model.best_loss
+    assert training["snapshot"]["saved_epoch"] == model.best_epoch
+
+
+@pytest.mark.parametrize(
+    "error, stop, status, reason",
+    [
+        (None, None, "completed", "max_epochs"),
+        (None, "early_stopping", "completed", "early_stopping"),
+        (None, "time_limit", "completed", "time_limit"),
+        (KeyboardInterrupt(), None, "interrupted", "user_interrupt"),
+        (optuna.TrialPruned(), None, "pruned", "trial_pruned"),
+        (RuntimeError("test failure"), None, "failed", "exception"),
+    ],
+)
+def test_recorder_exit_states(error, stop, status, reason):
+    from contextlib import nullcontext
+
+    model = _build(SAITS)
+    model.summary_writer = Mock()
+    loader = DataLoader([0], batch_size=1)
+    losses = {"loss": torch.tensor(2.0), "value": 3}
+    expected_exit = pytest.raises(type(error)) if error is not None else nullcontext()
+    with expected_exit, model._training_record(loader, None) as record:
+        record.step(losses)
+        if stop is not None:
+            record.stop(stop)
+        if error is not None:
+            raise error
+    result = model._artifact_training["result"]
+    assert result["status"] == status
+    assert result["stop_reason"] == reason
+    if status == "failed":
+        assert result["exception"] == {"type": "RuntimeError", "message": "test failure"}
+    assert result["global_step"] == 1
+    assert set(losses) == {"loss", "value"}
+    model.summary_writer.add_scalar.assert_called_once_with("training/loss", losses["loss"], 1)
+    model.summary_writer.flush.assert_called_once()
