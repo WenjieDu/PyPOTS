@@ -244,3 +244,14 @@ def test_model_list_reports_capabilities():
     assert result.exit_code == 0, result.output
     records = {row["model"]: row for row in json.loads(result.stdout)}
     assert records["BRITS"]["capabilities"] == {}
+
+
+def test_tide_recommendation_disables_the_deprecated_width():
+    import json
+
+    result = CliRunner().invoke(
+        recommend,
+        ["--task", "imputation", "--model", "TiDE", "--n_steps", "24", "--n_features", "3", "--json"],
+    )
+    assert result.exit_code == 0, (result.output, result.exception)
+    assert json.loads(result.stdout)["model"]["d_model"] is None

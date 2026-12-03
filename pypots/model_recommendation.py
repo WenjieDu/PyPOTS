@@ -173,6 +173,8 @@ def recommend_hyperparams(
 
     if model_name_upper in ("DLINEAR", "FILM"):
         model_config.pop("d_model", None)  # deprecated and unused since the channel-wise embedding
+    elif model_name_upper == "TIDE":
+        model_config["d_model"] = None  # TiDE's constructor still requires the unused argument.
 
     if task == "forecasting":
         # The horizon defines the task: without it, leave its placeholder and those of the arguments derived from it.
