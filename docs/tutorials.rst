@@ -175,14 +175,14 @@ The ecosystem libraries automatically download and preprocess the dataset.
 Checkpoint security and migration
 ---------------------------------
 
-New ``.pypots`` files use safetensors with JSON metadata. The existing
-``model.save(path)`` and ``model.load(path)`` APIs and filename extension
-are unchanged for newly saved checkpoints. Direct ``torch.load()`` is
-not compatible with this format; use the PyPOTS model API or
-``pypots-cli model inspect --path checkpoint.pypots``.
+New ``.pypots`` files use safetensors with JSON metadata. Use
+``model.save(path)`` and ``model.load(path)`` with an existing model, or
+``pypots.load_model(path, device="cpu")`` to restore a supported model
+from its artifact. The :doc:`model_artifact` guide covers inspection,
+compatibility information, CLI prediction, and pretrained requirements.
 
-Legacy PyTorch-serialized checkpoints are refused by default. Only if you
-have verified the file's provenance, migrate it with:
+PyPOTS refuses legacy PyTorch checkpoints by default. After verifying a
+legacy file's provenance, migrate it to a new path.
 
 .. code-block:: python
 
@@ -192,17 +192,9 @@ have verified the file's provenance, migrate it with:
 
 The legacy opt-in can execute code; never enable it for an untrusted file.
 CLI inspection and prediction provide an equivalent ``--trusted-legacy``
-flag. Older PyPOTS releases cannot read the new format. Keep a backup of
-trusted legacy files until the migrated model has been verified.
-As before, checkpoints store model state and descriptive metadata, not a
-full optimizer/training-session snapshot. Metadata is not executed to
-construct a model. Unsupported non-tensor custom state must be migrated
-explicitly.
-
-Pretrained Hugging Face model loading requires safetensors weights.
-The official TS-ICL legacy checkpoint is SHA256-verified before loading;
-other TS-ICL checkpoints require explicit ``trusted_checkpoint=True``
-and verified provenance. This does not make older PyTorch a sandbox.
+flag for their legacy-file paths. Keep a copy of the legacy file if you
+need compatibility with an older PyPOTS release. Portable artifacts store
+weights and descriptive metadata for inference or fresh training.
 
 Explore PyPOTS by Task
 ----------------------

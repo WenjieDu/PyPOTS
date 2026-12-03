@@ -43,6 +43,7 @@ def test_safe_roundtrip_no_pickle(tmp_path):
         result = CliRunner().invoke(model_inspect, ["--path", str(path)])
     assert result.exit_code == 0, result.output
     assert "DummyModel" in result.output
+    assert "Model state dict (2 layers, 6 parameters)" in result.output
     assert saved["metadata"]["user_metadata"] == {"nested": [1, ["a", 2]], "enabled": True}
     assert saved["model_state_dict"]._metadata == source.model.state_dict()._metadata
     assert torch.equal(target.model.bias, source.model.bias)

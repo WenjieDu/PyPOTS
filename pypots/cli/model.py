@@ -7,6 +7,7 @@ CLI command for model management (list, describe, inspect, config).
 
 import json
 import os
+from math import prod
 
 import click
 
@@ -111,6 +112,7 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
     from ..utils.model_artifact import inspect_model
 
     try:
+        shapes = {}
         if trusted_legacy:
             if check_compatibility or verify_integrity:
                 raise ValueError("Static compatibility and integrity checks require a new-format artifact.")
@@ -120,6 +122,12 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
             if not isinstance(checkpoint, dict):
                 raise TypeError("Full-module legacy files must be migrated with BaseModel.load() and save().")
             report = checkpoint.get("metadata")
+            if not as_json:
+                shapes = {
+                    name: list(tensor.shape)
+                    for name, tensor in checkpoint.get("model_state_dict", {}).items()
+                    if hasattr(tensor, "shape")
+                }
             if report is None:
                 # Only the old descriptive fields, never arbitrary object conversion.
                 from ..utils.artifact import normalize_metadata
@@ -133,10 +141,19 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
                 )
         else:
             report = inspect_model(path, check_compatibility=check_compatibility, verify_integrity=verify_integrity)
+            if not as_json and (not check_compatibility or report["metadata"] is not None):
+                from ..utils.checkpoint import checkpoint_tensor_shapes
+
+                shapes = checkpoint_tensor_shapes(path)
         if not as_json:
             click.echo(f"Model file: {path}")
             click.echo(f"File size: {_format_file_size(os.path.getsize(path))}")
         click.echo(json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False))
+        if shapes:
+            size = sum(prod(shape) for shape in shapes.values())
+            click.echo(f"\nModel state dict ({len(shapes)} layers, {size:,} parameters):")
+            for name, shape in shapes.items():
+                safe_print(f"{name!r:<50} {shape}")
     except Exception as e:
         raise click.ClickException(f"Failed to inspect model file '{path}': {e}") from e
     if (check_compatibility and report["metadata"] is None) or (

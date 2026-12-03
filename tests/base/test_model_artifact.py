@@ -130,3 +130,18 @@ def test_missing_integrity_is_not_pass(tmp_path):
     report = pypots.inspect_model(path, verify_integrity=True)
     assert report["compatibility"]["checks"]["integrity"] == "not_checked"
     assert report["compatibility"]["diagnostics"][0]["code"] == "INTEGRITY_DIGEST_MISSING"
+
+
+def test_missing_model_fields_return_structured_metadata_error(tmp_path):
+    from safetensors.torch import save_file
+
+    from pypots.utils.artifact import FORMAT_ID, new_metadata
+
+    path = tmp_path / "invalid.pypots"
+    metadata = new_metadata()
+    del metadata["model"]["task"]
+    save_file({}, str(path), metadata={"format": FORMAT_ID, "metadata": json.dumps(metadata)})
+    report = pypots.inspect_model(path, check_compatibility=True)
+    assert report["metadata"] is None
+    assert report["compatibility"]["checks"]["metadata"] == "incompatible"
+    assert report["compatibility"]["diagnostics"][0]["code"] == "INVALID_ARTIFACT_METADATA"

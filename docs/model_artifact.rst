@@ -3,8 +3,8 @@ Model artifact specification
 
 Design baseline for issues #959 (content, restoration and diagnostics) and
 #934 (secure serialization and trust boundaries). Both issues use one file
-format and have independent acceptance criteria. This specification describes
-the target version 1 contract; implementation and qualification are incremental.
+format and have independent acceptance criteria. This document specifies
+version 1 and its save, inspection, and restoration paths.
 
 Physical format and trust boundary
 ----------------------------------
@@ -18,11 +18,11 @@ Tensors use contiguous CPU storage. Complex64/complex128 are represented as
 real/imaginary pairs; their logical identity is recorded in state metadata.
 Sparse, quantized and other unsupported custom states are rejected explicitly.
 
-Default reading must never call pickle or torch.load. A legacy PyTorch file
-requires an explicit trusted-only opt-in; malformed or unsupported new files
-never fall back to legacy deserialization. Inspection is read-only and
-requires neither model construction nor network access. The model registry,
-not file-controlled imports, defines the set of restorable implementations.
+PyPOTS reads the safetensors header and decodes its JSON independently of
+PyTorch pickle serialization. Default loading refuses legacy PyTorch files.
+Malformed or unsupported artifacts fail before model weights are applied.
+Inspection reads the header without building the model or using the network.
+The local model registry defines which constructors can restore an artifact.
 
 Checkpoint entry points
 -----------------------
@@ -39,18 +39,19 @@ same provenance check before migrating an older saved candidate for reuse.
 
 Pretrained inputs have separate producers and entry points. MOMENT-1 reads
 Hugging Face config and safetensors files. GPT4TS, TimeLLM, and legacy MOMENT
-backbones fetch or reuse separately distributed Hugging Face weights. TS-ICL
-loads an official digest-pinned checkpoint from the Hub or from disk, with
-an explicit trust decision for custom files.
+backbones prefer safetensors for separately distributed Hugging Face weights.
+They can use the existing PyTorch binary weights with restricted loading on
+PyTorch 2.6+ and Transformers 4.57.6+. Older combinations require safetensors.
+TS-ICL loads an official revision- and digest-pinned checkpoint from the Hub
+or from disk. A custom TS-ICL checkpoint requires explicit trust.
 
 JSON contract
 -------------
 
 All nine namespaces are required JSON objects. Unknown or inapplicable values
 are null, not invented defaults; empty arrays indicate known empty sets.
-The following names and meanings are the v1 design baseline. Automatic
-capture must be backed by evidence from the actual lifecycle. Optional
-information cannot be used as a restoration input unless validated.
+The following names and meanings define the v1 contract. PyPOTS records
+training fields when the corresponding lifecycle events are observed.
 
 .. list-table::
    :header-rows: 1
@@ -92,8 +93,10 @@ information cannot be used as a restoration input unless validated.
      - type (full, partial, or unknown), tensor_count, tensor_size_bytes
        (stored bytes), dtypes (logical tensor types), omitted_keys,
        external_dependencies, complex_keys, module_versions and integrity.
-       The codec validates the tensor directory; partial state requires
-       explicit omitted keys and verified restoration requirements.
+       The codec validates tensor counts, bytes, logical dtypes, and the
+       declared omissions. When known, external weight declarations record
+       the source, identifier and revision. Instance loading checks them
+       against the supplied model before replacing any weights.
    * - user_metadata
      - User-provided JSON object, never interpreted as code or constructor
        configuration.
@@ -105,7 +108,8 @@ Capture configuration at the start of each fit, not from mutated runtime
 attributes when saving. Record actual completed epochs and steps and the
 selection metric, split and direction. In particular:
 
-* config: max_epochs, batch_size, random_seed, optimizer, lr_scheduler,
+* config: max_epochs, training_time_limit (seconds or null), batch_size,
+  random_seed, optimizer, lr_scheduler,
   initial_learning_rates (observed optimizer parameter-group learning rates),
   training_loss, validation_metric, early_stopping (enabled, original
   patience, min_delta if supported), amp_enabled, deterministic.
@@ -114,7 +118,7 @@ selection metric, split and direction. In particular:
   duration_seconds. Status is not_started, in_progress, completed,
   interrupted, pruned, failed, not_applicable or unknown. Stop reason is
   null for unfinished/non-applicable runs; otherwise max_epochs,
-  early_stopping, user_interrupt, trial_pruned, exception or unknown.
+  early_stopping, time_limit, user_interrupt, trial_pruned, exception or unknown.
 * model_selection: monitor (split, metric, mode min/max), best_epoch,
   best_metric_value.
 * snapshot: saved_epoch, saving_strategy, is_best, metrics associated with
@@ -125,9 +129,9 @@ For max_epochs=100 and patience=10, a final best artifact might record
 completed_epochs=86, best_epoch=76 and saved_epoch=76. An epoch-86
 intermediate artifact is different. Do not infer saved_epoch from best_epoch
 or claim a validation metric when only training loss was observed. For
-DDP, only the synchronized selection metric is reported as a global metric;
-other rank-local metrics are null. A
-zero-shot model has no training lifecycle to invent. On a repeated fit,
+DDP, the synchronized selection metric represents the global metric.
+Other rank-local metrics are null. Complex training loops without lifecycle
+instrumentation and zero-shot models have null training fields. On a repeated fit,
 create a new run ID and reset lifecycle tracking. Training history and the
 current snapshot must remain consistent with loaded or externally changed
 weights. Constructor metadata records actual supplied/default arguments before
@@ -145,8 +149,8 @@ weight compatibility is not_checked until actual loading. Stable result
 states are compatible, warning, incompatible, unknown and not_checked;
 stable codes accompany actionable messages.
 
-Integrity verification is opt-in and must specify the exact digest scope,
-algorithm and representation. The target v1 digest scope is the raw
+Integrity verification is opt-in. SHA256 is encoded as lowercase hexadecimal.
+The v1 digest scope is the raw
 safetensors data section (bytes after the 8-byte little-endian header length
 and header). A missing digest is not_checked, never a pass. An embedded hash
 does not authenticate the artifact or its metadata.
@@ -154,7 +158,7 @@ does not authenticate the artifact or its metadata.
 Public API
 ----------
 
-The target interfaces are:
+The Python API supports instance-level save and artifact-only inspection and loading.
 
 .. code-block:: python
 
@@ -165,25 +169,69 @@ The target interfaces are:
    )
    restored = pypots.load_model("model.pypots", device="cpu")
 
-Basic inspection returns the metadata object; requested diagnostics return
-a report containing metadata and the requested check results. The CLI should
-reuse these APIs, provide JSON output, and support configuration-free
-prediction for restorable artifacts. Existing instance-level load remains
-available. Restoration must fail explicitly when required constructor values,
-custom components or external weights cannot be resolved. No implicit
-downloads, filesystem writes from artifact settings, arbitrary imports, or
-dependency installation. Runtime device and output settings are local choices.
+Basic inspection returns the metadata object. With compatibility or integrity
+checks enabled, it returns ``metadata`` and a ``compatibility`` object
+containing ``status``, ``checks``, and ``diagnostics``. For an invalid
+header, unsupported format, or legacy file, a compatibility report contains
+null metadata and a diagnostic code. Version changes are warnings. Missing,
+renamed, or unknown constructor options are reported separately. Runtime
+tensor compatibility is validated by loading the artifact.
+
+``load_model`` uses CPU by default. It restores registered models with full
+tensor state and supported constructor arguments. A registered model can
+reconstruct known optimizer and criterion configuration with fresh runtime
+state. Create an instance explicitly when restoration needs a pretrained
+backbone, custom training components, partial state, or an unsupported
+constructor value. A partial artifact with a recorded revision requires the
+matching revision in that instance. Classification TS2Vec stores part of its
+classifier outside the tensor state and cannot be restored from its artifact
+alone.
+
+Trusted applications can call
+``pypots.register_model_restorer(task, model_class, factory=..., aliases=...)``
+to register a ``BaseModel`` subclass and a callable with the same captured
+constructor keyword arguments. Aliases identify former names of the same
+architecture. The application validates its custom configuration and manages
+its factory's external dependencies. The registry lives in the current
+Python process. Artifact data cannot register a factory or change local
+runtime settings such as output paths.
+
+CLI and legacy migration
+------------------------
+
+.. code-block:: console
+
+   pypots-cli model inspect --path model.pypots --check-compatibility --verify-integrity --json
+   pypots-cli predict --model_path model.pypots --test_set test.h5 --device cpu
+   pypots-cli predict --model_path model.pypots --test_set test.h5 --config model.yaml
+
+The text inspection output includes tensor names and shapes from the header.
+The JSON flag emits metadata and any requested diagnostics as JSON. An invalid
+file or failed integrity check returns a nonzero status. Configuration-based
+prediction continues to use the supplied model constructor settings.
+
+For a legacy file whose provenance you have verified, construct the matching
+model and migrate it to a new file.
+
+.. code-block:: python
+
+   model.load("trusted-old.pypots", trusted_legacy=True)
+   model.save("migrated.pypots")
+   pypots.load_model("migrated.pypots")
+
+The trust flag can execute code and emits a warning. It supports the historical
+PyPOTS full-module and state-dictionary formats. The configured ``predict``
+command and descriptive legacy ``model inspect`` accept ``--trusted-legacy``.
+Use instance loading for legacy full-module files. Tools that call
+``torch.load`` directly must switch to the PyPOTS APIs to read new files.
 
 Evolution and scope
 -------------------
 
-Do not publish a second competing schema for #934. The pre-release draft
-codec can evolve before the first public release; published incompatible
-format changes require a new version and documented migration. Legacy
-PyTorch artifacts are not v1 files. Compatibility tests must cover both
-supported CI runtime baselines and representative standard, complex and
-pretrained models. Exact training resumption (optimizer/scheduler/RNG state),
-raw datasets, signatures, and remote registries are out of scope.
+Published incompatible format changes require a new version and documented
+migration. A v1 file carries model state and provenance for inference or
+fresh training. Exact training resumption would also require optimizer and
+scheduler runtime state, RNG state, and the original data.
 
 Automatic collection excludes credentials, raw data, environment variables,
 absolute paths and machine identifiers. User metadata is explicit and should

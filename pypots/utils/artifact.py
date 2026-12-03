@@ -172,6 +172,8 @@ def validate_metadata(metadata):
             raise TypeError("Invalid artifact ID.")
         UUID(value)
     model = metadata["model"]
+    if not {"name", "task", "hyperparameters", "restoration"} <= model.keys():
+        raise ValueError("Missing required model metadata fields.")
     for key in ("name", "task"):
         if model.get(key) is not None and not isinstance(model[key], str):
             raise ValueError(f"Invalid model {key}.")
@@ -188,6 +190,8 @@ def validate_metadata(metadata):
     ):
         raise ValueError("Invalid unavailable constructor parameters.")
     state = metadata["state"]
+    if "external_dependencies" not in state:
+        raise ValueError("Missing external weight requirements declaration.")
     if state.get("type") not in ("full", "partial", "unknown"):
         raise ValueError("Invalid model state type.")
     for key in ("tensor_count", "tensor_size_bytes"):

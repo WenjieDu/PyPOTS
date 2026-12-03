@@ -245,3 +245,12 @@ def inspect_checkpoint(path):
             raise LegacyCheckpointError(_LEGACY_REFUSAL)
     with safe_open(str(path), framework="pt", device="cpu") as checkpoint:
         return _read_metadata(checkpoint)
+
+
+def checkpoint_tensor_shapes(path):
+    """Return logical tensor shapes from the header without reading the weights."""
+    with safe_open(str(path), framework="pt", device="cpu") as checkpoint:
+        complex_keys = set(_read_metadata(checkpoint)["state"]["complex_keys"])
+        keys = checkpoint.keys()
+        shapes = {name: checkpoint.get_slice(name).get_shape() for name in keys}
+    return {name: shape[:-1] if name in complex_keys else shape for name, shape in shapes.items()}
