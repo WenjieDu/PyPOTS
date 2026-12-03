@@ -9,6 +9,7 @@ heavy dependencies (torch, numpy, transformers …) are installed.
 # License: BSD-3-Clause
 
 import importlib
+import warnings
 
 import click
 
@@ -21,6 +22,7 @@ _COMMAND_MAP = {
     "doc": ("pypots.cli.doc", "doc"),
     "env": ("pypots.cli.env", "env"),
     "evaluate": ("pypots.cli.evaluate", "evaluate"),
+    "hpo": ("pypots.cli.hpo", "hpo"),
     "info": ("pypots.cli.info", "info"),
     "model": ("pypots.cli.model", "model"),
     "predict": ("pypots.cli.predict", "predict"),
@@ -54,7 +56,10 @@ def cli():
 
 
 def main():
-    cli()
+    with warnings.catch_warnings():
+        # The alias already writes the deprecation notice to the console.
+        warnings.filterwarnings("ignore", message="'pypots-cli tune' is deprecated", category=FutureWarning)
+        cli()
 
 
 if __name__ == "__main__":
