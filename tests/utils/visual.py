@@ -1,50 +1,108 @@
 """
-Test cases for the functions and classes in package `pypots.utils.visual`.
+Test cases for the functions in package `pypots.utils.visual`.
 """
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import unittest
-
+import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
+import pytest
 
-from pypots.imputation import LOCF
+from pypots.utils.visual.attention_map import plot_attention
+from pypots.utils.visual.clustering import plot_cluster_means, plot_clusters
 from pypots.utils.visual.data import plot_data, plot_missingness
-from tests.global_test_config import TEST_SET
+
+matplotlib.use("Agg")
 
 
-class TestVisual(unittest.TestCase):
-    locf = LOCF()
-    imputed_test_set = locf.predict(TEST_SET)
-    imputed_X = imputed_test_set["imputation"]
-    X_with_missingness = TEST_SET["X"]
-    X_ori = TEST_SET["X_ori"]
-
-    def test_plot_data(self):
-        plot_data(self.X_with_missingness, self.X_ori, self.imputed_X, sample_idx=10)
-
-    def test_plot_data_single_row_or_column(self):
-        for n_rows, n_cols in [(1, 3), (3, 1), (1, 1)]:
-            plt.close("all")
-            plot_data(
-                self.X_with_missingness,
-                self.X_ori,
-                self.imputed_X,
-                sample_idx=10,
-                n_rows=n_rows,
-                n_cols=n_cols,
-            )
-            axes = plt.gcf().axes
-            assert len(axes) == n_rows * n_cols
-            assert all(len(ax.lines) == 3 for ax in axes[: min(n_rows * n_cols, self.X_ori.shape[-1])])
-        plt.close("all")
-
-    def test_plot_missingness(self):
-        plot_missingness(self.X_with_missingness, max_step=24, sample_idx=10)
-        plot_missingness(~np.isnan(self.X_with_missingness[10]), max_step=24, sample_idx=10)
+@pytest.fixture(autouse=True)
+def close_figures():
+    with plt.rc_context():
+        yield
+    plt.close("all")
 
 
-if __name__ == "__main__":
-    unittest.main()
+@pytest.mark.parametrize(("n_rows", "n_cols"), [(1, 3), (3, 1), (1, 1)])
+def test_plot_data_single_row_or_column(n_rows, n_cols):
+    original = np.arange(12, dtype=float).reshape(1, 4, 3)
+    observed = original.copy()
+    observed[:, 1, :] = np.nan
+
+    plot_data(observed, original, original, sample_idx=0, n_rows=n_rows, n_cols=n_cols)
+
+    axes = plt.gcf().axes
+    assert len(axes) == n_rows * n_cols
+    for ax in axes:
+        assert len(ax.lines) == 3
+        assert [line.get_marker() for line in ax.lines[:2]] == ["x", "o"]
+
+
+@pytest.mark.parametrize("batched", [False, True])
+def test_plot_missingness_defaults(batched):
+    mask = np.ones((48, 2), dtype=bool)
+    mask[:2, 1] = False
+    fig = plot_missingness(mask[None, ...] if batched else mask, sample_idx=0)
+    arrival, lengths = fig.axes
+    np.testing.assert_array_equal(arrival.collections[0].get_offsets()[:, 0], np.arange(48))
+    np.testing.assert_array_equal(arrival.collections[1].get_offsets()[:, 0], np.arange(2, 48))
+    assert arrival.get_xlim() == (-1, 48)
+    assert arrival.get_xlabel() == "Time"
+    assert sum(patch.get_height() for patch in lengths.patches) == 2
+    assert lengths.patches[0].get_x() == 0
+    assert lengths.patches[-1].get_x() + lengths.patches[-1].get_width() == 48
+    assert lengths.get_xlabel() == "Sequence length"
+
+
+def test_plot_missingness_custom_histogram_and_time():
+    fig = plot_missingness(np.ones((4, 1), dtype=int), 2, 5, time=[10, 12, 13, 20])
+    arrival, lengths = fig.axes
+    np.testing.assert_array_equal(arrival.collections[0].get_offsets()[:, 0], [10, 12, 13, 20])
+    assert lengths.patches[0].get_x() == 2
+    assert lengths.patches[-1].get_x() + lengths.patches[-1].get_width() == 5
+    assert sum(patch.get_height() for patch in lengths.patches) == 1
+
+
+def test_plot_missingness_requires_observation_mask():
+    with pytest.raises(ValueError, match="0 or 1"):
+        plot_missingness(np.array([[1.0], [np.nan]]))
+
+
+def test_plot_clusters(monkeypatch):
+    monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+    fig = plot_clusters({0: {0: [[1, np.nan, 3], [2, 3, 4]], 1: [[5, 6, 7]]}})
+    assert len(fig.axes) == 2
+    first, second = fig.axes
+    assert first.get_title() == "Cluster 0"
+    assert second.get_ylabel() == "Var 1"
+    assert [len(ax.lines) for ax in fig.axes] == [2, 1]
+    np.testing.assert_array_equal(first.lines[0].get_xdata(), [0, 2])
+
+
+def test_plot_cluster_means(monkeypatch):
+    monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+    summary = {"mean": [2, 3], "CI_low": [1, 2], "CI_high": [3, 4], "n": 2}
+    fig = plot_cluster_means({0: {0: summary, 12: summary}, 1: {12: summary}})
+    assert len(fig.axes) == 2
+    assert [len(ax.lines) for ax in fig.axes] == [6, 3]
+    assert fig.axes[0].get_xlabel() == "Timepoint"
+    assert fig.axes[1].get_title() == "Var 1"
+    assert fig.axes[0].lines[3].get_color() == fig.axes[1].lines[0].get_color()
+    assert [text.get_text() for text in fig.axes[0].get_legend().texts] == [
+        "Cluster 0 mean (n = 2)",
+        "Cluster 12 mean (n = 2)",
+        "95% CI",
+    ]
+
+
+def test_plot_attention_draws_ticks_and_keeps_style_local():
+    before = plt.rcParams.copy()
+    fig = plot_attention([0, 1, 2, 3], np.eye(4), fontscale=1.5)
+    heatmap, colorbar = fig.axes
+    assert len(heatmap.collections) == 1
+    assert [tick.get_text() for tick in heatmap.get_xticklabels()] == ["0", "2"]
+    assert [tick.get_text() for tick in heatmap.get_yticklabels()] == ["0", "2"]
+    assert heatmap.get_xlim() == (0, 4)
+    assert heatmap.collections[0].colorbar.ax is colorbar
+    assert plt.rcParams.copy() == before

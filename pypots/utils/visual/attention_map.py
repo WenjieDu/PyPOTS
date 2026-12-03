@@ -10,51 +10,36 @@ import numpy as np
 from numpy.typing import ArrayLike
 
 
-def plot_attention(timeSteps: ArrayLike, attention: np.ndarray, fontscale=None):
+def plot_attention(timeSteps: ArrayLike, attention: np.ndarray, fontscale: float | None = None) -> plt.Figure:
     """Visualize the map of attention weights from Transformer-based models.
 
     Parameters
-    ---------------
-    timeSteps: 1D array-like object, preferable list of strings
-        A vector containing the time steps of the input.
-        The time steps will be converted to a list of strings if they are not already.
+    ----------
+    timeSteps :
+        Tick labels for the input time steps. Values are converted to strings.
 
-    attention: 2D array-like object
-        A 2D matrix representing the attention weights
+    attention :
+        Two-dimensional matrix of attention weights.
 
-    fontscale: float/int
-        Sets the scale for fonts in the Seaborn heatmap (applied to sns.set_theme(font_scale = _)
+    fontscale :
+        Scale factor for heatmap and colorbar tick labels.
 
-
-    Return
-    ---------------
-    ax: Matplotlib axes object
-
+    Returns
+    -------
+    Figure
+        The attention heatmap and its colorbar.
     """
 
     import seaborn as sns
 
-    if not all(isinstance(ele, str) for ele in timeSteps):
-        timeSteps = [str(step) for step in timeSteps]
-
-    if fontscale is not None:
-        sns.set_theme(font_scale=fontscale)
-
-    fig, ax = plt.subplots()
-    ax.tick_params(left=True, bottom=True, labelsize=10)
-    ax.set_xticks(ax.get_xticks()[::2])
-    ax.set_yticks(ax.get_yticks()[::2])
-
     assert attention.ndim == 2, "The attention matrix is not two-dimensional"
-    sns.heatmap(
-        attention,
-        ax=ax,
-        xticklabels=timeSteps,
-        yticklabels=timeSteps,
-        linewidths=0,
-        cbar=True,
-    )
-    cb = ax.collections[0].colorbar
-    cb.ax.tick_params(labelsize=10)
+    labels = [str(step) for step in timeSteps]
+    fig, ax = plt.subplots()
+    sns.heatmap(attention, ax=ax, xticklabels=labels, yticklabels=labels, linewidths=0, cbar=True)
+    ax.set_xticks(ax.get_xticks()[::2], labels=labels[::2])
+    ax.set_yticks(ax.get_yticks()[::2], labels=labels[::2])
+    label_size = 10 if fontscale is None else 10 * fontscale
+    ax.tick_params(left=True, bottom=True, labelsize=label_size)
+    ax.collections[-1].colorbar.ax.tick_params(labelsize=label_size)
 
     return fig

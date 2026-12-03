@@ -85,11 +85,13 @@ def plot_data(
 
 
 def plot_missingness(
-    missing_mask: int,
+    missing_mask: np.ndarray,
     min_step: int = 0,
-    max_step: int = 1,
+    max_step: int | None = None,
     sample_idx: int | None = None,
-):
+    *,
+    time: np.ndarray | None = None,
+) -> plt.Figure:
     """Plot the missingness pattern of one multivariate timeseries. For each feature,
     the observed timestamp is marked with blue '|'. The distribution of sequence lengths is also plotted.
     Hereby, the sequence length is defined as the number of observed timestamps in one feature.
@@ -97,29 +99,42 @@ def plot_missingness(
     Parameters
     ----------
     missing_mask :
-        The missing mask of multivariate time series.
+        Observation mask of shape (steps, features) or (samples, steps, features).
+        Use True or 1 for observed values and False or 0 for missing values.
 
     min_step :
-        The minimum time step for visualization.
+        Lower bound of the observed-length histogram.
 
     max_step :
-        The maximum time step for visualization.
+        Upper bound of the observed-length histogram. Defaults to the number of
+        steps. This argument previously also rescaled the arrival times.
 
     sample_idx :
         The index of the sample to be plotted, if None, a randomly-selected sample will be plotted for visualization.
+
+    time :
+        Coordinates of the time steps. Defaults to the zero-based indices.
+
+    Returns
+    -------
+    Figure
+        The arrival-time and observed-length panels.
     """
+    missing_mask = np.asarray(missing_mask)
     mask_shape = missing_mask.shape
+    if not missing_mask.size:
+        raise ValueError("missing_mask must be nonempty.")
+    if not np.all((missing_mask == 0) | (missing_mask == 1)):
+        raise ValueError("missing_mask must contain only 0 or 1.")
     if len(mask_shape) == 3:
-        n_samples, n_steps, n_features = missing_mask.shape
         if sample_idx is None:
-            sample_idx = np.random.randint(low=0, high=n_samples)
+            sample_idx = np.random.randint(low=0, high=mask_shape[0])
             logger.warning(
                 f"⚠️ No sample index is specified, a random sample {sample_idx} is selected for visualization."
             )
-        mask_sample_for_vis = np.transpose(missing_mask[sample_idx], (1, 0))
+        mask_sample = missing_mask[sample_idx]
     elif len(mask_shape) == 2:
-        n_steps, n_features = missing_mask.shape
-        mask_sample_for_vis = np.transpose(missing_mask, (1, 0))
+        mask_sample = missing_mask
     else:
         raise ValueError(
             f"missing_mask should be missing masks of multiple time series samples of "
@@ -128,36 +143,31 @@ def plot_missingness(
             f"But got invalid shape of missing_mask: {mask_shape}."
         )
 
-    time = np.repeat(
-        np.linspace(0, max_step, n_steps).reshape(n_steps, 1),
-        axis=1,
-        repeats=n_features,
-    )
-    plot_sample = np.transpose(time, (1, 0))
-
-    _fig, axes = plt.subplots(figsize=[12, 3.5], dpi=200, nrows=1, ncols=2)
-    plt.subplots_adjust(hspace=0.1)
-    seq_len = []
-    for feature_idx in range(n_features):
-        t = plot_sample[feature_idx][mask_sample_for_vis[feature_idx] == 1]
-        axes[0].scatter(t, np.ones_like(t) * feature_idx, alpha=1, c="C0", marker="|")
-        seq_len.append(len(t))
+    n_steps = mask_sample.shape[0]
+    steps = np.arange(n_steps) if time is None else np.asarray(time)
+    if steps.shape != (n_steps,):
+        raise ValueError("time must have one coordinate per step.")
+    fig, axes = plt.subplots(figsize=[12, 3.5], dpi=200, nrows=1, ncols=2)
+    for feature_idx, observed in enumerate(mask_sample.T):
+        t = steps[observed == 1]
+        axes[0].scatter(t, np.full(len(t), feature_idx), alpha=1, c="C0", marker="|")
     axes[0].set_title("Visualization of arrival times", fontsize=9)
     axes[0].set_xlabel("Time", fontsize=7)
     axes[0].set_ylabel("Features #", fontsize=7)
-    axes[0].set_xlim(-1, n_steps)
-    # axes[0].set_ylim(0, n_features-1)
+    if time is None:
+        axes[0].set_xlim(-1, n_steps)
     axes[0].tick_params(axis="both", labelsize=7)
 
     axes[1].set_title("Distribution of sequence lengths", fontsize=9)
     axes[1].hist(
-        seq_len,
+        np.count_nonzero(mask_sample, axis=0),
         bins=n_steps,
         color="C1",
-        range=(min_step, max_step),
+        range=(min_step, n_steps if max_step is None else max_step),
     )
     axes[1].set_xlabel(r"Sequence length", fontsize=7)
     axes[1].set_ylabel("Frequency", fontsize=7)
     axes[1].tick_params(axis="both", labelsize=7)
 
     logger.info("Plotting finished. Please invoke matplotlib.pyplot.show() to display the plot.")
+    return fig

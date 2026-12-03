@@ -84,41 +84,33 @@ def clusters_for_plotting(
     return dict_to_plot
 
 
-def plot_clusters(dict_to_plot: dict[int, dict]) -> None:
-    """
-    Generate line plots of all cluster members per time series variable per cluster.
+def plot_clusters(dict_to_plot: dict[int, dict]) -> plt.Figure:
+    """Plot the members of each cluster in one panel per variable.
 
     Parameters
-    __________
+    ----------
     dict_to_plot :
-        Output from clusters_for_plotting function.
+        Output from clusters_for_plotting.
+
+    Returns
+    -------
+    Figure
+        A single figure with one panel per cluster and variable pair.
     """
-    for i, variables in dict_to_plot.items():  # iterate clusters
-        for j, y in variables.items():  # iterate time series vars
-            plt.figure(figsize=(16, 8))
-            for y_values in y:  # iterate members
-                x = np.arange(len(y_values))
+    panels = [(i, j, series) for i, variables in dict_to_plot.items() for j, series in variables.items()]
+    if not panels:
+        raise ValueError("dict_to_plot must contain at least one cluster and variable pair.")
+    fig, axes = plt.subplots(len(panels), figsize=(10, 3 * len(panels)), squeeze=False, layout="constrained")
+    for ax, (cluster, variable, members) in zip(axes.flat, panels):
+        for values in members:
+            series = np.asarray(values, dtype=float)
+            observed = np.isfinite(series)
+            ax.plot(np.flatnonzero(observed), series[observed], ".-")
 
-                series1 = np.array(y_values).astype(np.double)
-                s1mask = np.isfinite(
-                    series1
-                )  # connects all points (if >1) in line plot even if some intermediate are missing
-
-                plt.plot(x[s1mask], series1[s1mask], ".-")
-
-            plt.title(f"Cluster {i:d}")
-            plt.ylabel(f"Var {j:d}")
-            plt.xticks(x)
-            plt.text(
-                0.93,
-                0.93,
-                f"n = {len(y):d}",
-                horizontalalignment="center",
-                verticalalignment="center",
-                transform=plt.gca().transAxes,
-                fontsize=15,
-            )
-            plt.show()
+        ax.set(title=f"Cluster {cluster:d}", ylabel=f"Var {variable:d}")
+        ax.set_xticks(np.arange(max(map(len, members), default=0)))
+        ax.text(0.93, 0.93, f"n = {len(members):d}", ha="center", va="center", transform=ax.transAxes)
+    return fig
 
 
 def get_cluster_means(dict_to_plot: dict[int, dict]) -> dict[int, dict]:
@@ -194,54 +186,37 @@ def get_cluster_means(dict_to_plot: dict[int, dict]) -> dict[int, dict]:
     return cluster_means
 
 
-def plot_cluster_means(cluster_means: dict[int, dict]) -> None:
-    """
-    Generate line plots of cluster means and 95% confidence intervals for each time series variable.
+def plot_cluster_means(cluster_means: dict[int, dict]) -> plt.Figure:
+    """Plot cluster means and 95% confidence intervals for each variable.
 
     Parameters
-    __________
+    ----------
     cluster_means :
-        Output from get_cluster_means function.
+        Output from get_cluster_means.
+
+    Returns
+    -------
+    Figure
+        A single figure with one panel per variable.
     """
-    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]  # to keep cluster colors consistent
+    if not cluster_means:
+        raise ValueError("cluster_means must contain at least one variable.")
+    colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
+    fig, axes = plt.subplots(
+        len(cluster_means), figsize=(10, 3 * len(cluster_means)), squeeze=False, layout="constrained"
+    )
+    for ax, (variable, clusters) in zip(axes.flat, cluster_means.items()):
+        for cluster, summary in clusters.items():
+            color = colors[cluster % len(colors)]
+            for name, style in (("mean", ".-"), ("CI_low", "--"), ("CI_high", "--")):
+                series = np.asarray(summary[name], dtype=float)
+                observed = np.isfinite(series)
+                label = f"Cluster {cluster:d} mean (n = {summary['n']:d})" if name == "mean" else None
+                ax.plot(np.flatnonzero(observed), series[observed], style, color=color, label=label)
 
-    for i, y in cluster_means.items():  # iterate time series vars
-        plt.figure(figsize=(16, 8))
-
-        for y_values in y:  # iterate clusters
-            for val in y[y_values]:  # iterate calculation (mean, CI_low, CI_high)
-                if val == "mean":
-                    x = np.arange(len(y[y_values][val]))
-                    series1 = np.array(y[y_values][val]).astype(np.double)
-                    s1mask = np.isfinite(series1)
-                    plt.plot(
-                        x[s1mask],
-                        series1[s1mask],
-                        ".-",  # mean as solid line
-                        color=colors[y_values],
-                        label=f"Cluster {y_values:d} mean (n = {y[y_values]['n']:d})",  # legend will include cluster size
-                    )
-
-                if val in ("CI_low", "CI_high"):
-                    x = np.arange(len(y[y_values][val]))
-                    series1 = np.array(y[y_values][val]).astype(np.double)
-                    s1mask = np.isfinite(series1)
-                    plt.plot(
-                        x[s1mask],
-                        series1[s1mask],
-                        "--",  # CI bounds as dashed lines
-                        color=colors[y_values],
-                    )
-
-        plt.title(f"Var {i:d}")
-        plt.xlabel("Timepoint")
-        plt.xticks(x)
-
-        # add dashed line label to legend
-        line_dashed = mlines.Line2D([], [], color="gray", linestyle="--", linewidth=1.5, label="95% CI")
-        handles, _labels = plt.legend().axes.get_legend_handles_labels()
-        handles.append(line_dashed)
-        new_lgd = plt.legend(handles=handles)
-        plt.gca().add_artist(new_lgd)
-
-        plt.show()
+        ax.set(title=f"Var {variable:d}", xlabel="Timepoint")
+        ax.set_xticks(np.arange(max((len(summary["mean"]) for summary in clusters.values()), default=0)))
+        handles, _ = ax.get_legend_handles_labels()
+        handles.append(mlines.Line2D([], [], color="gray", linestyle="--", linewidth=1.5, label="95% CI"))
+        ax.legend(handles=handles)
+    return fig
