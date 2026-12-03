@@ -37,6 +37,17 @@ class _Graph(nn.Module):
         self.stages = nn.ModuleList(build_block(step["block"], step["scope"], **step["params"]) for step in plan)
         self.wiring = [(step["id"], tuple(step["inputs"]), step.get("ports")) for step in plan]
         self.output = output
+        self.frozen_stages = tuple(index for index, step in enumerate(plan) if step["frozen"])
+        for index in self.frozen_stages:
+            self.stages[index].requires_grad_(False).eval()
+        if not any(parameter.requires_grad for parameter in self.parameters()):
+            raise ValueError("The composition must have at least one trainable parameter.")
+
+    def train(self, mode=True):
+        super().train(mode)
+        for index in self.frozen_stages:
+            self.stages[index].eval()
+        return self
 
     def forward(self, inputs):
         values = {"X": inputs["X"], "missing_mask": inputs["missing_mask"]}
@@ -147,7 +158,7 @@ class ComposedForecaster(BaseNNForecaster):
         self._print_model_size()
         self._send_model_to_given_device()
         self.optimizer = optimizer if isinstance(optimizer, Optimizer) else optimizer()
-        self.optimizer.init_optimizer(self.model.parameters())
+        self.optimizer.init_optimizer(filter(lambda parameter: parameter.requires_grad, self.model.parameters()))
 
     def _check_data(self, data, name, file_type, *, targets):
         fields = {"X": (("n_steps", self.n_steps), ("n_features", self.n_features))}
@@ -321,7 +332,7 @@ class ComposedImputer(BaseNNImputer):
         self._print_model_size()
         self._send_model_to_given_device()
         self.optimizer = optimizer if isinstance(optimizer, Optimizer) else optimizer()
-        self.optimizer.init_optimizer(self.model.parameters())
+        self.optimizer.init_optimizer(filter(lambda parameter: parameter.requires_grad, self.model.parameters()))
 
     def _check_data(self, data, name, file_type):
         def check(dataset):

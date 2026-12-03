@@ -81,7 +81,7 @@ class ComposedClassifier(BaseNNClassifier):
         self._print_model_size()
         self._send_model_to_given_device()
         self.optimizer = optimizer if isinstance(optimizer, Optimizer) else optimizer()
-        self.optimizer.init_optimizer(self.model.parameters())
+        self.optimizer.init_optimizer(filter(lambda parameter: parameter.requires_grad, self.model.parameters()))
 
     _check_data = ComposedImputer._check_data
     _restore = ComposedForecaster._restore

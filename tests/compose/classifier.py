@@ -92,3 +92,36 @@ def test_composed_classifier_cli(tmp_path):
     np.testing.assert_allclose(predictions["classification_proba"].sum(axis=1), 1, atol=1e-6)
     with pytest.raises(ValueError, match="test_set.X"):
         model.predict({"X": x[:, :-1]})
+
+
+def test_frozen_stage_excluded_from_training_and_profile():
+    from pypots.compose import ComposedClassifier
+
+    spec = _spec({"block": "transformer_encoder", "params": {"n_heads": 1, "dropout": 0.5}, "frozen": True})
+    profile = derive_profile(spec)
+    assert profile["frozen_stages"] == ["stage0"]
+    assert profile["trainable_parameter_count"] == 8 < profile["parameter_count"]
+    validation = validate_spec(spec, count_params=True)
+    assert validation["stages"][0]["frozen"] and validation["trainable_parameter_count"] == 8
+
+    model = ComposedClassifier(spec, epochs=1, batch_size=4, device="cpu", verbose=False)
+    encoder, _, head = model.model.graph.stages
+    model.model.train()
+    assert head.training and not any(module.training for module in encoder.modules())
+    before = {key: tensor.clone() for key, tensor in encoder.state_dict().items()}
+    head_before = next(head.parameters()).detach().clone()
+    optimized = [parameter for group in model.optimizer.torch_optimizer.param_groups for parameter in group["params"]]
+    assert [id(parameter) for parameter in optimized] == [id(parameter) for parameter in head.parameters()]
+    x = np.random.default_rng(7).normal(size=(8, 5, 3)).astype(np.float32)
+    model.fit({"X": x, "y": np.arange(8) % 2})
+    for key, value in encoder.state_dict().items():
+        torch.testing.assert_close(value, before[key], rtol=0, atol=0)
+    assert all(parameter.grad is None and not parameter.requires_grad for parameter in encoder.parameters())
+    assert not torch.equal(next(head.parameters()), head_before)
+
+    spec["stages"][-1]["frozen"] = True
+    with pytest.raises(ValueError, match="trainable stage"):
+        validate_spec(spec)
+    spec["stages"][-1]["frozen"] = 1
+    with pytest.raises(ValueError, match="frozen must be a boolean"):
+        validate_spec(spec)

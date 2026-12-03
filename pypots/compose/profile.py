@@ -7,7 +7,7 @@ import hashlib
 import json
 
 from ..nn.blocks import get_block
-from .spec import _compile
+from .spec import _compile, _parameter_counts
 
 _MODEL = {
     "forecasting": "ComposedForecaster",
@@ -25,12 +25,12 @@ def _capability(value, note):
 
 
 def derive_profile(spec: dict) -> dict:
-    """Derive capabilities from a validated composition spec without building modules.
+    """Derive capabilities from a validated composition spec.
 
     Facts describe training, cross-feature use and which stages read the missing mask, not quality.
     The returned spec_sha256 identifies the canonical JSON of the spec.
     """
-    _, plan = _compile(spec)
+    stages, plan = _compile(spec)
     task, dims = spec["task"], spec["dims"]
     n_features = dims["F"]
     n_pred_features = dims["K"] if task == "forecasting" else n_features
@@ -87,10 +87,19 @@ def derive_profile(spec: dict) -> dict:
         capabilities["target_subset"] = _capability(
             "supported", f"The spec fixes the output to K={n_pred_features} target channels, shape [samples, H, K]."
         )
+    counts = {}
+    if task == "classification" or any("frozen" in stage for stage in stages):
+        total, trainable = _parameter_counts(plan)
+        counts = {
+            "frozen_stages": [step["id"] for step in plan if step["frozen"]],
+            "parameter_count": total,
+            "trainable_parameter_count": trainable,
+        }
     return {
         "task": task,
         "model": _MODEL[task],
         "capabilities": capabilities,
         "mask_readers": mask_readers,
+        **counts,
         "spec_sha256": hashlib.sha256(_canonical(spec)).hexdigest(),
     }

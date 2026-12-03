@@ -292,6 +292,13 @@ on H5 files with ``X`` and integer label ``y``, or use
 ``pypots.compose.ComposedClassifier`` in Python. Predictions include
 ``classification``, ``classification_proba``, and ``logits``.
 
+Set ``"frozen": true`` on any stage to keep it in evaluation mode throughout
+training and omit its parameters from the optimizer. At least one parameter
+must remain trainable. Classification profiles, and profiles for other specs
+that use the ``frozen`` field, list the frozen stage IDs and report total and
+trainable parameter counts separately. These profiles instantiate blocks to
+count parameters.
+
 .. _pypots-cli-preparation:
 
 Prepare model data

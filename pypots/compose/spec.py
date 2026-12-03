@@ -153,7 +153,10 @@ def _compile(spec):
     report, plan, previous = [], [], None
     for index, stage in enumerate(spec["stages"]):
         location = f"stage {index}"
-        _check_keys(stage, location, required=("block",), optional=("id", "inputs", "params", "dims"))
+        _check_keys(stage, location, required=("block",), optional=("id", "inputs", "params", "dims", "frozen"))
+        frozen = stage.get("frozen", False)
+        if type(frozen) is not bool:
+            raise ValueError(f"{location}. frozen must be a boolean")
         stage_id = stage.get("id", f"stage{index}")
         if type(stage_id) is not str or not _ID.fullmatch(stage_id) or stage_id in values:
             raise ValueError(f"{location}. id must be a new identifier other than X and missing_mask")
@@ -225,6 +228,9 @@ def _compile(spec):
                 "resolved_params": resolved,
             }
         )
+        plan[-1]["frozen"] = frozen
+        if "frozen" in stage:
+            report[-1]["frozen"] = frozen
         previous = stage_id
 
     output = spec.get("output", previous)
@@ -259,30 +265,35 @@ def _compile(spec):
     unused = [f"stage {index} ({step['id']})" for index, step in enumerate(plan) if step["id"] not in needed]
     if unused:
         raise ValueError(f"{', '.join(unused)} do not reach the output {output!r}; remove them or wire them in")
-    if all(step["block"] in _PARAMETER_FREE for step in plan):
+    if all(step["frozen"] or step["block"] in _PARAMETER_FREE for step in plan):
         raise ValueError(
             f"{location}. block chain needs at least one trainable stage. Add a trainable block to the output path."
         )
     return report, plan
 
 
+def _parameter_counts(plan):
+    from torch import random
+
+    total = trainable = 0
+    with random.fork_rng(devices=[]):
+        for step in plan:
+            block = build_block(step["block"], step["scope"], **step["params"])
+            for parameter in block.parameters():
+                total += parameter.numel()
+                if not step["frozen"] and parameter.requires_grad:
+                    trainable += parameter.numel()
+    return total, trainable
+
+
 def validate_spec(spec: dict, *, count_params: bool = False) -> dict:
-    """Return stage shapes, resolved parameters, and an optional parameter count.
+    """Return stage shapes, resolved parameters, and optional parameter counts.
 
     Invalid specs raise an error before any module is built. Counting allocates
     the blocks only after the entire spec has passed static validation.
     """
     stages, plan = _compile(spec)
-    parameter_count = None
-    if count_params:
-        from torch import random
-
-        with random.fork_rng(devices=[]):
-            parameter_count = sum(
-                parameter.numel()
-                for step in plan
-                for parameter in build_block(step["block"], step["scope"], **step["params"]).parameters()
-            )
+    parameter_count, trainable = _parameter_counts(plan) if count_params else (None, None)
     return {
         "valid": True,
         "spec_version": 1,
@@ -291,6 +302,11 @@ def validate_spec(spec: dict, *, count_params: bool = False) -> dict:
         "stages": stages,
         "output": plan[-1]["id"] if "output" not in spec else spec["output"],
         "parameter_count": parameter_count,
+        **(
+            {"trainable_parameter_count": trainable}
+            if spec["task"] == "classification" or any("frozen" in stage for stage in stages)
+            else {}
+        ),
     }
 
 
@@ -335,6 +351,7 @@ def spec_json_schema(task: str = "forecasting") -> dict:
                 "required": stage_required,
                 "properties": {
                     "block": {"const": name},
+                    "frozen": {"type": "boolean", "default": False},
                     "id": {"type": "string", "pattern": "^" + _ID.pattern.replace("\\Z", "$")},
                     "inputs": {
                         "type": "array",
