@@ -59,6 +59,7 @@ class BackboneGPT4TS(nn.Module):
             resolve_hf_repo_id("gpt2"),
             output_attentions=True,
             output_hidden_states=True,
+            use_safetensors=True,
         )
         self.gpt2.h = self.gpt2.h[:n_layers]
 

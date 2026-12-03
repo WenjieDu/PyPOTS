@@ -53,6 +53,27 @@ For harassment, discrimination, or other community conduct concerns, follow the 
 
 PyPOTS is a Python machine-learning library, **not a sandbox**. Do not execute untrusted code or load untrusted serialized models/checkpoints. Some Python and PyTorch serialization formats can execute code when deserialized. Always verify the provenance of model artifacts and dependencies before using them.
 
+## Checkpoint trust boundary
+
+New PyPOTS `.pypots` checkpoints contain safetensors and validated JSON metadata, not executable pickle objects.
+The default `model.load()` and `pypots-cli model inspect` refuse legacy PyTorch files.
+For an independently verified, trusted legacy file only, use `model.load(path, trusted_legacy=True)`
+and then `model.save(new_path)` to migrate it. CLI inspection and prediction accept the explicit
+`--trusted-legacy` flag. These opt-ins can execute arbitrary code; do not use them for untrusted files.
+
+The upstream PyTorch advisories [CVE-2025-32434](https://github.com/pytorch/pytorch/security/advisories/GHSA-53q9-r3pm-6pq6)
+and [CVE-2026-24747](https://github.com/pytorch/pytorch/security/advisories/GHSA-63cw-57p8-fm3p)
+affect even `weights_only=True` in older versions. Use a currently supported and patched PyTorch
+where possible. Tensor-only serialization removes this pickle loading path for new PyPOTS files;
+it does not make PyTorch or PyPOTS a sandbox or eliminate other vulnerabilities.
+
+Hugging Face transformer model weights are requested in safetensors format only.
+TS-ICL's official legacy checkpoint is pinned to an upstream revision and SHA256; it is deserialized
+only after the exact bytes match the pin. Other TS-ICL legacy checkpoints require
+`trusted_checkpoint=True`. This is a trust decision, not a security guarantee.
+Only the vendored TS-ICL architecture classes can be instantiated from checkpoint configuration.
+The generic pickle data utilities are separate trusted-input APIs; do not use them on untrusted files.
+
 ## Responsible security research
 
 Please test only systems and data you own or are authorized to access. Avoid exposing private information, disrupting services, or using real credentials or sensitive datasets in proof-of-concept reports. Share sensitive reproduction details only through the private reporting channel.

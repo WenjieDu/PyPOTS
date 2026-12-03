@@ -37,7 +37,8 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config
 )
 @click.option("--device", default=None, type=str, help="Device override (e.g. 'cpu', 'cuda:0')")
 @click.option("--file_type", default="hdf5", type=str, help="Input file type for the test set (default: hdf5)")
-def predict(model_path, test_set, config, task, model, output, device, file_type):
+@click.option("--trusted-legacy", is_flag=True, help="Allow code-executing legacy deserialization; trusted files only.")
+def predict(model_path, test_set, config, task, model, output, device, file_type, trusted_legacy):
     """Execute the predict command."""
     import numpy as np
 
@@ -84,7 +85,7 @@ def predict(model_path, test_set, config, task, model, output, device, file_type
 
     # Restore the trained model from disk
     logger.info(f"Loading model from '{model_path}'...")
-    model_instance.load(model_path)
+    model_instance.load(model_path, trusted_legacy=trusted_legacy)
 
     # Run prediction
     logger.info(f"Running prediction on '{test_set}' (file_type={file_type})...")

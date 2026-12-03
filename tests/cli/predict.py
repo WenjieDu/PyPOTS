@@ -11,6 +11,7 @@ import tempfile
 import unittest
 
 import pytest
+import torch
 import yaml
 from click.testing import CliRunner
 
@@ -110,6 +111,26 @@ class TestPyPOTSCLIPredict(unittest.TestCase):
         )
         assert result.exit_code == 0, result.output
         assert os.path.exists(output_path)
+
+    @pytest.mark.xdist_group(name="cli-predict")
+    def test_2_legacy_requires_explicit_trust(self):
+        legacy_path = os.path.join(self.temp_dir, "trusted_legacy.pypots")
+        torch.save({"model_state_dict": self.model.model.state_dict()}, legacy_path)
+        args = [
+            "--model_path",
+            legacy_path,
+            "--test_set",
+            GENERAL_H5_TEST_SET_PATH,
+            "--config",
+            self.config_path,
+        ]
+        runner = CliRunner()
+        rejected = runner.invoke(predict, args)
+        assert rejected.exit_code != 0
+        assert isinstance(rejected.exception, ValueError)
+        assert "trusted_legacy=True" in str(rejected.exception)
+        accepted = runner.invoke(predict, [*args, "--trusted-legacy"])
+        assert accepted.exit_code == 0, accepted.output
 
 
 if __name__ == "__main__":

@@ -75,6 +75,7 @@ class BackboneTimeLLM(nn.Module):
                 num_hidden_layers=n_layers,
                 output_attentions=True,
                 output_hidden_states=True,
+                use_safetensors=True,
                 # load_in_4bit=True
             )
             self.tokenizer = LlamaTokenizer.from_pretrained(resolve_hf_repo_id("huggyllama/llama-7b"))
@@ -85,6 +86,7 @@ class BackboneTimeLLM(nn.Module):
                 num_hidden_layers=n_layers,
                 output_attentions=True,
                 output_hidden_states=True,
+                use_safetensors=True,
             )
             self.tokenizer = GPT2Tokenizer.from_pretrained(resolve_hf_repo_id("openai-community/gpt2"))
 
@@ -94,6 +96,7 @@ class BackboneTimeLLM(nn.Module):
                 num_hidden_layers=n_layers,
                 output_attentions=True,
                 output_hidden_states=True,
+                use_safetensors=True,
             )
             self.tokenizer = BertTokenizer.from_pretrained(resolve_hf_repo_id("google-bert/bert-base-uncased"))
         else:

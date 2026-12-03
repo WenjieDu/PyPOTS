@@ -178,7 +178,7 @@ class BackboneMOMENT(nn.Module):
             transformer_backbone = T5Model(model_config)
             logger.info(f"Initializing randomly initialized transformer from {backbone_id}.")
         else:
-            transformer_backbone = T5EncoderModel.from_pretrained(backbone_id)
+            transformer_backbone = T5EncoderModel.from_pretrained(backbone_id, use_safetensors=True)
             logger.info(f"Initializing pre-trained transformer from {backbone_id}.")
 
         if configs.transformer_type == "encoder_only":

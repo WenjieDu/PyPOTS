@@ -48,7 +48,8 @@ Official pretrained weights hosted on Hugging Face are subject to the TS-ICL mod
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
-import importlib
+import hashlib
+import io
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -72,6 +73,13 @@ _TARGET_REMAP = {
 
 HF_REPO_ID = "taharnbl/TS-ICL"
 
+# SHA256 from the official Hugging Face LFS metadata for tsicl-v1.ckpt.
+# A fixed digest protects older supported PyTorch versions from arbitrary
+# pickle inputs; an official, reviewed provenance is still a trust decision.
+_OFFICIAL_CHECKPOINTS = {
+    "tsicl-v1.ckpt": "a67ae9f694c2a83cfc8e7ec41745ff4f41a4a76ee2b17172ec3430d8d29da431",
+}
+
 _WEIGHTS_LICENSE_NOTICE = (
     "The official TS-ICL pretrained weights (Hugging Face repo {repo}) are licensed by EDF SA under the "
     "TS-ICL Non-Commercial License, NOT under PyPOTS' BSD-3-Clause license: they may only be used for "
@@ -81,31 +89,38 @@ _WEIGHTS_LICENSE_NOTICE = (
 
 
 def _instantiate(config):
-    """Minimal re-implementation of ``hydra.utils.instantiate`` for TS-ICL checkpoint configs.
+    """Instantiate only the four vendored architecture classes, never arbitrary targets."""
+    from .encoder import PerceiverEncoder
+    from .icl_learning import ICLearning, ICLearningCrossAttn
+    from .network import TSICLNetwork
 
-    TS-ICL checkpoints store a plain nested dict describing how to rebuild the network
-    (a ``_target_`` dotted class path plus its constructor kwargs, recursively for nested
-    submodules). The original code resolves it with Hydra; here the dotted paths are remapped
-    to this vendored copy of the architecture (see ``_TARGET_REMAP``) and resolved with plain
-    ``importlib``, avoiding a new hard dependency on ``hydra-core`` for this single use case.
-    """
+    allowed = {
+        "pypots.nn.modules.tsicl.PerceiverEncoder": PerceiverEncoder,
+        "pypots.nn.modules.tsicl.ICLearning": ICLearning,
+        "pypots.nn.modules.tsicl.ICLearningCrossAttn": ICLearningCrossAttn,
+        "pypots.nn.modules.tsicl.TSICLNetwork": TSICLNetwork,
+    }
     if isinstance(config, dict) and "_target_" in config:
+        target = config["_target_"]
+        if not isinstance(target, str) or _TARGET_REMAP.get(target, target) not in allowed:
+            raise ValueError("Unsupported TS-ICL checkpoint architecture target.")
         kwargs = {k: _instantiate(v) for k, v in config.items() if k != "_target_"}
-        target = _TARGET_REMAP.get(config["_target_"], config["_target_"])
-        module_path, cls_name = target.rsplit(".", 1)
-        cls = getattr(importlib.import_module(module_path), cls_name)
-        return cls(**kwargs)
-    if isinstance(config, list):
-        return [_instantiate(v) for v in config]
+        return allowed[_TARGET_REMAP.get(target, target)](**kwargs)
+    if isinstance(config, (list, tuple)):
+        return type(config)(_instantiate(v) for v in config)
     if isinstance(config, dict):
         return {k: _instantiate(v) for k, v in config.items()}
-    return config
+    if config is None or type(config) in (str, int, float, bool):
+        return config
+    raise TypeError("Unsupported TS-ICL checkpoint configuration value.")
 
 
 def load_tsicl_checkpoint(
     model_path: str | None,
     checkpoint_version: str,
     allow_auto_download: bool = True,
+    *,
+    trusted_checkpoint: bool = False,
 ) -> dict:
     """Load a TS-ICL checkpoint from a local path, or the Hugging Face Hub if not found.
 
@@ -115,22 +130,32 @@ def load_tsicl_checkpoint(
     from huggingface_hub import hf_hub_download
     from huggingface_hub.errors import LocalEntryNotFoundError
 
+    destination = None
     filename = checkpoint_version
+    if not filename or filename in (".", "..") or "/" in filename or "\\" in filename:
+        raise ValueError("TS-ICL checkpoint_version must be a filename.")
+    if filename not in _OFFICIAL_CHECKPOINTS and trusted_checkpoint is not True:
+        raise ValueError("Unpinned TS-ICL checkpoint version requires explicit trusted_checkpoint=True.")
 
     if model_path is None or not Path(model_path).exists():
         # the official weights are fetched (or reused from the local HF cache): remind their license terms
         logger.warning(f"‼️ {_WEIGHTS_LICENSE_NOTICE.format(repo=HF_REPO_ID)}")
 
+    # Pin the reviewed official release instead of downloading a moving branch.
+    hub_kwargs = {"repo_id": HF_REPO_ID, "filename": filename}
+    if filename in _OFFICIAL_CHECKPOINTS:
+        hub_kwargs["revision"] = "19c94031439fb31f36ce395088ee50a6762d3774"
+
     if model_path is None:
         try:
-            resolved_path = Path(hf_hub_download(repo_id=HF_REPO_ID, filename=filename, local_files_only=True))
+            resolved_path = Path(hf_hub_download(**hub_kwargs, local_files_only=True))
         except LocalEntryNotFoundError:
             if not allow_auto_download:
                 raise ValueError(
                     f"Checkpoint '{filename}' not cached and automatic download is disabled.\n"
                     f"Set allow_auto_download=True to download the checkpoint from Hugging Face Hub ({HF_REPO_ID})."
                 ) from None
-            resolved_path = Path(hf_hub_download(repo_id=HF_REPO_ID, filename=filename))
+            resolved_path = Path(hf_hub_download(**hub_kwargs))
     else:
         resolved_path = Path(model_path)
         if not resolved_path.exists():
@@ -141,11 +166,27 @@ def load_tsicl_checkpoint(
                     f"'{filename}' from Hugging Face Hub ({HF_REPO_ID})."
                 )
             resolved_path.parent.mkdir(parents=True, exist_ok=True)
-            cache_path = hf_hub_download(repo_id=HF_REPO_ID, filename=filename, local_dir=resolved_path.parent)
-            Path(cache_path).rename(resolved_path)
+            cache_path = hf_hub_download(**hub_kwargs)
+            destination = resolved_path
+            resolved_path = Path(cache_path)
 
-    checkpoint = torch.load(resolved_path, map_location="cpu", weights_only=True)
-    assert "config" in checkpoint, "The checkpoint doesn't contain the model configuration."
+    # Load the exact bytes we hash, not a second pathname lookup. The official
+    # legacy file is trusted by its fixed digest, not by weights_only alone.
+    if not resolved_path.is_file():
+        raise FileNotFoundError("TS-ICL checkpoint must be a regular file.")
+    data = resolved_path.read_bytes()
+    digest = hashlib.sha256(data).hexdigest()
+    if digest != _OFFICIAL_CHECKPOINTS.get(filename):
+        if trusted_checkpoint is not True:
+            raise ValueError("TS-ICL checkpoint digest is not recognized; refusing PyTorch deserialization.")
+        logger.warning("Loading an explicitly trusted custom TS-ICL checkpoint. Verify its provenance.")
+    checkpoint = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
+    if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("config"), dict):
+        raise TypeError("The checkpoint does not contain a valid model configuration.")
+    if model_path is not None and destination is not None:
+        # Do not overwrite a file which appeared during the download.
+        with destination.open("xb") as output:
+            output.write(data)
     return checkpoint
 
 
@@ -159,8 +200,11 @@ def build_tsicl_network(checkpoint: dict, state_dict_key: str) -> nn.Module:
     """
     model_config = checkpoint["config"]
     network = _instantiate(model_config)
-    if state_dict_key in checkpoint:
-        network.load_state_dict(checkpoint[state_dict_key])
+    if not isinstance(network, nn.Module) or state_dict_key not in ("imputer", "forecaster"):
+        raise ValueError("Invalid TS-ICL checkpoint network or state key.")
+    if not isinstance(checkpoint.get(state_dict_key), dict):
+        raise TypeError(f"Missing TS-ICL checkpoint weights: {state_dict_key}.")
+    network.load_state_dict(checkpoint[state_dict_key])
     network.eval()
     return network
 

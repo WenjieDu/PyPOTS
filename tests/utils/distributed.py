@@ -553,7 +553,17 @@ class TestDistributedMultiProcessCpu(unittest.TestCase):
             # (2) the saved state dict must carry no "module." prefix and must
             # load into a plain (unwrapped) model
             saved_path = checkpoints[0]
-            loaded = torch.load(saved_path, map_location="cpu")
+            from pypots.utils.checkpoint import load_checkpoint
+
+            loaded = load_checkpoint(saved_path)
+            training = loaded["metadata"]["training"]
+            assert training["execution"]["distributed_strategy"] == "ddp"
+            assert training["execution"]["world_size"] == 2
+            assert training["result"]["status"] == "completed"
+            assert training["snapshot"]["saved_epoch"] == training["model_selection"]["best_epoch"]
+            monitor = training["model_selection"]["monitor"]["split"]
+            if monitor == "validation":
+                assert training["snapshot"]["metrics"]["training_loss"] is None
             state_keys = list(loaded["model_state_dict"].keys())
             assert not any(k.startswith("module.") for k in state_keys), (
                 "checkpoint saved under DDP must contain the unwrapped net's state dict"

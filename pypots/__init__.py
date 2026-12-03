@@ -20,6 +20,7 @@ __all__ = [
     "data",
     "forecasting",
     "imputation",
+    "inspect_model",
     "optim",
     "representation",
     "utils",
@@ -46,6 +47,12 @@ def __getattr__(name):
         module = importlib.import_module(f".{name}", __name__)
         globals()[name] = module
         return module
+
+    if name == "inspect_model":
+        from .utils.model_artifact import inspect_model
+
+        globals()[name] = inspect_model
+        return inspect_model
 
     if name == "TimeSeriesAI":
         from .timeseries_ai import TimeSeriesAI

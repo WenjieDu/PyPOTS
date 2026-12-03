@@ -44,6 +44,10 @@ class TSICL(BaseImputer):
     checkpoint_version :
         Checkpoint release to fetch from the Hub when ``model_path`` is None.
 
+    trusted_checkpoint :
+        Explicitly trust a non-official or unpinned legacy checkpoint. Only enable for files with verified provenance.
+        The default official checkpoint is verified by SHA256 before loading.
+
     allow_auto_download :
         Whether to automatically download the checkpoint from the Hub when it isn't
         already cached locally / at ``model_path``.
@@ -97,6 +101,8 @@ class TSICL(BaseImputer):
         device: str | torch.device | list | None = None,
         saving_path: str | None = None,
         verbose: bool = True,
+        *,
+        trusted_checkpoint: bool = False,
     ):
         super().__init__(device=device, saving_path=saving_path, verbose=verbose)
 
@@ -106,7 +112,9 @@ class TSICL(BaseImputer):
         self.point_estimator = point_estimator
         self.quantile_levels = quantile_levels or [0.1, 0.3, 0.5, 0.7, 0.9]
 
-        checkpoint = load_tsicl_checkpoint(model_path, checkpoint_version, allow_auto_download)
+        checkpoint = load_tsicl_checkpoint(
+            model_path, checkpoint_version, allow_auto_download, trusted_checkpoint=trusted_checkpoint
+        )
         # zero-shot inference runs on a single device
         self.device = resolve_inference_device(self.device)
         self.model = build_tsicl_network(checkpoint, "imputer").to(self.device)

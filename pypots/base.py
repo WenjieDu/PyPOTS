@@ -5,7 +5,6 @@ The base (abstract) classes for models in PyPOTS.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import inspect
 import os
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
@@ -20,6 +19,15 @@ from torch.utils.tensorboard import SummaryWriter
 
 from .nn.functional import autocast
 from .nn.modules.loss import Criterion
+from .utils.artifact import TASKS, new_metadata, utc_timestamp
+from .utils.artifact_capture import (
+    attach_training,
+    begin_training,
+    capture_constructor,
+    finish_training,
+    observe_epoch,
+)
+from .utils.checkpoint import load_checkpoint, save_checkpoint
 from .utils.devices import (
     check_device_availability,
     contains_full_sequence_rnn,
@@ -30,17 +38,6 @@ from .utils.devices import (
 from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
 from .utils.logging import logger, logger_creator
-
-_TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY = "weights_only" in inspect.signature(torch.load).parameters
-
-
-def _load_model_file(path: str, map_location):
-    load_kwargs = {"map_location": map_location}
-    if _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY:
-        # manually set weights_only to `False` to load the whole checkpoint file
-        # 'cause pypots store data in the file in addition to model weights
-        load_kwargs["weights_only"] = False
-    return torch.load(path, **load_kwargs)
 
 
 class BaseModel(ABC):
@@ -91,6 +88,10 @@ class BaseModel(ABC):
 
     """
 
+    def __init_subclass__(cls, **kwargs):
+        super().__init_subclass__(**kwargs)
+        capture_constructor(cls)
+
     def __init__(
         self,
         device: str | torch.device | list | None = None,
@@ -120,6 +121,7 @@ class BaseModel(ABC):
 
         self.model = None
         self.summary_writer = None
+        self._artifact_created_timestamp = utc_timestamp()
 
         # set up the device for model running below
         self._setup_device(device)
@@ -358,88 +360,77 @@ class BaseModel(ABC):
             else:
                 pass
 
-    def _collect_model_hyperparameters(self) -> dict:
-        """Collect model hyperparameters from instance attributes for saving.
+    def _organize_content_to_save(self, *, frozen_prefix=None):
+        model = (
+            self.model.module
+            if isinstance(self.model, (torch.nn.DataParallel, DistributedDataParallel))
+            else self.model
+        )
+        state = model.state_dict()
+        if frozen_prefix is not None:
+            # Omit only explicitly frozen parameters of the external backbone.
+            # Preserve trainable backbone weights, buffers, and unrelated modules.
+            for name, parameter in model.named_parameters():
+                if name.startswith(frozen_prefix) and not parameter.requires_grad:
+                    state.pop(name, None)
+        return {"model_state_dict": deepcopy(state)}
 
-        Inspects ``self.__dict__`` and returns a dict of JSON-serializable
-        attributes, excluding internal / non-hyperparameter fields.
-
-        Returns
-        -------
-        hyperparameters : dict
-            A dict of hyperparameter names to their values.
-        """
-        # Attributes that are internal state, not hyperparameters
-        _EXCLUDED_ATTRS = {
-            "model",
-            "summary_writer",
-            "device",
-            "saving_path",
-            "model_saving_strategy",
-            "verbose",
-            "amp_enabled",
-            "enable_amp",
-            "training_loss",
-            "validation_metric",
-            "optimizer",
-            "best_loss",
-            "best_model_dict",
-            "patience",
-            "G_optimizer",
-            "D_optimizer",
-            "optuna_trial",
-            # Training state (not user-settable hyperparameters)
-            "num_params",
-            "best_epoch",
-            "training_loss_name",
-            "validation_metric_name",
-            "original_patience",
-        }
-
-        hyperparameters = {}
-        for key, value in self.__dict__.items():
-            if key.startswith("_"):
-                continue
-            if key in _EXCLUDED_ATTRS:
-                continue
-            # Only keep JSON-serializable scalars and simple containers
-            if isinstance(value, (int, float, str, bool, list, tuple, dict, type(None))):
-                hyperparameters[key] = value
-        return hyperparameters
-
-    def _organize_content_to_save(self):
-        from .version import __version__ as pypots_version
-
-        if isinstance(self.device, list):
-            # to save a DataParallel model generically, save the model.module.state_dict()
-            model_state_dict = deepcopy(self.model.module.state_dict())
-        elif isinstance(self.model, DistributedDataParallel):
-            # the DDP wrapper's state_dict carries "module."-prefixed keys;
-            # save the wrapped net's dict so the file loads into a plain model
-            model_state_dict = deepcopy(self.model.module.state_dict())
+    def _artifact_metadata(self, state, user_metadata):
+        model = (
+            self.model.module
+            if isinstance(self.model, (torch.nn.DataParallel, DistributedDataParallel))
+            else self.model
+        )
+        parts = self.__class__.__module__.split(".")
+        task = parts[1] if len(parts) > 2 and parts[0] == "pypots" and parts[1] in TASKS else None
+        metadata = new_metadata(
+            name=self.__class__.__name__,
+            task=task,
+            created_timestamp=self._artifact_created_timestamp,
+            user_metadata=user_metadata,
+        )
+        constructor = getattr(self, "_artifact_constructor", None)
+        if constructor is not None:
+            metadata["model"]["hyperparameters"] = deepcopy(constructor["config"])
+            metadata["model"]["restoration"] = {
+                "supported": False,
+                "reason": "unsupported_constructor_values"
+                if constructor["unavailable"]
+                else "restoration_not_qualified",
+                "unavailable_parameters": constructor["unavailable"],
+            }
+        if isinstance(model, torch.nn.Module):
+            metadata["model"]["model_type"] = "neural_network"
+            metadata["model"]["parameters"] = {
+                "total": sum(p.numel() for p in model.parameters()),
+                "trainable": sum(p.numel() for p in model.parameters() if p.requires_grad),
+            }
+        omitted = sorted(set(model.state_dict()) - set(state))
+        metadata["state"].update(type="partial" if omitted else "full", omitted_keys=omitted)
+        if not omitted:
+            metadata["state"]["external_dependencies"] = []
         else:
-            model_state_dict = deepcopy(self.model.state_dict())
+            metadata["state"]["external_dependencies"] = self._artifact_external_dependencies()
+        attach_training(self, state, metadata)
+        metadata["identity"]["parent_artifact_id"] = getattr(self, "_artifact_parent_id", None)
+        return metadata
 
-        all_attrs = {
-            "model_state_dict": model_state_dict,
-            "pypots_version": pypots_version,
-            "model_class": self.__class__.__name__,
-            "hyperparameters": self._collect_model_hyperparameters(),
-            "save_timestamp": datetime.now().isoformat(),
-        }
-
-        return all_attrs
+    def _artifact_external_dependencies(self):
+        """Unknown unless a model-specific implementation identifies its source."""
+        return
 
     def save(
         self,
         saving_path: str,
         overwrite: bool = False,
+        *,
+        metadata: dict | None = None,
     ) -> None:
         """Save the model with current parameters to a disk file.
 
         A ``.pypots`` extension will be appended to the filename if it does not already have one.
-        Please note that such an extension is not necessary, but to indicate the saved model is from PyPOTS framework
-        so people can distinguish.
+        New files use safetensors with JSON metadata, not PyTorch pickle serialization.
+        The extension is retained for compatibility with PyPOTS tooling.
 
         Parameters
         ----------
@@ -448,6 +439,9 @@ class BaseModel(ABC):
 
         overwrite :
             Whether to overwrite the model file if the path already exists.
+
+        metadata :
+            Optional user-defined JSON metadata, isolated from system metadata.
 
         """
         # split the saving dir and file name from the given path
@@ -473,13 +467,18 @@ class BaseModel(ABC):
         try:
             create_dir_if_not_exist(saving_dir)
             content_to_save = self._organize_content_to_save()
-            torch.save(content_to_save, saving_path)
+            state = content_to_save["model_state_dict"]
+            save_checkpoint(
+                saving_path,
+                {"model_state_dict": state, "metadata": self._artifact_metadata(state, metadata)},
+                overwrite=overwrite,
+            )
             logger.info(f"Saved the model to {saving_path}")
 
         except Exception as e:
             raise RuntimeError(f'Failed to save the model to "{saving_path}" because of the below error! \n{e}') from e
 
-    def load(self, path: str) -> None:
+    def load(self, path: str, *, trusted_legacy: bool = False) -> None:
         """Load the saved model from a disk file.
 
         Parameters
@@ -487,45 +486,65 @@ class BaseModel(ABC):
         path :
             The local path to a disk file saving the trained model.
 
+        trusted_legacy :
+            Allow deserializing a legacy PyTorch checkpoint. Only set this for files whose provenance
+            you have verified: legacy deserialization can execute code. Defaults to False.
+
         Notes
         -----
-        If the training environment and the deploying/test environment use the same type of device (GPU/CPU),
-        you can load the model directly with torch.load(model_path).
-
-        On PyTorch versions that support it, PyPOTS loads checkpoint files with ``weights_only=True``
-        so deserializing model state does not execute arbitrary pickle payloads from untrusted files.
+        New PyPOTS checkpoints use tensor-only safetensors with JSON metadata. To migrate a trusted
+        older file, call ``load(path, trusted_legacy=True)``, then ``save(new_path)``.
+        Do not load untrusted legacy checkpoints. A failed new-format load never falls back to pickle.
 
         """
-        assert os.path.exists(path), f"Model file {path} does not exist."
+        if not os.path.isfile(path):
+            raise FileNotFoundError(f"Model file {path} does not exist.")
 
-        map_location = self.device[0] if isinstance(self.device, list) else self.device
-        loaded_file = _load_model_file(path, map_location)
+        loaded_file = load_checkpoint(path, trusted_legacy=trusted_legacy)
+        model = (
+            self.model.module
+            if isinstance(self.model, (torch.nn.DataParallel, DistributedDataParallel))
+            else self.model
+        )
 
-        if isinstance(loaded_file, torch.nn.Module):  # compatible model for pypots <0.13
-            if isinstance(self.device, torch.device):
-                self.model.load_state_dict(loaded_file.state_dict())
-            else:
-                self.model.module.load_state_dict(loaded_file.state_dict())
-            logger.warning(
-                "‼️ This model file is saved with pypots <0.13 and "
-                "has been loaded with the compatible mode which will be deprecated in the future. "
-                "Please save the model again with the later versions (>=0.13) of PyPOTS and "
-                "delete the old model file."
-            )
-        else:  # loading strategy for pypots >=0.13
+        if isinstance(loaded_file, torch.nn.Module):  # trusted models saved by PyPOTS <0.13
+            model.load_state_dict(loaded_file.state_dict())
+            logger.warning("Legacy full-module checkpoint loaded. Re-save it in the new PyPOTS format.")
+        else:
+            if not isinstance(loaded_file, dict) or not isinstance(loaded_file.get("model_state_dict"), dict):
+                raise TypeError("Invalid PyPOTS checkpoint: expected model_state_dict.")
             loaded_model_dict = loaded_file["model_state_dict"]
+            current_model_dict = model.state_dict()
+            metadata = loaded_file.get("metadata")
+            if metadata is not None:
+                missing = set(current_model_dict) - set(loaded_model_dict)
+                declared = metadata["state"]
+                if declared["type"] == "full" and missing:
+                    raise ValueError("Full checkpoint is missing model state keys.")
+                if declared["type"] == "partial" and missing != set(declared["omitted_keys"]):
+                    raise ValueError("Partial checkpoint omissions do not match the model state.")
+                if declared["type"] == "unknown" and missing:
+                    raise ValueError("Checkpoint with unknown state completeness is missing model state keys.")
+                if missing:
+                    logger.warning("Partial checkpoint: omitted weights remain in the supplied model instance.")
+            # Keep support for intentionally partial LLM checkpoints, but validate all supplied
+            # keys and shapes before modifying model parameters.
+            for key, tensor in loaded_model_dict.items():
+                if key not in current_model_dict or not isinstance(tensor, torch.Tensor):
+                    raise ValueError(f"Invalid checkpoint state entry: {key}.")
+                if tensor.shape != current_model_dict[key].shape:
+                    raise ValueError(f"Checkpoint shape mismatch for {key}.")
+            current_model_dict.update(loaded_model_dict)
+            if hasattr(loaded_model_dict, "_metadata"):
+                current_model_dict._metadata.update(loaded_model_dict._metadata)
+            model.load_state_dict(current_model_dict)
 
-            if isinstance(self.device, torch.device):
-                current_model_dict = self.model.state_dict()
-                current_model_dict.update(loaded_model_dict)
-                self.model.load_state_dict(current_model_dict)
-            else:
-                current_model_dict = self.model.module.state_dict()
-                current_model_dict.update(loaded_model_dict)
-                self.model.module.load_state_dict(current_model_dict)
-
-            # Log metadata if available (files saved before this feature won't have it)
-            saved_version = loaded_file.get("pypots_version", "unknown")
+            metadata = loaded_file.get("metadata") or {}
+            saved_version = (
+                metadata.get("environment", {})
+                .get("software", {})
+                .get("pypots", loaded_file.get("pypots_version", "unknown"))
+            )
             from .version import __version__ as current_version
 
             if saved_version != "unknown" and saved_version != current_version:
@@ -535,12 +554,18 @@ class BaseModel(ABC):
                     f"This may cause compatibility issues."
                 )
 
-            saved_class = loaded_file.get("model_class")
+            saved_class = metadata.get("model", {}).get("name", loaded_file.get("model_class"))
             if saved_class and saved_class != self.__class__.__name__:
                 logger.warning(
                     f"‼️ Model file was saved as '{saved_class}', but you are loading it as '{self.__class__.__name__}'."
                 )
 
+        self._artifact_training = None
+        self._artifact_parent_id = (
+            loaded_file.get("metadata", {}).get("identity", {}).get("artifact_id")
+            if isinstance(loaded_file, dict)
+            else None
+        )
         self.model.eval()  # set the model as eval status to freeze it.
 
         logger.info(f"Model loaded successfully from {path}")
@@ -852,8 +877,12 @@ class BaseNNModel(BaseModel):
     ) -> None:
         # each training starts from the very beginning, so reset the loss and model dict here
         self.best_model_dict = None
+        self.best_epoch = -1
+        self.patience = self.original_patience
+        lower_better = self.validation_metric.lower_better if val_dataloader is not None else True
+        begin_training(self, train_dataloader, val_dataloader, lower_better=lower_better)
 
-        if self.validation_metric.lower_better:
+        if lower_better:
             self.best_loss = float("inf")
         else:
             self.best_loss = float("-inf")
@@ -861,6 +890,7 @@ class BaseNNModel(BaseModel):
         try:
             training_step = 0
             for epoch in range(1, self.epochs + 1):
+                self._artifact_training["snapshot"] = None
                 self.model.train()
                 epoch_train_loss_collector = []
                 for idx, data in enumerate(train_dataloader):
@@ -873,6 +903,7 @@ class BaseNNModel(BaseModel):
                         loss = results["loss"].sum()
                         loss.backward()
                         self.optimizer.step()
+                    self._artifact_training["result"]["global_step"] += 1
                     epoch_train_loss_collector.append(loss.item())
 
                     # save training loss logs into the tensorboard file for every step if in need
@@ -922,9 +953,10 @@ class BaseNNModel(BaseModel):
                 if np.isnan(mean_loss):
                     logger.warning(f"‼️ Got NaN loss in epoch#{epoch}. This may lead to unexpected errors.")
 
-                if (self.validation_metric.lower_better and mean_loss < self.best_loss) or (
-                    not self.validation_metric.lower_better and mean_loss > self.best_loss
-                ):
+                improved = (lower_better and mean_loss < self.best_loss) or (
+                    not lower_better and mean_loss > self.best_loss
+                )
+                if improved:
                     self.best_epoch = epoch
                     self.best_loss = mean_loss
                     self.best_model_dict = deepcopy(self.model.state_dict())
@@ -932,6 +964,14 @@ class BaseNNModel(BaseModel):
                 else:
                     self.patience -= 1
 
+                observe_epoch(
+                    self,
+                    epoch,
+                    mean_train_loss,
+                    mean_val_metric if val_dataloader is not None else None,
+                    mean_loss,
+                    improved,
+                )
                 # save the model if necessary
                 self._auto_save_model_if_necessary(
                     confirm_saving=self.best_epoch == epoch and self.model_saving_strategy == "better",
@@ -947,11 +987,18 @@ class BaseNNModel(BaseModel):
 
                 if self.patience == 0:
                     logger.info("Exceeded the training patience. Terminating the training procedure...")
+                    finish_training(self, "completed", "early_stopping")
                     break
+            else:
+                finish_training(self, "completed", "max_epochs")
 
         except KeyboardInterrupt:  # if keyboard interrupt, only warning
+            finish_training(self, "interrupted", "user_interrupt")
             logger.warning("‼️ Training got interrupted by the user. Exist now ...")
         except Exception as e:  # noqa: BLE001 - preserve recovery from interrupted training
+            # Preserve the existing best-so-far recovery behavior.
+            is_pruned = type(e).__module__.startswith("optuna") and type(e).__name__ == "TrialPruned"
+            finish_training(self, "pruned" if is_pruned else "failed", "trial_pruned" if is_pruned else "exception")
             logger.error(f"❌ Exception: {e}")
             if self.best_model_dict is None:  # if no best model, raise error
                 raise RuntimeError(
@@ -964,8 +1011,10 @@ class BaseNNModel(BaseModel):
                     "If you don't want it, please try fit() again."
                 )
 
-        if np.isnan(self.best_loss) or self.best_loss.__eq__(float("inf")):
-            raise ValueError("Something is wrong. best_loss is NaN/Inf after training.")
+        if not np.isfinite(self.best_loss) or self.best_model_dict is None:
+            if self._artifact_training["result"]["status"] == "completed":
+                finish_training(self, "failed", "exception")
+            raise ValueError("Something is wrong. No finite best model was obtained after training.")
 
         logger.info(f"Finished training. The best model is from epoch#{self.best_epoch}.")
 

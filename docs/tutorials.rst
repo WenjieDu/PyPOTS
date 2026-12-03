@@ -79,6 +79,38 @@ The ecosystem libraries automatically download and preprocess the dataset.
    saits.save("save_it_here/saits_physionet2012.pypots")  # save the model for future use
    saits.load("save_it_here/saits_physionet2012.pypots")  # reload the serialized model file for following imputation or training
 
+Checkpoint security and migration
+---------------------------------
+
+New ``.pypots`` files use safetensors with JSON metadata. The existing
+``model.save(path)`` and ``model.load(path)`` APIs and filename extension
+are unchanged for newly saved checkpoints. Direct ``torch.load()`` is
+not compatible with this format; use the PyPOTS model API or
+``pypots-cli model inspect --path checkpoint.pypots``.
+
+Legacy PyTorch-serialized checkpoints are refused by default. Only if you
+have verified the file's provenance, migrate it with:
+
+.. code-block:: python
+
+   model.load("trusted_old_checkpoint.pypots", trusted_legacy=True)
+   model.save("new_checkpoint.pypots")
+   model.load("new_checkpoint.pypots")
+
+The legacy opt-in can execute code; never enable it for an untrusted file.
+CLI inspection and prediction provide an equivalent ``--trusted-legacy``
+flag. Older PyPOTS releases cannot read the new format. Keep a backup of
+trusted legacy files until the migrated model has been verified.
+As before, checkpoints store model state and descriptive metadata, not a
+full optimizer/training-session snapshot. Metadata is not executed to
+construct a model. Unsupported non-tensor custom state must be migrated
+explicitly.
+
+Pretrained Hugging Face model loading requires safetensors weights.
+The official TS-ICL legacy checkpoint is SHA256-verified before loading;
+other TS-ICL checkpoints require explicit ``trusted_checkpoint=True``
+and verified provenance. This does not make older PyTorch a sandbox.
+
 Explore PyPOTS by Task
 ----------------------
 
