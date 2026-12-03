@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from textwrap import dedent
 
-from .cli.utils import get_model_class, list_available_models
+from .model_registry import get_model_class, list_available_models
 from .version import __version__
 
 __all__ = ["describe_model", "list_model_docs", "load_references", "parse_model_docstring"]
