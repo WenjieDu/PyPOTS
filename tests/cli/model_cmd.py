@@ -159,3 +159,20 @@ def test_capabilities_alias_and_text():
     result = runner.invoke(cli, ["model", "describe", "--task", "imputation", "--name", "BRITS"])
     assert result.exit_code == 0
     assert "No capabilities declared" in result.output
+
+
+def test_model_describe_displays_tuning_ranges_as_parameter_text():
+    args = ["model", "describe", "--task", "forecasting", "--name", "SegRNN"]
+    runner = CliRunner()
+    text = runner.invoke(cli, args)
+    assert text.exit_code == 0, text.output
+    line = "Suggested tuning range: 2 to 32 (linear). Must divide both n_steps and n_pred_steps."
+    assert line in text.output
+
+    result = runner.invoke(cli, [*args, "--json"])
+    assert result.exit_code == 0, result.output
+    document = json.loads(result.output)
+    parameters = {item["name"]: item for item in document["parameters"]}
+    assert line in parameters["seg_len"]["description"]
+    assert "Suggested tuning range:" not in parameters["d_model"]["description"]
+    assert "recommended_search_space" not in document
