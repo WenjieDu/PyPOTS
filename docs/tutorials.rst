@@ -45,6 +45,99 @@ Inputs have shape ``(n_samples, n_steps, n_features)``, with missing values repr
    imputed_X = model.impute({"X": test_X})
    print(imputed_X.shape)  # (4, 24, 8)
 
+Hyperparameter optimization from Python
+---------------------------------------
+
+``pypots.hpo.optimize()`` accepts the same in-memory dictionaries and HDF5 paths
+as the model's ``fit()`` method. Use the ``pypots-cli hpo`` command's
+``search_space`` schema to define integer, float, and categorical parameters.
+The ``HPOResult`` includes the best validation metric, sampled parameters, and
+each trial's status and duration. See
+`issue #1004 <https://github.com/WenjieDu/PyPOTS/issues/1004>`__.
+
+.. code-block:: python
+
+   import numpy as np
+   from pypots import hpo
+
+   rng = np.random.default_rng(7)
+   X_ori = rng.normal(size=(16, 8, 3)).astype(np.float32)
+   X = X_ori.copy()
+   X[:, 0, 0] = np.nan
+
+   result = hpo.optimize(
+       "SAITS",
+       task="imputation",
+       train_set={"X": X[:12]},
+       val_set={"X": X[12:], "X_ori": X_ori[12:]},
+       search_space={
+           "n_layers": {"type": "categorical", "choices": [1, 2]},
+           "lr": {"type": "float", "low": 1e-4, "high": 1e-2, "log": True},
+       },
+       fixed_params={
+           "n_steps": 8, "n_features": 3, "d_model": 8, "n_heads": 1,
+           "d_k": 8, "d_v": 8, "d_ffn": 16, "batch_size": 12,
+       },
+       n_trials=2,
+       timeout=30,
+       max_epochs=1,
+       seed=7,
+       refit=True,
+   )
+   print(result.best_params, result.best_metric)
+
+``max_epochs`` caps the epochs for each trial and refit. For models that accept
+``training_time_limit``, set it in ``fixed_params`` to cap each fit in seconds.
+``timeout`` sets the total wall-clock budget, including refit. When time runs
+out, the result retains completed trials and
+``result.model`` is ``None`` if the refit did not finish. The POSIX main thread
+can interrupt active Python training with an available interval timer.
+Elsewhere the deadline is checked at fit boundaries, with model training
+time limits applied where supported. Model imports and native operations can
+delay deadline checks.
+
+The former ``pypots-cli tune`` command remains available as a deprecated alias.
+
+Probe fixed TS2Vec representations
+----------------------------------
+
+``pypots.utils.probe.fit_linear_probe`` selects the regularization strength
+of an L2 logistic regression. Median imputation and standardization are fit
+on the training features, or within each training fold when using ``cv=``.
+The default grid has 15 values from ``1e-6`` to ``1e3``. A warning suggests
+extending the grid when the selected value lies at either endpoint.
+
+.. code-block:: python
+
+   import numpy as np
+   from pypots.representation import TS2Vec
+   from pypots.utils.probe import fit_linear_probe
+   from pypots.utils.random import set_random_seed
+
+   set_random_seed(7)
+   rng = np.random.default_rng(7)
+   y = np.tile([0, 1], 18)
+   X = rng.normal(size=(len(y), 8, 3)).astype(np.float32)
+   X[:, :, 0] += 2 * y[:, None]
+   X[:, 0, 1] = np.nan
+
+   encoder = TS2Vec(
+       n_steps=8, n_features=3, n_output_dims=8, d_hidden=8,
+       n_layers=1, batch_size=12, epochs=1, device="cpu",
+   )
+   encoder.fit({"X": X[:24]})
+   z_train = encoder.represent({"X": X[:24]}, encoding_window="full_series")
+   z_val = encoder.represent({"X": X[24:30]}, encoding_window="full_series")
+   z_test = encoder.represent({"X": X[30:]}, encoding_window="full_series")
+   probe, receipt = fit_linear_probe(
+       z_train, y[:24], z_val, y[24:30], X_test=z_test, y_test=y[30:],
+   )
+   print(receipt.selected_c, receipt.metric, receipt.test_score)
+
+The default selection metric is AUROC for binary labels and balanced accuracy
+for multiclass labels. Pass ``cv=3`` to select on stratified training folds.
+Any supplied test data are scored once after selection.
+
 Real-world example: PhysioNet2012
 ---------------------------------
 

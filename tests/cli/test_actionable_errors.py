@@ -93,10 +93,10 @@ def test_recommend_recovers_prepared_training_roles(tmp_path, damage, remedy):
 
 
 def test_candidate_and_tuning_remedies():
-    from pypots.cli.tune import create_sampler
     from pypots.cli.utils import filter_model_kwargs, resolve_criterion_params
     from pypots.forecasting.backtest.candidates import IneligibleCandidate, _check_probe_shape, build_candidate
     from pypots.forecasting.dlinear import DLinear
+    from pypots.hpo import _create_sampler as create_sampler
 
     with pytest.raises(IneligibleCandidate, match="--targets_only only"):
         _check_probe_shape(np.zeros((2, 2, 3)), (2, 2, 1), 3)
@@ -240,7 +240,7 @@ def test_custom_model_reference_remedies(tmp_path):
 def test_unsupported_tuning_key_remedy(tmp_path):
     config = tmp_path / "config.json"
     config.write_text(json.dumps({"task": "forecasting", "model": {"name": "DLinear"}, "search_space": {"bogus": {}}}))
-    result = CliRunner().invoke(cli, ["tune", "--config", str(config)])
+    result = CliRunner().invoke(cli, ["hpo", "--config", str(config)])
     assert result.exit_code != 0
     assert "Remove those keys from search_space" in str(result.exception)
 

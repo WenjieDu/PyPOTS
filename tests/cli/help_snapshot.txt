@@ -21,13 +21,13 @@ Commands:
   env        CLI tools helping users and developer setup python environments for
              running and developing PyPOTS
   evaluate   Evaluate model predictions against ground truth
+  hpo        Run hyperparameter optimization for a PyPOTS model via Optuna
   info       Display PyPOTS version, environment, and device information
   model      Model facts and management: list, describe, profile, inspect,
              config
   predict    Run predictions with a trained PyPOTS model
   recommend  Recommend model hyperparameters based on data properties
   train      Train a PyPOTS model from a YAML/JSON configuration file
-  tune       Run hyperparameter optimization for a PyPOTS model via Optuna
 
   Choose a model (agents: start here):
     pypots-cli model list --json                          models by task, with summaries
@@ -777,6 +777,24 @@ Options:
                                   (optional; if not given, only prints)
   --help                          Show this message and exit.
 
+Usage: pypots-cli hpo [OPTIONS]
+
+  Run hyperparameter optimization for a PyPOTS model via Optuna
+
+Options:
+  --config PATH                   Path to a YAML or JSON tuning configuration
+                                  file  [required]
+  --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
+                                  Override the task type specified in the config
+                                  file
+  --model TEXT                    Override the model name specified in the
+                                  config file
+  --n_trials INTEGER              Override the maximum number of tuning trials
+                                  (default: 50)
+  --device TEXT                   Override the device to use (e.g. 'cpu',
+                                  'cuda:0')
+  --help                          Show this message and exit.
+
 Usage: pypots-cli info [OPTIONS]
 
   Display PyPOTS version, environment, and device information
@@ -933,6 +951,7 @@ Options:
   --seed INTEGER                  Random seed for reproducibility
   --help                          Show this message and exit.
 
+'pypots-cli tune' is deprecated and will be removed in a future release. Use 'pypots-cli hpo' instead. PyPOTS names hyperparameter optimization 'hpo' because 'tune' and 'tuning' can be read as fine-tuning a pretrained model (see #592).
 Usage: pypots-cli tune [OPTIONS]
 
   Run hyperparameter optimization for a PyPOTS model via Optuna

@@ -19,6 +19,7 @@ __all__ = [
     "clustering",
     "data",
     "forecasting",
+    "hpo",
     "imputation",
     "optim",
     "representation",
@@ -35,6 +36,7 @@ _LAZY_SUBMODULES = {
     "representation",
     "optim",
     "data",
+    "hpo",
     "utils",
 }
 
