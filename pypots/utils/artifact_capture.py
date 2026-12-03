@@ -3,9 +3,9 @@
 # License: BSD-3-Clause
 
 import inspect
+import time
 from copy import deepcopy
 from functools import wraps
-from time import monotonic
 
 import torch
 
@@ -186,7 +186,7 @@ def attach_training(model, state, metadata):
     for key in ("config", "execution", "result", "model_selection"):
         metadata["training"][key] = deepcopy(run[key])
     if run["result"]["status"] == "in_progress":
-        metadata["training"]["result"]["duration_seconds"] = monotonic() - run["monotonic_start"]
+        metadata["training"]["result"]["duration_seconds"] = time.monotonic() - run["monotonic_start"]
         snapshot = run["snapshot"]
     else:
         snapshot = run["best_snapshot"] if _matches_best(model, state) else None

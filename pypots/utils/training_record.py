@@ -3,9 +3,9 @@
 # License: BSD-3-Clause
 
 import math
+import time
 from copy import deepcopy
 from sys import modules
-from time import monotonic
 from uuid import uuid4
 
 import torch
@@ -28,7 +28,7 @@ def _start_training(model, train_loader, val_loader, *, lower_better, monitor, e
         "run_id": str(uuid4()),
         "started": utc_timestamp(),
         "finished": None,
-        "monotonic_start": monotonic(),
+        "monotonic_start": time.monotonic(),
         "config": {
             "max_epochs": model.epochs,
             "training_time_limit": model.training_time_limit,
@@ -165,7 +165,7 @@ class TrainingRecord:
 
     def phase(self, name):
         if name == "training" and self._phase == "pretraining":
-            self._run.update(started=utc_timestamp(), monotonic_start=monotonic())
+            self._run.update(started=utc_timestamp(), monotonic_start=time.monotonic())
         self._phase = name
 
     def start_epoch(self):
@@ -196,7 +196,7 @@ class TrainingRecord:
         self._reason = reason
 
     def _finish(self, status, reason):
-        self._run["result"].update(status=status, stop_reason=reason, duration_seconds=monotonic() - self.started)
+        self._run["result"].update(status=status, stop_reason=reason, duration_seconds=time.monotonic() - self.started)
         self._run["finished"] = utc_timestamp()
 
     def fail(self, error):
