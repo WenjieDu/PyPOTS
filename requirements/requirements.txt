@@ -6,7 +6,6 @@ scipy
 sympy
 einops
 pandas
-seaborn
 matplotlib
 tensorboard
 scikit-learn

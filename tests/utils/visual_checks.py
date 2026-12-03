@@ -1,0 +1,113 @@
+"""Synthetic plot checks collected through tests/utils/visual.py."""
+
+# License: BSD-3-Clause
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pytest
+
+from pypots.utils import visual
+
+
+class PlotArtistChecks:
+    def test_plot_forecast_facets(self, monkeypatch):
+        monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+        history = np.arange(12).reshape(2, 3, 2)
+        forecast = np.arange(8).reshape(2, 2, 2)
+        fig, axes = plt.subplots(2, 2)
+        before = plt.rcParams.copy()
+
+        assert visual.plot_forecast(history, forecast, forecast + 1, sample_idx=[1, 0], axes=axes) is fig
+        assert len(fig.axes) == 4
+        first = axes[0, 0]
+        assert first.get_title(loc="left") == "Sample 1 · Feature 0"
+        assert first.get_xlabel() == "Time step"
+        assert [line.get_label() for line in first.lines] == ["History", "Forecast", "Ground truth"]
+        np.testing.assert_array_equal(first.lines[0].get_xdata(), [-3, -2, -1])
+        np.testing.assert_array_equal(first.lines[0].get_ydata(), history[1, :, 0])
+        # Future lines start at the last history step so the forecast continues the history.
+        np.testing.assert_array_equal(first.lines[2].get_xdata(), [-1, 0, 1])
+        assert first.lines[2].get_ydata()[0] == history[1, -1, 0]
+        np.testing.assert_array_equal(axes[1, 1].lines[1].get_ydata()[1:], forecast[0, :, 1])
+        assert plt.rcParams.copy() == before
+
+    @pytest.mark.parametrize("lifts", [False, True])
+    def test_plot_forecast_sample_interval(self, lifts):
+        samples = np.array([[[[0], [2]], [[2], [4]], [[4], [6]]]])
+        result = {"forecasting": samples}
+        if lifts:
+            result = {"forecasting": np.array([[[1], [3]]]), "forecasting_samples": samples}
+
+        fig = visual.plot_forecast([0, 1], result, interval=(0.25, 0.75))
+        ax = fig.axes[0]
+        np.testing.assert_array_equal(ax.lines[1].get_ydata()[1:], [1, 3] if lifts else [2, 4])
+        band = ax.collections[0]
+        assert band.get_label() == "25%–75% sample quantiles"
+        assert set(band.get_paths()[0].vertices[:, 1]) == {1, 3, 5}
+
+    def test_plot_forecast_explicit_quantiles(self):
+        fig = visual.plot_forecast([1, 2], quantiles={0.9: [5, 6], 0.1: [1, 2], 0.5: [3, 4]})
+        ax = fig.axes[0]
+        np.testing.assert_array_equal(ax.lines[1].get_ydata()[1:], [3, 4])
+        assert ax.collections[0].get_label() == "10%–90% quantiles"
+        with pytest.raises(ValueError, match="ground_truth"):
+            visual.plot_forecast([1, 2], [3, 4], [5])
+
+    def test_plot_forecast_one_step_quantile_interval(self):
+        fig = visual.plot_forecast([1, 2], quantiles={0.1: [2], 0.9: [4]})
+        ax = fig.axes[0]
+        assert len(ax.lines) == 1
+        np.testing.assert_array_equal(ax.collections[0].get_segments(), [[[0, 2], [0, 4]]])
+
+    @pytest.mark.parametrize("lifts", [False, True])
+    def test_plot_imputation_uncertainty(self, lifts):
+        draws = np.array([[[[1], [2], [5]], [[1], [4], [5]], [[1], [6], [5]]]])
+        imputation = {"imputation": draws}
+        if lifts:
+            imputation = {"imputation": np.array([[[1], [5], [5]]]), "imputation_samples": draws}
+
+        fig, ax = plt.subplots()
+        before = plt.rcParams.copy()
+        assert visual.plot_imputation_uncertainty([1, np.nan, 5], imputation, interval=(0.25, 0.75), ax=ax) is fig
+        assert len(fig.axes) == 1
+        assert ax.get_xlabel() == "Time step"
+        lines = {line.get_label(): line for line in ax.lines}
+        assert lines["Observed"].get_marker() == "o"
+        np.testing.assert_array_equal(lines["Imputed"].get_ydata(), [1, 5 if lifts else 4, 5])
+        np.testing.assert_array_equal(lines["Observed"].get_xdata(), [0, 2])
+        assert ax.collections[0].get_label() == "25%–75% sample quantiles"
+        vertices = ax.collections[0].get_paths()[0].vertices
+        assert set(vertices[vertices[:, 0] == 1, 1]) == {3, 5}
+        assert plt.rcParams.copy() == before
+
+    def test_plot_imputation_error_by_gap(self):
+        target = [1, 2, np.nan, 4, 5]
+        imputed = [2, 5, np.nan, 9, 20]
+        mask = [1, 1, 0, 1, 0]
+        fig, ax = plt.subplots()
+        before = plt.rcParams.copy()
+        assert visual.plot_imputation_error_by_gap(target, imputed, mask, ax=ax) is fig
+        assert [bar.get_height() for bar in ax.patches] == [5, 2]
+        assert ax.get_ylabel() == "MAE"
+        assert ax.get_xlabel() == "Gap length (steps)"
+        assert plt.rcParams.copy() == before
+        with pytest.raises(ValueError, match="finite"):
+            visual.plot_imputation_error_by_gap(target, imputed, [1, 1, 1, 1, 0])
+        empty = visual.plot_imputation_error_by_gap(target, imputed, np.zeros(5))
+        assert len(empty.axes[0].patches) == 0
+
+    def test_plot_imputer_comparison(self):
+        observed = [[0, 1], [0, np.nan], [0, 3]]
+        estimates = {"Method A": [[0, 1], [0, 1], [0, 3]], "Method B": [[0, 1], [0, 2], [0, 3]]}
+        truth = [[0, 1], [0, 2.5], [0, 3]]
+        fig, ax = plt.subplots()
+        before = plt.rcParams.copy()
+        assert visual.plot_imputer_comparison(observed, estimates, ground_truth=truth, feature_idx=1, ax=ax) is fig
+        assert len(fig.axes) == 1
+        labelled = [line for line in ax.lines if not line.get_label().startswith("_")]
+        assert [line.get_label() for line in labelled] == ["Method A", "Method B", "Ground truth", "Observed"]
+        # Every step touches the single gap here, so each imputer is drawn across the whole series.
+        np.testing.assert_array_equal(labelled[1].get_ydata(), [1, 2, 3])
+        np.testing.assert_array_equal(labelled[3].get_xdata(), [0, 2])
+        assert ax.get_xlabel() == "Time step"
+        assert plt.rcParams.copy() == before
