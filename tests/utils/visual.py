@@ -275,3 +275,62 @@ def test_plot_gap_lengths(missing_dataset):
         assert ax.get_xlabel() == "Gap length (steps)"
         assert [bar.get_height() for bar in ax.patches] == [2, 1]
     assert plt.rcParams.copy() == before
+
+
+@pytest.mark.parametrize("lifts", [False, True])
+def test_plot_imputation_uncertainty(lifts):
+    from pypots.utils import visual
+
+    draws = np.array([[[[1], [2], [5]], [[1], [4], [5]], [[1], [6], [5]]]])
+    imputation = {"imputation": draws}
+    if lifts:
+        imputation = {"imputation": np.array([[[1], [5], [5]]]), "imputation_samples": draws}
+
+    fig, ax = plt.subplots()
+    before = plt.rcParams.copy()
+    assert visual.plot_imputation_uncertainty([1, np.nan, 5], imputation, interval=(0.25, 0.75), ax=ax) is fig
+    assert len(fig.axes) == 1
+    assert ax.get_xlabel() == "Time step"
+    assert ax.lines[1].get_marker() == "o"
+    np.testing.assert_array_equal(ax.lines[0].get_ydata(), [1, 5 if lifts else 4, 5])
+    np.testing.assert_array_equal(ax.lines[1].get_xdata(), [0, 2])
+    assert ax.collections[0].get_label() == "25%–75% sample quantiles"
+    vertices = ax.collections[0].get_paths()[0].vertices
+    assert set(vertices[vertices[:, 0] == 1, 1]) == {3, 5}
+    assert plt.rcParams.copy() == before
+
+
+def test_plot_imputation_error_by_gap():
+    from pypots.utils import visual
+
+    target = [1, 2, np.nan, 4, 5]
+    imputed = [2, 5, np.nan, 9, 20]
+    mask = [1, 1, 0, 1, 0]
+    fig, ax = plt.subplots()
+    before = plt.rcParams.copy()
+    assert visual.plot_imputation_error_by_gap(target, imputed, mask, ax=ax) is fig
+    assert [bar.get_height() for bar in ax.patches] == [5, 2]
+    assert ax.get_ylabel() == "MAE"
+    assert ax.get_xlabel() == "Gap length (steps)"
+    assert plt.rcParams.copy() == before
+    with pytest.raises(ValueError, match="finite"):
+        visual.plot_imputation_error_by_gap(target, imputed, [1, 1, 1, 1, 0])
+    empty = visual.plot_imputation_error_by_gap(target, imputed, np.zeros(5))
+    assert len(empty.axes[0].patches) == 0
+
+
+def test_plot_imputer_comparison():
+    from pypots.utils import visual
+
+    observed = [[0, 1], [0, np.nan], [0, 3]]
+    estimates = {"Method A": [[0, 1], [0, 1], [0, 3]], "Method B": [[0, 1], [0, 2], [0, 3]]}
+    truth = [[0, 1], [0, 2.5], [0, 3]]
+    fig, ax = plt.subplots()
+    before = plt.rcParams.copy()
+    assert visual.plot_imputer_comparison(observed, estimates, ground_truth=truth, feature_idx=1, ax=ax) is fig
+    assert len(fig.axes) == 1
+    assert [line.get_label() for line in ax.lines] == ["Method A", "Method B", "Ground truth", "Observed"]
+    np.testing.assert_array_equal(ax.lines[1].get_ydata(), [1, 2, 3])
+    np.testing.assert_array_equal(ax.lines[3].get_xdata(), [0, 2])
+    assert ax.get_xlabel() == "Time step"
+    assert plt.rcParams.copy() == before

@@ -78,3 +78,49 @@ pairs, including pairs with neither feature missing.
    gap_figure = plot_gap_lengths(X)
    joint_rates = co_missingness(X)
    joint_figure = plot_co_missingness(X)
+
+Imputation diagnostics
+----------------------
+
+``plot_imputation_uncertainty`` accepts draws such as the four-dimensional
+array returned by CSDI with ``n_sampling_times``. The sample median is used
+when only draws are available.
+
+.. code-block:: python
+
+   import numpy as np
+   from pypots.utils.visual import plot_imputation_uncertainty
+
+   observed = [1.0, np.nan, 4.0]
+   draws = np.array([[[[1.0], [2.0], [4.0]],
+                      [[1.0], [3.0], [4.0]],
+                      [[1.0], [3.5], [4.0]]]])
+   uncertainty_figure = plot_imputation_uncertainty(observed, {"imputation": draws})
+
+``plot_imputation_error_by_gap`` evaluates entries where the artificial mask
+is one. Each bar is the MAE of the individual evaluated points in runs of
+that exact length.
+
+.. code-block:: python
+
+   from pypots.utils.visual import plot_imputation_error_by_gap
+
+   error_figure = plot_imputation_error_by_gap(
+       ground_truth=[1.0, 2.0, 3.0, 4.0, 5.0],
+       imputed=[1.0, 1.5, 2.5, 4.0, 4.0],
+       indicating_mask=[0, 1, 1, 0, 1],
+   )
+
+``plot_imputer_comparison`` overlays named point estimates and optionally
+shows ground truth for the selected sample and feature.
+
+.. code-block:: python
+
+   import numpy as np
+   from pypots.utils.visual import plot_imputer_comparison
+
+   comparison_figure = plot_imputer_comparison(
+       [1.0, np.nan, 3.0],
+       {"LOCF": [1.0, 1.0, 3.0], "Interpolation": [1.0, 2.0, 3.0]},
+       ground_truth=[1.0, 2.2, 3.0],
+   )
