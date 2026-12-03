@@ -11,17 +11,39 @@ interactively.
 Plotting style
 --------------
 
-Plots use ``style="pypots"`` by default. It sets DejaVu Sans typography,
-line widths, horizontal grid lines, frameless legends and a figure DPI of
-110. The categorical cycle uses the Okabe–Ito palette. Attention uses
-viridis, and missing fractions use cividis.
+Plots use ``style="pypots"`` by default. The style follows one color rule:
+real data is drawn in ink, model output in blue, and uncertainty as a light
+wash of the estimate's own color.
+
+* **Ink and chrome.** Near-black lines for observed values and ground truth;
+  ground truth that continues past the history is dashed. Axes keep only the
+  baseline, with hairline horizontal grid lines, left-aligned titles and muted
+  tick labels. Legends are frameless and sit below the panels, one entry per
+  label.
+* **Model output.** Forecasts, imputations and anomaly scores use blue
+  (``#2a78d6``). Prediction and sample-quantile intervals use the same blue at
+  low opacity.
+* **Categorical slots.** Comparisons of several imputers and cluster colors use
+  a fixed eight-slot order (blue, orange, aqua, yellow, magenta, green, violet,
+  red). The order was checked so neighbouring slots stay distinguishable under
+  the common color-vision deficiencies. A cluster keeps its color across
+  panels.
+* **Anomalies.** True anomalies shade the whole panel in a light red wash.
+  Predicted anomalies are an opaque amber strip along the baseline, so the
+  two stay distinguishable where they overlap.
+* **Heatmaps.** Attention and missing-rate heatmaps use one blue ramp from
+  near-white to dark blue, without grid lines or frames. Small co-missingness
+  matrices print their values in the cells.
+* **Density.** Point markers appear only on series of 16 steps or fewer. A
+  forecast starts from the last history step, and a light band marks the
+  forecast horizon.
+
+Typography uses the first installed family among Inter, Helvetica Neue,
+Helvetica, Arial and Liberation Sans, and falls back to DejaVu Sans.
 
 Pass ``style=None`` to inherit the current Matplotlib rc settings. Semantic
-colors stay fixed across styles so that observed values, reference values,
-estimates, uncertainty intervals and anomaly marks remain recognizable
-across figures. Heatmaps suppress grid lines to keep their cells readable.
-When a plot needs a legend, a single legend below the panels lists each
-label once.
+colors stay fixed in both modes, so the meaning of a color does not change
+between figures. Neither mode changes global rc settings.
 
 Existing data and model plots
 -----------------------------
@@ -34,8 +56,8 @@ coordinates, pass ``time`` independently.
 
 ``plot_clusters`` combines the member traces into one figure with one panel
 per cluster and variable pair. ``plot_cluster_means`` uses one panel per
-variable and overlays cluster means and their 95% confidence intervals.
-``plot_attention`` uses alternating time labels and a colorbar.
+variable and overlays cluster means with their 95% confidence intervals as bands.
+``plot_attention`` labels about a dozen time steps per axis and adds a colorbar.
 
 The legacy ``pypots.utils.visual.data.plot_data`` helper creates its own
 figure, returns ``None``, and sets Matplotlib's global font size.

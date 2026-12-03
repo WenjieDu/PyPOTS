@@ -8,10 +8,11 @@ Utilities for data visualization.
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from matplotlib.ticker import MaxNLocator
 
 from ..logging import logger
 from ._axes import _panel_axes
-from ._style import SEMANTIC_COLORS, _plot_style
+from ._style import SEMANTIC_COLORS, SURFACE, _plot_style
 
 
 def plot_data(
@@ -162,21 +163,28 @@ def plot_missingness(
         fig, axes = _panel_axes(1, 2, axes, figsize=(12, 3.5), layout="constrained")
         for feature_idx, observed in enumerate(mask_sample.T):
             t = steps[observed == 1]
-            axes[0].scatter(t, np.full(len(t), feature_idx), color=SEMANTIC_COLORS["observed"], marker="|")
-        axes[0].set_title("Visualization of arrival times")
+            axes[0].scatter(
+                t, np.full(len(t), feature_idx), color=SEMANTIC_COLORS["observed"], marker="|", s=50, linewidths=1.0
+            )
+        axes[0].set_title("Observed time steps")
         axes[0].set_xlabel("Time")
-        axes[0].set_ylabel("Features #")
+        axes[0].set_ylabel("Feature")
         if time is None:
             axes[0].set_xlim(-1, n_steps)
 
-        axes[1].set_title("Distribution of sequence lengths")
+        axes[1].set_title("Observed steps per feature")
         axes[1].hist(
             np.count_nonzero(mask_sample, axis=0),
+            color=SEMANTIC_COLORS["bar"],
+            edgecolor=SURFACE,
+            linewidth=0.6,
             bins=n_steps,
             range=(min_step, n_steps if max_step is None else max_step),
         )
         axes[1].set_xlabel("Sequence length")
-        axes[1].set_ylabel("Frequency")
+        axes[1].set_ylabel("Features")
+        axes[1].yaxis.set_major_locator(MaxNLocator(integer=True))
+        axes[0].yaxis.set_major_locator(MaxNLocator(integer=True))
 
         logger.info("Plotting finished. Please invoke matplotlib.pyplot.show() to display the plot.")
         return fig

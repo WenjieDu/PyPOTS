@@ -9,7 +9,7 @@ from matplotlib.ticker import MaxNLocator
 
 from ._axes import _panel_axes
 from ._series import _run_bounds, _series_batch
-from ._style import RATE_COLORMAP, _plot_style
+from ._style import INK, SEMANTIC_COLORS, SURFACE, _colormap, _plot_style, _style_colorbar, _style_heatmap_axes
 
 
 def missing_rate_by_time(X) -> np.ndarray:
@@ -96,12 +96,12 @@ def plot_missing_rate(X, *, ax: Axes | None = None, style: str | None = "pypots"
     rate = missing_rate_by_time(X)
     with _plot_style(style):
         fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
-        image = ax.imshow(rate.T, aspect="auto", interpolation="nearest", cmap=RATE_COLORMAP, vmin=0, vmax=1)
-        ax.grid(False)
+        image = ax.imshow(rate.T, aspect="auto", interpolation="nearest", cmap=_colormap(style), vmin=0, vmax=1)
+        _style_heatmap_axes(ax, style)
         ax.set(xlabel="Time step", ylabel="Feature")
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.yaxis.set_major_locator(MaxNLocator(integer=True))
-        fig.colorbar(image, ax=ax, label="Missing fraction").ax.grid(False)
+        _style_colorbar(fig.colorbar(image, ax=ax, label="Missing fraction", shrink=0.9, aspect=30), style)
         return fig
 
 
@@ -132,7 +132,7 @@ def plot_gap_lengths(X, *, axes=None, style: str | None = "pypots") -> plt.Figur
         if not len(lengths):
             lengths = np.array([1])
         for feature, ax in enumerate(axes):
-            ax.bar(lengths, counts[feature, lengths - 1])
+            ax.bar(lengths, counts[feature, lengths - 1], width=0.7, color=SEMANTIC_COLORS["bar"])
             ax.set(title=f"Feature {feature}", xlabel="Gap length (steps)", ylabel="Count")
             ax.xaxis.set_major_locator(MaxNLocator(integer=True))
             ax.yaxis.set_major_locator(MaxNLocator(integer=True))
@@ -160,10 +160,22 @@ def plot_co_missingness(X, *, ax: Axes | None = None, style: str | None = "pypot
     rates = co_missingness(X)
     with _plot_style(style):
         fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
-        image = ax.imshow(rates, interpolation="nearest", cmap=RATE_COLORMAP, vmin=0, vmax=1)
-        ax.grid(False)
+        image = ax.imshow(rates, interpolation="nearest", cmap=_colormap(style), vmin=0, vmax=1)
+        _style_heatmap_axes(ax, style)
         ax.set(xlabel="Feature", ylabel="Feature")
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.yaxis.set_major_locator(MaxNLocator(integer=True))
-        fig.colorbar(image, ax=ax, label="Joint missing fraction").ax.grid(False)
+        _style_colorbar(fig.colorbar(image, ax=ax, label="Joint missing fraction", shrink=0.9, aspect=30), style)
+        if style == "pypots" and len(rates) <= 12:
+            # Small matrices carry their values; the text flips to white on the dark end of the ramp.
+            for (row, col), value in np.ndenumerate(rates):
+                ax.text(
+                    col,
+                    row,
+                    f"{value:.2f}",
+                    ha="center",
+                    va="center",
+                    fontsize=7.5,
+                    color=SURFACE if value > 0.55 else INK,
+                )
         return fig

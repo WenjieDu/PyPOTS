@@ -12,7 +12,7 @@ from matplotlib.font_manager import FontProperties
 from numpy.typing import ArrayLike
 
 from ._axes import _panel_axes
-from ._style import HEATMAP_COLORMAP, _plot_style
+from ._style import _colormap, _plot_style, _style_colorbar, _style_heatmap_axes
 
 
 def plot_attention(
@@ -53,21 +53,23 @@ def plot_attention(
     rows, cols = attention.shape
     labels = [str(step) for step in timeSteps]
     with _plot_style(style):
-        fig, (ax,) = _panel_axes(1, 1, ax)
+        fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
         image = ax.imshow(
             attention,
             extent=(0, cols, rows, 0),
             origin="upper",
             aspect="auto",
-            cmap=HEATMAP_COLORMAP,
+            cmap=_colormap(style),
             interpolation="nearest",
         )
-        ax.grid(False)
-        ax.set_xticks(np.arange(0, min(cols, len(labels)), 2) + 0.5, labels=labels[:cols:2])
-        ax.set_yticks(np.arange(0, min(rows, len(labels)), 2) + 0.5, labels=labels[:rows:2])
-        colorbar = fig.colorbar(image, ax=ax)
-        colorbar.ax.grid(False)
-        ax.tick_params(left=True, bottom=True)
+        _style_heatmap_axes(ax, style)
+        # Every other label on short sequences; about a dozen on long ones so labels never collide.
+        x_step, y_step = (max(2, -(-length // 12)) for length in (cols, rows))
+        ax.set_xticks(np.arange(0, min(cols, len(labels)), x_step) + 0.5, labels=labels[:cols:x_step])
+        ax.set_yticks(np.arange(0, min(rows, len(labels)), y_step) + 0.5, labels=labels[:rows:y_step])
+        colorbar = fig.colorbar(image, ax=ax, shrink=0.9, aspect=30)
+        _style_colorbar(colorbar, style)
+        ax.set(xlabel="Key time step", ylabel="Query time step")
         if fontscale is not None:
             for axis in ("x", "y"):
                 label_size = FontProperties(size=plt.rcParams[f"{axis}tick.labelsize"]).get_size_in_points()

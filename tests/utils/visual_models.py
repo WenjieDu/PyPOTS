@@ -77,7 +77,7 @@ def csdi_forecast():
     fig = visual.plot_forecast(history[:2], result, truth[:2])
     assert len(fig.axes) == 2
     for feature, ax in enumerate(fig.axes):
-        np.testing.assert_allclose(ax.lines[1].get_ydata(), np.median(draws[0, :, :, feature], axis=0))
+        np.testing.assert_allclose(ax.lines[1].get_ydata()[1:], np.median(draws[0, :, :, feature], axis=0))
         assert len(ax.collections) == 1
     return {"plot_forecast__csdi_draws": fig}
 
@@ -142,7 +142,9 @@ def crli_clusters():
     assert len(traces.axes) == 4
     assert sum(len(ax.lines) for ax in traces.axes) == 16
     assert len(summaries.axes) == 2
-    assert [len(ax.lines) for ax in summaries.axes] == [6, 6]
+    # One mean line and one confidence band per cluster.
+    assert [len(ax.lines) for ax in summaries.axes] == [2, 2]
+    assert [len(ax.collections) for ax in summaries.axes] == [2, 2]
     return {"plot_clusters__crli_predictions": traces, "plot_cluster_means__crli_predictions": summaries}
 
 

@@ -35,7 +35,7 @@ def _figure_legend(fig, extra_handles=()):
         if old_legend.get_gid() == "pypots":
             old_legend.remove()
 
-    for n_cols in range(max(1, min(4, len(entries))), 0, -1):
+    for n_cols in range(max(1, min(6, len(entries))), 0, -1):
         legend = fig.legend(list(entries.values()), list(entries), loc="lower center", ncol=n_cols)
         box = legend.get_window_extent()
         if box.width <= 0.95 * fig.bbox.width or n_cols == 1:

@@ -240,6 +240,11 @@ def anomaly_overlap_example():
         true_box, predicted_box = true.get_extents(), predicted.get_extents()
         assert true_box.x0 < predicted_box.x1
         assert predicted_box.x0 < true_box.x1
-        assert predicted_box.y1 < true_box.y0
-        assert true.get_facecolor()[-1] == predicted.get_facecolor()[-1] == 1
+        # Truth washes the full panel height; the prediction is an opaque strip along the baseline.
+        panel = ax.get_window_extent()
+        assert true_box.y0 <= panel.y0 + 1 and true_box.y1 >= panel.y1 - 1
+        assert predicted_box.y1 < panel.y0 + 0.1 * panel.height
+        assert true.get_facecolor()[-1] < 0.5
+        assert predicted.get_facecolor()[-1] == 1
+        assert true.get_facecolor()[:3] != predicted.get_facecolor()[:3]
     return fig

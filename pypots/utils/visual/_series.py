@@ -4,7 +4,7 @@
 
 import numpy as np
 
-from ._style import SEMANTIC_COLORS
+from ._style import SEMANTIC_COLORS, UNCERTAINTY_ALPHA
 
 
 def _series_batch(values, name):
@@ -39,9 +39,9 @@ def _quantile_label(lower, upper):
 def _draw_interval(ax, steps, lower, upper, label):
     color = SEMANTIC_COLORS["uncertainty"]
     if len(steps) == 1:
-        ax.vlines(steps, lower, upper, alpha=0.5, color=color, label=label)
+        ax.vlines(steps, lower, upper, alpha=0.5, color=color, linewidth=6, label=label)
     else:
-        ax.fill_between(steps, lower, upper, alpha=0.2, color=color, label=label)
+        ax.fill_between(steps, lower, upper, alpha=UNCERTAINTY_ALPHA, color=color, linewidth=0, label=label)
 
 
 def _run_bounds(mask):

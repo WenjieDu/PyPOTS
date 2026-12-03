@@ -9,7 +9,7 @@ import numpy as np
 
 from ._axes import _figure_legend, _panel_axes
 from ._series import _run_bounds, _series_batch
-from ._style import SEMANTIC_COLORS, _plot_style
+from ._style import SEMANTIC_COLORS, _line_marker, _marker_ring, _plot_style
 
 
 def _time_vector(values, name, sample_shape, sample_idx):
@@ -92,8 +92,9 @@ def plot_anomalies(
 
     segments = []
     for values, name, color, band in (
-        (truth, "True anomaly", SEMANTIC_COLORS["true_anomaly"], (0.9, 1)),
-        (predicted, "Predicted anomaly", SEMANTIC_COLORS["predicted_anomaly"], (0, 0.1)),
+        # Truth shades the whole panel; predictions are an opaque strip along the baseline, so overlaps stay legible.
+        (truth, "True anomaly", SEMANTIC_COLORS["true_anomaly"], (0, 1, 0.14)),
+        (predicted, "Predicted anomaly", SEMANTIC_COLORS["predicted_anomaly"], (0, 0.05, 1)),
     ):
         if values is not None:
             if not np.all((values == 0) | (values == 1)):
@@ -108,17 +109,31 @@ def plot_anomalies(
     with _plot_style(style):
         fig, axes = _panel_axes(n_rows, 1, axes, figsize=(9, 2.7 * n_rows), sharex=True, layout="constrained")
         steps = np.arange(len(trace))
-        axes[0].plot(steps, trace, ".-", color=SEMANTIC_COLORS["observed"], label="Series")
+        marker = _line_marker(len(trace))
+        ring = _marker_ring(style)
+        axes[0].plot(steps, trace, color=SEMANTIC_COLORS["observed"], marker=marker, label="Series", zorder=3, **ring)
         axes[0].set_ylabel("Value")
         if scores is not None:
-            axes[1].plot(steps, scores, ".-", color=SEMANTIC_COLORS["anomaly_score"], label="Anomaly score")
+            axes[1].plot(
+                steps,
+                scores,
+                color=SEMANTIC_COLORS["anomaly_score"],
+                marker=marker,
+                label="Anomaly score",
+                zorder=3,
+                **ring,
+            )
             if threshold is not None:
-                axes[1].axhline(threshold, color="gray", linestyle="--", label="Threshold")
+                axes[1].axhline(
+                    threshold, color=SEMANTIC_COLORS["threshold"], linestyle="--", linewidth=1.1, label="Threshold"
+                )
             axes[1].set_ylabel("Anomaly score")
 
         for ax in axes:
             for start, stop, color, band, label in segments:
-                ax.axvspan(start, stop, ymin=band[0], ymax=band[1], color=color, label=label)
+                ax.axvspan(
+                    start, stop, ymin=band[0], ymax=band[1], color=color, alpha=band[2], linewidth=0, label=label
+                )
             ax.set_xlim(-0.5, len(trace) - 0.5)
         axes[-1].set_xlabel("Time step")
         _figure_legend(fig)

@@ -5,14 +5,21 @@ Utilities for clustering visualization.
 # Created by Bhargav Vemuri <vemuri.bhargav@gmail.com> and Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import matplotlib.lines as mlines
+import matplotlib.patches as mpatches
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import scipy.stats as st
+from matplotlib.ticker import MaxNLocator
 
 from ._axes import _figure_legend, _panel_axes
-from ._style import _plot_style
+from ._style import CATEGORICAL, INK_MUTED, UNCERTAINTY_ALPHA, _line_marker, _marker_ring, _plot_style
+
+
+def _cluster_color(cluster, style):
+    # Color follows the cluster label, so filtering clusters never repaints the others.
+    palette = CATEGORICAL if style == "pypots" else plt.rcParams["axes.prop_cycle"].by_key()["color"]
+    return palette[int(cluster) % len(palette)]
 
 
 def get_cluster_members(test_data: np.ndarray, class_predictions: np.ndarray) -> dict[int, np.ndarray]:
@@ -113,14 +120,24 @@ def plot_clusters(dict_to_plot: dict[int, dict], *, axes=None, style: str | None
     with _plot_style(style):
         fig, axes = _panel_axes(len(panels), 1, axes, figsize=(10, 3 * len(panels)), layout="constrained")
         for ax, (cluster, variable, members) in zip(axes, panels):
+            # Members share their cluster's slot color; thin translucent traces show spread, not identity.
+            color = _cluster_color(cluster, style)
             for values in members:
                 series = np.asarray(values, dtype=float)
                 observed = np.isfinite(series)
-                ax.plot(np.flatnonzero(observed), series[observed], ".-")
+                ax.plot(
+                    np.flatnonzero(observed),
+                    series[observed],
+                    color=color,
+                    linewidth=1.0,
+                    alpha=0.45 if style == "pypots" else 1,
+                    marker=_line_marker(len(series)),
+                    markersize=2.5,
+                )
 
             ax.set(title=f"Cluster {cluster:d}", ylabel=f"Var {variable:d}")
-            ax.set_xticks(np.arange(max(map(len, members), default=0)))
-            ax.set_title(f"n = {len(members):d}", loc="right")
+            ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+            ax.set_title(f"n = {len(members):d}", loc="right", fontweight="normal", color=INK_MUTED)
         return fig
 
 
@@ -220,19 +237,25 @@ def plot_cluster_means(cluster_means: dict[int, dict], *, axes=None, style: str 
     if not cluster_means:
         raise ValueError("cluster_means must contain at least one variable.")
     with _plot_style(style):
-        colors = plt.rcParams["axes.prop_cycle"].by_key()["color"]
         fig, axes = _panel_axes(len(cluster_means), 1, axes, figsize=(10, 3 * len(cluster_means)), layout="constrained")
         for ax, (variable, clusters) in zip(axes, cluster_means.items()):
             for cluster, summary in clusters.items():
-                color = colors[cluster % len(colors)]
-                for name, linestyle in (("mean", ".-"), ("CI_low", "--"), ("CI_high", "--")):
-                    series = np.asarray(summary[name], dtype=float)
-                    observed = np.isfinite(series)
-                    label = f"Cluster {cluster:d} mean (n = {summary['n']:d})" if name == "mean" else None
-                    ax.plot(np.flatnonzero(observed), series[observed], linestyle, color=color, label=label)
+                color = _cluster_color(cluster, style)
+                mean, low, high = (np.asarray(summary[name], dtype=float) for name in ("mean", "CI_low", "CI_high"))
+                steps = np.arange(len(mean))
+                ax.fill_between(steps, low, high, color=color, alpha=UNCERTAINTY_ALPHA, linewidth=0)
+                observed = np.isfinite(mean)
+                ax.plot(
+                    steps[observed],
+                    mean[observed],
+                    color=color,
+                    marker=_line_marker(len(mean)),
+                    label=f"Cluster {cluster:d} mean (n = {summary['n']:d})",
+                    **_marker_ring(style),
+                )
 
             ax.set(title=f"Var {variable:d}", xlabel="Timepoint")
-            ax.set_xticks(np.arange(max((len(summary["mean"]) for summary in clusters.values()), default=0)))
-        ci_key = mlines.Line2D([], [], color="gray", linestyle="--", linewidth=1.5, label="95% CI")
+            ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ci_key = mpatches.Patch(color=INK_MUTED, alpha=UNCERTAINTY_ALPHA * 2, linewidth=0, label="95% CI")
         _figure_legend(fig, extra_handles=[ci_key])
         return fig

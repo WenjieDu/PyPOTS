@@ -3,7 +3,6 @@
 # License: BSD-3-Clause
 
 from collections.abc import Mapping
-from itertools import cycle
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -12,7 +11,7 @@ from matplotlib.ticker import MaxNLocator
 
 from ._axes import _figure_legend, _panel_axes
 from ._series import _draw_interval, _interval_levels, _quantile_label, _run_bounds, _sample_draws, _series_batch
-from ._style import SEMANTIC_COLORS, _plot_style
+from ._style import BASELINE, CATEGORICAL, SEMANTIC_COLORS, _line_marker, _marker_ring, _plot_style
 
 
 def _matching_series(values, name, shape):
@@ -22,9 +21,20 @@ def _matching_series(values, name, shape):
     return series
 
 
-def _plot_observed(ax, steps, observed):
+def _plot_observed(ax, steps, observed, style):
     present = ~np.isnan(observed)
-    ax.plot(steps[present], observed[present], "o", color=SEMANTIC_COLORS["observed"], label="Observed")
+    if style == "pypots":
+        # A faint trace keeps the observed shape readable between the point marks; gaps stay open.
+        ax.plot(steps, observed, color=BASELINE, linewidth=1.0, zorder=1)
+    ax.plot(
+        steps[present],
+        observed[present],
+        "o",
+        color=SEMANTIC_COLORS["observed"],
+        label="Observed",
+        zorder=4,
+        **_marker_ring(style),
+    )
 
 
 def plot_imputation_uncertainty(
@@ -88,8 +98,19 @@ def plot_imputation_uncertainty(
         fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
         steps = np.arange(len(series))
         _draw_interval(ax, steps, lower, upper, f"{_quantile_label(*interval)} sample quantiles")
-        ax.plot(steps, estimate, ".-", color=SEMANTIC_COLORS["imputed"], label="Imputed")
-        _plot_observed(ax, steps, series)
+        # Markers sit only where values were imputed; observed points carry their own marks.
+        missing = np.flatnonzero(np.isnan(series)) if _line_marker(len(series)) else []
+        ax.plot(
+            steps,
+            estimate,
+            color=SEMANTIC_COLORS["imputed"],
+            marker="o",
+            markevery=list(missing),
+            label="Imputed",
+            zorder=3,
+            **_marker_ring(style),
+        )
+        _plot_observed(ax, steps, series, style)
         ax.set(xlabel="Time step", ylabel="Value")
         _figure_legend(fig)
         return fig
@@ -147,7 +168,7 @@ def plot_imputation_error_by_gap(
     with _plot_style(style):
         fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
         lengths = np.flatnonzero(point_counts)
-        ax.bar(lengths, error_sums[lengths] / point_counts[lengths])
+        ax.bar(lengths, error_sums[lengths] / point_counts[lengths], width=0.7, color=SEMANTIC_COLORS["bar"])
         ax.set(xlabel="Gap length (steps)", ylabel="MAE")
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         return fig
@@ -204,11 +225,37 @@ def plot_imputer_comparison(
     with _plot_style(style):
         fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
         steps = np.arange(len(series))
-        for (name, estimate), line_format in zip(estimates.items(), cycle((".-", "o--", "s-.", "^:"))):
-            ax.plot(steps, estimate, line_format, color=SEMANTIC_COLORS["imputed"], label=name)
+        marker = _line_marker(len(series))
+        # Where values were observed every imputer agrees with the data, so draw each one only across the gaps
+        # and their observed neighbours; this keeps the comparison on the part that differs.
+        missing = np.isnan(series)
+        shown = missing.copy()
+        shown[1:] |= missing[:-1]
+        shown[:-1] |= missing[1:]
+        if not missing.any():
+            shown[:] = True
+        for index, (name, estimate) in enumerate(estimates.items()):
+            estimate = np.where(shown, estimate, np.nan)
+            # Fixed slot order; past eight imputers the slots repeat with a different dash pattern.
+            ax.plot(
+                steps,
+                estimate,
+                color=CATEGORICAL[index % len(CATEGORICAL)],
+                linestyle=("-", "--", ":")[min(index // len(CATEGORICAL), 2)],
+                marker=marker,
+                markersize=3.5,
+                label=name,
+                **_marker_ring(style),
+            )
         if ground_truth is not None:
-            ax.plot(steps, ground_truth, "--", color=SEMANTIC_COLORS["ground_truth"], label="Ground truth")
-        _plot_observed(ax, steps, series)
+            ax.plot(
+                steps,
+                np.where(shown, ground_truth, np.nan),
+                "--",
+                color=SEMANTIC_COLORS["ground_truth"],
+                label="Ground truth",
+            )
+        _plot_observed(ax, steps, series, style)
         ax.set(xlabel="Time step", ylabel="Value")
         _figure_legend(fig)
         return fig

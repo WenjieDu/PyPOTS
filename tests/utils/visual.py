@@ -104,7 +104,9 @@ def test_plot_clusters(monkeypatch):
     fig = plot_clusters({0: {0: [[1, np.nan, 3], [2, 3, 4]], 1: [[5, 6, 7]]}})
     assert len(fig.axes) == 2
     first, second = fig.axes
-    assert first.get_title() == "Cluster 0"
+    assert first.get_title(loc="left") == "Cluster 0"
+    # Members take their cluster's color.
+    assert {line.get_color() for line in fig.axes[0].lines} == {fig.axes[1].lines[0].get_color()}
     assert second.get_ylabel() == "Var 1"
     assert [len(ax.lines) for ax in fig.axes] == [2, 1]
     np.testing.assert_array_equal(first.lines[0].get_xdata(), [0, 2])
@@ -115,10 +117,12 @@ def test_plot_cluster_means(monkeypatch):
     summary = {"mean": [2, 3], "CI_low": [1, 2], "CI_high": [3, 4], "n": 2}
     fig = plot_cluster_means({0: {0: summary, 12: summary}, 1: {12: summary}})
     assert len(fig.axes) == 2
-    assert [len(ax.lines) for ax in fig.axes] == [6, 3]
+    # One mean line and one confidence band per cluster; a cluster keeps its color across panels.
+    assert [len(ax.lines) for ax in fig.axes] == [2, 1]
+    assert [len(ax.collections) for ax in fig.axes] == [2, 1]
     assert fig.axes[0].get_xlabel() == "Timepoint"
-    assert fig.axes[1].get_title() == "Var 1"
-    assert fig.axes[0].lines[3].get_color() == fig.axes[1].lines[0].get_color()
+    assert fig.axes[1].get_title(loc="left") == "Var 1"
+    assert fig.axes[0].lines[1].get_color() == fig.axes[1].lines[0].get_color()
     assert [text.get_text() for text in fig.legends[0].texts] == [
         "Cluster 0 mean (n = 2)",
         "Cluster 12 mean (n = 2)",
@@ -135,7 +139,7 @@ def test_plot_attention_draws_ticks_and_keeps_style_local():
     assert [tick.get_text() for tick in heatmap.get_yticklabels()] == ["0", "2"]
     assert heatmap.get_xlim() == (0, 4)
     assert heatmap.images[0].colorbar.ax is colorbar
-    assert heatmap.images[0].get_cmap().name == "viridis"
+    assert heatmap.images[0].get_cmap().name == "pypots_blue"
     np.testing.assert_array_equal(heatmap.images[0].get_array(), np.eye(4))
     assert plt.rcParams.copy() == before
 
@@ -158,7 +162,8 @@ def test_public_plot_contract(function, monkeypatch):
     elif function == "cluster_means":
         summary = {"mean": [2, 3], "CI_low": [1, 2], "CI_high": [3, 4], "n": 2}
         result = visual.plot_cluster_means({0: {0: summary}}, axes=axes)
-        assert len(axes[0, 0].lines) == 3
+        assert len(axes[0, 0].lines) == 1
+        assert len(axes[0, 0].collections) == 1
     else:
         result = visual.plot_attention([0, 1], np.eye(2), fontscale=2, ax=axes[0, 0])
         assert len(axes[0, 0].images) == 1
@@ -238,7 +243,7 @@ def test_plot_gap_lengths(missing_dataset):
     assert visual.plot_gap_lengths(missing_dataset, axes=axes) is fig
     assert len(fig.axes) == 2
     for index, ax in enumerate(axes):
-        assert ax.get_title() == f"Feature {index}"
+        assert ax.get_title(loc="left") == f"Feature {index}"
         assert ax.get_xlabel() == "Gap length (steps)"
         assert [bar.get_height() for bar in ax.patches] == [2, 1]
     assert plt.rcParams.copy() == before
@@ -280,6 +285,22 @@ def test_plot_anomalies_detector_result():
         visual.plot_anomalies(series, predicted_anomalies=[[0, 1, 0], [0, 0, 2]], sample_idx=1)
 
 
+def test_review_gallery_at_working_scale(review_directory):
+    """Render every public plotter on realistic synthetic data for style review."""
+    from tests.utils.visual_gallery import realistic_plots
+
+    before = plt.rcParams.copy()
+    rendered = set()
+    for plot, args, kwargs in realistic_plots():
+        fig = plot(*args, **kwargs)
+        assert plt.rcParams.copy() == before
+        save_review_image(review_directory, f"{plot.__name__}__realistic", fig)
+        rendered.add(plot.__name__)
+        plt.close(fig)
+    required = {name for name in visual.__all__ if name.startswith("plot_")}
+    assert required <= rendered, f"Missing realistic review PNGs for: {sorted(required - rendered)}"
+
+
 @pytest.mark.parametrize("style", ["pypots", None])
 def test_review_images_cover_public_plotters(style, review_directory):
     rc = {"figure.dpi": 143, "font.family": "serif"} if style is None else None
@@ -291,7 +312,8 @@ def test_review_images_cover_public_plotters(style, review_directory):
             fig = plot(*args, **kwargs, **style_kwargs)
             assert plt.rcParams.copy() == before
             assert fig.get_dpi() == (110 if style == "pypots" else 143)
-            assert fig.axes[0].title.get_fontfamily() == (["DejaVu Sans"] if style == "pypots" else ["serif"])
+            title = fig.axes[0]._left_title if style == "pypots" else fig.axes[0].title
+            assert title.get_fontfamily() == (["sans-serif"] if style == "pypots" else ["serif"])
             save_review_image(review_directory, f"{plot.__name__}__{case}", fig)
             plt.close(fig)
 

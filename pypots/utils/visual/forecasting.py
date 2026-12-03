@@ -9,7 +9,7 @@ import numpy as np
 
 from ._axes import _figure_legend, _panel_axes
 from ._series import _draw_interval, _interval_levels, _quantile_label, _sample_draws, _series_batch
-from ._style import SEMANTIC_COLORS, _plot_style
+from ._style import FUTURE_WASH, SEMANTIC_COLORS, SURFACE, _line_marker, _marker_ring, _plot_style
 
 
 def plot_forecast(
@@ -118,10 +118,23 @@ def plot_forecast(
         )
         context_steps = np.arange(-history.shape[1], 0)
         forecast_steps = np.arange(n_steps)
+        # Future lines start at the last history step so the forecast reads as its continuation.
+        joined_steps = np.concatenate(([context_steps[-1]], forecast_steps))
+        history_marker = _line_marker(len(context_steps))
+        future_marker = _line_marker(n_steps)
+        ring = _marker_ring(style)
         for row, sample in zip(panels.reshape(len(samples), n_features), samples):
             for feature, ax in enumerate(row):
+                last_seen = history[sample, -1, feature]
+                if style == "pypots":
+                    ax.axvspan(-0.5, n_steps - 0.5, color=FUTURE_WASH, linewidth=0, zorder=0)
                 ax.plot(
-                    context_steps, history[sample, :, feature], ".-", color=SEMANTIC_COLORS["observed"], label="History"
+                    context_steps,
+                    history[sample, :, feature],
+                    color=SEMANTIC_COLORS["observed"],
+                    marker=history_marker,
+                    label="History",
+                    **ring,
                 )
                 estimate = None if point is None else point[sample, :, feature]
                 if draws is not None:
@@ -138,13 +151,25 @@ def plot_forecast(
                         f"{_quantile_label(low, high)} quantiles",
                     )
                 if estimate is not None:
-                    ax.plot(forecast_steps, estimate, ".-", color=SEMANTIC_COLORS["forecast"], label="Forecast")
+                    ax.plot(
+                        joined_steps,
+                        np.concatenate(([last_seen], estimate)),
+                        color=SEMANTIC_COLORS["forecast"],
+                        marker=future_marker,
+                        markevery=slice(1, None),
+                        label="Forecast",
+                        zorder=3,
+                        **ring,
+                    )
                 if ground_truth is not None:
                     ax.plot(
-                        forecast_steps,
-                        ground_truth[sample, :, feature],
-                        ".-",
+                        joined_steps,
+                        np.concatenate(([last_seen], ground_truth[sample, :, feature])),
+                        "--",
                         color=SEMANTIC_COLORS["ground_truth"],
+                        marker=future_marker,
+                        markevery=slice(1, None),
+                        markerfacecolor=SURFACE,
                         label="Ground truth",
                     )
                 ax.set(title=f"Sample {sample} · Feature {feature}", xlabel="Time step", ylabel="Value")
