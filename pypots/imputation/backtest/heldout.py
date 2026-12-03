@@ -4,7 +4,7 @@
 
 from pathlib import Path
 
-from ai4ts.data_protocols.preprocessing import state_sha256, transform_values
+from ai4ts.data_protocols.preparation.scaling import state_sha256, transform_values
 from ai4ts.evaluation.imputation import prepare_training
 from ai4ts.evaluation.receipts import (
     IMPUTATION_TEST_ARTIFACTS,

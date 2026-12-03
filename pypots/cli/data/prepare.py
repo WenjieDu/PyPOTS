@@ -153,7 +153,7 @@ def data_prepare(
         target_features = [c.strip() for c in target_features.split(",")]
     scaler_state = None
     if scaler:
-        from ai4ts.data_protocols.preprocessing import load_scaler
+        from ai4ts.data_protocols.preparation.scaling import load_scaler
 
         scaler_state = load_scaler(scaler)
     if preprocessing and batch_mode and not train_path and scaler_state is None:
@@ -170,7 +170,7 @@ def data_prepare(
         with open(ingestion_plan) as stream:
             ingestion_plan = json.load(stream)
         try:
-            from ai4ts.data_protocols.ingestion import validate_ingestion_plan
+            from ai4ts.data_protocols.preparation.ingestion_plans import validate_ingestion_plan
 
             validate_ingestion_plan(ingestion_plan, input_path)
         except ImportError as error:

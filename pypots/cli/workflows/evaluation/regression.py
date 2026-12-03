@@ -73,7 +73,7 @@ def evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_compute
         if not all(np.isfinite(value) for value in scores.values()):
             raise ValueError("Non-finite metric; check feature scale and predictions")
         if "scaler_state" in gt_data:
-            from ai4ts.data_protocols.preprocessing import transform_values, validate_scaler
+            from ai4ts.data_protocols.preparation.scaling import transform_values, validate_scaler
 
             state = validate_scaler(gt_data["scaler_state"])
             raw_values = transform_values(values, state, inverse=True)
@@ -154,7 +154,7 @@ def evaluate_forecasting(pred_data, gt_data, metrics_to_compute):
     result = {name: scores[name] for name in metrics_to_compute}
     result.update(status="evaluated", scored_positions=int(mask.sum()))
     if "scaler_state" in gt_data:
-        from ai4ts.data_protocols.preprocessing import transform_targets
+        from ai4ts.data_protocols.preparation.scaling import transform_targets
 
         columns = gt_data.get("target_features")
         raw = transform_targets(values, gt_data["scaler_state"], columns, inverse=True)

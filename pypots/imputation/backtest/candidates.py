@@ -3,7 +3,7 @@
 from inspect import signature
 
 import numpy as np
-from ai4ts.data_protocols.preprocessing import transform_values
+from ai4ts.data_protocols.preparation.scaling import transform_values
 from ai4ts.evaluation.tables import prediction_table
 
 from ...cli.workflows.model_registry import (

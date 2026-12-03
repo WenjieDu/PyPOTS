@@ -3,7 +3,7 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from ai4ts.data_protocols.registry import file_sha256
+from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation import FORECAST_PROTOCOL_VERSION
 from ai4ts.evaluation.receipts import TEST_ARTIFACTS, check_artifacts, read_json, require_unaccessed
 

@@ -150,7 +150,7 @@ def load_bound_h5(path):
             saved = json.loads(handle.attrs.get("task_state", "null"))
             sources = ((saved if isinstance(saved, dict) else {}).get("roles") or {}).get("feature_cols") or inputs
         if "feature_semantics" in handle.attrs or "feature_semantics_sha256" in binding:
-            from ai4ts.data_protocols.semantics import validate_semantic_binding
+            from ai4ts.data_protocols.metadata.feature_semantics import validate_semantic_binding
 
             semantics = json.loads(handle.attrs.get("feature_semantics", "null"))
             if semantics is None or not binding.get("feature_semantics_sha256"):
@@ -162,7 +162,7 @@ def load_bound_h5(path):
                 binding.get("source_sha256"),
             )
         if binding.get("preprocessing"):
-            from ai4ts.data_protocols.preprocessing import state_sha256, validate_scaler
+            from ai4ts.data_protocols.preparation.scaling import state_sha256, validate_scaler
 
             state = json.loads(handle.attrs.get("scaler_state", "null"))
             validate_scaler(state, sources)
@@ -170,8 +170,8 @@ def load_bound_h5(path):
                 raise ValueError("Scaler/input binding mismatch")
             data["scaler_state"] = state
         if binding.get("task_state_sha256"):
-            from ai4ts.data_protocols.preprocessing import state_sha256
-            from ai4ts.data_protocols.task_data import validate_task_state
+            from ai4ts.data_protocols.preparation.scaling import state_sha256
+            from ai4ts.data_protocols.preparation.task_state import validate_task_state
 
             state = json.loads(handle.attrs.get("task_state", "null"))
             validate_task_state(state, binding.get("task"))
@@ -184,7 +184,7 @@ def load_bound_h5(path):
                 raise ValueError("Task state/input binding mismatch")
             data["task_state"] = state
             if state.get("feature_semantics") is not None:
-                from ai4ts.data_protocols.semantics import prepare_feature_semantics
+                from ai4ts.data_protocols.metadata.feature_semantics import prepare_feature_semantics
 
                 semantics = data.get("feature_semantics")
                 if semantics is None:

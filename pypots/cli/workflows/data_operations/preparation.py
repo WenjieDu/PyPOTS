@@ -137,8 +137,8 @@ def require_source_bridge():
 
     try:
         import ai4ts
-        from ai4ts.data_protocols.pipeline import prepare_for_pypots
-        from ai4ts.data_protocols.registry import WindowRegistry
+        from ai4ts.data_protocols.preparation.pipeline import prepare_for_pypots
+        from ai4ts.data_protocols.preparation.registry import WindowRegistry
 
         required = {"schema_mapping", "row_indices", "allow_irregular", "split_info"}
         if not required.issubset(inspect.signature(prepare_for_pypots).parameters) or not hasattr(
@@ -180,7 +180,7 @@ def prepare_with_pipeline(
     import numpy as np
 
     try:
-        from ai4ts.data_protocols.pipeline import prepare_for_pypots
+        from ai4ts.data_protocols.preparation.pipeline import prepare_for_pypots
     except ImportError as error:
         raise click.ClickException(
             f"The AI4TS pipeline is required for data prepare ({error}). Install it with python -m pip install ai4ts."
@@ -278,7 +278,7 @@ def prepare_with_pipeline(
                 with open(os.path.splitext(output_path)[0] + "_task_state.json", "w") as stream:
                     json.dump(result["task_state"], stream, indent=2, allow_nan=False)
             if "scaler_state" in result:
-                from ai4ts.data_protocols.preprocessing import save_scaler
+                from ai4ts.data_protocols.preparation.scaling import save_scaler
 
                 handle.attrs["scaler_state"] = json.dumps(result["scaler_state"], allow_nan=False)
                 save_scaler(result["scaler_state"], os.path.splitext(output_path)[0] + "_scaler.json")

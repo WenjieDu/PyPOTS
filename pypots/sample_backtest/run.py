@@ -9,7 +9,7 @@ from importlib.metadata import version
 from pathlib import Path
 
 import numpy as np
-from ai4ts.data_protocols.registry import file_sha256
+from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation.receipts import check_artifacts, read_json, read_receipts, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 

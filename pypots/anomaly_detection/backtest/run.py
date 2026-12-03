@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from ai4ts.data_protocols.registry import file_sha256
+from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation.anomaly import build_plan, build_positions, rank_csv
 from ai4ts.evaluation.receipts import artifact_hashes, read_json, read_receipts, write_json, write_manifest
 from ai4ts.evaluation.tables import prediction_table, write_tables

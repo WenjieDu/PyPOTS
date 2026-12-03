@@ -94,7 +94,7 @@ def load_benchmark_dataset(dataset, output_dir, subset, rate, n_steps, pattern, 
     if preprocessing:
         from importlib.metadata import version
 
-        from ai4ts.data_protocols.preprocessing import scaler_state, state_sha256, training_sha256
+        from ai4ts.data_protocols.preparation.scaling import scaler_state, state_sha256, training_sha256
 
         from ....data.saving.h5 import _file_sha256
 
@@ -150,7 +150,7 @@ def load_benchmark_dataset(dataset, output_dir, subset, rate, n_steps, pattern, 
 
     if preprocessing:
         import h5py
-        from ai4ts.data_protocols.preprocessing import save_scaler
+        from ai4ts.data_protocols.preparation.scaling import save_scaler
 
         save_scaler(state, os.path.join(output_dir, "scaler.json"))
         with open(os.path.join(output_dir, "benchmark.json"), "w") as stream:

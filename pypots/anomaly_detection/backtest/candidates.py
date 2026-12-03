@@ -4,7 +4,7 @@ from inspect import signature
 from time import monotonic
 
 import numpy as np
-from ai4ts.data_protocols.preprocessing import fit_scaler, transform_values
+from ai4ts.data_protocols.preparation.scaling import fit_scaler, transform_values
 from ai4ts.evaluation.anomaly import score
 from ai4ts.evaluation.tables import prediction_table
 

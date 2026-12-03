@@ -325,7 +325,7 @@ def test_source_bridge_batch_and_capability_check(tmp_path, monkeypatch):
     assert not prepared["valid_mask"][0, 5:].any()
     with h5py.File(output / "val.h5") as handle:
         assert json.loads(handle.attrs["pypots_binding"])["feature_columns"] == ["a", "b"]
-    from ai4ts.data_protocols import pipeline
+    from ai4ts.data_protocols.preparation import pipeline
 
     monkeypatch.setattr(pipeline, "prepare_for_pypots", lambda csv_path: {})
     failed = CliRunner().invoke(data, [*args, "--require_pipeline"])
@@ -337,7 +337,7 @@ def test_legacy_pipeline_signature_remains_usable(tmp_path, monkeypatch):
     from pathlib import Path
     from types import SimpleNamespace
 
-    from ai4ts.data_protocols import pipeline
+    from ai4ts.data_protocols.preparation import pipeline
 
     current_prepare = pipeline.prepare_for_pypots
     calls = []
@@ -463,7 +463,7 @@ def test_missing_ai4ts_pipeline_rejects_prepare_without_writing_h5(tmp_path, mon
     original_import = builtins.__import__
 
     def missing_pipeline(name, *args, **kwargs):
-        if name == "ai4ts.data_protocols.pipeline":
+        if name == "ai4ts.data_protocols.preparation.pipeline":
             raise ImportError("simulated unavailable pipeline")
         return original_import(name, *args, **kwargs)
 
@@ -688,7 +688,7 @@ def test_standard_beijing_load_equivalent_to_reference(tmp_path, monkeypatch):
 
 
 def test_standard_capability_missing_is_explicit(tmp_path, monkeypatch):
-    from ai4ts.data_protocols import pipeline
+    from ai4ts.data_protocols.preparation import pipeline
 
     from pypots.cli.data import prepare_with_pipeline
     from pypots.utils.logging import logger

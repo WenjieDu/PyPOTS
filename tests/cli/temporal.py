@@ -11,7 +11,7 @@ from pypots.cli.pypots_cli import cli
 
 
 def test_derived_cli_plan_prepare_and_train_analysis_scope(tmp_path):
-    from ai4ts.data_protocols.ingestion import create_ingestion_plan
+    from ai4ts.data_protocols.preparation.ingestion_plans import create_ingestion_plan
 
     source = tmp_path / "source.csv"
     origin = pd.Timestamp("2024-01-01T00:00:00Z")

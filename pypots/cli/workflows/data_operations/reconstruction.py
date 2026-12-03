@@ -18,8 +18,8 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
     from ....utils.logging import logger
 
     try:
-        from ai4ts.data_protocols.pipeline import reconstruct_from_predictions
-        from ai4ts.data_protocols.registry import WindowRegistry
+        from ai4ts.data_protocols.preparation.reconstruction import reconstruct_from_predictions
+        from ai4ts.data_protocols.preparation.registry import WindowRegistry
     except ImportError:
         raise click.ClickException(
             "The 'ai4ts' package is required for data reconstruction. Install it with: pip install ai4ts"
@@ -57,7 +57,7 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
         import tempfile
 
         import h5py
-        from ai4ts.data_protocols.pipeline import reconstruct_semantic_csv
+        from ai4ts.data_protocols.preparation.reconstruction import reconstruct_semantic_csv
 
         from ..evaluation.ground_truth import load_imputation_ground_truth
 

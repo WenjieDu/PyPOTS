@@ -5,9 +5,9 @@ from hashlib import sha256
 
 import numpy as np
 import pandas as pd
-from ai4ts.data_protocols.preprocessing import state_sha256
+from ai4ts.data_protocols.preparation.scaling import state_sha256
 from ai4ts.evaluation import IMPUTATION_PROTOCOL_VERSION
-from ai4ts.evaluation.imputation import ImputationPositions, ImputationSplit, _prepare
+from ai4ts.evaluation.imputation import ImputationPositions, ImputationSplit, prepare_imputation
 from ai4ts.evaluation.imputation import build_positions as fixed_positions
 
 
@@ -117,9 +117,9 @@ def build_positions(source, plan, role, *, rate=None, pattern="points", block_le
     seed = plan["parameters"]["seed"] if seed is None else seed
     if not 0 < rate < 1 or type(seed) is not int or not 0 <= seed <= 2**32 - 1 or block_length is not None:
         raise ValueError("Natural holdout requires a rate in (0, 1), a uint32 seed, and no block length.")
-    train = _prepare(source, plan, "train") if train is None else train
+    train = prepare_imputation(source, plan, "train") if train is None else train
     events, summary = _training_patterns(train)
-    split = _prepare(source, plan, role)
+    split = prepare_imputation(source, plan, role)
     valid = split.rows >= 0
     eligible = np.isfinite(split.values) & valid[..., None]
     role_seed = np.random.SeedSequence([seed, ("train", "val", "test").index(role)])
