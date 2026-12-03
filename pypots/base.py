@@ -22,7 +22,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 from .nn.functional import autocast
 from .nn.modules.loss import Criterion
-from .utils.artifact import TASKS, new_metadata, utc_timestamp
+from .utils.artifact import new_metadata, utc_timestamp
 from .utils.artifact_capture import (
     attach_training,
     begin_training,
@@ -41,7 +41,6 @@ from .utils.devices import (
 from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
 from .utils.logging import logger, quiet_logging
-
 
 # public entry points whose logging follows the model's own ``verbose`` setting
 _VERBOSITY_SCOPED = (
@@ -434,27 +433,30 @@ class BaseModel(ABC):
         return {"model_state_dict": deepcopy(state)}
 
     def _artifact_metadata(self, state, user_metadata):
+        from .utils.artifact_registry import model_task, pretrained_sources, resolve_restorer, restoration_limit
+
         model = (
             self.model.module
             if isinstance(self.model, (torch.nn.DataParallel, DistributedDataParallel))
             else self.model
         )
-        parts = self.__class__.__module__.split(".")
-        task = parts[1] if len(parts) > 2 and parts[0] == "pypots" and parts[1] in TASKS else None
+        name, task = self.__class__.__name__, model_task(type(self))
+        omitted = sorted(set(model.state_dict()) - set(state))
+        state_type = "partial" if omitted else "full"
         metadata = new_metadata(
-            name=self.__class__.__name__,
+            name=name,
             task=task,
             created_timestamp=self._artifact_created_timestamp,
             user_metadata=user_metadata,
         )
         constructor = getattr(self, "_artifact_constructor", None)
+        registered_class, _, custom = resolve_restorer(task, name)
+        limit = restoration_limit(task, name, registered_class, state_type, registered=custom)
         if constructor is not None:
             metadata["model"]["hyperparameters"] = deepcopy(constructor["config"])
             metadata["model"]["restoration"] = {
-                "supported": False,
-                "reason": "unsupported_constructor_values"
-                if constructor["unavailable"]
-                else "restoration_not_qualified",
+                "supported": registered_class is type(self) and limit is None and not constructor["unavailable"],
+                "reason": "unsupported_constructor_values" if constructor["unavailable"] else limit,
                 "unavailable_parameters": constructor["unavailable"],
             }
         if isinstance(model, torch.nn.Module):
@@ -463,19 +465,19 @@ class BaseModel(ABC):
                 "total": sum(p.numel() for p in model.parameters()),
                 "trainable": sum(p.numel() for p in model.parameters() if p.requires_grad),
             }
-        omitted = sorted(set(model.state_dict()) - set(state))
-        metadata["state"].update(type="partial" if omitted else "full", omitted_keys=omitted)
-        if not omitted:
-            metadata["state"]["external_dependencies"] = []
-        else:
-            metadata["state"]["external_dependencies"] = self._artifact_external_dependencies()
+        dependencies = self._artifact_external_dependencies()
+        if dependencies is None and registered_class is type(self) and not custom:
+            dependencies = pretrained_sources(self, model)
+        metadata["state"].update(type=state_type, omitted_keys=omitted)
+        metadata["state"]["external_dependencies"] = dependencies if omitted else []
+        metadata["provenance"]["pretrained_backbones"] = dependencies
         attach_training(self, state, metadata)
         metadata["identity"]["parent_artifact_id"] = getattr(self, "_artifact_parent_id", None)
         return metadata
 
     def _artifact_external_dependencies(self):
-        """Unknown unless a model-specific implementation identifies its source."""
-        return
+        """Return pretrained sources identified by a model-specific loader."""
+        return getattr(self, "_artifact_pretrained_sources", None)
 
     def save(
         self,
@@ -558,7 +560,9 @@ class BaseModel(ABC):
         if not os.path.isfile(path):
             raise FileNotFoundError(f"Model file {path} does not exist.")
 
-        loaded_file = load_checkpoint(path, trusted_legacy=trusted_legacy)
+        self._apply_checkpoint(load_checkpoint(path, trusted_legacy=trusted_legacy))
+
+    def _apply_checkpoint(self, loaded_file):
         model = (
             self.model.module
             if isinstance(self.model, (torch.nn.DataParallel, DistributedDataParallel))
@@ -584,6 +588,15 @@ class BaseModel(ABC):
                 if declared["type"] == "unknown" and missing:
                     raise ValueError("Checkpoint with unknown state completeness is missing model state keys.")
                 if missing:
+                    from .utils.artifact_registry import pretrained_sources
+
+                    current_sources = self._artifact_external_dependencies() or pretrained_sources(self, model) or []
+                    for required in declared["external_dependencies"] or ():
+                        if not any(
+                            all(source.get(key) == value for key, value in required.items() if value is not None)
+                            for source in current_sources
+                        ):
+                            raise ValueError(f"Partial checkpoint requires external weights from {required}.")
                     logger.warning("Partial checkpoint: omitted weights remain in the supplied model instance.")
             # Keep support for intentionally partial LLM checkpoints, but validate all supplied
             # keys and shapes before modifying model parameters.
@@ -620,13 +633,13 @@ class BaseModel(ABC):
 
         self._artifact_training = None
         self._artifact_parent_id = (
-            loaded_file.get("metadata", {}).get("identity", {}).get("artifact_id")
+            (loaded_file.get("metadata") or {}).get("identity", {}).get("artifact_id")
             if isinstance(loaded_file, dict)
             else None
         )
         self.model.eval()  # set the model as eval status to freeze it.
 
-        logger.info(f"Model loaded successfully from {path}")
+        logger.info(f"{self.__class__.__name__} model weights loaded successfully.")
 
     @abstractmethod
     def fit(

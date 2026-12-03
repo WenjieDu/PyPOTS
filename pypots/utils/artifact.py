@@ -27,6 +27,10 @@ MAX_METADATA_BYTES = 1024 * 1024
 TASKS = ("imputation", "classification", "forecasting", "anomaly_detection", "clustering", "representation")
 
 
+class ArtifactFormatError(ValueError):
+    """The file does not use a supported PyPOTS artifact format."""
+
+
 def normalize_metadata(value):
     """Convert finite JSON data to built-in types, without invoking arbitrary object conversion."""
     if value is None or type(value) in (str, bool, int):
@@ -157,7 +161,7 @@ def validate_metadata(metadata):
     ):
         raise ValueError("Invalid model artifact metadata namespaces.")
     if metadata["format"] != FORMAT or type(metadata["format"].get("version")) is not int:
-        raise ValueError("Unsupported PyPOTS artifact format.")
+        raise ArtifactFormatError("Unsupported PyPOTS artifact format version.")
     identity = metadata["identity"]
     if set(identity) != {"artifact_id", "training_run_id", "parent_artifact_id"}:
         raise ValueError("Invalid artifact identity.")
@@ -178,6 +182,11 @@ def validate_metadata(metadata):
     restoration = model.get("restoration")
     if not isinstance(restoration, dict) or type(restoration.get("supported")) is not bool:
         raise ValueError("Invalid restoration declaration.")
+    if "unavailable_parameters" in restoration and (
+        not isinstance(restoration["unavailable_parameters"], list)
+        or not all(isinstance(name, str) for name in restoration["unavailable_parameters"])
+    ):
+        raise ValueError("Invalid unavailable constructor parameters.")
     state = metadata["state"]
     if state.get("type") not in ("full", "partial", "unknown"):
         raise ValueError("Invalid model state type.")
@@ -194,6 +203,18 @@ def validate_metadata(metadata):
         raise ValueError("Full state must declare no omitted keys.")
     if state["type"] == "partial" and not state["omitted_keys"]:
         raise ValueError("Partial state must declare omitted keys.")
+    dependencies = state.get("external_dependencies")
+    if dependencies is not None and (
+        not isinstance(dependencies, list)
+        or not all(
+            isinstance(source, dict)
+            and isinstance(source.get("source"), str)
+            and isinstance(source.get("identifier"), str)
+            and all(value is None or isinstance(value, str) for value in source.values())
+            for source in dependencies
+        )
+    ):
+        raise ValueError("Invalid external weight requirements.")
     integrity = state.get("integrity")
     if integrity is not None and (
         not isinstance(integrity, dict)

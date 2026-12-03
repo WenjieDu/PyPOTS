@@ -17,7 +17,7 @@ from .distributed import ddp_world_size
 # Runtime settings, paths, free text and external objects must never become
 # automatic restoration arguments. Only explicitly enumerated string-valued
 # architecture settings are captured; arbitrary text remains user metadata.
-_RUNTIME = {
+RUNTIME_PARAMETERS = {
     "device",
     "saving_path",
     "verbose",
@@ -30,9 +30,12 @@ _RUNTIME = {
 }
 _STRING_OPTIONS = {
     "activation",
+    "aggregation",
+    "decomp_method",
     "embed",
     "freq",
     "rnn_type",
+    "rnn_cell_type",
     "cell_type",
     "individual",
     "moving_avg",
@@ -43,15 +46,23 @@ _STRING_OPTIONS = {
     "normalization",
     "norm_type",
     "attn_type",
+    "mask_mode",
+    "mode_type",
+    "point_estimator",
+    "schedule",
+    "target_strategy",
+    "term",
+    "transformer_type",
     "task_name",
 }
+COMPONENT_PARAMETERS = ("optimizer", "training_loss", "validation_metric", "G_optimizer", "D_optimizer")
 
 
-def _constructor_value(name, value):
+def constructor_value(name, value):
     if value is None or type(value) in (bool, int, float):
         return normalize_metadata(value)
     if type(value) in (list, tuple):
-        return [_constructor_value(name, item) for item in value]
+        return [constructor_value(name, item) for item in value]
     if (
         name in _STRING_OPTIONS
         and type(value) is str
@@ -99,18 +110,22 @@ def component_description(value):
                 return {"name": cls.__name__, "parameters": None, "supported": False}
         else:
             try:
-                params[name] = _constructor_value(name, item)
+                params[name] = constructor_value(name, item)
             except (ValueError, RecursionError):
                 return {"name": cls.__name__, "parameters": None, "supported": False}
     return {"name": cls.__name__, "parameters": params, "supported": True}
 
 
-def capture_constructor(cls):
-    """Capture the outermost concrete built-in constructor, before mutation."""
+def capture_constructor(cls, *, registered=False):
+    """Capture the outermost concrete constructor before mutation."""
     parts = cls.__module__.split(".")
-    if len(parts) < 3 or parts[0] != "pypots" or parts[1] not in TASKS or "__init__" not in cls.__dict__:
+    if not registered and (
+        len(parts) < 3 or parts[0] != "pypots" or parts[1] not in TASKS or "__init__" not in cls.__dict__
+    ):
         return
-    original = cls.__dict__["__init__"]
+    original = cls.__init__
+    if getattr(original, "_pypots_constructor_capture", None) is cls:
+        return
     signature = inspect.signature(original)
 
     @wraps(original)
@@ -121,21 +136,22 @@ def capture_constructor(cls):
         bound.apply_defaults()
         config, unavailable = {}, []
         for name, value in bound.arguments.items():
-            if name == "self" or name in _RUNTIME:
+            if name == "self" or name in RUNTIME_PARAMETERS:
                 continue
-            if name in ("optimizer", "training_loss", "validation_metric", "G_optimizer", "D_optimizer"):
+            if name in COMPONENT_PARAMETERS:
                 description = component_description(value)
                 config[name] = description
                 if description is not None and not description["supported"]:
                     unavailable.append(name)
                 continue
             try:
-                config[name] = _constructor_value(name, value)
+                config[name] = normalize_metadata(value) if registered else constructor_value(name, value)
             except (ValueError, RecursionError):
                 unavailable.append(name)
         original(self, *args, **kwargs)
         self._artifact_constructor = {"config": config, "unavailable": unavailable}
 
+    initialize._pypots_constructor_capture = cls
     cls.__init__ = initialize
 
 

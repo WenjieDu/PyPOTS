@@ -62,7 +62,11 @@ def test_constructor_captured_before_mutation(tmp_path):
     assert "saving_path" not in hp
     assert str(tmp_path) not in json.dumps(meta)
     assert meta["training"]["result"] is None
-    assert not meta["model"]["restoration"]["supported"]
+    assert meta["model"]["restoration"]["supported"]
+    restored = pypots.load_model(path)
+    assert restored.d_model == model.d_model
+    assert restored.optimizer.lr == 0.002
+    assert restored.optimizer.lr_scheduler.gamma == 0.8
 
 
 def test_early_stop_final_and_intermediate(tmp_path):

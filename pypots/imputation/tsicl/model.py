@@ -119,6 +119,7 @@ class TSICL(BaseImputer):
         checkpoint = load_tsicl_checkpoint(
             model_path, checkpoint_version, allow_auto_download, trusted_checkpoint=trusted_checkpoint
         )
+        self._artifact_pretrained_sources = checkpoint.get("_pypots_source")
         # zero-shot inference runs on a single device
         self.device = resolve_inference_device(self.device)
         self.model = build_tsicl_network(checkpoint, "imputer").to(self.device)

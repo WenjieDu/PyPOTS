@@ -18,7 +18,7 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
 
-from .artifact import FORMAT_ID, decode_metadata, encode_metadata, new_metadata
+from .artifact import FORMAT_ID, ArtifactFormatError, decode_metadata, encode_metadata, new_metadata
 from .logging import logger
 
 _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY = "weights_only" in inspect.signature(torch.load).parameters
@@ -27,6 +27,18 @@ _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY = "weights_only" in inspect.signature(torch.lo
 _LEGACY_MAGIC = tuple(
     pickle.dumps(torch.serialization.MAGIC_NUMBER, protocol=protocol) for protocol in range(pickle.HIGHEST_PROTOCOL + 1)
 )
+_LEGACY_REFUSAL = (
+    "Legacy PyTorch checkpoint refused. Only for a file you trust, use BaseModel.load(path, trusted_legacy=True) "
+    "and save it to a new path to migrate it."
+)
+
+
+class LegacyCheckpointError(ArtifactFormatError):
+    """The file requires an explicit legacy trust decision."""
+
+
+class CheckpointMetadataError(ValueError):
+    """Artifact metadata failed validation."""
 
 
 def _payload_header(source):
@@ -172,10 +184,7 @@ def load_checkpoint(path, *, trusted_legacy=False):
         prefix = source.read(64)
         if prefix.startswith((b"PK\x03\x04", *_LEGACY_MAGIC)):
             if trusted_legacy is not True:
-                raise ValueError(
-                    "Legacy PyTorch checkpoint refused. Only for a file you trust, "
-                    "use trusted_legacy=True and re-save it in the new PyPOTS format."
-                )
+                raise LegacyCheckpointError(_LEGACY_REFUSAL)
             logger.warning("Loading a trusted legacy PyTorch checkpoint can execute code. Verify its provenance.")
             source.seek(0)
             kwargs = {"map_location": "cpu"}
@@ -209,16 +218,21 @@ def load_checkpoint(path, *, trusted_legacy=False):
 def _read_metadata(checkpoint):
     header = checkpoint.metadata() or {}
     if header.get("format") != FORMAT_ID or set(header) != {"format", "metadata"}:
-        raise ValueError("Unsupported PyPOTS checkpoint format.")
-    metadata = decode_metadata(header["metadata"])
+        raise ArtifactFormatError("Unsupported PyPOTS checkpoint format.")
+    try:
+        metadata = decode_metadata(header["metadata"])
+    except ArtifactFormatError:
+        raise
+    except (ValueError, TypeError, KeyError, RecursionError) as error:
+        raise CheckpointMetadataError(f"Invalid PyPOTS checkpoint metadata: {error}") from error
     keys = set(checkpoint.keys())
     state = metadata["state"]
     if len(keys) != state["tensor_count"]:
-        raise ValueError("Checkpoint tensor count does not match metadata.")
+        raise CheckpointMetadataError("Checkpoint tensor count does not match metadata.")
     if not set(state["complex_keys"]).issubset(keys):
-        raise ValueError("Invalid encoded complex checkpoint tensor.")
+        raise CheckpointMetadataError("Invalid encoded complex checkpoint tensor.")
     if set(state["omitted_keys"] or []).intersection(keys):
-        raise ValueError("Omitted keys must not be present in the tensor directory.")
+        raise CheckpointMetadataError("Omitted keys must not be present in the tensor directory.")
     return metadata
 
 
@@ -228,6 +242,6 @@ def inspect_checkpoint(path):
         raise FileNotFoundError(f"Checkpoint is not a regular file: {path}")
     with open(path, "rb") as source:
         if source.read(64).startswith((b"PK\x03\x04", *_LEGACY_MAGIC)):
-            raise ValueError("Legacy PyTorch checkpoint refused. Only for a file you trust, use trusted_legacy=True.")
+            raise LegacyCheckpointError(_LEGACY_REFUSAL)
     with safe_open(str(path), framework="pt", device="cpu") as checkpoint:
         return _read_metadata(checkpoint)

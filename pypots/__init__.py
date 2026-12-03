@@ -22,7 +22,9 @@ __all__ = [
     "hpo",
     "imputation",
     "inspect_model",
+    "load_model",
     "optim",
+    "register_model_restorer",
     "representation",
     "utils",
 ]
@@ -50,11 +52,18 @@ def __getattr__(name):
         globals()[name] = module
         return module
 
-    if name == "inspect_model":
-        from .utils.model_artifact import inspect_model
+    if name in ("inspect_model", "load_model"):
+        from .utils import model_artifact
 
-        globals()[name] = inspect_model
-        return inspect_model
+        value = getattr(model_artifact, name)
+        globals()[name] = value
+        return value
+
+    if name == "register_model_restorer":
+        from .utils.artifact_registry import register_model_restorer
+
+        globals()[name] = register_model_restorer
+        return register_model_restorer
 
     if name == "TimeSeriesAI":
         from .timeseries_ai import TimeSeriesAI

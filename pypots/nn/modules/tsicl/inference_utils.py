@@ -79,6 +79,7 @@ HF_REPO_ID = "taharnbl/TS-ICL"
 _OFFICIAL_CHECKPOINTS = {
     "tsicl-v1.ckpt": "a67ae9f694c2a83cfc8e7ec41745ff4f41a4a76ee2b17172ec3430d8d29da431",
 }
+_OFFICIAL_REVISION = "19c94031439fb31f36ce395088ee50a6762d3774"
 
 _WEIGHTS_LICENSE_NOTICE = (
     "The official TS-ICL pretrained weights (Hugging Face repo {repo}) are licensed by EDF SA under the "
@@ -144,7 +145,7 @@ def load_tsicl_checkpoint(
     # Pin the reviewed official release instead of downloading a moving branch.
     hub_kwargs = {"repo_id": HF_REPO_ID, "filename": filename}
     if filename in _OFFICIAL_CHECKPOINTS:
-        hub_kwargs["revision"] = "19c94031439fb31f36ce395088ee50a6762d3774"
+        hub_kwargs["revision"] = _OFFICIAL_REVISION
 
     if model_path is None:
         try:
@@ -183,6 +184,17 @@ def load_tsicl_checkpoint(
     checkpoint = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
     if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("config"), dict):
         raise TypeError("The checkpoint does not contain a valid model configuration.")
+    checkpoint["_pypots_source"] = None
+    if digest == _OFFICIAL_CHECKPOINTS.get(filename):
+        checkpoint["_pypots_source"] = [
+            {
+                "source": "huggingface",
+                "identifier": HF_REPO_ID,
+                "filename": filename,
+                "revision": _OFFICIAL_REVISION,
+                "sha256": digest,
+            }
+        ]
     if model_path is not None and destination is not None:
         # Do not overwrite a file which appeared during the download.
         with destination.open("xb") as output:

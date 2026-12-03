@@ -132,6 +132,15 @@ class TestPyPOTSCLIPredict(unittest.TestCase):
         accepted = runner.invoke(predict, [*args, "--trusted-legacy"])
         assert accepted.exit_code == 0, accepted.output
 
+    @pytest.mark.xdist_group(name="cli-predict")
+    def test_3_predict_from_artifact_alone(self):
+        result = CliRunner().invoke(
+            predict,
+            ["--model_path", self.model_save_path, "--test_set", GENERAL_H5_TEST_SET_PATH],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0, result.output
+
 
 if __name__ == "__main__":
     unittest.main()

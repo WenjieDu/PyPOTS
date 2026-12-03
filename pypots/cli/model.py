@@ -139,7 +139,9 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
         click.echo(json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False))
     except Exception as e:
         raise click.ClickException(f"Failed to inspect model file '{path}': {e}") from e
-    if verify_integrity and report["compatibility"]["checks"]["integrity"] == "incompatible":
+    if (check_compatibility and report["metadata"] is None) or (
+        verify_integrity and report["compatibility"]["checks"]["integrity"] == "incompatible"
+    ):
         raise click.exceptions.Exit(1)
 
 
