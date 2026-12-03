@@ -45,7 +45,7 @@ class MixLinear(BaseNNForecaster):
         The segment length for the segment-based time-domain processing.
         Determines the local temporal granularity. Should satisfy ``period_len <= n_steps``.
         Decision parameter: choose the period in sample steps from the series and check that it leaves enough segments
-        for lpf. Fix this setting before hyperparameter search.
+        for lpf. If the time scale is unclear, compare a few candidates on validation data.
 
     lpf :
         The number of low-frequency spectral components to retain in the

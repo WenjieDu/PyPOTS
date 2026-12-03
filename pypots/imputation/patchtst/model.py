@@ -43,12 +43,12 @@ class PatchTST(BaseNNImputer):
     patch_size :
         The patch length for patch embedding.
         Decision parameter: choose the patch span for the patterns the model should see together, within the input
-        length. Fix this setting before hyperparameter search.
+        length. If the time scale is unclear, compare a few candidates on validation data.
 
     patch_stride :
         The stride for patch embedding.
         Decision parameter: choose the spacing between adjacent patch starts, at most the patch size for full coverage.
-        Fix this setting before hyperparameter search.
+        If the time scale is unclear, compare a few candidates on validation data.
 
     n_layers :
         The number of layers in the PatchTST model.

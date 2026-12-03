@@ -72,6 +72,35 @@ def test_optimize_saits(tuning_data, use_h5, tmp_path):
     assert best.metric == result.best_metric
 
 
+def test_decision_parameters_can_be_searched(tuning_data):
+    """Decision labels in docstrings are guidance; any constructor parameter may be searched on request."""
+    train_set, val_set = tuning_data
+    result = hpo.optimize(
+        SAITS,
+        task="imputation",
+        train_set=train_set,
+        val_set=val_set,
+        search_space={"diagonal_attention_mask": {"type": "categorical", "choices": [False, True]}},
+        fixed_params={
+            "n_steps": 4,
+            "n_features": 2,
+            "n_layers": 1,
+            "n_heads": 1,
+            "d_k": 4,
+            "d_v": 4,
+            "d_model": 4,
+            "d_ffn": 8,
+            "epochs": 1,
+        },
+        sampler="Grid",
+        n_trials=2,
+        seed=7,
+    )
+    assert "Decision parameter:" in SAITS.__doc__
+    assert {trial.params["diagonal_attention_mask"] for trial in result.trials} == {False, True}
+    assert all(trial.status == "COMPLETE" for trial in result.trials)
+
+
 def test_unknown_constructor_parameter(tuning_data):
     with pytest.raises(ValueError, match=r"not accepted by SAITS.__init__.*fake_parameter"):
         hpo.optimize(

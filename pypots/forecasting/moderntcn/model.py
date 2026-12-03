@@ -43,13 +43,13 @@ class ModernTCN(BaseNNForecaster):
 
     patch_size :
         The size of the patch for the patching mechanism.
-        Decision parameter: choose a patch width for the target resolution that is at least the stride. Fix this setting
-        before hyperparameter search.
+        Decision parameter: choose a patch width for the target resolution that is at least the stride. If the time
+        scale is unclear, compare a few candidates on validation data.
 
     patch_stride :
         The stride for the patching mechanism.
-        Decision parameter: choose the patch spacing for the target resolution, at most both patch_size and n_steps. Fix
-        this setting before hyperparameter search.
+        Decision parameter: choose the patch spacing for the target resolution, at most both patch_size and n_steps. If
+        the time scale is unclear, compare a few candidates on validation data.
 
     downsampling_ratio :
         The downsampling ratio for the downsampling mechanism.

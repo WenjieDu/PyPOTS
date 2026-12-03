@@ -73,8 +73,8 @@ class TimeMixer(BaseNNForecaster):
 
     moving_avg :
         The window size for moving average decomposition.
-        Decision parameter: choose an odd window for the trend scale that should remain after smoothing. Fix this
-        setting before hyperparameter search.
+        Decision parameter: choose an odd window for the trend scale that should remain after smoothing. If the time
+        scale is unclear, compare a few candidates on validation data.
 
     downsampling_layers :
         The number of downsampling layers in the model.
@@ -84,7 +84,7 @@ class TimeMixer(BaseNNForecaster):
     downsampling_window :
         The window size for downsampling.
         Decision parameter: choose the aggregation window for the desired scale spacing and check the resulting coarsest
-        length. Fix this setting before hyperparameter search.
+        length. If the time scale is unclear, compare a few candidates on validation data.
 
     use_norm :
         Whether to apply RevIN to the input data for TimeMixer.

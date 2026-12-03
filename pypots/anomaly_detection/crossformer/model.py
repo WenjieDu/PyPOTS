@@ -56,7 +56,7 @@ class Crossformer(BaseNNDetector):
     seg_len : int
         The length of the input segments.
         Decision parameter: choose a segment length for the temporal patterns to aggregate, no larger than the input
-        window. Fix this setting before hyperparameter search.
+        window. If the time scale is unclear, compare a few candidates on validation data.
 
     win_size : int
         Window size for merging segment outputs.

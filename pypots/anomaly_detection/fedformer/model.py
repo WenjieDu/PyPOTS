@@ -55,7 +55,7 @@ class FEDformer(BaseNNDetector):
     moving_avg_window_size : int
         Window size of moving average module.
         Decision parameter: choose an odd window on the time scale that separates the trend from shorter fluctuations.
-        Fix this setting before hyperparameter search.
+        If the time scale is unclear, compare a few candidates on validation data.
 
     dropout : float, optional
         Dropout rate. Default is 0.

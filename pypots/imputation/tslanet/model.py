@@ -41,7 +41,7 @@ class TSLANet(BaseNNImputer):
     patch_size :
         The patch size in the TSLANet model.
         Decision parameter: choose a patch width of at least 2 that preserves the intended time scale and leaves at
-        least two training patches. Fix this setting before hyperparameter search.
+        least two training patches. If the time scale is unclear, compare a few candidates on validation data.
 
     d_embedding :
         The embedding dimension of the TSLANet model.

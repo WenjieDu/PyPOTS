@@ -29,7 +29,16 @@ conditions for choosing them. Put the selected settings in Python's
 
 When a data property is uncertain, compare a small set of deliberately
 chosen alternatives on the same validation split and metric. Then hold
-the chosen decision fixed during the hyperparameter search.
+the chosen decision fixed during the hyperparameter search. Time-scale
+settings such as patch sizes, segment lengths, and moving-average windows
+are the most common case: choose them from the series' periodicity when it
+is known, and otherwise compare a few candidates on validation data.
+
+These labels are guidance, not restrictions. PyPOTS accepts any constructor
+parameter in a search space, including decision parameters, so a decision
+can be searched when that is the intended experiment. Keep each candidate
+within the constraints below, and report the decision as part of the
+selected configuration.
 
 Common parameters
 -----------------

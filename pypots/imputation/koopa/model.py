@@ -41,7 +41,7 @@ class Koopa(BaseNNImputer):
     n_seg_steps :
         Segment length of time series.
         Decision parameter: choose the snapshot length for the dynamics time scale, leaving at least two snapshots
-        within the input. Fix this setting before hyperparameter search.
+        within the input. If the time scale is unclear, compare a few candidates on validation data.
 
     d_dynamic :
         Latent dimension of koopman embedding.
