@@ -223,6 +223,7 @@ class CRLI(BaseNNClusterer):
     ) -> None:
         # each training starts from the very beginning, so reset the loss and model dict here
         self.best_model_dict = None
+        self.training_time_exceeded = False
 
         if self.validation_metric.lower_better:
             self.best_loss = float("inf")
@@ -315,7 +316,6 @@ class CRLI(BaseNNClusterer):
                         if val_dataloader is not None
                         else None,
                         prune_before_save=True,
-                        check_time_limit=False,
                     ):
                         break
 

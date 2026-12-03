@@ -978,7 +978,6 @@ class BaseNNModel(BaseModel):
         validation_results=None,
         saving_name=None,
         prune_before_save=False,
-        check_time_limit=True,
         report_trial=True,
         sync_metric=True,
         require_finite=False,
@@ -1027,7 +1026,7 @@ class BaseNNModel(BaseModel):
             logger.info("Exceeded the training patience. Terminating the training procedure...")
             record.stop("early_stopping")
             return True
-        if check_time_limit and self._training_time_is_up(record.started):
+        if self._training_time_is_up(record.started):
             self.training_time_exceeded = True
             logger.info(
                 f"Reached the training time limit of {self.training_time_limit} seconds after epoch {epoch}. "

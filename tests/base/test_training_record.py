@@ -118,3 +118,18 @@ def test_hpo_records_pruned_trials(monkeypatch):
     )
     assert [trial.status for trial in result.trials] == ["PRUNED", "PRUNED"]
     assert result.best_trial_number is None
+
+
+@pytest.mark.parametrize("cls", [CRLI, USGAN, VaDER])
+def test_custom_epoch_honors_time_limit(tmp_path, monkeypatch, cls):
+    model = _build(cls, training_time_limit=1, epochs=3)
+    check = model._training_time_is_up
+    monkeypatch.setattr(model, "_training_time_is_up", lambda started: check(started - 1))
+    model.fit(_data())
+    path = tmp_path / "limited.pypots"
+    model.save(path)
+    training = pypots.inspect_model(path)["training"]
+    assert training["result"]["completed_epochs"] == model.best_epoch == 1
+    assert training["model_selection"]["best_epoch"] == 1
+    assert training["result"]["stop_reason"] == "time_limit"
+    assert model.training_time_exceeded
