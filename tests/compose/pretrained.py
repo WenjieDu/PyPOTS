@@ -103,3 +103,46 @@ def test_pretrained_encoder_rejects_unsupported_source(tmp_path):
     spec["stages"][-1]["pretrained"] = str(path)
     with pytest.raises(ValueError, match="only supported for ts2vec_masked_encoder"):
         validate_spec(spec)
+
+
+def test_frozen_ts2vec_head_matches_linear_probe(tmp_path):
+    from sklearn.metrics import balanced_accuracy_score
+
+    from pypots.optim import Adam
+    from pypots.utils.probe import fit_linear_probe
+    from pypots.utils.random import set_random_seed
+
+    set_random_seed(80)
+    rng = np.random.default_rng(80)
+
+    def samples(n):
+        labels = rng.permutation(np.arange(n) % 2)
+        x = rng.normal(0, 0.18, size=(n, 5, 3)).astype(np.float32)
+        x[:, :, 0] += (2 * labels - 1)[:, None]
+        x[::5, -1, 2] = np.nan
+        return {"X": x, "y": labels}
+
+    train, validation = samples(48), samples(24)
+    encoder = TS2Vec(5, 3, 4, 5, 1, batch_size=16, epochs=2, device="cpu", verbose=False)
+    encoder.fit({"X": train["X"]})
+    checkpoint = tmp_path / "probe-encoder.pypots"
+    encoder.save(checkpoint)
+    model = ComposedClassifier(
+        _classifier_spec(checkpoint), optimizer=Adam(lr=0.03), epochs=20, batch_size=16, device="cpu", verbose=False
+    )
+    model.fit(train, validation)
+    train_embeddings = encoder.represent(train).mean(axis=1)
+    val_embeddings = encoder.represent(validation).mean(axis=1)
+    with pytest.warns(UserWarning, match="grid boundary"):
+        _, probe = fit_linear_probe(
+            train_embeddings,
+            train["y"],
+            val_embeddings,
+            validation["y"],
+            C_grid=[0.1],
+            metric="balanced_accuracy",
+        )
+    score = balanced_accuracy_score(validation["y"], model.classify(validation))
+    assert min(score, probe.holdout_score) >= 0.9
+    # Adam on raw embeddings and L2 logistic regression on standardized ones can differ on border cases.
+    assert abs(score - probe.holdout_score) <= 0.1, (score, probe.holdout_score)
