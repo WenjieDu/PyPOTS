@@ -978,14 +978,11 @@ class BaseNNModel(BaseModel):
         validation_results=None,
         saving_name=None,
         prune_before_save=False,
-        report_trial=True,
-        sync_metric=True,
         require_finite=False,
     ):
         """Record a completed epoch, advance model selection and return whether to stop."""
         metric = train_loss if val_metric is None else val_metric
-        if sync_metric:
-            metric = self._sync_epoch_loss_if_ddp(metric)
+        metric = self._sync_epoch_loss_if_ddp(metric)
         if np.isnan(metric):
             logger.warning(f"‼️ Got NaN loss in epoch#{epoch}. This may lead to unexpected errors.")
         if require_finite and not np.isfinite(metric):
@@ -1012,14 +1009,14 @@ class BaseNNModel(BaseModel):
             selection_value=metric,
             validation_results=validation_results,
         )
-        if report_trial and prune_before_save:
+        if prune_before_save:
             self._report_training_epoch(metric, epoch)
         self._auto_save_model_if_necessary(
             confirm_saving=self.best_epoch == epoch and self.model_saving_strategy == "better",
             saving_name=saving_name
             or f"{self.__class__.__name__}_epoch{epoch}_{self.validation_metric_name}{metric:.4f}",
         )
-        if report_trial and not prune_before_save:
+        if not prune_before_save:
             self._report_training_epoch(metric, epoch)
 
         if record.early_stopping and self.patience == 0:

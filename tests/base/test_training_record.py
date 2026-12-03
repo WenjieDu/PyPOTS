@@ -133,3 +133,32 @@ def test_custom_epoch_honors_time_limit(tmp_path, monkeypatch, cls):
     assert training["model_selection"]["best_epoch"] == 1
     assert training["result"]["stop_reason"] == "time_limit"
     assert model.training_time_exceeded
+
+
+def test_lifts_syncs_reports_and_prunes_during_full_schedule(monkeypatch):
+    model = _build(LIFTS, epochs=4, patience=1)
+    sync = Mock(side_effect=[1.0, 8.0])
+    monkeypatch.setattr(model, "_sync_epoch_loss_if_ddp", sync)
+    trial = Mock()
+    trial.should_prune.side_effect = [False, True]
+    model.optuna_trial = trial
+
+    with pytest.raises(optuna.TrialPruned):
+        model.fit(_data(), _data())
+    assert sync.call_count == 2
+    assert [call.args for call in trial.report.call_args_list] == [(1.0, 1), (8.0, 2)]
+    assert model.best_epoch == 2
+    assert model.best_loss == 8.0
+    training = model._artifact_training
+    assert training["result"]["stop_reason"] == "trial_pruned"
+    assert training["model_selection"]["monitor"]["split"] == "training"
+
+
+def test_lifts_keeps_full_epochs_after_patience_would_expire(monkeypatch):
+    model = _build(LIFTS, epochs=4, patience=1)
+    monkeypatch.setattr(model, "_sync_epoch_loss_if_ddp", Mock(side_effect=[0.0, 1.0, 2.0, 3.0]))
+    model.fit(_data())
+    assert model.best_epoch == 2
+    assert model.best_loss == 1.0
+    assert model._artifact_training["result"]["completed_epochs"] == 4
+    assert model._artifact_training["result"]["stop_reason"] == "max_epochs"

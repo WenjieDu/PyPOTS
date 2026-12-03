@@ -122,11 +122,10 @@ class ReferenceTrainingMixin:
                     mean_loss,
                     improved=lambda metric, eligible=eligible: eligible and metric < self.best_loss,
                     saving_name=f"LIFTS_epoch{epoch + 1}_joint_loss{mean_loss:.6f}",
-                    report_trial=False,
-                    sync_metric=False,
                     require_finite=True,
                 )
                 snapshot = record.snapshot
+                selection_metric = snapshot["metrics"]["selection_metric"]
                 self.training_history_.append(
                     {
                         "epoch": epoch + 1,
@@ -142,8 +141,12 @@ class ReferenceTrainingMixin:
                         f"LIFTS epoch {epoch + 1:03d}/{self.epochs}: joint loss {mean_loss:.6f}; "
                         f"best epoch {self.best_epoch}"
                     )
-                if self.training_time_limit is not None and self.best_model_dict is None and mean_loss < lowest[0]:
-                    lowest = (mean_loss, epoch + 1, deepcopy(self.model.state_dict()), snapshot)
+                if (
+                    self.training_time_limit is not None
+                    and self.best_model_dict is None
+                    and selection_metric < lowest[0]
+                ):
+                    lowest = (selection_metric, epoch + 1, deepcopy(self.model.state_dict()), snapshot)
                 if stop:
                     if self.best_model_dict is None:
                         logger.warning(
