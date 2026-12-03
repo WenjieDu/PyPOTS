@@ -25,6 +25,8 @@ class ImputeFormer(BaseNNDetector):
     Temporal and spatial attention modules learn dependencies across observations and sensor locations. A Fourier
     sparsity regularizer encourages low-rank reconstructions during masked training.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -42,16 +44,19 @@ class ImputeFormer(BaseNNDetector):
     d_input_embed :
         The dimension of the input embedding.
         It is the input dimension of the input embedding layer.
+        Suggested tuning range: 4 to 32 (log). The sum with d_learnable_embed must be divisible by n_temporal_heads.
 
     d_learnable_embed :
         The dimension of the learnable node embedding.
         It is the dimension of the learnable node embedding (spatial positional embedding)
         used in spatial attention layers.
+        Suggested tuning range: 4 to 32 (log). The sum with d_input_embed must be divisible by n_temporal_heads.
 
     d_proj :
         The dimension of the learnable projector.
         It is the dimension of the learnable projector
         used in temporal attention layers.
+        Suggested tuning range: 2 to 16 (log).
 
     d_ffn :
         The dimension of the layer in the Feed-Forward Networks (FFN).
@@ -61,6 +66,7 @@ class ImputeFormer(BaseNNDetector):
 
     n_temporal_heads :
         The number of attention heads in temporal attention layers.
+        Suggested tuning range: 1 to 8 (log). Use a divisor of the combined embedding width.
 
     input_dim :
         The dimension of the input feature dimension, default is 1.

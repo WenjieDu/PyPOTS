@@ -16,7 +16,10 @@ from ..base import BaseImputer
 
 
 class Mean(BaseImputer):
-    """Mean value imputation method."""
+    """Mean value imputation method.
+
+    See :ref:`hyperparameter-tuning` for common settings.
+    """
 
     def __init__(
         self,

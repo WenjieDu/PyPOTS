@@ -25,6 +25,8 @@ class GPT4TS(BaseNNForecaster):
     and channel-independent processing reduce the input burden, and different output heads support several analysis
     tasks.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -53,6 +55,7 @@ class GPT4TS(BaseNNForecaster):
 
     train_gpt_mlp :
         Whether to train the MLP in GPT2 during tuning.
+        Suggested tuning range: False or True (categorical).
 
     d_ffn :
         The hidden size of the feed-forward network .

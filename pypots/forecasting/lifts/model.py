@@ -23,6 +23,8 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     backward smoothing mechanism generates conditional multiple imputations, with training based on a masked energy
     score and self-masking.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -37,17 +39,27 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     d_latent : int, optional
         Latent dimension. Defaults to n_features for n_features <= 50,
         otherwise max(50, n_features // 2), rounding the half down.
+        Suggested tuning range: 4 to 32 (log). Choose a positive integer.
     d_model, n_heads, d_ffn : int
         Hidden width, attention heads, and feed-forward width. Each head's
         width (d_model / n_heads) must be even for rotary embeddings.
-    n_layers, n_inner_layers : int
-        Number of filter blocks and shared-weight applications per block.
+    n_layers : int
+        Number of filter blocks.
+    n_inner_layers : int
+        Number of shared-weight applications per block.
+        Suggested tuning range: 1 to 4 (linear).
     self_mask_rate : float
         Probability of hiding an observed entry for the auxiliary objective.
-    self_mask_weight, mask_weight : float
-        Weights for self-masked imputation and observation-mask prediction.
+        Suggested tuning range: 0.1 to 0.4 (linear). Keep strictly between 0 and 1.
+    self_mask_weight : float
+        Weight for self-masked imputation.
+        Suggested tuning range: 0.5 to 8 (log). Keep positive and finite.
+    mask_weight : float
+        Weight for observation-mask prediction.
+        Suggested tuning range: 0.1 to 2 (log). Keep nonnegative and finite.
     n_sampling_times_train : int
         Monte Carlo repetitions for the forecast training objective (default 1).
+        Suggested tuning range: 1 to 4 (linear).
     lambda_enc : float
         Encoder calibration weight; this faithful default path supports 0 only.
     batch_size, epochs, patience : int

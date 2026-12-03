@@ -27,6 +27,8 @@ class ETSformer(BaseNNDetector):
 
     ETSformer is originally proposed by Woo et al. in :cite:`woo2023etsformer`.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -40,9 +42,11 @@ class ETSformer(BaseNNDetector):
 
     n_encoder_layers : int
         The number of layers in the ETSformer encoder.
+        Suggested tuning range: 1 to 4 (linear). Use the same depth as the decoder to use every layer.
 
     n_decoder_layers : int
         The number of layers in the ETSformer decoder.
+        Suggested tuning range: 1 to 4 (linear). Use the same depth as the encoder to use every layer.
 
     d_model : int
         The dimension of the model.
@@ -55,6 +59,7 @@ class ETSformer(BaseNNDetector):
 
     top_k : int
         Top-K Fourier bases.
+        Suggested tuning range: 1 to 6 (linear). At most (n_steps - 1) // 2 after excluding DC and any Nyquist bin.
 
     dropout : float, optional
         The dropout rate for the model.

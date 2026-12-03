@@ -27,6 +27,8 @@ class DLinear(BaseNNDetector):
     It separates an input sequence into trend and remainder components using a moving average. Each component is
     mapped into the future independently along the temporal axis, and the resulting predictions are added together.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -40,9 +42,11 @@ class DLinear(BaseNNDetector):
 
     moving_avg_window_size :
         The window size of moving average.
+        Suggested tuning range: 3 to 25 (linear). Use an odd integer.
 
     individual :
         Whether to make a linear layer for each variate/channel/feature individually.
+        Suggested tuning range: False or True (categorical).
 
     d_model:
         Deprecated and unused.

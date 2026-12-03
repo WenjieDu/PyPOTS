@@ -26,6 +26,8 @@ class Pyraformer(BaseNNImputer):
     multiple resolutions. Coarser-scale nodes summarize finer-scale nodes, and neighboring nodes communicate within
     each scale. Forecasting heads produce either single-step predictions or multi-step outputs.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -48,9 +50,11 @@ class Pyraformer(BaseNNImputer):
 
     window_size :
         The downsample window size in pyramidal attention.
+        Suggested tuning range: 2 to 4 per level (linear). Keep the product of downsampling factors at most n_steps.
 
     inner_size :
         The size of neighbour attention
+        Suggested tuning range: 3 to 9 (linear). Start with odd neighborhood sizes.
 
     dropout :
         The dropout rate for the model.

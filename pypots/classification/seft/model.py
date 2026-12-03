@@ -23,6 +23,8 @@ class SeFT(BaseNNClassifier):
     contributions to the prediction. The model supports classification of asynchronous measurements and online
     prediction.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -52,6 +54,7 @@ class SeFT(BaseNNClassifier):
         The number of seed vectors used by the PMA (Pooling by Multi-head
         Attention) aggregation layer. More seeds capture richer summary
         statistics at the cost of extra parameters.
+        Suggested tuning range: 1 to 8 (linear). Use a positive seed count.
 
     dropout :
         The dropout probability applied inside SAB and PMA layers.
@@ -59,6 +62,7 @@ class SeFT(BaseNNClassifier):
     max_timescale :
         The maximum timescale for the sinusoidal time encoding. Larger values
         allow the model to distinguish time differences over a wider range.
+        Suggested tuning range: 10 to 1000 (log).
 
     batch_size :
         The batch size for training and evaluating the model.

@@ -51,6 +51,8 @@ class TS2Vec(BaseNNClassifier):
     contrastive objectives train a dilated convolutional encoder. Aggregation of timestamp representations supports
     downstream tasks at different semantic granularities.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -64,9 +66,11 @@ class TS2Vec(BaseNNClassifier):
 
     n_output_dims :
         The number of output dimensions for the vectorization of the time-series data sample.
+        Suggested tuning range: 16 to 256 (log).
 
     d_hidden :
         The number of hidden dimensions for the TS2VEC encoder.
+        Suggested tuning range: 16 to 128 (log).
 
     n_layers :
         The number of layers for the TS2VEC encoder.
@@ -74,6 +78,7 @@ class TS2Vec(BaseNNClassifier):
     mask_mode :
         The mode for generating the mask for the TS2VEC encoder.
         It has to be one of ['binomial', 'continuous', 'all_true', 'all_false', 'mask_last'].
+        Suggested tuning range: binomial or continuous (categorical).
 
     batch_size :
         The batch size for training and evaluating the model.

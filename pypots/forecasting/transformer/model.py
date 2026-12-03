@@ -23,6 +23,8 @@ class Transformer(BaseNNForecaster):
     Encoder-decoder attention connects the source representation to an autoregressive decoder for machine
     translation.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -40,9 +42,11 @@ class Transformer(BaseNNForecaster):
 
     n_encoder_layers :
         The number of layers in the Transformer encoder.
+        Suggested tuning range: 1 to 4 (linear).
 
     n_decoder_layers :
         The number of layers in the Transformer decoder.
+        Suggested tuning range: 1 to 4 (linear).
 
     d_model :
         The dimension of the model's backbone.

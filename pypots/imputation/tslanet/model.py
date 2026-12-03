@@ -25,6 +25,8 @@ class TSLANet(BaseNNImputer):
     representations. Its adaptive spectral block filters frequency components and its interactive convolution block
     learns local interactions. The representations are used for classification, forecasting and anomaly detection.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -38,12 +40,15 @@ class TSLANet(BaseNNImputer):
 
     patch_size :
         The patch size in the TSLANet model.
+        Suggested tuning range: 2 to 32 (linear). Keep at most n_steps and use at least two training patches.
 
     d_embedding :
         The embedding dimension of the TSLANet model.
+        Suggested tuning range: 16 to 128 (log).
 
     mask_ratio :
         The random masking ratio of the data input to TSLANet model.
+        Suggested tuning range: 0.15 to 0.5 (linear). Ensure the patch count leaves visible and masked patches.
 
     dropout :
         The dropout rate for the model.

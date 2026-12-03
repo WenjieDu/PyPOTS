@@ -24,6 +24,8 @@ class SegRNN(BaseNNForecaster):
     model reconstructs the forecast sequence from these segments and uses a channel-independent strategy with
     optional channel identifiers.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -42,6 +44,7 @@ class SegRNN(BaseNNForecaster):
 
     seg_len :
         The segment length for input of RNN.
+        Suggested tuning range: 2 to 32 (linear). Must divide both n_steps and n_pred_steps.
 
     d_model:
         The dimension of RNN cell.

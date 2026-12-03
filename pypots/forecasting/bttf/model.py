@@ -24,6 +24,8 @@ class BTTF(BaseForecaster):
     autoregressive prior on the temporal factors. Gibbs sampling estimates posterior quantities and supports rolling
     predictions by updating temporal factors as new observations become available.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,21 +39,27 @@ class BTTF(BaseForecaster):
 
     rank :
         The rank of the low-rank tensor.
+        Suggested tuning range: 2 to 16 (log). Use rank at least 2 for the matrix-valued sampler.
 
     time_lags :
         The time lags.
+        Suggested tuning range: 1 to 24 per lag (linear). Use a nonempty list of positive lags below n_steps - pred_step.
 
     burn_iter :
         The number of burn-in iterations.
+        Suggested tuning range: 10 to 100 (linear).
 
     gibbs_iter :
         The number of Gibbs iterations.
+        Suggested tuning range: 10 to 100 (linear). Use a positive iteration count.
 
     gamma :
         The parameter for the prior distribution in the paper.
+        Suggested tuning range: 2 to 10 (linear). Keep gamma * multi_step at most n_steps - pred_step.
 
     multi_step :
         The number of time steps to forecast at each iteration.
+        Suggested tuning range: 1 to 8 (linear). Use a divisor of pred_step for an exact output horizon.
 
     device :
         Device setting inherited from the base model. BTTF itself performs forecasting using NumPy

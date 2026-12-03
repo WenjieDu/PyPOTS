@@ -26,6 +26,8 @@ class MRNN(BaseNNImputer):
     Bidirectional recurrent processing estimates values from temporal context and a fully connected layer exploits
     cross-stream relationships. Dropout permits multiple imputations for downstream analyses.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -36,6 +38,7 @@ class MRNN(BaseNNImputer):
 
     rnn_hidden_size :
         The size of the RNN hidden state, also the number of hidden units in the RNN cell.
+        Suggested tuning range: 16 to 128 (log).
 
     batch_size :
         The batch size for training and evaluating the model.

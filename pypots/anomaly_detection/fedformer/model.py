@@ -27,6 +27,8 @@ class FEDformer(BaseNNDetector):
 
     FEDformer was originally proposed by Zhou et al. in :cite:`zhou2022fedformer`.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -52,18 +54,22 @@ class FEDformer(BaseNNDetector):
 
     moving_avg_window_size : int
         Window size of moving average module.
+        Suggested tuning range: 3 to 25 (linear). Use an odd integer.
 
     dropout : float, optional
         Dropout rate. Default is 0.
 
     version : str, optional
         FEDformer version: "Wavelets" or "Fourier". Default is "Fourier".
+        Suggested tuning range: Fourier or Wavelets (categorical).
 
     modes : int, optional
         Number of frequency modes. Default is 32.
+        Suggested tuning range: 4 to 32 (linear). In Fourier mode, extra modes above n_steps // 2 are unused.
 
     mode_select : str, optional
         Mode selection strategy: "random" or "low". Default is "random".
+        Suggested tuning range: low or random (categorical). Applies to the Fourier version.
 
     ORT_weight : float, optional
         Weight for ORT loss term.

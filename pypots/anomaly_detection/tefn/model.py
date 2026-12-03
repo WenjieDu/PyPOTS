@@ -23,6 +23,8 @@ from ..base import BaseNNDetector
 
 class TEFN(BaseNNDetector):
     """The PyTorch implementation of the TEFN model :cite:`zhan2025tefn` on the anomaly detection task.
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -41,10 +43,12 @@ class TEFN(BaseNNDetector):
 
     n_fod :
         The number of FOD (frame of discernment) in the TEFN model.
+        Suggested tuning range: 1 to 4 (linear).
 
     apply_nonstationary_norm :
         Whether to apply non-stationary normalization to the input data for TimesNet.
         Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization.
+        Suggested tuning range: False or True (categorical).
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

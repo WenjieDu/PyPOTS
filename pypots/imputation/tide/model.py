@@ -28,6 +28,8 @@ class TiDE(BaseNNImputer):
     Covariates are projected and combined with past observations in an encoder. A decoder, temporal decoder and
     linear residual connection produce predictions conditioned on future covariates.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -44,12 +46,15 @@ class TiDE(BaseNNImputer):
 
     d_hidden :
         The dimension of the hidden layer in the model.
+        Suggested tuning range: 16 to 128 (log).
 
     d_feature_encode :
         The dimension of the feature encoder.
+        Suggested tuning range: 2 to 16 (log).
 
     d_temporal_decoder_hidden :
         The dimension of the hidden layer in the temporal decoder.
+        Suggested tuning range: 8 to 64 (log).
 
     dropout :
         The dropout rate for the model.

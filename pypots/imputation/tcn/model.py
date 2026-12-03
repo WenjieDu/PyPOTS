@@ -27,6 +27,8 @@ class TCN(BaseNNImputer):
     the temporal ordering of outputs. The paper evaluates the architecture against canonical recurrent networks on
     synthetic and sequence-modeling benchmarks.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,12 +39,15 @@ class TCN(BaseNNImputer):
 
     n_levels :
         The number of levels in the TCN model.
+        Suggested tuning range: 1 to 4 (linear).
 
     d_hidden :
         The hidden dimension for the TCN model.
+        Suggested tuning range: 16 to 128 (log).
 
     kernel_size :
         The kernel size for the TCN model.
+        Suggested tuning range: 2 to 7 (linear).
 
     dropout :
         The dropout rate for the model.

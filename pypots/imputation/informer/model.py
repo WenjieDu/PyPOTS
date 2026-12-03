@@ -25,6 +25,8 @@ class Informer(BaseNNImputer):
     self-attention selects informative queries and the encoder distills representations between layers. A
     generative-style decoder produces the output sequence in a single forward operation.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -47,6 +49,7 @@ class Informer(BaseNNImputer):
 
     factor :
         The factor of the ProbSparse self-attention mechanism for the Informer model.
+        Suggested tuning range: 1 to 5 (linear). Use a positive integer.
 
     dropout :
         The dropout rate for the model.

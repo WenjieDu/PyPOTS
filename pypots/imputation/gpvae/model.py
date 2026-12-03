@@ -27,6 +27,8 @@ class GPVAE(BaseNNImputer):
     the observed variables. Missing observations are handled in the variational objective, and posterior samples
     provide uncertainty estimates for imputations.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,36 +39,47 @@ class GPVAE(BaseNNImputer):
 
     latent_size : int,
         The feature dimension of the latent embedding
+        Suggested tuning range: 4 to 32 (log). Choose together with kernel_scales.
 
     encoder_sizes : tuple,
         The tuple of the network size in encoder
+        Suggested tuning range: 16 to 128 per layer (log). Use a nonempty list of positive widths.
 
     decoder_sizes : tuple,
         The tuple of the network size in decoder
+        Suggested tuning range: 16 to 128 per layer (log). Use a nonempty list of positive widths.
 
     beta : float,
         The weight of KL divergence in ELBO.
+        Suggested tuning range: 0.01 to 1 (log).
 
     M : int,
         The number of Monte Carlo samples for ELBO estimation during training.
+        Suggested tuning range: 1 to 4 (linear).
 
     K : int,
         The number of importance weights for IWAE model training loss.
+        Suggested tuning range: 1 to 5 (linear).
 
     kernel: str
         The type of kernel function chosen in the Gaussain Process Proir. ["cauchy", "diffusion", "rbf", "matern"]
+        Suggested tuning range: cauchy, diffusion, matern, or rbf (categorical). Check the kernel-specific length_scale.
 
     sigma : float,
         The scale parameter for a kernel function
+        Suggested tuning range: 0.1 to 2 (log). Applies to the Cauchy kernel.
 
     length_scale : float,
         The length scale parameter for a kernel function
+        Suggested tuning range: 1 to 20 (log). For the diffusion kernel use 0.05 to 0.4 and keep it below 0.5.
 
     kernel_scales : int,
         The number of different length scales over latent space dimensions
+        Suggested tuning range: 1 to 4 (linear). Use divisors of latent_size to assign equal numbers of latent channels.
 
     window_size : int,
         Window size for the inference CNN.
+        Suggested tuning range: 3 to 9 (linear). Start with odd integer windows.
 
     batch_size : int
         The batch size for training and evaluating the model.

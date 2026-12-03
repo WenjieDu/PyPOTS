@@ -27,6 +27,8 @@ class BRITS(BaseNNImputer):
     predictions are trained jointly, and the architecture can optimize imputation together with a downstream
     prediction task.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,6 +39,7 @@ class BRITS(BaseNNImputer):
 
     rnn_hidden_size :
         The size of the RNN hidden state, also the number of hidden units in the RNN cell.
+        Suggested tuning range: 16 to 128 (log).
 
     batch_size :
         The batch size for training and evaluating the model.

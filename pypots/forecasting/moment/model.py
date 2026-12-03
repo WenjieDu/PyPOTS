@@ -23,6 +23,8 @@ class MOMENT(BaseNNForecaster):
     Task-specific heads, linear probing, or zero-shot reconstruction support downstream analysis under limited
     supervision.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -43,9 +45,11 @@ class MOMENT(BaseNNForecaster):
 
     patch_size :
         The patch length for patch embedding.
+        Suggested tuning range: 4 to 32 (linear). For the configurable backbone, use divisors of n_steps.
 
     patch_stride :
         The stride for patch embedding.
+        Suggested tuning range: 4 to 32 (linear). On the configurable backbone, set patch_stride equal to patch_size.
 
     transformer_backbone :
         "AutonLab/MOMENT-1-small", "AutonLab/MOMENT-1-base" or "AutonLab/MOMENT-1-large" loads that pretrained
@@ -74,21 +78,27 @@ class MOMENT(BaseNNForecaster):
 
     head_dropout :
         The dropout rate for the head of the model.
+        Suggested tuning range: 0.0 to 0.3 (linear).
 
     finetuning_mode :
         Use "linear-probing" or "end-to-end" with the time-series checkpoint. The legacy path also accepts "zero-shot".
+        Suggested tuning range: linear-probing or end-to-end (categorical).
 
     revin_affine :
         Whether to use affine transformation in the RevIn module.
+        Suggested tuning range: False or True (categorical). Applies to the configurable backbone.
 
     add_positional_embedding :
         Whether to add positional embedding in the model.
+        Suggested tuning range: False or True (categorical). Applies to the configurable backbone.
 
     value_embedding_bias :
         Whether to add bias in the value embedding.
+        Suggested tuning range: False or True (categorical). Applies to the configurable backbone.
 
     orth_gain :
         The gain for the orthogonal initialization.
+        Suggested tuning range: 0.5 to 2 (log). Applies to the configurable backbone.
 
     mask_ratio :
         The ratio of the mask for the model.

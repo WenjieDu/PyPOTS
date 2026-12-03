@@ -30,6 +30,8 @@ class Transformer(BaseNNImputer):
     Encoder-decoder attention connects the source representation to an autoregressive decoder for machine
     translation.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :

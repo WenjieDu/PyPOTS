@@ -23,6 +23,8 @@ class MixLinear(BaseNNForecaster):
     transformations. Its spectral pathway uses a low-dimensional latent representation and rank-constrained filters
     to model global trends.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -42,20 +44,24 @@ class MixLinear(BaseNNForecaster):
     period_len :
         The segment length for the segment-based time-domain processing.
         Determines the local temporal granularity. Should satisfy ``period_len <= n_steps``.
+        Suggested tuning range: 2 to 32 (linear). Choose lengths consistent with the dominant periods and the lpf limit.
 
     lpf :
         The number of low-frequency spectral components to retain in the
         frequency-domain pathway (low-pass filter cutoff).
         Must satisfy ``lpf <= ceil(n_steps / period_len)``.
+        Suggested tuning range: 1 to 16 (linear). At most ceil(n_steps / period_len).
 
     alpha :
         The mixing weight between the time-domain and frequency-domain pathway outputs.
         Final prediction = ``alpha * time_output + (1 - alpha) * freq_output + mean``.
         Should be in [0, 1].
+        Suggested tuning range: 0.1 to 0.9 (linear). Use a mixing weight between 0 and 1.
 
     rank :
         The rank of the low-rank spectral filter used in the frequency pathway.
         Defaults to 2 as suggested in the original paper.
+        Suggested tuning range: 2 to 16 (log).
 
     batch_size :
         The batch size for training and evaluating the model.

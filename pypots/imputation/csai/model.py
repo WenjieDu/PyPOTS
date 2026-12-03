@@ -27,6 +27,8 @@ class CSAI(BaseNNImputer):
     recurrent hidden states and domain-informed decay represents clinical recording patterns. Non-uniform masking
     simulates missingness during training and the model supports downstream mortality prediction.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,21 +39,27 @@ class CSAI(BaseNNImputer):
 
     rnn_hidden_size :
         The size of the GRU hidden state, also the number of hidden units in the GRU cell.
+        Suggested tuning range: 16 to 128 (log).
 
     imputation_weight :
         The weight assigned to the reconstruction loss during training.
+        Suggested tuning range: 0.1 to 2 (log).
 
     consistency_weight :
         The weight assigned to the consistency loss during training.
+        Suggested tuning range: 0.1 to 2 (log).
 
     removal_percent :
         The percentage of data to be removed during training for imputation tasks.
+        Suggested tuning range: 0.05 to 0.3 (linear). This is a fraction of observed entries.
 
     increase_factor :
         A scaling factor used to adjust the amount of missing data during training.
+        Suggested tuning range: 0.1 to 1.0 (linear).
 
     step_channels :
         The number of channels for each step in the sequence.
+        Suggested tuning range: 16 to 128 (log). Use multiples of 8 for the internal attention.
 
     batch_size :
         The batch size for training and evaluating the model.

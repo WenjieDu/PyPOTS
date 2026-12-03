@@ -27,6 +27,8 @@ class FITS(BaseNNImputer):
     frequency components, and learns an interpolation through a complex-valued linear layer. The interpolated
     representation is transformed back to the time domain for forecasting or reconstruction-based anomaly detection.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,9 +39,11 @@ class FITS(BaseNNImputer):
 
     cut_freq :
         The cut-off frequency for the Fourier transformation.
+        Suggested tuning range: 1 to 16 (linear). Cap at n_steps // 2 for upsampling.
 
     individual :
         Whether to use individual Fourier transformation for each feature.
+        Suggested tuning range: False or True (categorical).
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -49,6 +53,7 @@ class FITS(BaseNNImputer):
 
     apply_nonstationary_norm :
         Whether to apply the non-stationary normalization to the input data.
+        Suggested tuning range: False or True (categorical).
 
     batch_size :
         The batch size for training and evaluating the model.

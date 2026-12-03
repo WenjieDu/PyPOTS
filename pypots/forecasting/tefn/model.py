@@ -23,6 +23,8 @@ class TEFN(BaseNNForecaster):
     time and channel dimensions. The resulting evidence is combined through expectation-based fusion to produce a
     forecast in the original scale.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -42,9 +44,11 @@ class TEFN(BaseNNForecaster):
 
     n_fod :
         The number of FOD (frame of discernment) in the TEFN model.
+        Suggested tuning range: 1 to 4 (linear).
 
     apply_nonstationary_norm :
         Whether to apply the non-stationary normalization to the input data.
+        Suggested tuning range: False or True (categorical).
 
     batch_size :
         The batch size for training and evaluating the model.

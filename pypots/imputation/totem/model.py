@@ -25,6 +25,8 @@ class TOTEM(BaseNNImputer):
     using self-supervision. A shared codebook represents time series from diverse domains. Task-specific
     reconstruction and forecasting components use the tokens for imputation, anomaly detection and forecasting.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -35,24 +37,31 @@ class TOTEM(BaseNNImputer):
 
     d_block_hidden :
         The hidden size of the block in the TOTEM model.
+        Suggested tuning range: 16 to 128 (log).
 
     n_residual_layers :
         The number of residual layers in the TOTEM model.
+        Suggested tuning range: 1 to 4 (linear).
 
     d_residual_hidden :
         The hidden size of the residual layers in the TOTEM model.
+        Suggested tuning range: 8 to 64 (log).
 
     d_embedding :
         The embedding dimension of the TOTEM model.
+        Suggested tuning range: 8 to 64 (log).
 
     n_embeddings :
         The number of embeddings in the TOTEM model.
+        Suggested tuning range: 16 to 256 (log).
 
     commitment_cost :
         The commitment loss weight in the paper.
+        Suggested tuning range: 0.1 to 1 (log).
 
     compression_factor :
         The compression factor in the paper.
+        Suggested tuning range: 4, 8, 12, or 16 (categorical). Use factors that leave a nonempty encoded sequence.
 
     batch_size :
         The batch size for training and evaluating the model.

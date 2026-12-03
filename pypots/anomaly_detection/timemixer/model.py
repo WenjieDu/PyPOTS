@@ -25,6 +25,8 @@ class TimeMixer(BaseNNDetector):
     at different resolutions and mixes seasonal and trend components in opposite directions across the scales.
     Predictors for the separate scales are combined to produce the final forecast.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -47,27 +49,34 @@ class TimeMixer(BaseNNDetector):
 
     top_k : int
         The number of top-k frequency amplitudes selected in frequency domain operations.
+        Suggested tuning range: 1 to 6 (linear). For dft_decomp, cap at the number of bins on the transformed axis.
 
     dropout : float, optional
         The dropout rate for the model. Default is 0.
 
     channel_independence : bool, optional
         Whether to use channel independence in the model.
+        Suggested tuning range: False or True (categorical).
 
     decomp_method : str, optional
         The decomposition method for the model. Must be one of ['moving_avg', 'dft_decomp'].
+        Suggested tuning range: moving_avg or dft_decomp (categorical). Check the output shape for dft_decomp.
 
     moving_avg : int, optional
         The window size for moving average decomposition.
+        Suggested tuning range: 3 to 25 (linear). Use an odd integer for moving_avg decomposition.
 
     downsampling_layers : int, optional
         The number of downsampling layers in the model.
+        Suggested tuning range: 1 to 3 (linear). Keep at least two time steps at the coarsest scale.
 
     downsampling_window : int, optional
         The window size for downsampling.
+        Suggested tuning range: 2 to 4 (linear). Check the sequence length at every scale.
 
     apply_nonstationary_norm : bool, optional
         Whether to apply non-stationary normalization as described in :cite:`liu2022nonstationary`.
+        Suggested tuning range: False or True (categorical).
 
     batch_size : int, optional
         The number of samples per batch during training and evaluation.

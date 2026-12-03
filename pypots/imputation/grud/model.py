@@ -25,6 +25,8 @@ class GRUD(BaseNNImputer):
     observed values while elapsed times drive learned decay mechanisms for inputs and hidden states. The recurrent
     representation is used for classification of partially observed multivariate time series.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -35,6 +37,7 @@ class GRUD(BaseNNImputer):
 
     rnn_hidden_size :
         The size of the RNN hidden state.
+        Suggested tuning range: 16 to 128 (log).
 
     batch_size :
         The batch size for training and evaluating the model.

@@ -27,6 +27,8 @@ class HELIX(BaseNNImputer):
     fusion combines intermediate representations and a joint reconstruction and masked-imputation objective trains
     the network.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -38,9 +40,11 @@ class HELIX(BaseNNImputer):
     d_pe :
         The dimension of the positional encoding for temporal dimension.
         Total embedding dimension will be pe_dim + feature_embed_dim + 2 (data + temporal_pe + feature_id + mask).
+        Suggested tuning range: 4 to 32 (log). Use even widths.
 
     d_feature_embed :
         The dimension of the learnable feature identity embedding.
+        Suggested tuning range: 1 to 16 (log).
 
     d_model :
         The dimension of the model's hidden states.

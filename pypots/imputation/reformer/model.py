@@ -27,6 +27,8 @@ class Reformer(BaseNNImputer):
     keys. Reversible residual layers reconstruct activations during backpropagation instead of storing every layer
     output.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -46,12 +48,15 @@ class Reformer(BaseNNImputer):
 
     bucket_size :
         Average size of qk per bucket, 64 was recommended in paper.
+        Suggested tuning range: 2 to 32 (linear). Twice the bucket size must divide n_steps.
 
     n_hashes :
         4 is permissible per author, 8 is the best but slower.
+        Suggested tuning range: 1 to 4 (linear).
 
     causal :
         Auto-regressive or not.
+        Suggested tuning range: False or True (categorical).
 
     d_ffn :
         The dimension of the feed-forward network.

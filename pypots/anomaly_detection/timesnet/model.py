@@ -26,6 +26,8 @@ class TimesNet(BaseNNDetector):
     block processes the resulting representations, which are combined and used for different time series analysis
     tasks.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -42,6 +44,7 @@ class TimesNet(BaseNNDetector):
 
     top_k : int
         The number of top-k frequency amplitudes selected in frequency domain operations.
+        Suggested tuning range: 1 to 6 (linear). At most n_steps // 2.
 
     d_model : int
         The dimensionality of the model input and output features.
@@ -51,12 +54,14 @@ class TimesNet(BaseNNDetector):
 
     n_kernels : int
         The number of 2D convolution kernels in the Inception block.
+        Suggested tuning range: 2 to 6 (linear).
 
     dropout : float, optional
         Dropout rate used throughout the model. Default is 0.
 
     apply_nonstationary_norm : bool, optional
         Whether to apply non-stationary normalization as described in :cite:`liu2022nonstationary`.
+        Suggested tuning range: False or True (categorical).
 
     batch_size : int, optional
         The number of samples per batch during training and evaluation.

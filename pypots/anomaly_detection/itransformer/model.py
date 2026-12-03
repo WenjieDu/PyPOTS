@@ -25,6 +25,8 @@ class iTransformer(BaseNNDetector):
     points as tokens. Attention models relations among variates, while feed-forward networks learn temporal
     representations within tokens. A projection maps each token to its forecast horizon.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int

@@ -26,6 +26,8 @@ class StemGNN(BaseNNImputer):
     model them. Graph Fourier and discrete Fourier transforms represent inter-series and temporal patterns. A
     forecast block produces future values from the transformed representation.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -39,6 +41,7 @@ class StemGNN(BaseNNImputer):
 
     n_stacks :
         The number of stacks in the StemGNN model.
+        Suggested tuning range: 1 to 3 (linear).
 
     d_model :
         The dimension of the embedding layer and the model.
@@ -48,6 +51,7 @@ class StemGNN(BaseNNImputer):
 
     leaky_rate :
         Negative slope of the LeakyReLU used to compute graph attention scores.
+        Suggested tuning range: 0.01 to 0.3 (log).
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

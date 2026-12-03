@@ -22,6 +22,8 @@ class ModernTCN(BaseNNForecaster):
     kernel depthwise convolutions model temporal dependence. Separate grouped convolutional feed-forward components
     learn within-variable and cross-variable representations, which are used by task-specific heads.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -41,47 +43,61 @@ class ModernTCN(BaseNNForecaster):
 
     patch_size :
         The size of the patch for the patching mechanism.
+        Suggested tuning range: 4 to 32 (linear). Keep at least patch_stride.
 
     patch_stride :
         The stride for the patching mechanism.
+        Suggested tuning range: 1 to 16 (linear). Keep at most the smaller of patch_size and n_steps.
 
     downsampling_ratio :
         The downsampling ratio for the downsampling mechanism.
         Must be int, because it is also used as kernel size and stride of convolution modules in ModernTCN.
+        Suggested tuning range: 2 to 4 (linear). Check that each stage receives enough patches for its downsampling.
 
     ffn_ratio :
         The ratio for the feed-forward neural network in the model.
         Must be int.
+        Suggested tuning range: 2 to 8 (linear).
 
     num_blocks :
         The number of blocks for the model. It should be a list of integers.
+        Suggested tuning range: 1 to 3 per stage (linear). Supply one value per stage.
 
     large_size :
         The size of the large kernel. It should be a list of odd integers.
+        Suggested tuning range: 7 to 31 per stage (linear). Use odd sizes at least as large as the paired small kernels.
 
     small_size :
         The size of the small kernel. It should be a list of odd integers.
+        Suggested tuning range: 3 to 9 per stage (linear). Use odd sizes no larger than the corresponding large kernel.
 
     dims :
         The dimensions for the model. It should be a list of integers.
+        Suggested tuning range: 16 to 128 per stage (log). Supply one positive width per stage.
 
     small_kernel_merged :
         Whether the small kernel is merged.
+        Suggested tuning range: False or True (categorical). Compare separate branches with a single large kernel.
 
     backbone_dropout :
         The dropout rate for the backbone of the model.
+        Suggested tuning range: 0.0 to 0.3 (linear).
 
     head_dropout :
         The dropout rate for the head of the model.
+        Suggested tuning range: 0.0 to 0.3 (linear).
 
     use_multi_scale :
         Whether to use multi-scale fusing.
+        Suggested tuning range: False or True (categorical).
 
     individual :
         Whether to make a linear layer for each variate/channel/feature individually.
+        Suggested tuning range: False or True (categorical).
 
     apply_nonstationary_norm :
         Whether to apply non-stationary normalization.
+        Suggested tuning range: False or True (categorical).
 
     batch_size :
         The batch size for training and evaluating the model.

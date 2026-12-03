@@ -29,6 +29,8 @@ class TimeLLM(BaseNNImputer):
     supplies task and statistical context. The transformed patch representations are projected into numerical
     forecasts.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -45,9 +47,11 @@ class TimeLLM(BaseNNImputer):
 
     patch_size :
         The length of the patch for the TimeLLM model.
+        Suggested tuning range: 2 to 32 (linear). Must be strictly less than n_steps.
 
     patch_stride :
         The stride for the patching process in the TimeLLM model.
+        Suggested tuning range: 1 to 16 (linear). Use a positive stride at most the patch size for complete coverage.
 
     d_llm :
         The dimension of the LLM model.

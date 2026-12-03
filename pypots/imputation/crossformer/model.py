@@ -26,6 +26,8 @@ class Crossformer(BaseNNImputer):
     Dimension-segment-wise embedding preserves the temporal and variable axes of the input. A two-stage attention
     layer processes those axes, and a hierarchical encoder-decoder combines information at different scales.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -48,12 +50,15 @@ class Crossformer(BaseNNImputer):
 
     factor :
         The num of routers in Cross-Dimension Stage of TSA (c).
+        Suggested tuning range: 2 to 8 (linear). Use a positive router count.
 
     seg_len :
         The length of the segment in the model.
+        Suggested tuning range: 2 to 24 (linear). Cap at n_steps for a search with at least one unpadded segment.
 
     win_size :
         The window size for merging segment.
+        Suggested tuning range: 2 to 4 (linear). Use a positive segment merging factor.
 
     dropout :
         The dropout rate for the model.

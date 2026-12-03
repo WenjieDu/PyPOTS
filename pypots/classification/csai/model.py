@@ -26,6 +26,8 @@ class CSAI(BaseNNClassifier):
     recurrent hidden states and domain-informed decay represents clinical recording patterns. Non-uniform masking
     simulates missingness during training and the model supports downstream mortality prediction.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
 
@@ -37,27 +39,34 @@ class CSAI(BaseNNClassifier):
 
     rnn_hidden_size :
         The size of the RNN hidden state.
+        Suggested tuning range: 16 to 128 (log).
 
     imputation_weight :
         The loss weight for the imputation task.
+        Suggested tuning range: 0.1 to 2 (log).
 
     consistency_weight :
         The loss weight for the consistency task.
+        Suggested tuning range: 0.1 to 2 (log).
 
     classification_weight :
         The loss weight for the classification task.
+        Suggested tuning range: 0.1 to 2 (log).
 
     n_classes :
         The number of classes in the classification task.
 
     removal_percent :
         The percentage of data to be removed during training for simulating missingness.
+        Suggested tuning range: 0.05 to 0.3 (linear). This is a fraction of observed entries.
 
     increase_factor :
         The factor to increase the frequency of missing value occurrences.
+        Suggested tuning range: 0.1 to 1.0 (linear).
 
     step_channels :
         The number of step channels for the model.
+        Suggested tuning range: 16 to 128 (log). Use multiples of 8 for the internal attention.
 
     dropout :
         Dropout probability applied to the forward and backward hidden states before classification.

@@ -26,6 +26,8 @@ class ETSformer(BaseNNImputer):
     The encoder extracts level, growth and seasonal components with exponential smoothing attention and frequency
     attention. The decoder extrapolates the components and combines them to form the forecast.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -36,9 +38,11 @@ class ETSformer(BaseNNImputer):
 
     n_encoder_layers :
         The number of layers in the ETSformer encoder.
+        Suggested tuning range: 1 to 4 (linear). Use the same depth as the decoder to use every layer.
 
     n_decoder_layers :
         The number of layers in the ETSformer decoder.
+        Suggested tuning range: 1 to 4 (linear). Use the same depth as the encoder to use every layer.
 
     d_model :
         The dimension of the model.
@@ -51,6 +55,7 @@ class ETSformer(BaseNNImputer):
 
     top_k :
         Top-K Fourier bases.
+        Suggested tuning range: 1 to 6 (linear). At most (n_steps - 1) // 2 after excluding DC and any Nyquist bin.
 
     dropout :
         The dropout rate for the model.

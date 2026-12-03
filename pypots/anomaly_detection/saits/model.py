@@ -25,6 +25,8 @@ class SAITS(BaseNNDetector):
     combines representations from attention blocks using learned weights that depend on attention and missingness
     information. The training objective jointly optimizes observed-value reconstruction and masked-value imputation.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -68,6 +70,7 @@ class SAITS(BaseNNDetector):
     diagonal_attention_mask :
         Whether to apply a diagonal attention mask to the self-attention mechanism.
         If so, the attention layers will use DMSA. Otherwise, the attention layers will use the original.
+        Suggested tuning range: False or True (categorical).
 
     ORT_weight :
         The weight for the ORT loss.

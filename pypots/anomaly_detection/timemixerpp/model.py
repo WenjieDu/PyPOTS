@@ -25,6 +25,8 @@ class TimeMixerPP(BaseNNDetector):
     into time images at multiple resolutions, then separates seasonal and trend information with attention. Mixing
     across scales and resolutions supports task-specific predictive heads.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -46,6 +48,7 @@ class TimeMixerPP(BaseNNDetector):
 
     top_k :
         The number of top-k amplitude values to be selected to  obtain the most significant frequencies.
+        Suggested tuning range: 1 to 6 (linear). Start within the non-DC bin count at the coarsest scale.
 
     n_heads:
         The head number of full attention in the model.
@@ -53,26 +56,32 @@ class TimeMixerPP(BaseNNDetector):
 
     n_kernels:
         num_kernels for Inception module.
+        Suggested tuning range: 2 to 6 (linear).
 
     dropout :
         The dropout rate for the model.
 
     channel_mixing :
         Whether to apply channel mixing in the model.
+        Suggested tuning range: False or True (categorical). With mixing, the coarsest length must be at least n_heads.
 
     channel_independence :
         Whether to use channel independence in the model.
+        Suggested tuning range: False or True (categorical).
 
     downsampling_layers :
         The number of downsampling layers in the model.
+        Suggested tuning range: 1 to 3 (linear). Keep at least two time steps at the coarsest scale.
 
     downsampling_window :
         The window size for downsampling.
+        Suggested tuning range: 2 to 4 (linear). Check the sequence length at every scale.
 
     apply_nonstationary_norm :
         Whether to apply non-stationary normalization to the input data for TimeMixer++.
         Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization,
         which is not the idea of the original TimeMixer++ paper. Hence, we make it optional and default not to use here.
+        Suggested tuning range: False or True (categorical).
 
     batch_size :
         The batch size for training and evaluating the model.

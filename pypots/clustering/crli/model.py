@@ -30,6 +30,8 @@ class CRLI(BaseNNClusterer):
     generator imputes values while a discriminator encourages agreement with observed data. Joint clustering and
     reconstruction objectives guide representation learning.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -43,25 +45,32 @@ class CRLI(BaseNNClusterer):
 
     n_generator_layers :
         The number of layers in the generator.
+        Suggested tuning range: 1 to 3 (linear).
 
     rnn_hidden_size :
         The size of the RNN hidden state, also the number of hidden units in the RNN cell.
+        Suggested tuning range: 16 to 128 (log).
 
     rnn_cell_type :
         The type of RNN cell to use. Can be either "GRU" or "LSTM".
+        Suggested tuning range: GRU or LSTM (categorical).
 
     decoder_fcn_output_dims :
         The output dimensions of each layer in the FCN (fully-connected network) of the decoder.
+        Suggested tuning range: 8 to 64 per layer (log). Use a nonempty list of positive widths.
 
     lambda_kmeans :
         The weight of the k-means loss,
         i.e. the item :math:`\\lambda` ahead of :math:`\\mathcal{L}_{k-means}` in Eq.13 of the original paper.
+        Suggested tuning range: 0.1 to 2 (log).
 
     G_steps :
         The number of steps to train the generator in each iteration.
+        Suggested tuning range: 1 to 3 (linear).
 
     D_steps :
         The number of steps to train the discriminator in each iteration.
+        Suggested tuning range: 1 to 3 (linear).
 
     batch_size :
         The batch size for training and evaluating the model.

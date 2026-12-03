@@ -25,6 +25,8 @@ class TKAN(BaseNNImputer):
     layers maintain hidden states while gating mechanisms control information retention. The architecture is
     evaluated for multistep forecasting of market trading volume.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -38,6 +40,7 @@ class TKAN(BaseNNImputer):
 
     d_hidden :
         The dimensionality of the hidden state in the TKAN layers.
+        Suggested tuning range: 16 to 128 (log).
 
     sub_kan_configs :
         Configurations for the KAN sub-layers inside each TKAN cell. Each element can be:
@@ -49,12 +52,15 @@ class TKAN(BaseNNImputer):
 
         If ``None`` (the list itself, not a list element), defaults to ``[None]``
         (one sub-layer with the default config).
+        Suggested tuning range: 2 to 4 for spline orders (linear). Supply a nonempty list of sub-layer settings.
 
     sub_kan_output_dim :
         Output dimension of each sub-KAN layer inside a cell. Defaults to ``d_hidden``.
+        Suggested tuning range: 4 to 64 (log).
 
     sub_kan_input_dim :
         Input dimension of each sub-KAN layer inside a cell. Defaults to ``d_hidden``.
+        Suggested tuning range: 4 to 64 (log).
 
     dropout :
         The dropout rate applied between stacked TKAN layers (not applied after the last layer).

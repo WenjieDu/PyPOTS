@@ -37,6 +37,8 @@ class TSICL(BaseImputer):
     https://huggingface.co/taharnbl/TS-ICL for the license terms, and contact
     tsicl-contact@edf.fr for commercial licensing.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     model_path :
@@ -61,10 +63,12 @@ class TSICL(BaseImputer):
         How the point estimate is derived from the predicted quantiles, either
         ``'median'`` or ``'mean'``. The median is optimal under absolute error,
         so it is the better default when evaluating with MAE.
+        Suggested tuning range: median or mean (categorical). Median requires 0.5 in quantile_levels.
 
     quantile_levels :
         Quantile levels requested from the model. Only used to derive the point
         estimate here; PyPOTS' imputation contract returns point values only.
+        Suggested tuning range: 0.1 to 0.9 per quantile (linear). Use a nonempty subset of the checkpoint's trained levels.
 
     device :
         The device for the model to run on.

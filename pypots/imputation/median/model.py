@@ -16,7 +16,10 @@ from ..base import BaseImputer
 
 
 class Median(BaseImputer):
-    """Median value imputation method."""
+    """Median value imputation method.
+
+    See :ref:`hyperparameter-tuning` for common settings.
+    """
 
     def __init__(
         self,

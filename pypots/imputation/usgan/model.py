@@ -31,6 +31,8 @@ class USGAN(BaseNNImputer):
     distinguish observed and imputed values. The full SSGAN paper additionally uses a classifier to guide the
     generator with label information.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -41,21 +43,26 @@ class USGAN(BaseNNImputer):
 
     rnn_hidden_size : int
         The hidden size of the RNN cell
+        Suggested tuning range: 16 to 128 (log).
 
     lambda_mse : float
         The weight of the reconstruction loss
+        Suggested tuning range: 0.1 to 2 (log).
 
     hint_rate : float
         The hint rate for the discriminator
+        Suggested tuning range: 0.3 to 0.9 (linear). Use a probability between 0 and 1.
 
     dropout : float
         The dropout rate for the last layer in Discriminator
 
     G_steps : int
         The number of steps to train the generator in each iteration.
+        Suggested tuning range: 1 to 3 (linear).
 
     D_steps : int
         The number of steps to train the discriminator in each iteration.
+        Suggested tuning range: 1 to 3 (linear).
 
     batch_size : int
         The batch size for training and evaluating the model.

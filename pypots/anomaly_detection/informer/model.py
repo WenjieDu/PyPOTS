@@ -24,6 +24,8 @@ class Informer(BaseNNDetector):
     self-attention selects informative queries and the encoder distills representations between layers. A
     generative-style decoder produces the output sequence in a single forward operation.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -49,6 +51,7 @@ class Informer(BaseNNDetector):
 
     factor : int
         The factor for controlling sparsity in the ProbSparse attention mechanism.
+        Suggested tuning range: 1 to 5 (linear). Use a positive integer.
 
     dropout : float, optional
         Dropout rate applied throughout the model. Default is 0.

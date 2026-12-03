@@ -26,6 +26,8 @@ class SCINet(BaseNNImputer):
     with distinct convolutions. Interactive transformations exchange information between the subsequences. A
     hierarchical tree of blocks, residual connections and a decoder generate forecasts.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -36,30 +38,38 @@ class SCINet(BaseNNImputer):
 
     n_stacks :
         The number of stacks in the model.
+        Suggested tuning range: 1 to 2 (linear).
 
     n_levels :
         The number of levels in the model.
+        Suggested tuning range: 1 to 3 (linear). The input length must be divisible by 2**n_levels.
 
     n_groups :
         The number of groups in the model.
+        Suggested tuning range: 1 to 8 (linear). Use a divisor of both n_features and the hidden channel count.
 
     n_decoder_layers :
         The number of decoder layers in the model.
+        Suggested tuning range: 1 to 3 (linear).
 
     d_hidden :
         The hidden dimension for the model.
+        Suggested tuning range: 1 to 4 (linear). This scales the feature width.
 
     kernel_size :
         The kernel size for the model.
+        Suggested tuning range: 3 to 7 (linear).
 
     dropout :
         The dropout rate for the model.
 
     concat_len :
         The length for concatenation.
+        Suggested tuning range: 0 to 16 (linear). Keep at most n_steps when using two stacks.
 
     pos_enc :
         Whether to use positional encoding in the model.
+        Suggested tuning range: False or True (categorical).
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

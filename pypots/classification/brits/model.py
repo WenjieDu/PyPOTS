@@ -27,6 +27,8 @@ class BRITS(BaseNNClassifier):
     predictions are trained jointly, and the architecture can optimize imputation together with a downstream
     prediction task.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -40,12 +42,15 @@ class BRITS(BaseNNClassifier):
 
     rnn_hidden_size :
         The size of the RNN hidden state.
+        Suggested tuning range: 16 to 128 (log).
 
     classification_weight :
         The loss weight for the classification task.
+        Suggested tuning range: 0.1 to 2 (log).
 
     reconstruction_weight :
         The loss weight for the reconstruction task.
+        Suggested tuning range: 0.1 to 2 (log).
 
     batch_size :
         The batch size for training and evaluating the model.

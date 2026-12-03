@@ -30,6 +30,8 @@ class VaDER(BaseNNClusterer):
     series with missing values. Its recurrent variational autoencoder uses a Gaussian mixture prior and peephole
     LSTM networks. An implicit imputation scheme is integrated into training to avoid separate preprocessing.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -43,15 +45,18 @@ class VaDER(BaseNNClusterer):
 
     rnn_hidden_size :
         The size of the RNN hidden state, also the number of hidden units in the RNN cell.
+        Suggested tuning range: 16 to 128 (log).
 
     d_mu_stddev :
         The dimension of the mean and standard deviation of the Gaussian distribution.
+        Suggested tuning range: 2 to 16 (log).
 
     batch_size :
         The batch size for training and evaluating the model.
 
     pretrain_epochs :
         The number of epochs for pretraining the model.
+        Suggested tuning range: 2 to 20 (linear).
 
     epochs :
         The number of epochs for training the model.

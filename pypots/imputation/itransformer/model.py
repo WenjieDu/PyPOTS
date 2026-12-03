@@ -28,6 +28,8 @@ class iTransformer(BaseNNImputer):
     representations within tokens. A projection maps each token to its forecast horizon.
 
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :

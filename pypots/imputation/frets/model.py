@@ -26,6 +26,8 @@ class FreTS(BaseNNImputer):
     domain. Fourier transformations convert the channel and temporal dimensions into complex-valued spectra.
     Separate spectral learners and an inverse transformation produce representations for forecasting.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,13 +39,16 @@ class FreTS(BaseNNImputer):
     embed_size :
         The width of the shared value embedding and frequency learners.
         The default value is 128, the same as the fixed one in the original implementation.
+        Suggested tuning range: 16 to 128 (log).
 
     hidden_size :
         The size of the hidden layer in the FreTS model.
         The default value is 256, the same as the fixed one in the original implementation
+        Suggested tuning range: 32 to 256 (log).
 
     channel_independence :
         If True, use only the temporal frequency learner. If False, also use the channel frequency learner.
+        Suggested tuning range: False or True (categorical).
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

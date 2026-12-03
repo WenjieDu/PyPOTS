@@ -26,6 +26,8 @@ class Raindrop(BaseNNClassifier):
     sample. Message passing estimates dependencies between sensors and generates representations for misaligned
     observations. Temporal attention aggregates sensor embeddings for classification.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -61,6 +63,7 @@ class Raindrop(BaseNNClassifier):
 
     sensor_wise_mask :
         Whether to apply the sensor-wise masking.
+        Suggested tuning range: False or True (categorical). Check the attention width for the selected branch.
 
     static :
         Whether to use the static features.

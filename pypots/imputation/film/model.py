@@ -29,6 +29,8 @@ class FiLM(BaseNNImputer):
     approximation to reduce computation. Multiscale experts combine forecasts derived from different historical
     windows.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -39,13 +41,16 @@ class FiLM(BaseNNImputer):
 
     window_size :
         A list including the window sizes for the HiPPO projection layers.
+        Suggested tuning range: 2 to 16 per entry (linear). Use a nonempty list of positive integer orders.
 
     multiscale :
         A list including the multiscale factors for the HiPPO projection layers.
+        Suggested tuning range: 1 to 4 per entry (linear). Use a nonempty list of positive integer scale factors.
 
     modes1 :
         Number of Fourier modes requested per spectral convolution when ``mode_type`` is 1 or 2,
         capped at half the input length. Values above 1000 select the per-index Fourier computation path.
+        Suggested tuning range: 1 to 16 (linear). Start below the FFT bin count of the shortest scale.
 
     dropout :
         The dropout ratio for the HiPPO projection layers.
@@ -54,6 +59,7 @@ class FiLM(BaseNNImputer):
     mode_type :
         The mode type of the SpectralConv1d layers.
         It has to be one of [0, 1, 2].
+        Suggested tuning range: 0, 1, or 2 (categorical).
 
     d_model :
         Deprecated and unused.

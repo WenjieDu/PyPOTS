@@ -23,6 +23,8 @@ class TimesNet(BaseNNClassifier):
     block processes the resulting representations, which are combined and used for different time series analysis
     tasks.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -39,6 +41,7 @@ class TimesNet(BaseNNClassifier):
 
     top_k :
         The number of top-k amplitude values to be selected to  obtain the most significant frequencies.
+        Suggested tuning range: 1 to 6 (linear). At most n_steps // 2.
 
     d_model :
         The dimension of the model.
@@ -48,6 +51,7 @@ class TimesNet(BaseNNClassifier):
 
     n_kernels :
         The number of 2D kernels (2D convolutional layers) to use in the submodule InceptionBlockV1.
+        Suggested tuning range: 2 to 6 (linear).
 
     dropout :
         The dropout rate for the model.

@@ -25,6 +25,8 @@ class PatchTST(BaseNNDetector):
     variable is processed independently using shared embedding and Transformer weights. The same architecture can be
     trained for direct forecasting or pretrained with masked patch reconstruction for downstream prediction.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -38,9 +40,11 @@ class PatchTST(BaseNNDetector):
 
     patch_size :
         The patch length for patch embedding.
+        Suggested tuning range: 4 to 32 (linear). Keep it within the input length.
 
     patch_stride :
         The stride for patch embedding.
+        Suggested tuning range: 1 to 16 (linear). Use a positive stride, at most the patch size for overlapping or adjacent patches.
 
     n_layers :
         The number of layers in the PatchTST model.

@@ -30,6 +30,8 @@ class Transformer(BaseNNDetector):
     and gets re-implemented for partially-observed time-series modeling by Du et al. in :cite:`du2023SAITS`.
     Here we adapt it specifically for anomaly detection tasks.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int

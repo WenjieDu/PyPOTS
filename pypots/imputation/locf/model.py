@@ -21,6 +21,8 @@ class LOCF(BaseImputer):
     with the last observed value. When time-series data gets inverse on the time dimension, this method can also be
     seen as NOCB (Next Observation Carried Backward). Simple but commonly used in practice.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     first_step_imputation : str, default='zero'
@@ -37,6 +39,7 @@ class LOCF(BaseImputer):
         median values of features in the dataset.
         If `first_step_imputation` is not "nan", if missing values still exist (this is usually caused by whole feature
         missing) after applying `first_step_imputation`, they will be filled with 0.
+        Suggested tuning range: zero, backward, or median (categorical). These choices fill leading gaps.
 
     device :
         Device selection passed to the PyPOTS base class. Imputation itself runs in NumPy for a NumPy input

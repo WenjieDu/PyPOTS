@@ -26,42 +26,55 @@ class TRMF(BaseImputer):
     dependencies for high-dimensional time series. An autoregressive regularizer captures dependencies among latent
     temporal factors. The learned factors support both future prediction and reconstruction of missing observations.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
 
     lags : array-like, shape (n_lags,)
         Set of lag indices to use in model.
+        Suggested tuning range: 1 to 24 per lag (linear). Use a nonempty list within the unfolded training series.
 
     K : int
         Length of latent embedding dimension
+        Suggested tuning range: 2 to 16 (log).
 
     lambda_f : float
         Regularization parameter used for matrix F.
+        Suggested tuning range: 0.01 to 10 (log).
 
     lambda_x : float
         Regularization parameter used for matrix X.
+        Suggested tuning range: 0.01 to 10 (log).
 
     lambda_w : float
         Regularization parameter used for matrix W.
+        Suggested tuning range: 0.01 to 10 (log).
 
     alpha : float
         Regularization parameter used for make the sum of lag coefficient close to 1.
         That helps to avoid big deviations when forecasting.
+        Suggested tuning range: 0.01 to 10 (log).
 
     eta : float
         Regularization parameter used for X when undercovering autoregressive dependencies.
+        Suggested tuning range: 0.01 to 10 (log).
 
     max_iter : int
         Number of iterations of updating matrices F, X and W.
+        Suggested tuning range: 50 to 500 (linear).
 
     F_step : float
         Step of gradient descent when updating matrix F.
+        Suggested tuning range: 1e-5 to 1e-3 (log).
 
     X_step : float
         Step of gradient descent when updating matrix X.
+        Suggested tuning range: 1e-5 to 1e-3 (log).
 
     W_step : float
         Step of gradient descent when updating matrix W.
+        Suggested tuning range: 1e-5 to 1e-3 (log).
 
     saving_path :
         The path for automatically saving model checkpoints and tensorboard files (i.e. loss values recorded during

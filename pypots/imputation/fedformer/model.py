@@ -26,6 +26,8 @@ class FEDformer(BaseNNImputer):
     Seasonal and trend components are separated inside the network. Fourier or wavelet representations replace dense
     temporal attention with a reduced set of spectral modes.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -48,6 +50,7 @@ class FEDformer(BaseNNImputer):
 
     moving_avg_window_size :
         The window size of moving average.
+        Suggested tuning range: 3 to 25 (linear). Use an odd integer.
 
     dropout :
         The dropout rate for the model.
@@ -55,13 +58,16 @@ class FEDformer(BaseNNImputer):
     version :
         The version of the model. It has to be one of ["Wavelets", "Fourier"].
         The default value is "Fourier".
+        Suggested tuning range: Fourier or Wavelets (categorical).
 
     modes :
         The number of modes to be selected. The default value is 32.
+        Suggested tuning range: 4 to 32 (linear). In Fourier mode, extra modes above n_steps // 2 are unused.
 
     mode_select :
         Get modes on frequency domain. It has to "random" or "low". The default value is "random".
         'random' means sampling randomly; 'low' means sampling the lowest modes;
+        Suggested tuning range: low or random (categorical). Applies to the Fourier version.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

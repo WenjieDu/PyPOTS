@@ -23,6 +23,8 @@ class TEFN(BaseNNClassifier):
     time and channel dimensions. The resulting evidence is combined through expectation-based fusion to produce a
     forecast in the original scale.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -36,6 +38,7 @@ class TEFN(BaseNNClassifier):
 
     n_fod :
         The number of FOD (frame of discernment) in the TEFN model.
+        Suggested tuning range: 1 to 4 (linear).
 
     dropout :
         The dropout rate for the model.

@@ -23,6 +23,8 @@ class MICN(BaseNNForecaster):
     global context. Branch outputs are merged and combined with a trend prediction based on regression or mean
     estimation.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -49,6 +51,7 @@ class MICN(BaseNNForecaster):
     conv_kernel :
         The kernel size for the convolutional layers in the model. It should be a list of integers,
         and the maximum value in the list should be less than or equal to the minimum value of n_steps and n_features.
+        Suggested tuning range: 2 to 8 per entry (linear). Use a nonempty list of kernels no larger than n_steps.
 
     dropout :
         The dropout rate for the model.

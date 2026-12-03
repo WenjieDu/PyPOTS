@@ -28,6 +28,8 @@ class FiLM(BaseNNDetector):
     approximation to reduce computation. Multiscale experts combine forecasts derived from different historical
     windows.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -41,18 +43,22 @@ class FiLM(BaseNNDetector):
 
     window_size : list
         A list including the window sizes for the HiPPO projection layers.
+        Suggested tuning range: 2 to 16 per entry (linear). Use a nonempty list of positive integer orders.
 
     multiscale : list
         A list including the multiscale factors for the HiPPO projection layers.
+        Suggested tuning range: 1 to 4 per entry (linear). Use a nonempty list of positive integer scale factors.
 
     modes1 : int, optional
         The number of Fourier modes used. Default is 32.
+        Suggested tuning range: 1 to 16 (linear). Start below the FFT bin count of the shortest scale.
 
     dropout : float, optional
         The dropout ratio for the HiPPO projection layers. Default is 0.5.
 
     mode_type : int, optional
         The mode type of the SpectralConv1d layers. Must be one of {0, 1, 2}.
+        Suggested tuning range: 0, 1, or 2 (categorical).
 
     d_model : int, optional
         Deprecated and unused.

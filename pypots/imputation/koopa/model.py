@@ -28,6 +28,8 @@ class Koopa(BaseNNImputer):
     separates time-variant and time-invariant components. Stacked predictors encode temporal segments and advance
     them through learned or locally estimated linear operators before decoding the forecasts.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -38,24 +40,31 @@ class Koopa(BaseNNImputer):
 
     n_seg_steps :
         Segment length of time series.
+        Suggested tuning range: 2 to 24 (linear). Must be smaller than n_steps.
 
     d_dynamic :
         Latent dimension of koopman embedding.
+        Suggested tuning range: 4 to 32 (log).
 
     d_hidden :
         The dimension of the hidden layers in the model.
+        Suggested tuning range: 16 to 128 (log).
 
     n_hidden_layers :
         The number of hidden layers in the model.
+        Suggested tuning range: 1 to 4 (linear).
 
     n_blocks :
         The number of blocks in the model.
+        Suggested tuning range: 1 to 4 (linear).
 
     multistep :
         Whether to use the multistep approximation for multistep K in the model.
+        Suggested tuning range: False or True (categorical).
 
     alpha :
         spectrum filter ratio
+        Suggested tuning range: 0.05 to 0.5 (linear). Keep enough FFT bins for at least one selected frequency.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

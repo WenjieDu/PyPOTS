@@ -28,6 +28,8 @@ class CSDI(BaseNNForecaster):
     distinguish the conditioning observations from imputation targets. Temporal and feature attention capture
     dependencies, and generated samples can be used for probabilistic or deterministic predictions.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -50,33 +52,42 @@ class CSDI(BaseNNForecaster):
 
     n_channels :
         The number of residual channels.
+        Suggested tuning range: 16 to 128 (log). Use a multiple of n_heads.
 
     d_time_embedding :
         The dimension number of the time (temporal) embedding.
+        Suggested tuning range: 16 to 128 (log). Use even widths.
 
     d_feature_embedding :
         The dimension number of the feature embedding.
+        Suggested tuning range: 4 to 32 (log).
 
     d_diffusion_embedding :
         The dimension number of the diffusion embedding.
+        Suggested tuning range: 16 to 128 (log). Use even widths.
 
     is_unconditional :
         Whether the model is unconditional or conditional.
+        Suggested tuning range: False or True (categorical).
 
     target_strategy :
         The strategy for selecting the target for the diffusion process. It has to be one of ["mix", "random"].
 
     n_diffusion_steps :
         The number of the diffusion step T in the original paper.
+        Suggested tuning range: 10 to 100 (linear).
 
     schedule:
         The schedule for other noise levels. It has to be one of ["quad", "linear"].
+        Suggested tuning range: linear or quad (categorical).
 
     beta_start:
         The minimum noise level.
+        Suggested tuning range: 1e-5 to 1e-3 (log). Keep below beta_end.
 
     beta_end:
         The maximum noise level.
+        Suggested tuning range: 0.01 to 0.5 (log). Keep above beta_start and below 1.
 
     batch_size :
         The batch size for training and evaluating the model.
