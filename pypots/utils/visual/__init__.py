@@ -5,6 +5,7 @@ Visualization utilities.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+from .anomaly_detection import plot_anomalies
 from .attention_map import plot_attention
 from .clustering import plot_cluster_means, plot_clusters
 from .data import plot_missingness
@@ -25,6 +26,7 @@ __all__ = [
     "data",
     "gap_length_counts",
     "missing_rate_by_time",
+    "plot_anomalies",
     "plot_attention",
     "plot_cluster_means",
     "plot_clusters",

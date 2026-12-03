@@ -124,3 +124,25 @@ shows ground truth for the selected sample and feature.
        {"LOCF": [1.0, 1.0, 3.0], "Interpolation": [1.0, 2.0, 3.0]},
        ground_truth=[1.0, 2.2, 3.0],
    )
+
+Anomaly detection
+-----------------
+
+``plot_anomalies`` accepts the flattened binary labels in PyPOTS'
+``anomaly_detection`` result. Pass scores and a threshold separately to
+add the score panel. If labels are omitted and a threshold is given,
+scores strictly above it define the predicted anomaly segments.
+
+.. code-block:: python
+
+   import numpy as np
+   from pypots.utils.visual import plot_anomalies
+
+   result = {"anomaly_detection": np.array([0, 1, 1, 0])}
+   anomaly_figure = plot_anomalies(
+       [0.1, 2.0, 2.5, 0.3],
+       scores=[0.1, 0.7, 0.9, 0.2],
+       threshold=0.5,
+       true_anomalies=[0, 0, 1, 0],
+       predicted_anomalies=result,
+   )

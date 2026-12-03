@@ -334,3 +334,43 @@ def test_plot_imputer_comparison():
     np.testing.assert_array_equal(ax.lines[3].get_xdata(), [0, 2])
     assert ax.get_xlabel() == "Time step"
     assert plt.rcParams.copy() == before
+
+
+def test_plot_anomalies_threshold_and_segments():
+    from pypots.utils import visual
+
+    series = np.arange(10).reshape(2, 5, 1)
+    scores = [[0, 0, 0, 0, 0], [0.1, 0.7, 0.8, 0.5, 0.9]]
+    truth = [0, 0, 0, 0, 0, 1, 1, 0, 0, 1]
+    fig, axes = plt.subplots(2, 1)
+    before = plt.rcParams.copy()
+    assert visual.plot_anomalies(series, scores, 0.5, true_anomalies=truth, sample_idx=1, axes=axes) is fig
+    values_ax, score_ax = axes
+    np.testing.assert_array_equal(values_ax.lines[0].get_ydata(), [5, 6, 7, 8, 9])
+    np.testing.assert_array_equal(score_ax.lines[0].get_ydata(), scores[1])
+    np.testing.assert_array_equal(score_ax.lines[1].get_ydata(), [0.5, 0.5])
+    assert score_ax.get_ylabel() == "Anomaly score"
+    assert score_ax.get_xlabel() == "Time step"
+    assert score_ax.get_xlim() == (-0.5, 4.5)
+    for ax in axes:
+        assert [patch.get_label() for patch in (ax.patches[0], ax.patches[2])] == [
+            "True anomaly",
+            "Predicted anomaly",
+        ]
+        spans = [ax.transData.inverted().transform_bbox(patch.get_extents()).intervalx for patch in ax.patches]
+        np.testing.assert_allclose(spans, [[-0.5, 1.5], [3.5, 4.5], [0.5, 2.5], [3.5, 4.5]])
+    assert plt.rcParams.copy() == before
+
+
+def test_plot_anomalies_detector_result():
+    from pypots.utils import visual
+
+    result = {"anomaly_detection": np.array([0, 1, 0, 0, 1, 1])}
+    series = np.arange(6).reshape(2, 3, 1)
+    fig = visual.plot_anomalies(series, predicted_anomalies=result, sample_idx=1)
+    assert len(fig.axes) == 1
+    assert [patch.get_label() for patch in fig.axes[0].patches] == ["Predicted anomaly"]
+    with pytest.raises(ValueError, match="scores"):
+        visual.plot_anomalies(series, threshold=0.25)
+    with pytest.raises(ValueError, match="0 or 1"):
+        visual.plot_anomalies(series, predicted_anomalies=[[0, 1, 0], [0, 0, 2]], sample_idx=1)
