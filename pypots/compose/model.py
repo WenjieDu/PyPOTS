@@ -12,7 +12,6 @@ import torch
 from torch import nn
 from torch.nn.parallel import DistributedDataParallel
 
-from ..base import _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY
 from ..data.checking import key_in_data_set
 from ..forecasting.base import BaseNNForecaster
 from ..imputation.base import BaseNNImputer
@@ -23,6 +22,7 @@ from ..nn.modules.loss import MAE, MSE
 from ..nn.modules.saits import SaitsLoss
 from ..optim import Adam
 from ..optim.base import Optimizer
+from .checkpoint import initialize_ts2vec, read_weights
 from .spec import _compile, validate_spec
 
 if TYPE_CHECKING:
@@ -35,6 +35,9 @@ class _Graph(nn.Module):
     def __init__(self, plan, output):
         super().__init__()
         self.stages = nn.ModuleList(build_block(step["block"], step["scope"], **step["params"]) for step in plan)
+        for stage, step in zip(self.stages, plan, strict=True):
+            if "pretrained" in step:
+                initialize_ts2vec(stage.module.encoder, step["pretrained"], stage.module.n_layers)
         self.wiring = [(step["id"], tuple(step["inputs"]), step.get("ports")) for step in plan]
         self.output = output
         self.frozen_stages = tuple(index for index, step in enumerate(plan) if step["frozen"])
@@ -215,12 +218,7 @@ class ComposedForecaster(BaseNNForecaster):
 
     def load(self, path: str) -> None:
         """Load weights from a checkpoint with the same spec as this model."""
-        spec, state = _read_checkpoint(path)
-        validate_spec(spec)
-        if spec != self.spec:
-            raise ValueError(
-                "checkpoint spec does not match the requested spec. Set --model-spec to the spec used to train it."
-            )
+        _, state = _read_checkpoint(path, expected_spec=self.spec)
         self._restore(state)
 
 
@@ -402,20 +400,18 @@ class ComposedImputer(BaseNNImputer):
     load = ComposedForecaster.load
 
 
-def _read_checkpoint(path):
-    # The shared legacy loader can deserialize whole model objects. Composed checkpoints contain plain metadata.
-    if not _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY:
-        raise RuntimeError("Loading composed checkpoints requires a PyTorch with weights_only support")
-    checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-    metadata = checkpoint.get("hyperparameters") if isinstance(checkpoint, dict) else None
+def _read_checkpoint(path, *, expected_spec=None):
+    checkpoint, state = read_weights(path)
+    metadata = checkpoint.get("hyperparameters")
     if not isinstance(metadata, dict) or "spec" not in metadata:
         raise ValueError("checkpoint does not contain a composed forecaster spec")
-    if "model_state_dict" not in checkpoint:
-        raise ValueError("checkpoint does not contain a model_state_dict")
-    state = checkpoint["model_state_dict"]
-    if not isinstance(state, dict):
-        raise TypeError("checkpoint model_state_dict must be a dictionary")
-    return metadata["spec"], state
+    spec = metadata["spec"]
+    validate_spec(spec)
+    if expected_spec is not None and spec != expected_spec:
+        raise ValueError(
+            "checkpoint spec does not match the requested spec. Set --model-spec to the spec used to train it."
+        )
+    return spec, state
 
 
 def _composed_class(task):
@@ -426,17 +422,26 @@ def _composed_class(task):
     return ComposedImputer if task == "imputation" else ComposedForecaster
 
 
-def load_composed(path, **runtime_args) -> "ComposedForecaster | ComposedImputer | ComposedClassifier":
+def load_composed(
+    path, *, expected_spec=None, **runtime_args
+) -> "ComposedForecaster | ComposedImputer | ComposedClassifier":
     """Rebuild a composed model from a checkpoint and restore it in eval mode.
 
     Parameters
     ----------
     path : str or os.PathLike
         A PyPOTS checkpoint saved by a composed model.
+    expected_spec : dict, optional
+        Require the checkpoint to contain this spec before building the graph.
     **runtime_args : dict
         Runtime settings such as device and batch_size passed to the constructor.
     """
-    spec, state = _read_checkpoint(path)
-    model = _composed_class(spec.get("task"))(spec, **runtime_args)
+    spec, state = _read_checkpoint(path, expected_spec=expected_spec)
+    # The composed checkpoint already contains the stage weights.
+    architecture = deepcopy(spec)
+    for stage in architecture["stages"]:
+        stage.pop("pretrained", None)
+    model = _composed_class(spec["task"])(architecture, **runtime_args)
+    model.spec = spec
     model._restore(state)
     return model

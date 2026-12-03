@@ -299,6 +299,37 @@ that use the ``frozen`` field, list the frozen stage IDs and report total and
 trainable parameter counts separately. These profiles instantiate blocks to
 count parameters.
 
+Initialize an encoder from a local checkpoint
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Use ``ts2vec_masked_encoder`` with ``pretrained`` set to the local path of a
+saved ``pypots.representation.TS2Vec`` or ``pypots.classification.TS2Vec`` model.
+This is an example first stage.
+
+.. code-block:: json
+
+   {
+     "id": "encoder",
+     "block": "ts2vec_masked_encoder",
+     "params": {"n_pred_features": 64, "d_hidden": 32, "n_layers": 2},
+     "pretrained": "weights/ts2vec.pypots",
+     "frozen": true
+   }
+
+Specify the source model's ``d_hidden`` and ``n_layers`` and map its
+``n_output_dims`` to ``n_pred_features``. The graph input and observation mask
+must agree in shape, and the input feature width must match the source model.
+The encoder preserves the input length and yields ``[B, L, n_pred_features]``.
+It uses the saved encoder modules and the public TS2Vec evaluation mask
+semantics. Set ``frozen`` to false to fine-tune through the stage.
+
+Paths are relative to the working directory unless they are absolute.
+Validation and profiling use the declared shapes. Initialization checks the
+checkpoint metadata and loads the encoder tensors. Once a composed model is
+saved, ``load_composed`` and ``predict --model-spec`` restore its embedded
+weights independently of the original file. SAITS, other library models,
+and composed checkpoints as encoder sources are currently unsupported.
+
 .. _pypots-cli-preparation:
 
 Prepare model data

@@ -153,7 +153,9 @@ def _compile(spec):
     report, plan, previous = [], [], None
     for index, stage in enumerate(spec["stages"]):
         location = f"stage {index}"
-        _check_keys(stage, location, required=("block",), optional=("id", "inputs", "params", "dims", "frozen"))
+        _check_keys(
+            stage, location, required=("block",), optional=("id", "inputs", "params", "dims", "frozen", "pretrained")
+        )
         frozen = stage.get("frozen", False)
         if type(frozen) is not bool:
             raise ValueError(f"{location}. frozen must be a boolean")
@@ -164,6 +166,11 @@ def _compile(spec):
         if type(name) is not str or not name:
             raise ValueError(f"{location}. block must be a nonempty name")
         location = f"{location} ({stage_id}: {name})" if "id" in stage else f"{location} ({name})"
+        if "pretrained" in stage:
+            if name != "ts2vec_masked_encoder":
+                raise ValueError(f"{location}. pretrained is only supported for ts2vec_masked_encoder")
+            if type(stage["pretrained"]) is not str or not stage["pretrained"].strip():
+                raise ValueError(f"{location}. pretrained must be a nonempty local checkpoint path")
         try:
             entry = get_block(name)
         except KeyError as error:
@@ -231,6 +238,8 @@ def _compile(spec):
         plan[-1]["frozen"] = frozen
         if "frozen" in stage:
             report[-1]["frozen"] = frozen
+        if "pretrained" in stage:
+            plan[-1]["pretrained"] = report[-1]["pretrained"] = stage["pretrained"]
         previous = stage_id
 
     output = spec.get("output", previous)
@@ -304,7 +313,7 @@ def validate_spec(spec: dict, *, count_params: bool = False) -> dict:
         "parameter_count": parameter_count,
         **(
             {"trainable_parameter_count": trainable}
-            if spec["task"] == "classification" or any("frozen" in stage for stage in stages)
+            if spec["task"] == "classification" or any("frozen" in stage or "pretrained" in stage for stage in stages)
             else {}
         ),
     }
@@ -352,6 +361,7 @@ def spec_json_schema(task: str = "forecasting") -> dict:
                 "properties": {
                     "block": {"const": name},
                     "frozen": {"type": "boolean", "default": False},
+                    **({"pretrained": {"type": "string", "minLength": 1}} if name == "ts2vec_masked_encoder" else {}),
                     "id": {"type": "string", "pattern": "^" + _ID.pattern.replace("\\Z", "$")},
                     "inputs": {
                         "type": "array",

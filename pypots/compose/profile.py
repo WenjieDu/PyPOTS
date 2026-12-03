@@ -61,6 +61,14 @@ def derive_profile(spec: dict) -> dict:
     capabilities = {
         "training": _capability("from_scratch", "Fit learns the composed model's parameters from training data."),
     }
+    pretrained = [step for step in plan if "pretrained" in step]
+    if pretrained:
+        note = (
+            "Fit trains the other stages using frozen pretrained encoder weights."
+            if all(step["frozen"] for step in pretrained)
+            else "Fit updates at least one stage initialized from pretrained encoder weights."
+        )
+        capabilities["training"] = _capability("pretrained_finetune", note)
     if first_mix is None:
         mixing_note = "No stage mixes channels on a path from X to the output."
     else:
@@ -88,7 +96,7 @@ def derive_profile(spec: dict) -> dict:
             "supported", f"The spec fixes the output to K={n_pred_features} target channels, shape [samples, H, K]."
         )
     counts = {}
-    if task == "classification" or any("frozen" in stage for stage in stages):
+    if task == "classification" or pretrained or any("frozen" in stage for stage in stages):
         total, trainable = _parameter_counts(plan)
         counts = {
             "frozen_stages": [step["id"] for step in plan if step["frozen"]],
@@ -101,5 +109,6 @@ def derive_profile(spec: dict) -> dict:
         "capabilities": capabilities,
         "mask_readers": mask_readers,
         **counts,
+        **({"pretrained_stages": [step["id"] for step in pretrained]} if pretrained else {}),
         "spec_sha256": hashlib.sha256(_canonical(spec)).hexdigest(),
     }

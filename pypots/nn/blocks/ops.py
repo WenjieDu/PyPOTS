@@ -169,6 +169,20 @@ class BRITSBlock(nn.Module):
         return (forward_reconstruction + backward_reconstruction) / 2
 
 
+class MaskedTS2VecEncoder(nn.Module):
+    """Restore NaNs from the observation mask before calling TS2Vec."""
+
+    def __init__(self, n_features, n_pred_features, d_hidden, n_layers):
+        super().__init__()
+        from ..modules.ts2vec import TS2VecEncoder
+
+        self.encoder = TS2VecEncoder(n_features, n_pred_features, d_hidden, n_layers)
+        self.n_layers = n_layers
+
+    def forward(self, X, missing_mask):
+        return self.encoder(X.masked_fill(~missing_mask.bool(), torch.nan), mask="all_true")
+
+
 class _BlockAdapter(nn.Module):
     """Expose the declared positional inputs and a single tensor output."""
 

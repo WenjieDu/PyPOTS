@@ -61,12 +61,18 @@ def predict_model(model_path, test_set, config, task, model, model_spec, model_c
         model_kwargs = {k: v for k, v in model_kwargs.items() if k in accepted_params}
 
     logger.info(f"Instantiating {model_class.__name__} for loading...")
-    model_instance = model_class(**model_kwargs)
+    if model_spec is None:
+        model_instance = model_class(**model_kwargs)
 
     # Restore the trained model from disk
     logger.info(f"Loading model from '{model_path}'...")
     try:
-        model_instance.load(model_path)
+        if model_spec is not None:
+            from ...compose import load_composed
+
+            model_instance = load_composed(model_path, expected_spec=model_kwargs.pop("spec"), **model_kwargs)
+        else:
+            model_instance.load(model_path)
     except (OSError, RuntimeError, TypeError, ValueError) as error:
         if model_spec is not None:
             raise click.ClickException(str(error)) from error

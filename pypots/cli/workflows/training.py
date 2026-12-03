@@ -129,7 +129,12 @@ def run_training(
 
     # Step 8: Instantiate the model
     logger.info(f"Instantiating model '{model_name}'...")
-    model_instance = model_class(**model_kwargs)
+    try:
+        model_instance = model_class(**model_kwargs)
+    except (OSError, ValueError) as error:
+        if model_spec is not None:
+            raise click.ClickException(str(error)) from error
+        raise
 
     # Step 9: Determine train_set and val_set
     data_config = cfg.get("data", {})
