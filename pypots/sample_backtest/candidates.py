@@ -8,8 +8,9 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression
 
-from ..cli.workflows.model_registry import get_model_class, instantiate_candidate
+from ..cli.workflows.model_registry import instantiate_candidate
 from ..model_recommendation import recommend_hyperparams
+from ..model_registry import get_model_class
 from ..utils.random import set_random_seed
 
 REPRESENTATION = {"classification": "TS2Vec-LR", "clustering": "TS2Vec-KMeans"}

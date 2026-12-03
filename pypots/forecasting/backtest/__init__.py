@@ -2,3 +2,24 @@
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
+
+from importlib import import_module
+
+# Resolve exports on demand so package imports keep optional dependencies lazy.
+_EXPORTS = {
+    "SCORED_BASELINES": ".baselines",
+    "baseline_predictions": ".baselines",
+    "build_candidate": ".candidates",
+    "run_lock": ".artifacts",
+    "select": ".selection",
+    "test_attempts": ".attempts",
+    "test_run": ".heldout",
+    "verify_run": ".verification",
+}
+__all__ = list(_EXPORTS)
+
+
+def __getattr__(name):
+    if name not in _EXPORTS:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    return getattr(import_module(_EXPORTS[name], __name__), name)

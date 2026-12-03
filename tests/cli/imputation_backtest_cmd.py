@@ -12,7 +12,7 @@ from pypots.cli.pypots_cli import cli
 
 @pytest.fixture
 def setup(tmp_path):
-    from ai4ts.data_protocols.ingestion import create_ingestion_plan
+    from ai4ts.data_protocols.preparation.ingestion_plans import create_ingestion_plan
 
     source = tmp_path / "raw.csv"
     pd.DataFrame({"x": np.sin(np.arange(160)), "y": np.arange(160, dtype=float)}).to_csv(source, index=False)
@@ -144,7 +144,7 @@ def test_select_rejects_an_output_below_an_existing_run(tmp_path, subcommand):
 
 
 def test_natural_holdout_transfers_training_lengths_and_groups_only(tmp_path):
-    from ai4ts.data_protocols.ingestion import create_ingestion_plan
+    from ai4ts.data_protocols.preparation.ingestion_plans import create_ingestion_plan
 
     from pypots.imputation.backtest.holdout import build_positions
 

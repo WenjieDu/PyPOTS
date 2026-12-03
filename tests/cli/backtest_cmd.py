@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 import pytest
-from ai4ts.data_protocols.ingestion import create_ingestion_plan
+from ai4ts.data_protocols.preparation.ingestion_plans import create_ingestion_plan
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
@@ -89,7 +89,7 @@ def _read(path):
 
 
 def test_select_artifacts_and_registry_alignment(source_plan, tmp_path):
-    from ai4ts.data_protocols.pipeline import prepare_for_pypots
+    from ai4ts.data_protocols.preparation.pipeline import prepare_for_pypots
 
     source, plan_path, plan = source_plan
     output = tmp_path / "run"
@@ -272,10 +272,10 @@ def test_resume_keeps_completed_work_and_retries_interrupted(source_plan, tmp_pa
 
 
 def test_baselines_use_last_finite_entity_history_and_count_fallbacks():
-    from ai4ts.data_protocols.registry import WindowEntry, WindowRegistry
-    from ai4ts.evaluation.positions import _positions
+    from ai4ts.data_protocols.preparation.registry import WindowEntry, WindowRegistry
+    from ai4ts.evaluation.positions import build_registry_positions
 
-    from pypots.forecasting.backtest.baselines import baseline_predictions
+    from pypots.forecasting.backtest import SCORED_BASELINES, baseline_predictions
 
     raw = pd.DataFrame(
         {
@@ -294,8 +294,9 @@ def test_baselines_use_last_finite_entity_history_and_count_fallbacks():
         n_pred_steps=2,
     )
     # These unit-test row sets exercise the entity-mean fallback independently of the chronological planner.
-    positions = _positions(raw, registry)
+    positions = build_registry_positions(raw, registry)
     forecasts = baseline_predictions(raw, positions, [0, 11], 2)
+    assert tuple(name for name, _ in SCORED_BASELINES) == tuple(forecasts) == ("persistence", "seasonal_naive")
     np.testing.assert_array_equal(forecasts["persistence"].values[..., 0], [[8, 8], [30, 30]])
     np.testing.assert_array_equal(forecasts["seasonal_naive"].values[..., 0], [[8, 8], [30, 30]])
     assert np.count_nonzero(forecasts["persistence"].fallback) == 2
@@ -380,7 +381,7 @@ def test_malformed_overrides_are_isolated(source_plan, tmp_path):
 
 
 def test_target_only_uses_names_and_keeps_natural_window_values():
-    from ai4ts.data_protocols.registry import WindowRegistry
+    from ai4ts.data_protocols.preparation.registry import WindowRegistry
 
     from pypots.forecasting.backtest.data import model_data
 

@@ -63,7 +63,7 @@ def test_legacy_binary_probability_threshold_and_target_shape():
 
 
 def test_forecast_two_scales_known_future_counts_and_bindings(tmp_path):
-    from ai4ts.data_protocols.preprocessing import fit_scaler, state_sha256
+    from ai4ts.data_protocols.preparation.scaling import fit_scaler, state_sha256
 
     scaler = fit_scaler([[0, 0, 0], [2, 20, 200]], ["a", "b", "c"])
     future = np.array([[[0.0, 0.0], [np.nan, 1.0], [2.0, 2.0]]])

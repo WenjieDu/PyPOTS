@@ -1,6 +1,6 @@
 """Verify natural-mask imputation runs against the sealed source and training pattern."""
 
-from ai4ts.data_protocols.preprocessing import state_sha256
+from ai4ts.data_protocols.preparation.scaling import state_sha256
 from ai4ts.evaluation.imputation import prepare_training, score
 from ai4ts.evaluation.imputation import verify_run as verify_fixed_run
 from ai4ts.evaluation.receipts import IMPUTATION_TEST_ARTIFACTS, check_artifacts, read_json, read_receipts, read_run

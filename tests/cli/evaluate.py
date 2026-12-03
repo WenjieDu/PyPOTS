@@ -115,7 +115,7 @@ def test_dual_scale_metrics_share_masks_and_entry_points(tmp_path):
     import json
 
     import h5py
-    from ai4ts.data_protocols.preprocessing import fit_scaler, state_sha256, transform_values
+    from ai4ts.data_protocols.preparation.scaling import fit_scaler, state_sha256, transform_values
 
     from pypots.cli.benchmark import compute_metrics
     from pypots.cli.evaluate import evaluate_imputation_forecasting, load_imputation_ground_truth

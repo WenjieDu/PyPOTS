@@ -4,7 +4,7 @@
 # License: BSD-3-Clause
 
 import numpy as np
-from ai4ts.data_protocols.pipeline import prepare_for_pypots
+from ai4ts.data_protocols.preparation.pipeline import prepare_for_pypots
 from ai4ts.evaluation.positions import read_forecast_source, seasonal_period
 
 __all__ = ["seasonal_period"]

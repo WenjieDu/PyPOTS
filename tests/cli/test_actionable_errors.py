@@ -132,7 +132,7 @@ def test_scoring_remedies_require_the_bound_inputs():
 
 
 def test_data_plan_flag_and_array_copy(tmp_path, monkeypatch):
-    from ai4ts.data_protocols import ingestion
+    import ai4ts.data_protocols.preparation.ingestion_plans as ingestion
 
     plan = tmp_path / "plan.json"
     plan.write_text(json.dumps({"version": 1, "request": {"task": "forecasting"}}))

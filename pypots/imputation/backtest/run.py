@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
-from ai4ts.data_protocols.preprocessing import state_sha256, transform_values
-from ai4ts.data_protocols.registry import file_sha256
+from ai4ts.data_protocols.preparation.registry import file_sha256
+from ai4ts.data_protocols.preparation.scaling import state_sha256, transform_values
 from ai4ts.evaluation.imputation import prepare_training
 from ai4ts.evaluation.receipts import read_json, read_receipts, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.tables import write_tables

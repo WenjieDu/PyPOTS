@@ -372,6 +372,7 @@ We welcome feedback and ideas from everyone working on real-world time series.
 
    model_api
    visualization
+   public_api
    npu
    distributed
    pypots_cli

@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from shutil import copyfile
 
-from ai4ts.data_protocols.registry import file_sha256
+from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation.receipts import TEST_ARTIFACTS, check_artifacts, read_json, write_json
 
 

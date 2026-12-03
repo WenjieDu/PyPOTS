@@ -13,8 +13,8 @@ from functools import partial
 from time import monotonic
 
 import numpy as np
-from ai4ts.data_protocols.ingestion import validate_ingestion_plan
-from ai4ts.data_protocols.registry import file_sha256
+from ai4ts.data_protocols.preparation.ingestion_plans import validate_ingestion_plan
+from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation.positions import positions_from_registry, seasonal_period
 from ai4ts.evaluation.receipts import TEST_ARTIFACTS, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.scoring import FORECAST_SELECTION_METRICS, forecast_selection_winner, score
