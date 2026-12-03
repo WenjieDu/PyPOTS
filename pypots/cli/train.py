@@ -20,7 +20,9 @@ from .workflows.training import run_training
 )
 @click.option("--model", default=None, type=str, help="Override the model name specified in the config file")
 @click.option(
-    "--model-spec", type=SPEC_PATH, help="Use a declarative forecasting or imputation spec as the model architecture"
+    "--model-spec",
+    type=SPEC_PATH,
+    help="Use a declarative forecasting, imputation, or classification spec as the model architecture",
 )
 @click.option(
     "--model-class",

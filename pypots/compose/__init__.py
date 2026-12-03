@@ -1,4 +1,4 @@
-"""Validate and build declarative PyPOTS forecasters."""
+"""Validate and build declarative PyPOTS models."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
@@ -9,9 +9,11 @@ from .profile import derive_profile
 from .spec import spec_json_schema, validate_spec
 
 if TYPE_CHECKING:
+    from .classification import ComposedClassifier
     from .model import ComposedForecaster, ComposedImputer, load_composed
 
 __all__ = [
+    "ComposedClassifier",
     "ComposedForecaster",
     "ComposedImputer",
     "derive_profile",
@@ -22,6 +24,10 @@ __all__ = [
 
 
 def __getattr__(name):
+    if name == "ComposedClassifier":
+        from .classification import ComposedClassifier
+
+        return ComposedClassifier
     if name in {"ComposedForecaster", "ComposedImputer", "load_composed"}:
         from . import model
 

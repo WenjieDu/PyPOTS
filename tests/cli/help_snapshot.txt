@@ -527,13 +527,13 @@ Options:
   --help  Show this message and exit.
 
 Commands:
-  profile   Derive capabilities from a forecasting or imputation spec
-  schema    Show the JSON Schema for forecasting or imputation specs
-  validate  Check a forecasting or imputation spec before building the model
+  profile   Derive model capabilities from a spec
+  schema    Show the model specification schema
+  validate  Validate a model specification
 
 Usage: pypots-cli compose profile [OPTIONS] SPEC_PATH
 
-  Derive capabilities from a forecasting or imputation spec
+  Derive capabilities from a forecasting, imputation, or classification spec
 
 Options:
   --json  Emit a compact JSON object
@@ -541,17 +541,18 @@ Options:
 
 Usage: pypots-cli compose schema [OPTIONS]
 
-  Show the JSON Schema for forecasting or imputation specs
+  Show the JSON Schema for forecasting, imputation, or classification specs
 
 Options:
-  --task [forecasting|imputation]
+  --task [forecasting|imputation|classification]
                                   Spec task (default forecasting)
   --json                          Emit a compact JSON object
   --help                          Show this message and exit.
 
 Usage: pypots-cli compose validate [OPTIONS] SPEC_PATH
 
-  Check a forecasting or imputation spec before building the model
+  Check a forecasting, imputation, or classification spec before building the
+  model
 
 Options:
   --json          Emit a compact JSON object
@@ -886,8 +887,9 @@ Options:
                                   given)
   --model TEXT                    Model class name override (read from config if
                                   not given)
-  --model-spec FILE               Validate against the forecasting or imputation
-                                  spec in the composed checkpoint
+  --model-spec FILE               Validate against the forecasting, imputation,
+                                  or classification spec in the composed
+                                  checkpoint
   --model-class TEXT              Load a user-written model class, FILE.py:Class
                                   or package.module:Class (imports and runs that
                                   code)
@@ -936,8 +938,8 @@ Options:
                                   file
   --model TEXT                    Override the model name specified in the
                                   config file
-  --model-spec FILE               Use a declarative forecasting or imputation
-                                  spec as the model architecture
+  --model-spec FILE               Use a declarative forecasting, imputation, or
+                                  classification spec as the model architecture
   --model-class TEXT              Train a user-written model class,
                                   FILE.py:Class or package.module:Class (imports
                                   and runs that code)

@@ -63,7 +63,7 @@ CATALOG = [
         "summary": "Add two same-shape inputs, e.g. to join branches or form a residual.",
         "layout": "any",
         "mixes_channels": False,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {},
         "derived_params": {},
         "constraints": [],
@@ -102,7 +102,7 @@ CATALOG = [
         "summary": "Concatenate two inputs along axis 1 (time in a time-first layout).",
         "layout": "any",
         "mixes_channels": False,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {},
         "derived_params": {"axis": 1},
         "constraints": [],
@@ -119,7 +119,7 @@ CATALOG = [
         "summary": "Concatenate two inputs along axis 2 (features in a time-first layout).",
         "layout": "any",
         "mixes_channels": False,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {},
         "derived_params": {"axis": 2},
         "constraints": [],
@@ -646,7 +646,7 @@ CATALOG = [
         "summary": "Multiply two same-shape inputs element-wise, e.g. for gating.",
         "layout": "any",
         "mixes_channels": False,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {},
         "derived_params": {},
         "constraints": [],
@@ -837,7 +837,7 @@ CATALOG = [
         "target": "pypots.nn.blocks.ops:FeatureLinear",
         "summary": "Project the feature axis at every time step.",
         "mixes_channels": True,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {"d_out": {"type": "int", "min": 1}},
         "derived_params": {"d_in": "D"},
         "constraints": [],
@@ -1232,7 +1232,7 @@ CATALOG = [
         "target": "pypots.nn.blocks.ops:MLP",
         "summary": "Apply a one-hidden-layer MLP at each time step.",
         "mixes_channels": True,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {
             "d_out": {"type": "int", "min": 1},
             "d_hidden": {"type": "int", "min": 1, "default": 32},
@@ -1816,7 +1816,7 @@ CATALOG = [
         "target": "pypots.nn.blocks.ops:SwapAxes",
         "summary": "Swap the two non-batch axes of a rank-three tensor.",
         "mixes_channels": False,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {},
         "derived_params": {},
         "constraints": [],
@@ -1983,7 +1983,7 @@ CATALOG = [
         "target": "pypots.nn.blocks.ops:TimeLinear",
         "summary": "Apply one shared linear projection along the time axis.",
         "mixes_channels": False,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {"out_len": {"type": "int", "min": 1}},
         "derived_params": {"in_len": "L"},
         "constraints": [],
@@ -2243,7 +2243,7 @@ CATALOG = [
         "factory": "with_uniform_channels",
         "summary": "Encode a series with length-preserving residual dilated convolutions.",
         "mixes_channels": True,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {
             "hidden_size": {"type": "int", "min": 1, "default": 16},
             "n_hidden_layers": {"type": "int", "min": 0, "default": 2},
@@ -2266,7 +2266,7 @@ CATALOG = [
         "target": "pypots.nn.modules.ts2vec:TS2VecEncoder",
         "summary": "Encode time steps with a learned projection and a dilated convolution stack.",
         "mixes_channels": True,
-        "tasks": _TASKS,
+        "tasks": _CLASSIFICATION_TASKS,
         "params": {
             "n_pred_features": {"type": "int", "min": 1},
             "d_hidden": {"type": "int", "min": 1, "default": 16},
@@ -2520,3 +2520,50 @@ CATALOG = [
         "test_params": {"embed_dim": 8},
     },
 ]
+
+CATALOG.append(
+    {
+        "name": "classification_head",
+        "layout": "vector",
+        "target": "pypots.nn.blocks.ops:FeatureLinear",
+        "summary": "Project one embedding per sample to class logits.",
+        "mixes_channels": True,
+        "tasks": ["classification"],
+        "params": {},
+        "derived_params": {"d_in": "D", "d_out": "N_CLASSES"},
+        "constraints": [],
+        "inputs": [{"name": "x", "shape": ["B", "D"]}],
+        "call_kwargs": {},
+        "output": {"shape": ["B", "N_CLASSES"], "select": None},
+        "notes": "Returns logits for cross-entropy training.",
+        "test_dims": {"B": 3, "D": 5, "N_CLASSES": 3},
+        "test_params": {},
+    }
+)
+for masked in (False, True):
+    CATALOG.append(
+        {
+            "name": "masked_temporal_pool" if masked else "temporal_pool",
+            "layout": "time-first",
+            "target": "pypots.nn.blocks.ops:TemporalPool",
+            "summary": "Pool time steps to one embedding per sample.",
+            "mixes_channels": False,
+            "tasks": ["classification"],
+            "params": {"mode": {"type": "str", "choices": ["mean", "max", "last"], "default": "mean"}},
+            "derived_params": {},
+            "constraints": [],
+            "inputs": [
+                {"name": "x", "shape": ["B", "L", "D"]},
+                *([{"name": "missing_mask", "shape": ["B", "L", "F"]}] if masked else []),
+            ],
+            "call_kwargs": {},
+            "output": {"shape": ["B", "D"], "select": None, "layout": "vector"},
+            "notes": (
+                "A time step counts if any input feature was observed. All-missing samples return zero."
+                if masked
+                else "All time steps count. Last returns the final time step."
+            ),
+            "test_dims": {"B": 3, "L": 7, "D": 5, "F": 5},
+            "test_params": {},
+        }
+    )

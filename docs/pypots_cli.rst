@@ -260,6 +260,38 @@ derived ``channel_mixing`` states whether one feature's missing values can be
 imputed from other features. Every derived profile also lists, under
 ``mask_readers``, the stages that read the observation mask as features.
 
+Compose a classifier
+~~~~~~~~~~~~~~~~~~~~
+
+A classification spec uses ``T`` input steps, ``F`` input features, and
+``N_CLASSES`` classes. It returns logits with shape ``[B, N_CLASSES]``.
+For example, this spec pools the observed time steps before a linear head.
+
+.. code-block:: json
+
+   {
+     "spec_version": 1,
+     "task": "classification",
+     "dims": {"T": 16, "F": 3, "N_CLASSES": 2},
+     "stages": [
+       {"block": "masked_temporal_pool", "params": {"mode": "mean"}},
+       {"block": "classification_head"}
+     ]
+   }
+
+Both ``temporal_pool`` and ``masked_temporal_pool`` accept ``mean``, ``max``,
+and ``last``. The masked block uses a time step when any input feature is
+observed and gives an all-missing sample a zero embedding. When pooling a
+length-preserving encoder, wire ``["encoder", "missing_mask"]`` to the masked
+pool (with ``encoder`` as the encoder stage ID). The unmasked pool includes
+all steps.
+
+Use ``pypots-cli compose schema --task classification``, ``compose validate``,
+and ``compose profile`` to inspect the spec. Train with ``train --model-spec``
+on H5 files with ``X`` and integer label ``y``, or use
+``pypots.compose.ComposedClassifier`` in Python. Predictions include
+``classification``, ``classification_proba``, and ``logits``.
+
 .. _pypots-cli-preparation:
 
 Prepare model data

@@ -1,0 +1,94 @@
+"""Tests for declarative classifiers."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
+
+import json
+
+import h5py
+import numpy as np
+import pytest
+import torch
+from click.testing import CliRunner
+
+from pypots.cli.pypots_cli import cli
+from pypots.compose import derive_profile, load_composed, validate_spec
+from pypots.nn.blocks import build_block
+
+
+def _spec(*stages):
+    return {
+        "spec_version": 1,
+        "task": "classification",
+        "dims": {"T": 5, "F": 3, "N_CLASSES": 2},
+        "stages": [
+            *stages,
+            {"block": "temporal_pool"},
+            {"block": "classification_head"},
+        ],
+    }
+
+
+@pytest.mark.parametrize(("mode", "expected"), [("mean", 2.0), ("max", 3.0), ("last", 1.0)])
+def test_masked_temporal_pool(mode, expected):
+    block = build_block("masked_temporal_pool", {"B": 2, "L": 3, "D": 1, "F": 1}, mode=mode)
+    x = torch.tensor([[[3.0], [1.0], [99.0]], [[8.0], [7.0], [6.0]]], requires_grad=True)
+    mask = torch.tensor([[[1], [1], [0]], [[0], [0], [0]]])
+    pooled = block(x, mask)
+    torch.testing.assert_close(pooled, torch.tensor([[expected], [0.0]]))
+    pooled.sum().backward()
+    assert x.grad.isfinite().all()
+    assert x.grad[0, -1].item() == 0 and x.grad[1].count_nonzero() == 0
+
+
+def test_composed_classifier_cli(tmp_path):
+    spec = _spec({"block": "feature_linear", "params": {"d_out": 4}})
+    report = validate_spec(spec, count_params=True)
+    assert report["stages"][-1]["output_shape"] == ["B", 2]
+    assert report["parameter_count"] == 26
+    assert derive_profile(spec)["model"] == "ComposedClassifier"
+    with pytest.raises(ValueError, match="output"):
+        validate_spec({**spec, "output": "stage1"})
+    spec_path = tmp_path / "classifier.json"
+    spec_path.write_text(json.dumps(spec), encoding="utf-8")
+    path = tmp_path / "data.h5"
+    x = np.random.default_rng(34).normal(size=(8, 5, 3)).astype(np.float32)
+    x[0, 0] = np.nan
+    with h5py.File(path, "w") as file:
+        file["X"] = x
+        file["y"] = np.arange(8) % 2
+
+    runner = CliRunner()
+    for args in (
+        ["schema", "--task", "classification"],
+        ["validate", str(spec_path)],
+        ["profile", str(spec_path)],
+    ):
+        result = runner.invoke(cli, ["compose", *args, "--json"])
+        assert result.exit_code == 0, (result.output, result.exception)
+    result = runner.invoke(
+        cli,
+        [
+            "train",
+            "--model-spec",
+            str(spec_path),
+            "--train_set",
+            str(path),
+            "--val_set",
+            str(path),
+            "--saving_path",
+            str(tmp_path / "runs"),
+            "--device",
+            "cpu",
+            "--epochs",
+            "1",
+        ],
+    )
+    assert result.exit_code == 0, (result.output, result.exception)
+    (checkpoint,) = (tmp_path / "runs").rglob("ComposedClassifier.pypots")
+    model = load_composed(checkpoint, device="cpu")
+    predictions = model.predict(str(path))
+    np.testing.assert_array_equal(predictions["classification"], predictions["logits"].argmax(axis=1))
+    np.testing.assert_allclose(predictions["classification_proba"].sum(axis=1), 1, atol=1e-6)
+    with pytest.raises(ValueError, match="test_set.X"):
+        model.predict({"X": x[:, :-1]})

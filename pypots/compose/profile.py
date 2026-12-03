@@ -9,7 +9,11 @@ import json
 from ..nn.blocks import get_block
 from .spec import _compile
 
-_MODEL = {"forecasting": "ComposedForecaster", "imputation": "ComposedImputer"}
+_MODEL = {
+    "forecasting": "ComposedForecaster",
+    "imputation": "ComposedImputer",
+    "classification": "ComposedClassifier",
+}
 
 
 def _canonical(value) -> bytes:

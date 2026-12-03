@@ -1,4 +1,4 @@
-"""Compile v1 forecasting and imputation specs from the block catalog without allocating modules.
+"""Compile v1 model specs from the block catalog without allocating modules.
 
 Stages are listed in topological order. A stage without ``inputs`` reads the previous stage (stage 0 reads the task
 inputs its block declares), so a linear chain needs no wiring; ``id``/``inputs``/``output`` express graphs.
@@ -12,7 +12,7 @@ import re
 from ..nn.blocks import _resolve, build_block, get_block, list_blocks
 from ..nn.blocks.shapes import evaluate
 
-_TASK_DIMS = {"forecasting": ("T", "F", "H", "K"), "imputation": ("T", "F")}
+_TASK_DIMS = {"forecasting": ("T", "F", "H", "K"), "imputation": ("T", "F"), "classification": ("T", "F", "N_CLASSES")}
 _SWAPPED_LAYOUTS = {"time-first": "channel-first", "channel-first": "time-first"}
 _TASK_INPUTS = {"X": "X", "x": "X", "missing_mask": "missing_mask"}
 
@@ -54,7 +54,15 @@ def _mismatch(field, expected, actual, hint):
 
 _ID = re.compile(r"[A-Za-z][A-Za-z0-9_]{0,63}\Z")
 _BOUND_AXES = {"C", "D", "E", "L", "M", "P"}
-_PARAMETER_FREE = {"swap_axes", "add", "multiply", "concat_axis1", "concat_axis2"}
+_PARAMETER_FREE = {
+    "swap_axes",
+    "add",
+    "multiply",
+    "concat_axis1",
+    "concat_axis2",
+    "temporal_pool",
+    "masked_temporal_pool",
+}
 
 
 def _bind_input(entry, values, dims, stage_dims, location, refs):
@@ -226,14 +234,20 @@ def _compile(spec):
     if output not in values:
         raise ValueError(f"output {output!r} has named outputs; finish with a stage that has a single output")
     location = f"stage {stage_ids.index(output)} ({output})"
-    expected = [1, dims["H"], dims["K"]] if task == "forecasting" else [1, dims["T"], dims["F"]]
     final = values[output]
-    if final["shape"] != expected or final["layout"] != "time-first" or final["patched"]:
+    if task == "classification":
+        expected, layout = [1, dims["N_CLASSES"]], "vector"
+        hint = "finish with a classification_head after temporal pooling"
+    else:
+        expected = [1, dims["H"], dims["K"]] if task == "forecasting" else [1, dims["T"], dims["F"]]
+        layout = "time-first"
+        hint = "finish with one time-first series per sample using swap_axes or the time and feature projections"
+    if final["shape"] != expected or final["layout"] != layout or final["patched"]:
         raise _mismatch(
             f"{location}. output",
-            f"time-first {_reported_shape(expected)}",
+            f"{layout} {_reported_shape(expected)}",
             f"{final['layout']} {_reported_shape(final['shape'])}",
-            "finish with one time-first series per sample using swap_axes or the time and feature projections",
+            hint,
         )
     needed, pending = set(), [output]
     by_id = {step["id"]: step for step in plan}
@@ -281,7 +295,7 @@ def validate_spec(spec: dict, *, count_params: bool = False) -> dict:
 
 
 def spec_json_schema(task: str = "forecasting") -> dict:
-    """Return the JSON Schema for v1 specs of ``task`` (forecasting or imputation) and catalog parameters."""
+    """Return the JSON Schema for v1 specs of ``task`` and catalog parameters."""
     if task not in _TASK_DIMS:
         raise ValueError(f"task must be one of {sorted(_TASK_DIMS)}")
     natural = {"type": "integer", "minimum": 1}

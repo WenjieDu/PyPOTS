@@ -29,7 +29,7 @@ from .workflows.prediction import predict_model
 @click.option(
     "--model-spec",
     type=SPEC_PATH,
-    help="Validate against the forecasting or imputation spec in the composed checkpoint",
+    help="Validate against the forecasting, imputation, or classification spec in the composed checkpoint",
 )
 @click.option(
     "--model-class",

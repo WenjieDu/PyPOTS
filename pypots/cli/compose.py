@@ -26,10 +26,14 @@ _read_spec = read_spec
 
 @click.group(name="compose", help="Validate and describe declarative model specs")
 def compose():
-    """Inspect forecasting and imputation composition specs."""
+    """Inspect forecasting, imputation, and classification composition specs."""
 
 
-@compose.command(name="validate", help="Check a forecasting or imputation spec before building the model")
+@compose.command(
+    name="validate",
+    help="Check a forecasting, imputation, or classification spec before building the model",
+    short_help="Validate a model specification",
+)
 @click.argument("spec_path", type=SPEC_PATH)
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
 @click.option("--count-params", is_flag=True, help="Build blocks after validation to count parameters")
@@ -47,11 +51,15 @@ def compose_validate(ctx, spec_path, json_output, count_params):
     click.echo(json.dumps(report, indent=None if json_output else 2, allow_nan=False))
 
 
-@compose.command(name="schema", help="Show the JSON Schema for forecasting or imputation specs")
+@compose.command(
+    name="schema",
+    help="Show the JSON Schema for forecasting, imputation, or classification specs",
+    short_help="Show the model specification schema",
+)
 @click.option(
     "--task",
     default="forecasting",
-    type=click.Choice(["forecasting", "imputation"]),
+    type=click.Choice(["forecasting", "imputation", "classification"]),
     help="Spec task (default forecasting)",
 )
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
@@ -61,7 +69,11 @@ def compose_schema(task, json_output):
     click.echo(json.dumps(spec_json_schema(task), indent=None if json_output else 2, allow_nan=False))
 
 
-@compose.command(name="profile", help="Derive capabilities from a forecasting or imputation spec")
+@compose.command(
+    name="profile",
+    help="Derive capabilities from a forecasting, imputation, or classification spec",
+    short_help="Derive model capabilities from a spec",
+)
 @click.argument("spec_path", type=SPEC_PATH)
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
 @click.pass_context

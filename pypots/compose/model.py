@@ -4,6 +4,7 @@
 # License: BSD-3-Clause
 
 from copy import deepcopy
+from typing import TYPE_CHECKING
 
 import h5py
 import numpy as np
@@ -23,6 +24,9 @@ from ..nn.modules.saits import SaitsLoss
 from ..optim import Adam
 from ..optim.base import Optimizer
 from .spec import _compile, validate_spec
+
+if TYPE_CHECKING:
+    from .classification import ComposedClassifier
 
 
 class _Graph(nn.Module):
@@ -403,17 +407,25 @@ def _read_checkpoint(path):
     return metadata["spec"], state
 
 
-def load_composed(path, **runtime_args) -> "ComposedForecaster | ComposedImputer":
-    """Rebuild a composed forecaster or imputer from a checkpoint and restore it in eval mode.
+def _composed_class(task):
+    if task == "classification":
+        from .classification import ComposedClassifier
+
+        return ComposedClassifier
+    return ComposedImputer if task == "imputation" else ComposedForecaster
+
+
+def load_composed(path, **runtime_args) -> "ComposedForecaster | ComposedImputer | ComposedClassifier":
+    """Rebuild a composed model from a checkpoint and restore it in eval mode.
 
     Parameters
     ----------
     path : str or os.PathLike
-        A PyPOTS checkpoint saved by ComposedForecaster.
+        A PyPOTS checkpoint saved by a composed model.
     **runtime_args : dict
         Runtime settings such as device and batch_size passed to the constructor.
     """
     spec, state = _read_checkpoint(path)
-    model = (ComposedImputer if spec.get("task") == "imputation" else ComposedForecaster)(spec, **runtime_args)
+    model = _composed_class(spec.get("task"))(spec, **runtime_args)
     model._restore(state)
     return model

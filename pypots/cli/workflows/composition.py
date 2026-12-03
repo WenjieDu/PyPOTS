@@ -13,7 +13,7 @@ def read_spec(path):
 
 
 def resolve_model_spec(path, task, model_name, model_config):
-    """Resolve a forecasting or imputation spec as the exclusive source of model architecture."""
+    """Resolve a composition spec as the exclusive source of model architecture."""
     if model_name is not None or model_config:
         raise click.UsageError("To use --model-spec, drop --model and remove the model section from --config.")
 
@@ -28,6 +28,6 @@ def resolve_model_spec(path, task, model_name, model_config):
         raise click.UsageError(
             f"--model-spec describes a {spec['task']} model. Set --task {spec['task']} or use a {task} spec."
         )
-    from ...compose import ComposedForecaster, ComposedImputer
+    from ...compose.model import _composed_class
 
-    return (ComposedImputer if spec["task"] == "imputation" else ComposedForecaster), {"spec": spec}
+    return _composed_class(spec["task"]), {"spec": spec}

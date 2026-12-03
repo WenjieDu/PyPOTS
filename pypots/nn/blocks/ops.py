@@ -24,6 +24,32 @@ class FeatureLinear(nn.Linear):
         super().__init__(d_in, d_out)
 
 
+class TemporalPool(nn.Module):
+    """Reduce a series over observed time steps to one vector per sample."""
+
+    def __init__(self, mode):
+        super().__init__()
+        self.mode = mode
+
+    def forward(self, x, missing_mask=None):
+        if missing_mask is None:
+            if self.mode == "mean":
+                return x.mean(dim=1)
+            if self.mode == "max":
+                return x.amax(dim=1)
+            return x[:, -1]
+        observed = missing_mask.bool().any(dim=-1, keepdim=True)
+        if self.mode == "mean":
+            return x.masked_fill(~observed, 0).sum(dim=1) / observed.sum(dim=1).clamp_min(1)
+        if self.mode == "max":
+            pooled = x.masked_fill(~observed, -torch.inf).amax(dim=1)
+        else:
+            steps = torch.arange(x.shape[1], device=x.device).view(1, -1, 1)
+            last = torch.where(observed, steps, 0).amax(dim=1, keepdim=True)
+            pooled = x.gather(1, last.expand(-1, -1, x.shape[-1])).squeeze(1)
+        return pooled.masked_fill(~observed.any(dim=1), 0)
+
+
 class MLP(nn.Sequential):
     """Apply the same one-hidden-layer MLP at each time step."""
 
