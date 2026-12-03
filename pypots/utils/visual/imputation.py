@@ -10,7 +10,7 @@ import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.ticker import MaxNLocator
 
-from ._axes import _panel_axes
+from ._axes import _figure_legend, _panel_axes
 from ._series import _draw_interval, _interval_levels, _quantile_label, _run_bounds, _sample_draws, _series_batch
 from ._style import SEMANTIC_COLORS, _plot_style
 
@@ -91,7 +91,7 @@ def plot_imputation_uncertainty(
         ax.plot(steps, estimate, ".-", color=SEMANTIC_COLORS["imputed"], label="Imputed")
         _plot_observed(ax, steps, series)
         ax.set(xlabel="Time step", ylabel="Value")
-        ax.legend()
+        _figure_legend(fig)
         return fig
 
 
@@ -210,5 +210,5 @@ def plot_imputer_comparison(
             ax.plot(steps, ground_truth, "--", color=SEMANTIC_COLORS["ground_truth"], label="Ground truth")
         _plot_observed(ax, steps, series)
         ax.set(xlabel="Time step", ylabel="Value")
-        ax.legend()
+        _figure_legend(fig)
         return fig

@@ -89,7 +89,7 @@ def test_plot_cluster_means(monkeypatch):
     assert fig.axes[0].get_xlabel() == "Timepoint"
     assert fig.axes[1].get_title() == "Var 1"
     assert fig.axes[0].lines[3].get_color() == fig.axes[1].lines[0].get_color()
-    assert [text.get_text() for text in fig.axes[0].get_legend().texts] == [
+    assert [text.get_text() for text in fig.legends[0].texts] == [
         "Cluster 0 mean (n = 2)",
         "Cluster 12 mean (n = 2)",
         "95% CI",
@@ -390,3 +390,41 @@ def test_plot_style_is_local(style):
             assert fig.get_dpi() == (110 if style == "pypots" else 143)
             assert fig.axes[0].title.get_fontfamily() == (["DejaVu Sans"] if style == "pypots" else ["serif"])
             plt.close(fig)
+
+
+@pytest.mark.parametrize("manual_axes", [False, True])
+def test_shared_legend_outside_panels(manual_axes):
+    from pypots.utils import visual
+
+    fig = plt.figure(figsize=(5, 4))
+    if manual_axes:
+        axes = [fig.add_axes([0.15, 0.08, 0.35, 0.8]), fig.add_axes([0.55, 0.08, 0.35, 0.8])]
+    else:
+        axes = fig.subplots(1, 2)
+    history = [[0, 4], [1, 2], [2, 1]]
+    forecast = [[3, 0], [4, 1]]
+    visual.plot_forecast(history, forecast, [[2, 1], [3, 2]], axes=axes)
+    fig.canvas.draw()
+
+    assert len(fig.legends) == 1
+    assert [text.get_text() for text in fig.legends[0].texts] == ["History", "Forecast", "Ground truth"]
+    bbox = fig.legends[0].get_window_extent()
+    assert fig.bbox.contains(bbox.x0, bbox.y0)
+    assert fig.bbox.contains(bbox.x1, bbox.y1)
+    for ax in axes:
+        assert ax.get_legend() is None
+        assert bbox.y1 < ax.get_tightbbox(fig.canvas.get_renderer()).y0
+
+
+def test_anomaly_overlap_uses_separate_opaque_bands():
+    from pypots.utils import visual
+
+    fig = visual.plot_anomalies([1, 2, 3, 4], [0.1, 0.7, 0.8, 0.1], 0.5, true_anomalies=[0, 0, 1, 1])
+    fig.canvas.draw()
+    for ax in fig.axes:
+        true, predicted = ax.patches
+        true_box, predicted_box = true.get_extents(), predicted.get_extents()
+        assert true_box.x0 < predicted_box.x1
+        assert predicted_box.x0 < true_box.x1
+        assert predicted_box.y1 < true_box.y0
+        assert true.get_facecolor()[-1] == predicted.get_facecolor()[-1] == 1

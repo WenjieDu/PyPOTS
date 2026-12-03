@@ -7,7 +7,7 @@ from collections.abc import Mapping
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ._axes import _panel_axes
+from ._axes import _figure_legend, _panel_axes
 from ._series import _run_bounds, _series_batch
 from ._style import SEMANTIC_COLORS, _plot_style
 
@@ -91,16 +91,16 @@ def plot_anomalies(
         predicted = scores > threshold
 
     segments = []
-    for values, name, color in (
-        (truth, "True anomaly", SEMANTIC_COLORS["true_anomaly"]),
-        (predicted, "Predicted anomaly", SEMANTIC_COLORS["predicted_anomaly"]),
+    for values, name, color, band in (
+        (truth, "True anomaly", SEMANTIC_COLORS["true_anomaly"], (0.9, 1)),
+        (predicted, "Predicted anomaly", SEMANTIC_COLORS["predicted_anomaly"], (0, 0.1)),
     ):
         if values is not None:
             if not np.all((values == 0) | (values == 1)):
                 raise ValueError(f"{name} labels must contain only 0 or 1.")
             starts, stops = _run_bounds(values.astype(bool, copy=False))
             segments.extend(
-                (start - 0.5, stop - 0.5, color, name if i == 0 else None)
+                (start - 0.5, stop - 0.5, color, band, name if i == 0 else None)
                 for i, (start, stop) in enumerate(zip(starts, stops))
             )
 
@@ -117,9 +117,9 @@ def plot_anomalies(
             axes[1].set_ylabel("Anomaly score")
 
         for ax in axes:
-            for start, stop, color, label in segments:
-                ax.axvspan(start, stop, color=color, alpha=0.2, label=label)
+            for start, stop, color, band, label in segments:
+                ax.axvspan(start, stop, ymin=band[0], ymax=band[1], color=color, label=label)
             ax.set_xlim(-0.5, len(trace) - 0.5)
-            ax.legend()
         axes[-1].set_xlabel("Time step")
+        _figure_legend(fig)
         return fig

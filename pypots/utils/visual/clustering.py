@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 import scipy.stats as st
 
-from ._axes import _panel_axes
+from ._axes import _figure_legend, _panel_axes
 from ._style import _plot_style
 
 
@@ -120,7 +120,7 @@ def plot_clusters(dict_to_plot: dict[int, dict], *, axes=None, style: str | None
 
             ax.set(title=f"Cluster {cluster:d}", ylabel=f"Var {variable:d}")
             ax.set_xticks(np.arange(max(map(len, members), default=0)))
-            ax.text(0.93, 0.93, f"n = {len(members):d}", ha="center", va="center", transform=ax.transAxes)
+            ax.set_title(f"n = {len(members):d}", loc="right")
         return fig
 
 
@@ -233,7 +233,6 @@ def plot_cluster_means(cluster_means: dict[int, dict], *, axes=None, style: str 
 
             ax.set(title=f"Var {variable:d}", xlabel="Timepoint")
             ax.set_xticks(np.arange(max((len(summary["mean"]) for summary in clusters.values()), default=0)))
-            handles, _ = ax.get_legend_handles_labels()
-            handles.append(mlines.Line2D([], [], color="gray", linestyle="--", linewidth=1.5, label="95% CI"))
-            ax.legend(handles=handles)
+        ci_key = mlines.Line2D([], [], color="gray", linestyle="--", linewidth=1.5, label="95% CI")
+        _figure_legend(fig, extra_handles=[ci_key])
         return fig

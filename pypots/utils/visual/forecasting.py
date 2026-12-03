@@ -7,7 +7,7 @@ from collections.abc import Mapping
 import matplotlib.pyplot as plt
 import numpy as np
 
-from ._axes import _panel_axes
+from ._axes import _figure_legend, _panel_axes
 from ._series import _draw_interval, _interval_levels, _quantile_label, _sample_draws, _series_batch
 from ._style import SEMANTIC_COLORS, _plot_style
 
@@ -148,5 +148,5 @@ def plot_forecast(
                         label="Ground truth",
                     )
                 ax.set(title=f"Sample {sample} · Feature {feature}", xlabel="Time step", ylabel="Value")
-                ax.legend()
+        _figure_legend(fig)
         return fig

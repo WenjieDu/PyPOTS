@@ -20,6 +20,8 @@ Pass ``style=None`` to inherit the current Matplotlib rc settings. Semantic
 colors stay fixed across styles so that observed values, reference values,
 estimates, uncertainty intervals and anomaly marks remain recognizable
 across figures. Heatmaps suppress grid lines to keep their cells readable.
+When a plot needs a legend, a single legend below the panels lists each
+label once.
 
 Existing data and model plots
 -----------------------------
@@ -145,6 +147,8 @@ Anomaly detection
 ``anomaly_detection`` result. Pass scores and a threshold separately to
 add the score panel. If labels are omitted and a threshold is given,
 scores strictly above it define the predicted anomaly segments.
+True anomalies occupy the top band of each panel and predictions occupy
+the bottom band, so both remain visible when their time spans coincide.
 
 .. code-block:: python
 
