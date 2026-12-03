@@ -75,7 +75,7 @@ def _suggest_param(trial, name: str, param_cfg: dict):
         )
 
 
-def _create_sampler(sampler_name: str, search_space: dict | None = None):
+def _create_sampler(sampler_name: str, search_space: dict | None = None, **sampler_options):
     """Create an Optuna sampler instance from its config name.
 
     Parameters
@@ -84,6 +84,8 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None):
         Sampler name as specified in the config file (e.g. "TPE", "Random").
     search_space : dict, optional
         Required for GridSampler — maps parameter names to lists of candidate values.
+    **sampler_options : dict
+        Optional sampler constructor parameters, for example ``seed``.
 
     Returns
     -------
@@ -110,8 +112,8 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None):
                     f"but parameter '{pname}' has type '{pcfg['type']}'. "
                     f"Set search_space.{pname}.type to categorical with choices, or set tuner.sampler to TPE."
                 )
-        return sampler_cls(grid)
-    return sampler_cls()
+        return sampler_cls(grid, **sampler_options)
+    return sampler_cls(**sampler_options)
 
 
 def _create_pruner(pruner_name: str):

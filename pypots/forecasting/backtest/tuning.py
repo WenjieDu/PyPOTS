@@ -10,7 +10,9 @@ from copy import deepcopy
 from ai4ts.evaluation.receipts import artifact_hashes, read_json, write_json
 
 from ...cli.workflows.configuration import load_config
-from ...cli.workflows.optimization import create_pruner, create_sampler, suggest_parameter
+from ...hpo import _create_pruner as create_pruner
+from ...hpo import _create_sampler as create_sampler
+from ...hpo import _suggest_param as suggest_parameter
 from .artifacts import read_candidate
 from .budget import _record_cost, _record_error
 
