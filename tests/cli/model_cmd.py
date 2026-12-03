@@ -8,6 +8,7 @@ Test cases for the CLI command `pypots.cli.model`.
 import json
 import os
 import unittest
+from collections import Counter
 from functools import wraps
 
 import pytest
@@ -15,7 +16,8 @@ from click.testing import CliRunner
 
 from pypots.cli.model import model
 from pypots.cli.pypots_cli import cli
-from pypots.model_docs import describe_model
+from pypots.model_docs import describe_model, parse_model_docstring
+from pypots.utils._model_registry import get_model_class, list_available_models
 from pypots.version import __version__
 from tests.cli.config import PROJECT_ROOT_DIR
 
@@ -161,18 +163,55 @@ def test_capabilities_alias_and_text():
     assert "No capabilities declared" in result.output
 
 
-def test_model_describe_displays_tuning_ranges_as_parameter_text():
-    args = ["model", "describe", "--task", "forecasting", "--name", "SegRNN"]
+@pytest.mark.parametrize(
+    ("name", "parameter", "line"),
+    [
+        (
+            "TimesNet",
+            "top_k",
+            "Suggested tuning range: 1 to 6 (linear). At most (n_steps + n_pred_steps) // 2.",
+        ),
+        (
+            "SegRNN",
+            "seg_len",
+            (
+                "Decision parameter: choose a positive segment length for the time scale of interest "
+                "that divides n_steps and n_pred_steps."
+            ),
+        ),
+    ],
+)
+def test_model_describe_displays_parameter_guidance_as_text(name, parameter, line):
+    args = ["model", "describe", "--task", "forecasting", "--name", name]
     runner = CliRunner()
     text = runner.invoke(cli, args)
     assert text.exit_code == 0, text.output
-    line = "Suggested tuning range: 2 to 32 (linear). Must divide both n_steps and n_pred_steps."
-    assert line in text.output
+    assert line in " ".join(text.output.split())
 
     result = runner.invoke(cli, [*args, "--json"])
     assert result.exit_code == 0, result.output
     document = json.loads(result.output)
     parameters = {item["name"]: item for item in document["parameters"]}
-    assert line in parameters["seg_len"]["description"]
+    assert line in parameters[parameter]["description"]
     assert "Suggested tuning range:" not in parameters["d_model"]["description"]
+    assert "Decision parameter:" not in parameters["d_model"]["description"]
     assert "recommended_search_space" not in document
+
+
+def test_model_docstrings_classify_each_parameter_with_tuning_guidance_once():
+    markers = ("Suggested tuning range:", "Decision parameter:")
+    totals = Counter()
+    for task, models in list_available_models().items():
+        for name in models:
+            docstring = get_model_class(task, name).__doc__
+            descriptions = parse_model_docstring(docstring)["parameters"]
+            classified = Counter()
+            for key, parameter in descriptions.items():
+                text = parameter["description"]
+                counts = {marker: text.count(marker) for marker in markers}
+                assert sum(counts.values()) <= 1, (task, name, key, text)
+                classified.update(counts)
+            assert all(docstring.count(marker) == classified[marker] for marker in markers), (task, name)
+            totals.update(classified)
+    # Preserve coverage of the parameters reviewed when the guide was introduced.
+    assert totals == {"Suggested tuning range:": 186, "Decision parameter:": 186}
