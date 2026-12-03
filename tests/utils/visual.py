@@ -10,9 +10,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
+from pypots.utils import visual
 from pypots.utils.visual.attention_map import plot_attention
 from pypots.utils.visual.clustering import plot_cluster_means, plot_clusters
 from pypots.utils.visual.data import plot_data, plot_missingness
+from tests.utils.visual_cases import example_plots, invalid_plot_calls
+from tests.utils.visual_models import MODEL_PLOTS
 
 matplotlib.use("Agg")
 
@@ -112,8 +115,6 @@ def test_plot_attention_draws_ticks_and_keeps_style_local():
 
 @pytest.mark.parametrize("function", ["missingness", "clusters", "cluster_means", "attention"])
 def test_public_plot_contract(function, monkeypatch):
-    from pypots.utils import visual
-
     monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
     panels = 2 if function == "missingness" else 1
     fig, axes = plt.subplots(1, panels, squeeze=False)
@@ -145,6 +146,8 @@ def test_plot_rejects_wrong_or_mixed_axes():
     second = plt.figure().add_subplot()
     with pytest.raises(ValueError, match="2 distinct Axes"):
         plot_missingness(np.ones((3, 2)), axes=first)
+    with pytest.raises(ValueError, match="2 distinct Axes"):
+        plot_missingness(np.ones((3, 2)), axes=[first, first])
     with pytest.raises(ValueError, match="same figure"):
         plot_missingness(np.ones((3, 2)), axes=[first, second])
 
@@ -161,8 +164,6 @@ def test_plot_data_legacy_style_behavior():
 
 
 def test_plot_forecast_facets(monkeypatch):
-    from pypots.utils import visual
-
     monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
     history = np.arange(12).reshape(2, 3, 2)
     forecast = np.arange(8).reshape(2, 2, 2)
@@ -184,8 +185,6 @@ def test_plot_forecast_facets(monkeypatch):
 
 @pytest.mark.parametrize("lifts", [False, True])
 def test_plot_forecast_sample_interval(lifts):
-    from pypots.utils import visual
-
     samples = np.array([[[[0], [2]], [[2], [4]], [[4], [6]]]])
     result = {"forecasting": samples}
     if lifts:
@@ -200,8 +199,6 @@ def test_plot_forecast_sample_interval(lifts):
 
 
 def test_plot_forecast_explicit_quantiles():
-    from pypots.utils import visual
-
     fig = visual.plot_forecast([1, 2], quantiles={0.9: [5, 6], 0.1: [1, 2], 0.5: [3, 4]})
     ax = fig.axes[0]
     np.testing.assert_array_equal(ax.lines[1].get_ydata(), [3, 4])
@@ -211,8 +208,6 @@ def test_plot_forecast_explicit_quantiles():
 
 
 def test_plot_forecast_one_step_quantile_interval():
-    from pypots.utils import visual
-
     fig = visual.plot_forecast([1, 2], quantiles={0.1: [2], 0.9: [4]})
     ax = fig.axes[0]
     assert len(ax.lines) == 1
@@ -230,8 +225,6 @@ def missing_dataset():
 
 
 def test_dataset_missingness_statistics(missing_dataset):
-    from pypots.utils import visual
-
     unchanged = missing_dataset.copy()
     np.testing.assert_array_equal(
         visual.missing_rate_by_time(missing_dataset),
@@ -252,8 +245,6 @@ def test_dataset_missingness_statistics(missing_dataset):
     ],
 )
 def test_dataset_missingness_heatmaps(missing_dataset, function, expected, xlabel):
-    from pypots.utils import visual
-
     fig, ax = plt.subplots()
     before = plt.rcParams.copy()
     assert getattr(visual, function)(missing_dataset, ax=ax) is fig
@@ -266,8 +257,6 @@ def test_dataset_missingness_heatmaps(missing_dataset, function, expected, xlabe
 
 
 def test_plot_gap_lengths(missing_dataset):
-    from pypots.utils import visual
-
     fig, axes = plt.subplots(2, 1)
     before = plt.rcParams.copy()
     assert visual.plot_gap_lengths(missing_dataset, axes=axes) is fig
@@ -281,8 +270,6 @@ def test_plot_gap_lengths(missing_dataset):
 
 @pytest.mark.parametrize("lifts", [False, True])
 def test_plot_imputation_uncertainty(lifts):
-    from pypots.utils import visual
-
     draws = np.array([[[[1], [2], [5]], [[1], [4], [5]], [[1], [6], [5]]]])
     imputation = {"imputation": draws}
     if lifts:
@@ -303,8 +290,6 @@ def test_plot_imputation_uncertainty(lifts):
 
 
 def test_plot_imputation_error_by_gap():
-    from pypots.utils import visual
-
     target = [1, 2, np.nan, 4, 5]
     imputed = [2, 5, np.nan, 9, 20]
     mask = [1, 1, 0, 1, 0]
@@ -322,8 +307,6 @@ def test_plot_imputation_error_by_gap():
 
 
 def test_plot_imputer_comparison():
-    from pypots.utils import visual
-
     observed = [[0, 1], [0, np.nan], [0, 3]]
     estimates = {"Method A": [[0, 1], [0, 1], [0, 3]], "Method B": [[0, 1], [0, 2], [0, 3]]}
     truth = [[0, 1], [0, 2.5], [0, 3]]
@@ -339,8 +322,6 @@ def test_plot_imputer_comparison():
 
 
 def test_plot_anomalies_threshold_and_segments():
-    from pypots.utils import visual
-
     series = np.arange(10).reshape(2, 5, 1)
     scores = [[0, 0, 0, 0, 0], [0.1, 0.7, 0.8, 0.5, 0.9]]
     truth = [0, 0, 0, 0, 0, 1, 1, 0, 0, 1]
@@ -365,8 +346,6 @@ def test_plot_anomalies_threshold_and_segments():
 
 
 def test_plot_anomalies_detector_result():
-    from pypots.utils import visual
-
     result = {"anomaly_detection": np.array([0, 1, 0, 0, 1, 1])}
     series = np.arange(6).reshape(2, 3, 1)
     fig = visual.plot_anomalies(series, predicted_anomalies=result, sample_idx=1)
@@ -380,8 +359,6 @@ def test_plot_anomalies_detector_result():
 
 @pytest.mark.parametrize("style", ["pypots", None])
 def test_plot_style_is_local(style):
-    from tests.utils.visual_cases import example_plots
-
     with plt.rc_context({"figure.dpi": 143, "font.family": "serif"}):
         before = plt.rcParams.copy()
         for plot, args, kwargs in example_plots():
@@ -394,8 +371,6 @@ def test_plot_style_is_local(style):
 
 @pytest.mark.parametrize("manual_axes", [False, True])
 def test_shared_legend_outside_panels(manual_axes):
-    from pypots.utils import visual
-
     fig = plt.figure(figsize=(5, 4))
     if manual_axes:
         axes = [fig.add_axes([0.15, 0.08, 0.35, 0.8]), fig.add_axes([0.55, 0.08, 0.35, 0.8])]
@@ -417,8 +392,6 @@ def test_shared_legend_outside_panels(manual_axes):
 
 
 def test_anomaly_overlap_uses_separate_opaque_bands():
-    from pypots.utils import visual
-
     fig = visual.plot_anomalies([1, 2, 3, 4], [0.1, 0.7, 0.8, 0.1], 0.5, true_anomalies=[0, 0, 1, 1])
     fig.canvas.draw()
     for ax in fig.axes:
@@ -428,3 +401,81 @@ def test_anomaly_overlap_uses_separate_opaque_bands():
         assert predicted_box.x0 < true_box.x1
         assert predicted_box.y1 < true_box.y0
         assert true.get_facecolor()[-1] == predicted.get_facecolor()[-1] == 1
+
+
+@pytest.mark.parametrize(("plot", "args", "kwargs", "error", "message"), invalid_plot_calls())
+def test_plot_validates_inputs(plot, args, kwargs, error, message):
+    with pytest.raises(error, match=message):
+        plot(*args, **kwargs)
+
+
+def test_random_sample_selection():
+    data = np.arange(12, dtype=float).reshape(3, 4, 1)
+    mask = np.array([[[1], [0], [0], [0]], [[0], [1], [0], [0]], [[0], [0], [1], [0]]])
+    state = np.random.get_state()
+    seed = 23
+    expected_idx = np.random.RandomState(seed).randint(0, len(data))
+    try:
+        np.random.seed(seed)
+        plot_data(data, data, data, n_rows=1, n_cols=1, fig_size=(4, 3))
+        np.testing.assert_array_equal(plt.gcf().axes[0].lines[0].get_ydata(), data[expected_idx, :, 0])
+        np.random.seed(seed)
+        result = plot_missingness(mask)
+        np.testing.assert_array_equal(result.axes[0].collections[0].get_offsets()[:, 0], [expected_idx])
+    finally:
+        np.random.set_state(state)
+
+
+def test_clustering_helpers():
+    series = np.arange(16).reshape(4, 2, 2)
+    members = visual.clustering.get_cluster_members(series, np.array([4, 1, 4, 1]))
+    np.testing.assert_array_equal(members[4], series[[0, 2]])
+    np.testing.assert_array_equal(members[1], series[[1, 3]])
+    groups = visual.clustering.clusters_for_plotting(members)
+    assert groups[4] == {0: [[0, 2], [8, 10]], 1: [[1, 3], [9, 11]]}
+    result = visual.clustering.get_cluster_means(groups)[0][4]
+    assert result["n"] == 2
+    np.testing.assert_array_equal(result["mean"], [4, 6])
+    half_width = 4 * np.tan(0.475 * np.pi)
+    np.testing.assert_allclose(result["CI_high"], np.array([4, 6]) + half_width)
+    np.testing.assert_allclose(result["CI_low"], np.array([4, 6]) - half_width)
+
+
+def test_plot_gap_lengths_without_missingness():
+    fig = visual.plot_gap_lengths([1, 2, 3])
+    assert [bar.get_height() for bar in fig.axes[0].patches] == [0]
+
+
+def test_narrow_panel_can_replace_legend():
+    fig, ax = plt.subplots(figsize=(2, 2))
+    for _ in range(2):
+        visual.plot_imputer_comparison([1, np.nan], {"A long imputation method label": [1, 2]}, ax=ax)
+    fig.canvas.draw()
+    assert len(fig.legends) == 1
+    assert fig.legends[0].get_window_extent().y1 < ax.get_tightbbox().y0
+
+
+@pytest.mark.parametrize("model_case", MODEL_PLOTS)
+def test_real_model_output(model_case):
+    import torch
+
+    n_threads = torch.get_num_threads()
+    try:
+        torch.set_num_threads(1)
+        with torch.random.fork_rng(devices=[]):
+            torch.random.default_generator.manual_seed(2023)
+            figures = MODEL_PLOTS[model_case]()
+        assert all(figure.axes for figure in figures.values())
+    finally:
+        torch.set_num_threads(n_threads)
+
+
+@pytest.mark.parametrize("layout", ["tight", "constrained"])
+def test_shared_legend_preserves_existing_colorbar_layout(layout):
+    fig, (heatmap, comparison) = plt.subplots(1, 2, layout=layout)
+    engine = fig.get_layout_engine()
+    plot_attention([0, 1], np.eye(2), ax=heatmap)
+    visual.plot_imputer_comparison([1, np.nan], {"Method": [1, 2]}, ax=comparison)
+    fig.canvas.draw()
+    assert fig.get_layout_engine() is engine
+    assert fig.legends[0].get_window_extent().y1 < min(ax.get_tightbbox().y0 for ax in fig.axes)

@@ -5,6 +5,7 @@
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.layout_engine import ConstrainedLayoutEngine, TightLayoutEngine
 
 
 def _panel_axes(n_rows, n_cols, axes=None, **subplot_kwargs):
@@ -51,7 +52,13 @@ def _figure_legend(fig, extra_handles=()):
     # Manually positioned axes sit outside the layout engine.
     manual = [ax for ax in fig.axes if getattr(ax, "get_subplotspec", lambda: None)() is None]
     if len(manual) < len(fig.axes):
-        fig.set_layout_engine("constrained", rect=(0, bottom, 1, 1 - bottom))
+        engine = fig.get_layout_engine()
+        if isinstance(engine, TightLayoutEngine):
+            engine.set(rect=(0, bottom, 1, 1))
+        elif isinstance(engine, ConstrainedLayoutEngine):
+            engine.set(rect=(0, bottom, 1, 1 - bottom))
+        else:
+            fig.set_layout_engine("constrained", rect=(0, bottom, 1, 1 - bottom))
     for ax in manual:
         x, y, width, height = ax.get_position().bounds
         margin = max(0, (ax.bbox.y0 - ax.get_tightbbox().y0) / fig.bbox.height)

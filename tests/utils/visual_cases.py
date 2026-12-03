@@ -31,3 +31,179 @@ def example_plots():
         (visual.plot_missing_rate, (dataset,), {}),
         (visual.plot_missingness, (~np.isnan(dataset),), {}),
     ]
+
+
+def invalid_plot_calls():
+    # Each call reaches a specific public validation error.
+    import pytest
+
+    draws = np.ones((1, 2, 2, 1))
+    point = [1, 2]
+    quantiles = {0.1: point, 0.9: point}
+    return [
+        pytest.param(
+            visual.data.plot_data, (np.ones((2, 1)), None, None), {}, AssertionError, "3D array", id="legacy-shape"
+        ),
+        pytest.param(
+            visual.plot_attention, ([0], np.ones(2)), {}, AssertionError, "two-dimensional", id="attention-shape"
+        ),
+        pytest.param(
+            visual.plot_attention, ([0], np.ones((1, 1))), {"style": "classic"}, ValueError, "style must", id="style"
+        ),
+        pytest.param(visual.plot_clusters, ({0: {}},), {}, ValueError, "cluster and variable", id="empty-clusters"),
+        pytest.param(
+            visual.plot_cluster_means, ({},), {}, ValueError, "at least one variable", id="empty-cluster-means"
+        ),
+        pytest.param(visual.plot_missingness, (np.empty((0, 2)),), {}, ValueError, "nonempty", id="empty-mask"),
+        pytest.param(visual.plot_missingness, ([1, 0],), {}, ValueError, "invalid shape", id="mask-shape"),
+        pytest.param(
+            visual.plot_missingness, ([[1], [0]],), {"time": [1]}, ValueError, "one coordinate", id="time-shape"
+        ),
+        pytest.param(
+            visual.plot_missingness, ([[1], [0]],), {"axes": [1, 2]}, ValueError, "distinct Axes", id="axes-type"
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point, {"forecasting": draws, "forecasting_samples": draws}),
+            {},
+            ValueError,
+            "only one input",
+            id="duplicate-draws",
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point, draws),
+            {"quantiles": quantiles},
+            ValueError,
+            "either explicit quantiles",
+            id="mixed-uncertainty",
+        ),
+        pytest.param(
+            visual.plot_forecast, (point,), {"quantiles": {0.1: point}}, ValueError, "at least two", id="one-quantile"
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point,),
+            {"quantiles": {-0.1: point, 0.9: point}},
+            ValueError,
+            "between 0 and 1",
+            id="quantile-level",
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point,),
+            {"quantiles": {0.1: point, 0.9: [2]}},
+            ValueError,
+            "share the same shape",
+            id="quantile-shape",
+        ),
+        pytest.param(visual.plot_forecast, (point,), {}, ValueError, "Provide a forecast", id="missing-forecast"),
+        pytest.param(
+            visual.plot_forecast, ([[1, 2], [2, 3]], point), {}, ValueError, "sample and feature", id="history-shape"
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point, [1]),
+            {"quantiles": quantiles},
+            ValueError,
+            "point forecast must match",
+            id="point-shape",
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point, draws),
+            {"interval": (0.8, 0.2)},
+            ValueError,
+            "increasing probabilities",
+            id="interval",
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point, point),
+            {"sample_idx": [-1]},
+            ValueError,
+            "valid sample indices",
+            id="sample-index",
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point, point),
+            {"sample_idx": [0.5]},
+            ValueError,
+            "valid sample indices",
+            id="sample-type",
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point, point),
+            {"sample_idx": []},
+            ValueError,
+            "valid sample indices",
+            id="sample-empty",
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point, point),
+            {"sample_idx": [[0]]},
+            ValueError,
+            "valid sample indices",
+            id="sample-shape",
+        ),
+        pytest.param(
+            visual.plot_forecast,
+            (point, {"forecasting_samples": draws}),
+            {},
+            KeyError,
+            "forecasting",
+            id="forecast-key",
+        ),
+        pytest.param(
+            visual.plot_imputation_uncertainty, (point, point), {}, ValueError, "Draws must have", id="draw-axis"
+        ),
+        pytest.param(
+            visual.plot_imputation_uncertainty,
+            (point, np.ones((1, 0, 2, 1))),
+            {},
+            ValueError,
+            "nonempty shape",
+            id="empty-draws",
+        ),
+        pytest.param(
+            visual.plot_imputation_uncertainty,
+            ([1], draws),
+            {},
+            ValueError,
+            "match the observed",
+            id="imputation-shape",
+        ),
+        pytest.param(visual.plot_imputation_uncertainty, (point, {}), {}, KeyError, "imputation", id="imputation-key"),
+        pytest.param(
+            visual.plot_imputation_error_by_gap,
+            (point, [1], point),
+            {},
+            ValueError,
+            "imputed must match",
+            id="mae-shape",
+        ),
+        pytest.param(
+            visual.plot_imputation_error_by_gap, (point, point, [1, 2]), {}, ValueError, "0 or 1", id="mae-mask"
+        ),
+        pytest.param(
+            visual.plot_imputer_comparison, (point, {}), {}, ValueError, "at least one imputation", id="empty-imputers"
+        ),
+        pytest.param(
+            visual.plot_imputer_comparison, ([], {"Method": []}), {}, ValueError, "nonempty shape", id="empty-series"
+        ),
+        pytest.param(visual.plot_anomalies, (point, [0]), {}, ValueError, "one value per time step", id="score-shape"),
+        pytest.param(
+            visual.plot_anomalies, (point, point, np.inf), {}, ValueError, "threshold must be finite", id="threshold"
+        ),
+        pytest.param(
+            visual.plot_anomalies,
+            (point,),
+            {"predicted_anomalies": {}},
+            KeyError,
+            "anomaly_detection",
+            id="anomaly-key",
+        ),
+    ]
