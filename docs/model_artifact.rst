@@ -115,7 +115,8 @@ selection metric, split and direction. In particular:
   patience, min_delta if supported), amp_enabled, deterministic.
 * execution: device_type, distributed_strategy, world_size, precision.
 * result: status, stop_reason, completed_epochs, global_step,
-  duration_seconds. Status is not_started, in_progress, completed,
+  duration_seconds. A failed run can also carry the exception type and
+  message. Status is not_started, in_progress, completed,
   interrupted, pruned, failed, not_applicable or unknown. Stop reason is
   null for unfinished/non-applicable runs; otherwise max_epochs,
   early_stopping, time_limit, user_interrupt, trial_pruned, exception or unknown.
@@ -130,8 +131,11 @@ completed_epochs=86, best_epoch=76 and saved_epoch=76. An epoch-86
 intermediate artifact is different. Do not infer saved_epoch from best_epoch
 or claim a validation metric when only training loss was observed. For
 DDP, the synchronized selection metric represents the global metric.
-Other rank-local metrics are null. Complex training loops without lifecycle
-instrumentation and zero-shot models have null training fields. On a repeated fit,
+Other rank-local metrics are null. The recorder covers the standard, USGAN,
+CRLI, VaDER and LIFT-S loops. VaDER counts main-phase batches in the artifact
+and keeps a separate TensorBoard step counter for pretraining. LIFT-S
+reports training loss for selection. Zero-shot models have null training
+fields. On a repeated fit,
 create a new run ID and reset lifecycle tracking. Training history and the
 current snapshot must remain consistent with loaded or externally changed
 weights. Constructor metadata records actual supplied/default arguments before

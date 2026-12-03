@@ -216,3 +216,35 @@ class TrainingRecord:
         finally:
             if self.model.summary_writer is not None:
                 self.model.summary_writer.flush()
+
+
+def cpu_model_state(model):
+    """Copy a model's current state to CPU while preserving state-dict metadata."""
+    state = model.state_dict()
+    for key, value in state.items():
+        state[key] = value.detach().to("cpu", copy=True) if isinstance(value, torch.Tensor) else deepcopy(value)
+    if hasattr(state, "_metadata"):
+        state._metadata = deepcopy(state._metadata)
+    return state
+
+
+def epoch_loss_values(*groups):
+    """Transfer a group of detached batch losses together and keep NumPy's original reduction."""
+    stacked = [torch.stack(group) if group and isinstance(group[0], torch.Tensor) else None for group in groups]
+    tensors = [values.flatten() for values in stacked if values is not None]
+    if not tensors:
+        return groups
+
+    import numpy as np
+
+    host = np.asarray(torch.cat(tensors).cpu().tolist())
+    values = []
+    offset = 0
+    for group, tensor in zip(groups, stacked, strict=True):
+        if tensor is None:
+            values.append(group)
+        else:
+            end = offset + tensor.numel()
+            values.append(host[offset:end].reshape(tensor.shape))
+            offset = end
+    return values

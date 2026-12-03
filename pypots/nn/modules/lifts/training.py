@@ -16,12 +16,11 @@ Checkpoint selection uses the training joint loss.
 # Created by Sanyou Wu <sw4180@cumc.columbia.edu>
 # License: BSD-3-Clause
 
-from copy import deepcopy
-
 import numpy as np
 import torch
 
 from ....utils.logging import logger
+from ....utils.training_record import cpu_model_state, epoch_loss_values
 
 
 def reference_parameter_order(backbone):
@@ -109,10 +108,11 @@ class ReferenceTrainingMixin:
                     loss = results["loss"]
                     loss.backward()
                     self.optimizer.step()
-                    totals.append(loss.item())
-                    forecasts.append(results["forecast_loss"].item())
-                    imputations.append(results["self_mask_loss"].item())
+                    totals.append(loss.detach())
+                    forecasts.append(results["forecast_loss"].detach())
+                    imputations.append(results["self_mask_loss"].detach())
                     record.step(results)
+                totals, forecasts, imputations = epoch_loss_values(totals, forecasts, imputations)
                 mean_loss = float(np.mean(totals))
                 # The reference makes zero-based epoch total_loops // 4 eligible.
                 eligible = epoch >= self.epochs // 4
@@ -146,7 +146,7 @@ class ReferenceTrainingMixin:
                     and self.best_model_dict is None
                     and selection_metric < lowest[0]
                 ):
-                    lowest = (selection_metric, epoch + 1, deepcopy(self.model.state_dict()), snapshot)
+                    lowest = (selection_metric, epoch + 1, cpu_model_state(self.model), snapshot)
                 if stop:
                     if self.best_model_dict is None:
                         logger.warning(

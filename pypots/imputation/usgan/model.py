@@ -16,6 +16,7 @@ from ...nn.modules.loss import Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ...utils.logging import logger
+from ...utils.training_record import epoch_loss_values
 from ..base import BaseNNImputer
 from ..brits.data import DatasetForBRITS
 from .core import _USGAN
@@ -269,6 +270,7 @@ class USGAN(BaseNNImputer):
                     record.start_epoch()
                     validation_metric = None
                     self.model.train()
+                    log_steps = self.summary_writer is not None
                     step_train_loss_G_collector = []
                     step_train_loss_D_collector = []
                     for idx, data in enumerate(train_dataloader):
@@ -280,7 +282,7 @@ class USGAN(BaseNNImputer):
                             loss = results["loss"].sum()
                             loss.backward()  # generation loss
                             self.G_optimizer.step()
-                            step_train_loss_G_collector.append(loss.item())
+                            step_train_loss_G_collector.append(loss.item() if log_steps else loss.detach())
 
                         if idx % self.D_steps == 0:
                             self.D_optimizer.zero_grad()
@@ -288,24 +290,21 @@ class USGAN(BaseNNImputer):
                             loss = results["loss"].sum()
                             loss.backward(retain_graph=True)  # discrimination loss
                             self.D_optimizer.step()
-                            step_train_loss_D_collector.append(loss.item())
-
-                        mean_step_train_D_loss = np.mean(step_train_loss_D_collector)
-                        mean_step_train_G_loss = np.mean(step_train_loss_G_collector)
+                            step_train_loss_D_collector.append(loss.item() if log_steps else loss.detach())
 
                         record.step(
                             {
-                                "generation_loss": mean_step_train_G_loss,
-                                "discrimination_loss": mean_step_train_D_loss,
+                                "generation_loss": np.mean(step_train_loss_G_collector),
+                                "discrimination_loss": np.mean(step_train_loss_D_collector),
                             }
+                            if log_steps
+                            else {}
                         )
-                    mean_epoch_train_D_loss = np.mean(step_train_loss_D_collector)
-                    mean_epoch_train_G_loss = np.mean(step_train_loss_G_collector)
 
+                    imputation_loss_collector = []
                     if val_dataloader is not None:
                         self.model.eval()
-                        imputation_loss_collector = []
-                        with torch.no_grad():
+                        with torch.inference_mode():
                             for idx, data in enumerate(val_dataloader):
                                 inputs = self._assemble_input_for_validating(data)
                                 results = self.model(inputs)
@@ -317,11 +316,16 @@ class USGAN(BaseNNImputer):
                                     )
                                     .sum()
                                     .detach()
-                                    .item()
                                 )
                                 imputation_loss_collector.append(imputation_mse)
 
-                        mean_val_loss = np.mean(imputation_loss_collector)
+                    generation, discrimination, validation = epoch_loss_values(
+                        step_train_loss_G_collector, step_train_loss_D_collector, imputation_loss_collector
+                    )
+                    mean_epoch_train_G_loss = np.mean(generation)
+                    mean_epoch_train_D_loss = np.mean(discrimination)
+                    if val_dataloader is not None:
+                        mean_val_loss = np.mean(validation)
                         logger.info(
                             f"Epoch {epoch:03d} - "
                             f"generator training loss: {mean_epoch_train_G_loss:.4f}, "

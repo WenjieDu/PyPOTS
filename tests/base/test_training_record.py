@@ -45,15 +45,25 @@ _BASELINE = json.loads(Path(__file__).with_name("fixtures").joinpath("training_1
 
 @pytest.mark.parametrize("cls", _MODELS)
 @pytest.mark.parametrize("validate", [False, True])
-def test_epoch_and_tensorboard_baseline(tmp_path, cls, validate):
-    model = _build(cls, saving_path=str(tmp_path), model_saving_strategy=None)
+@pytest.mark.parametrize("writer", [False, True])
+def test_epoch_and_tensorboard_baseline(tmp_path, cls, validate, writer):
+    model = _build(cls, saving_path=str(tmp_path) if writer else None, model_saving_strategy=None)
     model.fit(_data(), _data() if validate else None)
-    (file,) = tmp_path.rglob("events.out.tfevents.*")
-    event = EventAccumulator(str(file)).Reload()
-    steps = {tag: [sample.step for sample in event.Scalars(tag)] for tag in event.Tags()["scalars"]}
     expected = _BASELINE[f"{cls.__name__}/{validate}"]
-    assert steps == expected["steps"]
+    files = list(tmp_path.rglob("events.out.tfevents.*"))
+    if writer:
+        (file,) = files
+        event = EventAccumulator(str(file)).Reload()
+        steps = {tag: [sample.step for sample in event.Scalars(tag)] for tag in event.Tags()["scalars"]}
+        assert steps == expected["steps"]
+    else:
+        assert not files
     assert model.best_epoch == expected["best_epoch"]
+    for name, tensor in model.model.state_dict().items():
+        best = model.best_model_dict[name]
+        assert best.device.type == "cpu" and not best.requires_grad
+        assert torch.equal(best, tensor)
+        assert best.data_ptr() != tensor.data_ptr()
     assert model.best_loss == pytest.approx(expected["best_loss"], rel=1e-5)
     path = tmp_path / "model.pypots"
     model.save(path)

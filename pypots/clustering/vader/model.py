@@ -16,6 +16,7 @@ from ...nn.modules.loss import Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ...utils.logging import logger
+from ...utils.training_record import epoch_loss_values
 from ..base import BaseNNClusterer
 from .core import _VaDER, inverse_softplus
 from .data import DatasetForVaDER
@@ -196,6 +197,7 @@ class VaDER(BaseNNClusterer):
                     validation_metric = None
                     self.model.train()
                     epoch_train_loss_collector = []
+                    epoch_val_loss_collector = []
                     for idx, data in enumerate(train_dataloader):
                         inputs = self._assemble_input_for_training(data)
                         self.optimizer.zero_grad()
@@ -203,24 +205,25 @@ class VaDER(BaseNNClusterer):
                         loss = results["loss"].sum()
                         loss.backward()
                         self.optimizer.step()
-                        epoch_train_loss_collector.append(loss.item())
+                        epoch_train_loss_collector.append(loss.detach())
 
                         record.step(results)
 
-                    # mean training loss of the current epoch
-                    mean_train_loss = np.mean(epoch_train_loss_collector)
-
                     if val_dataloader is not None:
                         self.model.eval()
-                        epoch_val_loss_collector = []
-                        with torch.no_grad():
+                        with torch.inference_mode():
                             for idx, data in enumerate(val_dataloader):
                                 inputs = self._assemble_input_for_validating(data)
                                 results = self.model(inputs)
                                 loss = results["loss"]
-                                epoch_val_loss_collector.append(loss.sum().item())
+                                epoch_val_loss_collector.append(loss.sum().detach())
 
-                        mean_val_loss = np.mean(epoch_val_loss_collector)
+                    training_losses, validation_losses = epoch_loss_values(
+                        epoch_train_loss_collector, epoch_val_loss_collector
+                    )
+                    mean_train_loss = np.mean(training_losses)
+                    if val_dataloader is not None:
+                        mean_val_loss = np.mean(validation_losses)
 
                         logger.info(
                             f"Epoch {epoch:03d} - "

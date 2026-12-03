@@ -35,7 +35,7 @@ from .utils.devices import (
 from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
 from .utils.logging import logger, quiet_logging
-from .utils.training_record import TrainingRecord
+from .utils.training_record import TrainingRecord, cpu_model_state, epoch_loss_values
 
 # public entry points whose logging follows the model's own ``verbose`` setting
 _VERBOSITY_SCOPED = (
@@ -995,7 +995,7 @@ class BaseNNModel(BaseModel):
         if improved:
             self.best_loss = metric
             self.best_epoch = epoch
-            self.best_model_dict = deepcopy(self.model.state_dict())
+            self.best_model_dict = cpu_model_state(self.model)
             if record.early_stopping:
                 self.patience = self.original_patience
         elif record.early_stopping:
@@ -1054,6 +1054,7 @@ class BaseNNModel(BaseModel):
                     mean_val_metric = None
                     self.model.train()
                     epoch_train_loss_collector = []
+                    epoch_val_loss_collector = []
                     for idx, data in enumerate(train_dataloader):
                         inputs = self._assemble_input_for_training(data)
 
@@ -1063,16 +1064,12 @@ class BaseNNModel(BaseModel):
                             loss = results["loss"].sum()
                             loss.backward()
                             self.optimizer.step()
-                        epoch_train_loss_collector.append(loss.item())
+                        epoch_train_loss_collector.append(loss.detach())
 
                         record.step(results)
-                    # mean training loss of the current epoch
-                    mean_train_loss = np.mean(epoch_train_loss_collector)
-
                     if val_dataloader is not None:
                         self.model.eval()
-                        val_metric_collector = []
-                        with torch.no_grad():
+                        with torch.inference_mode():
                             for idx, data in enumerate(val_dataloader):
                                 inputs = self._assemble_input_for_validating(data)
 
@@ -1080,9 +1077,14 @@ class BaseNNModel(BaseModel):
                                     results = self.model(inputs, calc_criterion=True)
 
                                 val_metric = results["metric"].sum()
-                                val_metric_collector.append(val_metric.detach().item())
+                                epoch_val_loss_collector.append(val_metric.detach())
 
-                        mean_val_metric = np.mean(val_metric_collector)
+                    training_losses, validation_losses = epoch_loss_values(
+                        epoch_train_loss_collector, epoch_val_loss_collector
+                    )
+                    mean_train_loss = np.mean(training_losses)
+                    if val_dataloader is not None:
+                        mean_val_metric = np.mean(validation_losses)
 
                         logger.info(
                             f"Epoch {epoch:03d} - "

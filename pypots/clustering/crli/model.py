@@ -15,6 +15,7 @@ from ...nn.modules.loss import Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ...utils.logging import logger
+from ...utils.training_record import epoch_loss_values
 from ..base import BaseNNClusterer
 from .core import _CRLI
 from .data import DatasetForCRLI
@@ -246,6 +247,8 @@ class CRLI(BaseNNClusterer):
                     record.start_epoch()
                     validation_metric = None
                     self.model.train()
+                    log_steps = self.summary_writer is not None
+                    epoch_batches_G, epoch_batches_D = [], []
                     for idx, data in enumerate(train_dataloader):
                         inputs = self._assemble_input_for_training(data)
 
@@ -257,7 +260,9 @@ class CRLI(BaseNNClusterer):
                             discrimination_loss = results["discrimination_loss"].sum()
                             discrimination_loss.backward(retain_graph=True)
                             self.D_optimizer.step()
-                            step_train_loss_D_collector.append(discrimination_loss.sum().item())
+                            step_train_loss_D_collector.append(
+                                discrimination_loss.item() if log_steps else discrimination_loss.detach()
+                            )
 
                         for _ in range(self.G_steps):
                             self.G_optimizer.zero_grad()
@@ -265,34 +270,44 @@ class CRLI(BaseNNClusterer):
                             generation_loss = results["generation_loss"].sum()
                             generation_loss.backward()
                             self.G_optimizer.step()
-                            step_train_loss_G_collector.append(generation_loss.sum().item())
+                            step_train_loss_G_collector.append(
+                                generation_loss.item() if log_steps else generation_loss.detach()
+                            )
 
-                        mean_step_train_D_loss = np.mean(step_train_loss_D_collector)
-                        mean_step_train_G_loss = np.mean(step_train_loss_G_collector)
+                        if log_steps:
+                            mean_step_train_D_loss = np.mean(step_train_loss_D_collector)
+                            mean_step_train_G_loss = np.mean(step_train_loss_G_collector)
+                            epoch_train_loss_D_collector.append(mean_step_train_D_loss)
+                            epoch_train_loss_G_collector.append(mean_step_train_G_loss)
+                            record.step(
+                                {
+                                    "generation_loss": mean_step_train_G_loss,
+                                    "discrimination_loss": mean_step_train_D_loss,
+                                }
+                            )
+                        else:
+                            epoch_batches_G.append(torch.stack(step_train_loss_G_collector))
+                            epoch_batches_D.append(torch.stack(step_train_loss_D_collector))
+                            record.step({})
 
-                        epoch_train_loss_D_collector.append(mean_step_train_D_loss)
-                        epoch_train_loss_G_collector.append(mean_step_train_G_loss)
-
-                        record.step(
-                            {
-                                "generation_loss": mean_step_train_G_loss,
-                                "discrimination_loss": mean_step_train_D_loss,
-                            }
-                        )
-
-                    mean_epoch_train_D_loss = np.mean(epoch_train_loss_D_collector)
-                    mean_epoch_train_G_loss = np.mean(epoch_train_loss_G_collector)
-
+                    epoch_val_loss_G_collector = []
                     if val_dataloader is not None:
                         self.model.eval()
-                        epoch_val_loss_G_collector = []
-                        with torch.no_grad():
+                        with torch.inference_mode():
                             for idx, data in enumerate(val_dataloader):
                                 inputs = self._assemble_input_for_validating(data)
                                 results = self.model(inputs)
                                 generation_loss = results["generation_loss"]
-                                epoch_val_loss_G_collector.append(generation_loss.sum().item())
-                        mean_val_G_loss = np.mean(epoch_val_loss_G_collector)
+                                epoch_val_loss_G_collector.append(generation_loss.sum().detach())
+                    generation, discrimination, validation = epoch_loss_values(
+                        epoch_batches_G, epoch_batches_D, epoch_val_loss_G_collector
+                    )
+                    epoch_train_loss_G_collector.extend(np.mean(batch) for batch in generation)
+                    epoch_train_loss_D_collector.extend(np.mean(batch) for batch in discrimination)
+                    mean_epoch_train_G_loss = np.mean(epoch_train_loss_G_collector)
+                    mean_epoch_train_D_loss = np.mean(epoch_train_loss_D_collector)
+                    if val_dataloader is not None:
+                        mean_val_G_loss = np.mean(validation)
                         logger.info(
                             f"Epoch {epoch:03d} - "
                             f"generator training loss: {mean_epoch_train_G_loss:.4f}, "

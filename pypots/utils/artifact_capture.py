@@ -173,7 +173,7 @@ def _matches_best(model, state):
             key in best
             and value.shape == best[key].shape
             and value.dtype == best[key].dtype
-            and torch.equal(value, best[key].to(value.device))
+            and torch.equal(value.detach().to(best[key].device), best[key])
             for key, value in current.items()
         )
     )
