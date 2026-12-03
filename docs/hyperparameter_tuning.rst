@@ -7,8 +7,35 @@ Choose a search space for the model, task, and training budget. The ranges
 below are general starting points. Use the model's parameter documentation
 and the input dimensions to decide which values to try.
 
+Tuning and decision parameters
+------------------------------
+
+A parameter belongs in the search space when all three criteria hold.
+
+#. Every candidate produces a valid model with the same data, task, and
+   output contract.
+#. The parameter mainly changes capacity, regularization, or optimization
+   within the chosen design. Validation data can show which value works best.
+#. Data properties, task requirements, deployment limits, and reproduction
+   goals leave the value open.
+
+Fix decision parameters before searching. These include architecture
+variants such as the covariance kernel, task and output choices such as the
+point estimator, data-dependent choices such as channel independence or
+normalization, and training or inference modes such as fine-tuning strategy.
+The model's parameter descriptions identify these decisions and give the
+conditions for choosing them. Put the selected settings in Python's
+``fixed_params`` or in the CLI configuration's ``model`` or ``training`` section.
+
+When a data property is uncertain, compare a small set of deliberately
+chosen alternatives on the same validation split and metric. Then hold
+the chosen decision fixed during the hyperparameter search.
+
 Common parameters
 -----------------
+
+Use the suggested ranges for parameters that are active in the fixed
+model and remain open after applying the criteria above.
 
 .. list-table::
    :header-rows: 1
@@ -64,9 +91,10 @@ observed-value reconstruction and masked-value imputation.
 Compatibility checks
 --------------------
 
-Each trial must satisfy the model's constraints. When the ranges of two
+Each trial must satisfy the model's constraints. Use the fixed decisions
+to restrict every tunable parameter to valid candidates. When two tunable
 parameters depend on each other, fix one and filter the other's choices
-before running the search.
+or evaluate feasible pairs as separate fixed configurations.
 
 * **Attention widths.** In LIFTS, ETSformer, and FEDformer's Fourier attention,
   ``d_model`` must be divisible by ``n_heads``. LIFTS also requires an even
@@ -75,12 +103,11 @@ before running the search.
   evenly and check the model's constructor before varying them.
 * **Patches.** PatchTST extracts patches from the input after adding one
   stride of right padding. The stride must be positive and the window
-  must fit the padded sequence. For an initial search, cap the patch
-  size at the unpadded input length and keep the stride at or below
-  the patch size to avoid gaps.
+  must fit the padded sequence. Set the patch size for the temporal scale
+  to represent and keep the stride at or below the patch size to avoid gaps.
 * **Segments and horizon.** In SegRNN, use a positive ``seg_len`` that
   divides the history length exactly. For forecasting it must also divide
-  ``n_pred_steps``. Select divisors common to both lengths before sampling.
+  ``n_pred_steps``. Fix a segment length that satisfies both lengths.
   Keep ``d_model`` even for the two equal-width embedding components.
 * **Spectral choices.** TimesNet's ``top_k`` cannot exceed the number of
   non-DC bins, which is half the length of the sequence passed to its FFT
@@ -97,9 +124,10 @@ Use ``type: int`` or ``type: float`` with ``low`` and ``high``. Set
 ``type: categorical`` with an explicit ``choices`` list for discrete
 settings, including the log-spaced choices above.
 
-The example searches learning rate, dropout, width, and depth on an
-imputation task. The datasets have 24 time steps and 8 features. Adjust the fixed
-constructor arguments and data fields for the model and task you use.
+The example fixes SAITS's diagonal attention mask so a step cannot attend
+to itself. It searches learning rate, dropout, width, and depth. The data
+have 24 time steps and 8 features. Adjust the fixed settings and data fields
+for the model and task you use.
 
 .. code-block:: python
 
@@ -113,7 +141,7 @@ constructor arguments and data fields for the model and task you use.
        fixed_params={
            "n_steps": 24, "n_features": 8, "d_model": 64, "n_heads": 4,
            "d_k": 16, "d_v": 16, "batch_size": 32,
-           "epochs": 30, "patience": 5,
+           "epochs": 30, "patience": 5, "diagonal_attention_mask": True,
        },
        search_space={
            "lr": {"type": "float", "low": 1e-4, "high": 1e-2, "log": True},
@@ -138,6 +166,7 @@ Put the equivalent configuration in ``tuning.yaml`` for
      n_heads: 4
      d_k: 16
      d_v: 16
+     diagonal_attention_mask: true
    training:
      batch_size: 32
      epochs: 30
