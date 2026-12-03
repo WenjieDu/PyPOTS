@@ -61,25 +61,31 @@ class TimeMixerPP(BaseNNImputer):
 
     channel_mixing :
         Whether to apply channel mixing in the model.
-        Suggested tuning range: False or True (categorical). With mixing, the coarsest length must be at least n_heads.
+        Decision parameter: choose True when separately encoded channels should interact at the coarsest scale and the
+        head width is positive. If uncertain, compare fixed alternatives on validation data before searching other
+        settings.
 
     channel_independence :
         Whether to use channel independence in the model.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when channels should be encoded separately based on their relationships. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     downsampling_layers :
         The number of downsampling layers in the model.
-        Suggested tuning range: 1 to 3 (linear). Keep at least two time steps at the coarsest scale.
+        Decision parameter: choose a scale depth that leaves enough time steps for the coarsest stage. Fix this setting
+        before hyperparameter search.
 
     downsampling_window :
         The window size for downsampling.
-        Suggested tuning range: 2 to 4 (linear). Check the sequence length at every scale.
+        Decision parameter: choose the aggregation window for the desired scale spacing and check the resulting coarsest
+        length. Fix this setting before hyperparameter search.
 
     apply_nonstationary_norm :
         Whether to apply non-stationary normalization to the input data for TimeMixer++.
         Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization,
         which is not the idea of the original TimeMixer++ paper. Hence, we make it optional and default not to use here.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     batch_size :
         The batch size for training and evaluating the model.

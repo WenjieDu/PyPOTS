@@ -40,7 +40,8 @@ class SegRNN(BaseNNImputer):
 
     seg_len :
         The segment length for input of RNN.
-        Suggested tuning range: 2 to 32 (linear). Use a positive divisor of n_steps.
+        Decision parameter: choose a positive segment length for the time scale of interest that divides n_steps. Fix
+        this setting before hyperparameter search.
 
     d_model:
         The dimension of RNN cell.

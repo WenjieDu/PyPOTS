@@ -61,7 +61,8 @@ class TimesNet(BaseNNDetector):
 
     apply_nonstationary_norm : bool, optional
         Whether to apply non-stationary normalization as described in :cite:`liu2022nonstationary`.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     batch_size : int, optional
         The number of samples per batch during training and evaluation.

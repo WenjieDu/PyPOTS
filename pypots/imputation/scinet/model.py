@@ -38,15 +38,18 @@ class SCINet(BaseNNImputer):
 
     n_stacks :
         The number of stacks in the model.
-        Suggested tuning range: 1 to 2 (linear).
+        Decision parameter: choose one stack for a single pass or two when the architecture calls for a refinement pass.
+        Fix this setting before hyperparameter search.
 
     n_levels :
         The number of levels in the model.
-        Suggested tuning range: 1 to 3 (linear). The input length must be divisible by 2**n_levels.
+        Decision parameter: choose the dyadic depth for the input length, which must be divisible by 2 raised to
+        n_levels. Fix this setting before hyperparameter search.
 
     n_groups :
         The number of groups in the model.
-        Suggested tuning range: 1 to 8 (linear). Use a divisor of both n_features and the hidden channel count.
+        Decision parameter: choose groups for the intended channel connectivity that divide both input and hidden
+        channel counts. Fix this setting before hyperparameter search.
 
     n_decoder_layers :
         The number of decoder layers in the model.
@@ -65,11 +68,13 @@ class SCINet(BaseNNImputer):
 
     concat_len :
         The length for concatenation.
-        Suggested tuning range: 0 to 16 (linear). Keep at most n_steps when using two stacks.
+        Decision parameter: choose 0 for the full input or a positive tail length within it when the second stack needs
+        less history. Fix this setting before hyperparameter search.
 
     pos_enc :
         Whether to use positional encoding in the model.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when the model should distinguish locations within each input window. Fix this
+        setting before hyperparameter search.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

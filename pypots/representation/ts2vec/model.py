@@ -38,7 +38,8 @@ class TS2Vec(BaseNNRepresentor):
 
     n_output_dims :
         The number of output dimensions for the representation of the time-series data sample.
-        Suggested tuning range: 16 to 256 (log).
+        Decision parameter: choose the representation width required by the downstream consumer. Fix this setting before
+        hyperparameter search.
 
     d_hidden :
         The number of hidden dimensions for the TS2VEC encoder.
@@ -50,7 +51,8 @@ class TS2Vec(BaseNNRepresentor):
     mask_mode :
         The mode for generating the mask for the TS2VEC encoder.
         It has to be one of ['binomial', 'continuous', 'all_true', 'all_false', 'mask_last'].
-        Suggested tuning range: binomial or continuous (categorical).
+        Decision parameter: choose continuous for contiguous corruption or binomial when sampled time steps should be
+        masked independently. Fix this setting before hyperparameter search.
 
     batch_size :
         The batch size for training and evaluating the model.

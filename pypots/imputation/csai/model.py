@@ -51,11 +51,13 @@ class CSAI(BaseNNImputer):
 
     removal_percent :
         The percentage of data to be removed during training for imputation tasks.
-        Suggested tuning range: 0.05 to 0.3 (linear). This is a fraction of observed entries.
+        Decision parameter: choose the fraction of observed values to hide according to the missingness scenario being
+        evaluated. Fix this setting before hyperparameter search.
 
     increase_factor :
         A scaling factor used to adjust the amount of missing data during training.
-        Suggested tuning range: 0.1 to 1.0 (linear).
+        Decision parameter: choose the missingness skew across features according to their observed counts and the
+        intended scenario. Fix this setting before hyperparameter search.
 
     step_channels :
         The number of channels for each step in the sequence.

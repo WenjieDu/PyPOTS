@@ -33,7 +33,8 @@ class TRMF(BaseImputer):
 
     lags : array-like, shape (n_lags,)
         Set of lag indices to use in model.
-        Suggested tuning range: 1 to 24 per lag (linear). Use a nonempty list within the unfolded training series.
+        Decision parameter: choose positive lags tied to recurring offsets in the unfolded training series and shorter
+        than that series. Fix this setting before hyperparameter search.
 
     K : int
         Length of latent embedding dimension
@@ -62,7 +63,8 @@ class TRMF(BaseImputer):
 
     max_iter : int
         Number of iterations of updating matrices F, X and W.
-        Suggested tuning range: 50 to 500 (linear).
+        Decision parameter: choose an iteration limit that allows the alternating solver to converge within the
+        prediction budget. Fix this setting before hyperparameter search.
 
     F_step : float
         Step of gradient descent when updating matrix F.

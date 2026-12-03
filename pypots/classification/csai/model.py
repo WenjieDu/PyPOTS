@@ -58,11 +58,13 @@ class CSAI(BaseNNClassifier):
 
     removal_percent :
         The percentage of data to be removed during training for simulating missingness.
-        Suggested tuning range: 0.05 to 0.3 (linear). This is a fraction of observed entries.
+        Decision parameter: choose the fraction of observed values to hide according to the missingness scenario being
+        evaluated. Fix this setting before hyperparameter search.
 
     increase_factor :
         The factor to increase the frequency of missing value occurrences.
-        Suggested tuning range: 0.1 to 1.0 (linear).
+        Decision parameter: choose the missingness skew across features according to their observed counts and the
+        intended scenario. Fix this setting before hyperparameter search.
 
     step_channels :
         The number of step channels for the model.

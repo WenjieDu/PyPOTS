@@ -52,11 +52,13 @@ class TimeLLM(BaseNNForecaster):
 
     patch_size :
         The length of the patch for the TimeLLM model.
-        Suggested tuning range: 2 to 32 (linear). Must be strictly less than n_steps.
+        Decision parameter: choose the span of each token for the intended time scale, strictly below n_steps. Fix this
+        setting before hyperparameter search.
 
     patch_stride :
         The stride for the patching process in the TimeLLM model.
-        Suggested tuning range: 1 to 16 (linear). Use a positive stride at most the patch size for complete coverage.
+        Decision parameter: choose a positive spacing between patch starts that preserves the required history coverage.
+        Fix this setting before hyperparameter search.
 
     d_llm :
         The dimension of the LLM model.

@@ -50,7 +50,8 @@ class FEDformer(BaseNNImputer):
 
     moving_avg_window_size :
         The window size of moving average.
-        Suggested tuning range: 3 to 25 (linear). Use an odd integer.
+        Decision parameter: choose an odd window on the time scale that separates the trend from shorter fluctuations.
+        Fix this setting before hyperparameter search.
 
     dropout :
         The dropout rate for the model.
@@ -58,7 +59,8 @@ class FEDformer(BaseNNImputer):
     version :
         The version of the model. It has to be one of ["Wavelets", "Fourier"].
         The default value is "Fourier".
-        Suggested tuning range: Fourier or Wavelets (categorical).
+        Decision parameter: choose Fourier for a frequency-mode representation or Wavelets for a wavelet decomposition.
+        Fix this setting before hyperparameter search.
 
     modes :
         The number of modes to be selected. The default value is 32.
@@ -67,7 +69,8 @@ class FEDformer(BaseNNImputer):
     mode_select :
         Get modes on frequency domain. It has to "random" or "low". The default value is "random".
         'random' means sampling randomly; 'low' means sampling the lowest modes;
-        Suggested tuning range: low or random (categorical). Applies to the Fourier version.
+        Decision parameter: choose low for a low-frequency prior or random when the Fourier block should sample from a
+        broader band. Fix this setting before hyperparameter search.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

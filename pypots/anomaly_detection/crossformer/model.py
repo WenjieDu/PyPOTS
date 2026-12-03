@@ -55,11 +55,13 @@ class Crossformer(BaseNNDetector):
 
     seg_len : int
         The length of the input segments.
-        Suggested tuning range: 2 to 24 (linear). Cap at n_steps for a search with at least one unpadded segment.
+        Decision parameter: choose a segment length for the temporal patterns to aggregate, no larger than the input
+        window. Fix this setting before hyperparameter search.
 
     win_size : int
         Window size for merging segment outputs.
-        Suggested tuning range: 2 to 4 (linear). Use a positive segment merging factor.
+        Decision parameter: choose the number of adjacent segments to merge for the desired hierarchy of time scales.
+        Fix this setting before hyperparameter search.
 
     dropout : float, optional
         Dropout rate used throughout the model. Default is 0.

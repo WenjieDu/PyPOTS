@@ -39,7 +39,8 @@ class LOCF(BaseImputer):
         median values of features in the dataset.
         If `first_step_imputation` is not "nan", if missing values still exist (this is usually caused by whole feature
         missing) after applying `first_step_imputation`, they will be filled with 0.
-        Suggested tuning range: zero, backward, or median (categorical). These choices fill leading gaps.
+        Decision parameter: choose backward when later observations may fill leading gaps, or zero when a zero fallback
+        is required. Fix this setting before hyperparameter search.
 
     device :
         Device selection passed to the PyPOTS base class. Imputation itself runs in NumPy for a NumPy input

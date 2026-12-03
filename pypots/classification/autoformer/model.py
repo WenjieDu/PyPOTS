@@ -54,7 +54,8 @@ class Autoformer(BaseNNClassifier):
 
     moving_avg_window_size :
         The window size of moving average.
-        Suggested tuning range: 3 to 25 (linear). Use an odd integer.
+        Decision parameter: choose an odd window on the time scale that separates the trend from shorter fluctuations.
+        Fix this setting before hyperparameter search.
 
     dropout :
         The dropout rate for the model.

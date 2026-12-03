@@ -56,27 +56,33 @@ class TimeMixer(BaseNNDetector):
 
     channel_independence : bool, optional
         Whether to use channel independence in the model.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when channels should be encoded separately based on their relationships. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     decomp_method : str, optional
         The decomposition method for the model. Must be one of ['moving_avg', 'dft_decomp'].
-        Suggested tuning range: moving_avg or dft_decomp (categorical). Check the output shape for dft_decomp.
+        Decision parameter: choose moving_avg for a smooth local trend or dft_decomp when frequency separation fits the
+        series and shape. Fix this setting before hyperparameter search.
 
     moving_avg : int, optional
         The window size for moving average decomposition.
-        Suggested tuning range: 3 to 25 (linear). Use an odd integer for moving_avg decomposition.
+        Decision parameter: choose an odd window for the trend scale that should remain after smoothing. Fix this
+        setting before hyperparameter search.
 
     downsampling_layers : int, optional
         The number of downsampling layers in the model.
-        Suggested tuning range: 1 to 3 (linear). Keep at least two time steps at the coarsest scale.
+        Decision parameter: choose a scale depth that leaves enough time steps for the coarsest stage. Fix this setting
+        before hyperparameter search.
 
     downsampling_window : int, optional
         The window size for downsampling.
-        Suggested tuning range: 2 to 4 (linear). Check the sequence length at every scale.
+        Decision parameter: choose the aggregation window for the desired scale spacing and check the resulting coarsest
+        length. Fix this setting before hyperparameter search.
 
     apply_nonstationary_norm : bool, optional
         Whether to apply non-stationary normalization as described in :cite:`liu2022nonstationary`.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     batch_size : int, optional
         The number of samples per batch during training and evaluation.

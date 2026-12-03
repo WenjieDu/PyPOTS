@@ -78,7 +78,8 @@ class TS2Vec(BaseNNClassifier):
     mask_mode :
         The mode for generating the mask for the TS2VEC encoder.
         It has to be one of ['binomial', 'continuous', 'all_true', 'all_false', 'mask_last'].
-        Suggested tuning range: binomial or continuous (categorical).
+        Decision parameter: choose continuous for contiguous corruption or binomial when sampled time steps should be
+        masked independently. Fix this setting before hyperparameter search.
 
     batch_size :
         The batch size for training and evaluating the model.

@@ -62,19 +62,23 @@ class CSDI(BaseNNImputer):
 
     is_unconditional :
         Whether the model is unconditional or conditional.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose False when the denoiser should condition directly on observed values. Fix this
+        setting before hyperparameter search.
 
     target_strategy :
         The strategy for selecting the target for the diffusion process. It has to be one of ["mix", "random"].
-        Suggested tuning range: random or mix (categorical).
+        Decision parameter: choose random for random targets or mix when historical missingness patterns should also be
+        used. Fix this setting before hyperparameter search.
 
     n_diffusion_steps :
         The number of the diffusion step T in the original paper.
-        Suggested tuning range: 10 to 100 (linear).
+        Decision parameter: choose the step count for the desired denoising resolution and sampling latency. Fix this
+        setting before hyperparameter search.
 
     schedule:
         The schedule for other noise levels. It has to be one of ["quad", "linear"].
-        Suggested tuning range: linear or quad (categorical).
+        Decision parameter: choose linear for uniform beta increments or quad for quadratic spacing in the noise
+        schedule. Fix this setting before hyperparameter search.
 
     beta_start:
         The minimum noise level.

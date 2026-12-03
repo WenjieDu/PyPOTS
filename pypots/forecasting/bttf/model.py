@@ -43,23 +43,28 @@ class BTTF(BaseForecaster):
 
     time_lags :
         The time lags.
-        Suggested tuning range: 1 to 24 per lag (linear). Use a nonempty list of positive lags below n_steps - pred_step.
+        Decision parameter: choose positive lags for recurring offsets in the series, each shorter than n_steps minus
+        pred_step. Fix this setting before hyperparameter search.
 
     burn_iter :
         The number of burn-in iterations.
-        Suggested tuning range: 10 to 100 (linear).
+        Decision parameter: choose the burn-in needed for the Gibbs sampler to settle within the inference budget. Fix
+        this setting before hyperparameter search.
 
     gibbs_iter :
         The number of Gibbs iterations.
-        Suggested tuning range: 10 to 100 (linear). Use a positive iteration count.
+        Decision parameter: choose the number of retained Gibbs draws for the posterior precision and prediction budget.
+        Fix this setting before hyperparameter search.
 
     gamma :
         The parameter for the prior distribution in the paper.
-        Suggested tuning range: 2 to 10 (linear). Keep gamma * multi_step at most n_steps - pred_step.
+        Decision parameter: choose the rolling history multiplier so gamma times multi_step stays within the history
+        before the forecast tail. Fix this setting before hyperparameter search.
 
     multi_step :
         The number of time steps to forecast at each iteration.
-        Suggested tuning range: 1 to 8 (linear). Use a divisor of pred_step for an exact output horizon.
+        Decision parameter: choose a rollout chunk that divides pred_step when the output must match the requested
+        horizon exactly. Fix this setting before hyperparameter search.
 
     device :
         Device setting inherited from the base model. BTTF itself performs forecasting using NumPy

@@ -59,7 +59,8 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNImputer):
         Suggested tuning range: 0.1 to 2 (log). Keep nonnegative and finite.
     n_sampling_times_train : int
         Monte Carlo repetitions for the forecast training objective (default 1).
-        Suggested tuning range: 1 to 4 (linear).
+        Decision parameter: choose the repetition count for the precision and training cost of the energy estimate. Fix
+        this setting before hyperparameter search.
     lambda_enc : float
         Encoder calibration weight; this faithful default path supports 0 only.
     batch_size : int

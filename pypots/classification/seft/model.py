@@ -62,7 +62,8 @@ class SeFT(BaseNNClassifier):
     max_timescale :
         The maximum timescale for the sinusoidal time encoding. Larger values
         allow the model to distinguish time differences over a wider range.
-        Suggested tuning range: 10 to 1000 (log).
+        Decision parameter: choose the longest encoding scale in the units and time spans of the supplied observations.
+        Fix this setting before hyperparameter search.
 
     batch_size :
         The batch size for training and evaluating the model.

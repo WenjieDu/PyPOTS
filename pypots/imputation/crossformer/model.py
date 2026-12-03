@@ -54,11 +54,13 @@ class Crossformer(BaseNNImputer):
 
     seg_len :
         The length of the segment in the model.
-        Suggested tuning range: 2 to 24 (linear). Cap at n_steps for a search with at least one unpadded segment.
+        Decision parameter: choose a segment length for the temporal patterns to aggregate, no larger than the input
+        window. Fix this setting before hyperparameter search.
 
     win_size :
         The window size for merging segment.
-        Suggested tuning range: 2 to 4 (linear). Use a positive segment merging factor.
+        Decision parameter: choose the number of adjacent segments to merge for the desired hierarchy of time scales.
+        Fix this setting before hyperparameter search.
 
     dropout :
         The dropout rate for the model.

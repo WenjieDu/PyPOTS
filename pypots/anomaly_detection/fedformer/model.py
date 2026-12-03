@@ -54,14 +54,16 @@ class FEDformer(BaseNNDetector):
 
     moving_avg_window_size : int
         Window size of moving average module.
-        Suggested tuning range: 3 to 25 (linear). Use an odd integer.
+        Decision parameter: choose an odd window on the time scale that separates the trend from shorter fluctuations.
+        Fix this setting before hyperparameter search.
 
     dropout : float, optional
         Dropout rate. Default is 0.
 
     version : str, optional
         FEDformer version: "Wavelets" or "Fourier". Default is "Fourier".
-        Suggested tuning range: Fourier or Wavelets (categorical).
+        Decision parameter: choose Fourier for a frequency-mode representation or Wavelets for a wavelet decomposition.
+        Fix this setting before hyperparameter search.
 
     modes : int, optional
         Number of frequency modes. Default is 32.
@@ -69,7 +71,8 @@ class FEDformer(BaseNNDetector):
 
     mode_select : str, optional
         Mode selection strategy: "random" or "low". Default is "random".
-        Suggested tuning range: low or random (categorical). Applies to the Fourier version.
+        Decision parameter: choose low for a low-frequency prior or random when the Fourier block should sample from a
+        broader band. Fix this setting before hyperparameter search.
 
     ORT_weight : float, optional
         Weight for ORT loss term.

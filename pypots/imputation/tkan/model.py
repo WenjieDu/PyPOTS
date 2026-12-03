@@ -52,7 +52,8 @@ class TKAN(BaseNNImputer):
 
         If ``None`` (the list itself, not a list element), defaults to ``[None]``
         (one sub-layer with the default config).
-        Suggested tuning range: 2 to 4 for spline orders (linear). Supply a nonempty list of sub-layer settings.
+        Decision parameter: choose spline orders and sub-layer types that specify the recurrent cell design. Fix this
+        setting before hyperparameter search.
 
     sub_kan_output_dim :
         Output dimension of each sub-KAN layer inside a cell. Defaults to ``d_hidden``.

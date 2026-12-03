@@ -45,7 +45,8 @@ class MICN(BaseNNImputer):
     conv_kernel :
         The kernel size for the convolutional layers in the model. It should be a list of integers,
         and the maximum value in the list should be less than or equal to the minimum value of n_steps and n_features.
-        Suggested tuning range: 2 to 8 per entry (linear). No kernel may exceed the smaller of n_steps and n_features.
+        Decision parameter: choose kernel sizes for the intended time scales, each at most the smaller of n_steps and
+        n_features. Fix this setting before hyperparameter search.
 
     dropout :
         The dropout rate for the model.

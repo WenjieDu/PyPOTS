@@ -55,15 +55,18 @@ class GPVAE(BaseNNImputer):
 
     M : int,
         The number of Monte Carlo samples for ELBO estimation during training.
-        Suggested tuning range: 1 to 4 (linear).
+        Decision parameter: choose the repetition count for the desired Monte Carlo precision and training budget. Fix
+        this setting before hyperparameter search.
 
     K : int,
         The number of importance weights for IWAE model training loss.
-        Suggested tuning range: 1 to 5 (linear).
+        Decision parameter: choose 1 for the KL-weighted objective or a larger draw count for the importance-weighted
+        objective. Fix this setting before hyperparameter search.
 
     kernel: str
         The type of kernel function chosen in the Gaussain Process Proir. ["cauchy", "diffusion", "rbf", "matern"]
-        Suggested tuning range: cauchy, diffusion, matern, or rbf (categorical). Check the kernel-specific length_scale.
+        Decision parameter: choose the covariance family for the expected temporal dependence, such as rbf for smooth
+        paths. Fix this setting before hyperparameter search.
 
     sigma : float,
         The scale parameter for a kernel function
@@ -71,11 +74,13 @@ class GPVAE(BaseNNImputer):
 
     length_scale : float,
         The length scale parameter for a kernel function
-        Suggested tuning range: 1 to 20 (log). For the diffusion kernel use 0.05 to 0.4 and keep it below 0.5.
+        Decision parameter: choose the prior scale for the expected persistence, with length_scale below 0.5 for the
+        diffusion kernel. Fix this setting before hyperparameter search.
 
     kernel_scales : int,
         The number of different length scales over latent space dimensions
-        Suggested tuning range: 1 to 4 (linear). Use divisors of latent_size to assign equal numbers of latent channels.
+        Decision parameter: choose the number of prior scales for the intended hierarchy and a compatible partition of
+        latent_size. Fix this setting before hyperparameter search.
 
     window_size : int,
         Window size for the inference CNN.

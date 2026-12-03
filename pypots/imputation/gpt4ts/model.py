@@ -50,7 +50,8 @@ class GPT4TS(BaseNNImputer):
 
     train_gpt_mlp :
         Whether to train the MLP in GPT2 during tuning.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when adapting GPT-2 feed-forward weights is part of the fine-tuning plan. Fix
+        this setting before hyperparameter search.
 
     d_ffn :
         The hidden size of the feed-forward network .

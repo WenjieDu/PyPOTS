@@ -40,7 +40,8 @@ class Koopa(BaseNNImputer):
 
     n_seg_steps :
         Segment length of time series.
-        Suggested tuning range: 2 to 24 (linear). Must be smaller than n_steps.
+        Decision parameter: choose the snapshot length for the dynamics time scale, leaving at least two snapshots
+        within the input. Fix this setting before hyperparameter search.
 
     d_dynamic :
         Latent dimension of koopman embedding.
@@ -60,7 +61,8 @@ class Koopa(BaseNNImputer):
 
     multistep :
         Whether to use the multistep approximation for multistep K in the model.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when forecasts should use matrix-power transitions or False for repeated one-
+        step transitions. Fix this setting before hyperparameter search.
 
     alpha :
         spectrum filter ratio

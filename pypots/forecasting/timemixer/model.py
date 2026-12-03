@@ -63,27 +63,33 @@ class TimeMixer(BaseNNForecaster):
 
     channel_independence :
         Whether to use channel independence in the model.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when channels should be encoded separately based on their relationships. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     decomp_method :
         The decomposition method for the model. It has to be one of ['moving_avg', 'dft_decomp'].
-        Suggested tuning range: moving_avg or dft_decomp (categorical). Check the output shape for dft_decomp.
+        Decision parameter: choose moving_avg for a smooth local trend or dft_decomp when frequency separation fits the
+        series and shape. Fix this setting before hyperparameter search.
 
     moving_avg :
         The window size for moving average decomposition.
-        Suggested tuning range: 3 to 25 (linear). Use an odd integer for moving_avg decomposition.
+        Decision parameter: choose an odd window for the trend scale that should remain after smoothing. Fix this
+        setting before hyperparameter search.
 
     downsampling_layers :
         The number of downsampling layers in the model.
-        Suggested tuning range: 1 to 3 (linear). Keep at least two time steps at the coarsest scale.
+        Decision parameter: choose a scale depth that leaves enough time steps for the coarsest stage. Fix this setting
+        before hyperparameter search.
 
     downsampling_window :
         The window size for downsampling.
-        Suggested tuning range: 2 to 4 (linear). Check the sequence length at every scale.
+        Decision parameter: choose the aggregation window for the desired scale spacing and check the resulting coarsest
+        length. Fix this setting before hyperparameter search.
 
     use_norm :
         Whether to apply RevIN to the input data for TimeMixer.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when location or scale changes across windows should be removed before
+        forecasting. If uncertain, compare fixed alternatives on validation data before searching other settings.
 
     batch_size :
         The batch size for training and evaluating the model.

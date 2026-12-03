@@ -65,7 +65,8 @@ class TimesNet(BaseNNForecaster):
         Whether to apply non-stationary normalization to the input data for TimesNet.
         Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization,
         which is not the idea of the original TimesNet paper. Hence, we make it optional and default not to use here.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     batch_size :
         The batch size for training and evaluating the model.

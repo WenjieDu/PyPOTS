@@ -53,7 +53,8 @@ class CRLI(BaseNNClusterer):
 
     rnn_cell_type :
         The type of RNN cell to use. Can be either "GRU" or "LSTM".
-        Suggested tuning range: GRU or LSTM (categorical).
+        Decision parameter: choose GRU for a simpler gated cell or LSTM when the design calls for a separate cell state.
+        Fix this setting before hyperparameter search.
 
     decoder_fcn_output_dims :
         The output dimensions of each layer in the FCN (fully-connected network) of the decoder.

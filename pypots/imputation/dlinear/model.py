@@ -40,11 +40,13 @@ class DLinear(BaseNNImputer):
 
     moving_avg_window_size :
         The window size of moving average.
-        Suggested tuning range: 3 to 25 (linear). Use an odd integer.
+        Decision parameter: choose an odd window on the time scale that separates the trend from shorter fluctuations.
+        Fix this setting before hyperparameter search.
 
     individual :
         Whether to make a linear layer for each variate/channel/feature individually.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when features need separate weights and False when they can share the same
+        transformation. If uncertain, compare fixed alternatives on validation data before searching other settings.
 
     d_model:
         Deprecated and unused.

@@ -48,7 +48,8 @@ class TEFN(BaseNNDetector):
     apply_nonstationary_norm :
         Whether to apply non-stationary normalization to the input data for TimesNet.
         Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

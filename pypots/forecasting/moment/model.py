@@ -45,11 +45,13 @@ class MOMENT(BaseNNForecaster):
 
     patch_size :
         The patch length for patch embedding.
-        Suggested tuning range: 4 to 32 (linear). For the configurable backbone, use divisors of n_steps.
+        Decision parameter: choose a divisor of the input length on the configurable path or use the checkpoint-defined
+        width. Fix this setting before hyperparameter search.
 
     patch_stride :
         The stride for patch embedding.
-        Suggested tuning range: 4 to 32 (linear). On the configurable backbone, set patch_stride equal to patch_size.
+        Decision parameter: choose a stride equal to patch_size on the configurable path or use the checkpoint-defined
+        stride. Fix this setting before hyperparameter search.
 
     transformer_backbone :
         "AutonLab/MOMENT-1-small", "AutonLab/MOMENT-1-base" or "AutonLab/MOMENT-1-large" loads that pretrained
@@ -82,19 +84,23 @@ class MOMENT(BaseNNForecaster):
 
     finetuning_mode :
         Use "linear-probing" or "end-to-end" with the time-series checkpoint. The legacy path also accepts "zero-shot".
-        Suggested tuning range: linear-probing or end-to-end (categorical).
+        Decision parameter: choose linear-probing to adapt the head only or end-to-end when the encoder needs updating.
+        Fix this setting before hyperparameter search.
 
     revin_affine :
         Whether to use affine transformation in the RevIn module.
-        Suggested tuning range: False or True (categorical). Applies to the configurable backbone.
+        Decision parameter: choose True when the configurable backbone needs learned scale and bias in its
+        normalization. If the need for affine adjustment is uncertain, compare fixed alternatives before searching.
 
     add_positional_embedding :
         Whether to add positional embedding in the model.
-        Suggested tuning range: False or True (categorical). Applies to the configurable backbone.
+        Decision parameter: choose True when the configurable backbone should encode absolute patch positions. Fix this
+        setting before hyperparameter search.
 
     value_embedding_bias :
         Whether to add bias in the value embedding.
-        Suggested tuning range: False or True (categorical). Applies to the configurable backbone.
+        Decision parameter: choose True when the configurable backbone should use an affine patch value projection. Fix
+        this setting before hyperparameter search.
 
     orth_gain :
         The gain for the orthogonal initialization.

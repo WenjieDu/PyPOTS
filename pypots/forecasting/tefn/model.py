@@ -48,7 +48,8 @@ class TEFN(BaseNNForecaster):
 
     apply_nonstationary_norm :
         Whether to apply the non-stationary normalization to the input data.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     batch_size :
         The batch size for training and evaluating the model.

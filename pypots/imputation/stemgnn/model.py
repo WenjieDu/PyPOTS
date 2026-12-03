@@ -41,7 +41,8 @@ class StemGNN(BaseNNImputer):
 
     n_stacks :
         The number of stacks in the StemGNN model.
-        Suggested tuning range: 1 to 3 (linear).
+        Decision parameter: choose one stock block for a single pass or two when the second block should model the first
+        block's residual. Fix this setting before hyperparameter search.
 
     d_model :
         The dimension of the embedding layer and the model.

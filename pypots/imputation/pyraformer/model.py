@@ -50,7 +50,8 @@ class Pyraformer(BaseNNImputer):
 
     window_size :
         The downsample window size in pyramidal attention.
-        Suggested tuning range: 2 to 4 per level (linear). Keep the product of downsampling factors at most n_steps.
+        Decision parameter: choose per-level widths for the desired pyramid whose product fits the input length. Fix
+        this setting before hyperparameter search.
 
     inner_size :
         The size of neighbour attention

@@ -48,7 +48,8 @@ class FreTS(BaseNNImputer):
 
     channel_independence :
         If True, use only the temporal frequency learner. If False, also use the channel frequency learner.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when channels should be encoded separately based on their relationships. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

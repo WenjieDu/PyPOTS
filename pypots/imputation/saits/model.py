@@ -69,7 +69,8 @@ class SAITS(BaseNNImputer):
     diagonal_attention_mask :
         Whether to apply a diagonal attention mask to the self-attention mechanism.
         If so, the attention layers will use DMSA. Otherwise, the attention layers will use the original.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when the attention blocks should reconstruct a step without attending to that
+        same step. Fix this setting before hyperparameter search.
 
     ORT_weight :
         The weight for the ORT loss.

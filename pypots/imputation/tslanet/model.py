@@ -40,7 +40,8 @@ class TSLANet(BaseNNImputer):
 
     patch_size :
         The patch size in the TSLANet model.
-        Suggested tuning range: 2 to 32 (linear). Keep at most n_steps and use at least two training patches.
+        Decision parameter: choose a patch width of at least 2 that preserves the intended time scale and leaves at
+        least two training patches. Fix this setting before hyperparameter search.
 
     d_embedding :
         The embedding dimension of the TSLANet model.

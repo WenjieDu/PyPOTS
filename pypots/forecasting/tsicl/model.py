@@ -66,7 +66,8 @@ class TSICL(BaseForecaster):
         input series is longer, only its most recent ``context_length`` steps are used;
         unlike imputation, this is a silent truncation rather than an error, since
         forecasting a long history through a short lookback window is a normal use case.
-        Suggested tuning range: 16 to 256 (linear). Cap at the checkpoint context limit to avoid truncation.
+        Decision parameter: choose the amount of recent history inference should retain, within the checkpoint context
+        limit. Fix this setting before hyperparameter search.
 
     batch_size :
         Number of univariate series forecast per forward pass. Note that a
@@ -77,12 +78,14 @@ class TSICL(BaseForecaster):
         How the point estimate is derived from the predicted quantiles, either
         ``'median'`` or ``'mean'``. The median is optimal under absolute error,
         so it is the better default when evaluating with MAE.
-        Suggested tuning range: median or mean (categorical). Median requires 0.5 in quantile_levels.
+        Decision parameter: choose median with quantile level 0.5 for median output, or mean to average the selected
+        quantiles. Fix this setting before hyperparameter search.
 
     quantile_levels :
         Quantile levels requested from the model. Only used to derive the point
         estimate here; PyPOTS' forecasting contract returns point values only.
-        Suggested tuning range: 0.1 to 0.9 per quantile (linear). Use a nonempty subset of the checkpoint's trained levels.
+        Decision parameter: choose checkpoint-supported levels for the point estimate and include 0.5 when requesting
+        the median. Fix this setting before hyperparameter search.
 
     device :
         The device for the model to run on.

@@ -44,13 +44,15 @@ class MixLinear(BaseNNForecaster):
     period_len :
         The segment length for the segment-based time-domain processing.
         Determines the local temporal granularity. Should satisfy ``period_len <= n_steps``.
-        Suggested tuning range: 2 to 32 (linear). Choose lengths consistent with the dominant periods and the lpf limit.
+        Decision parameter: choose the period in sample steps from the series and check that it leaves enough segments
+        for lpf. Fix this setting before hyperparameter search.
 
     lpf :
         The number of low-frequency spectral components to retain in the
         frequency-domain pathway (low-pass filter cutoff).
         Must satisfy ``lpf <= ceil(n_steps / period_len)``.
-        Suggested tuning range: 1 to 16 (linear). At most ceil(n_steps / period_len).
+        Decision parameter: choose the number of low bins carrying the desired signal, at most ceil(n_steps /
+        period_len). Fix this setting before hyperparameter search.
 
     alpha :
         The mixing weight between the time-domain and frequency-domain pathway outputs.

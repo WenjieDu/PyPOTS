@@ -40,11 +40,13 @@ class PatchTST(BaseNNDetector):
 
     patch_size :
         The patch length for patch embedding.
-        Suggested tuning range: 4 to 32 (linear). Keep it within the input length.
+        Decision parameter: choose the patch span for the patterns the model should see together, within the input
+        length. Fix this setting before hyperparameter search.
 
     patch_stride :
         The stride for patch embedding.
-        Suggested tuning range: 1 to 16 (linear). Use a positive stride, at most the patch size for overlapping or adjacent patches.
+        Decision parameter: choose the spacing between adjacent patch starts, at most the patch size for full coverage.
+        Fix this setting before hyperparameter search.
 
     n_layers :
         The number of layers in the PatchTST model.

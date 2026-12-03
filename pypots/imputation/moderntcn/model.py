@@ -38,16 +38,19 @@ class ModernTCN(BaseNNImputer):
 
     patch_size :
         The size of the patch for the patching mechanism.
-        Suggested tuning range: 4 to 32 (linear). Keep at least patch_stride.
+        Decision parameter: choose a patch width for the target resolution that is at least the stride. Fix this setting
+        before hyperparameter search.
 
     patch_stride :
         The stride for the patching mechanism.
-        Suggested tuning range: 1 to 16 (linear). Keep at most the smaller of patch_size and n_steps.
+        Decision parameter: choose the patch spacing for the target resolution, at most both patch_size and n_steps. Fix
+        this setting before hyperparameter search.
 
     downsampling_ratio :
         The downsampling ratio for the downsampling mechanism.
         Must be int, because it is also used as kernel size and stride of convolution modules in ModernTCN.
-        Suggested tuning range: 2 to 4 (linear). Check that each stage receives enough patches for its downsampling.
+        Decision parameter: choose a stage stride that produces the desired temporal resolution and leaves enough
+        patches per stage. Fix this setting before hyperparameter search.
 
     ffn_ratio :
         The ratio for the feed-forward neural network in the model.
@@ -72,7 +75,8 @@ class ModernTCN(BaseNNImputer):
 
     small_kernel_merged :
         Whether the small kernel is merged.
-        Suggested tuning range: False or True (categorical). Compare separate branches with a single large kernel.
+        Decision parameter: choose True when the model should start with the single merged kernel, such as for a fused
+        checkpoint. Fix this setting before hyperparameter search.
 
     backbone_dropout :
         The dropout rate for the backbone of the model.
@@ -84,15 +88,18 @@ class ModernTCN(BaseNNImputer):
 
     use_multi_scale :
         Whether to use multi-scale fusing.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose False when later stages downsample the patches so the head width matches the final
+        stage. Fix this setting before hyperparameter search.
 
     individual :
         Whether to make a linear layer for each variate/channel/feature individually.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when features need separate weights and False when they can share the same
+        transformation. If uncertain, compare fixed alternatives on validation data before searching other settings.
 
     apply_nonstationary_norm :
         Whether to apply non-stationary normalization.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     batch_size :
         The batch size for training and evaluating the model.

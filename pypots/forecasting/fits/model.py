@@ -43,15 +43,18 @@ class FITS(BaseNNForecaster):
 
     cut_freq :
         The cut-off frequency for the Fourier transformation.
-        Suggested tuning range: 1 to 16 (linear). Cap at n_steps // 2 for upsampling.
+        Decision parameter: choose the cutoff for the retained signal band, within the input and upsampled FFT limits.
+        Fix this setting before hyperparameter search.
 
     individual :
         Whether to use individual Fourier transformation for each feature.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when features need separate weights and False when they can share the same
+        transformation. If uncertain, compare fixed alternatives on validation data before searching other settings.
 
     apply_nonstationary_norm :
         Whether to apply the non-stationary normalization to the input data.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     batch_size :
         The batch size for training and evaluating the model.

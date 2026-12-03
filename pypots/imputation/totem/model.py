@@ -61,7 +61,8 @@ class TOTEM(BaseNNImputer):
 
     compression_factor :
         The compression factor in the paper.
-        Suggested tuning range: 4, 8, 12, or 16 (categorical). Use factors that leave a nonempty encoded sequence.
+        Decision parameter: choose the supported factor that gives the desired token resolution and leaves at least one
+        encoded step. Fix this setting before hyperparameter search.
 
     batch_size :
         The batch size for training and evaluating the model.

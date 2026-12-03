@@ -48,7 +48,8 @@ class Reformer(BaseNNImputer):
 
     bucket_size :
         Average size of qk per bucket, 64 was recommended in paper.
-        Suggested tuning range: 2 to 32 (linear). Twice the bucket size must divide n_steps.
+        Decision parameter: choose a bucket size whose double divides the input length and gives the intended attention
+        locality. Fix this setting before hyperparameter search.
 
     n_hashes :
         4 is permissible per author, 8 is the best but slower.
@@ -56,7 +57,8 @@ class Reformer(BaseNNImputer):
 
     causal :
         Auto-regressive or not.
-        Suggested tuning range: False or True (categorical).
+        Decision parameter: choose True when attention may only read the query position and earlier time steps. Fix this
+        setting before hyperparameter search.
 
     d_ffn :
         The dimension of the feed-forward network.

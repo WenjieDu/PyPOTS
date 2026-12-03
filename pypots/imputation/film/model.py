@@ -45,12 +45,14 @@ class FiLM(BaseNNImputer):
 
     multiscale :
         A list including the multiscale factors for the HiPPO projection layers.
-        Suggested tuning range: 1 to 4 per entry (linear). Use a nonempty list of positive integer scale factors.
+        Decision parameter: choose positive multiples of the output length that cover the intended historical time
+        scales. Fix this setting before hyperparameter search.
 
     modes1 :
         Number of Fourier modes requested per spectral convolution when ``mode_type`` is 1 or 2,
         capped at half the input length. Values above 1000 select the per-index Fourier computation path.
-        Suggested tuning range: 1 to 16 (linear). Start below the FFT bin count of the shortest scale.
+        Decision parameter: choose the bin count for the selected spectral policy, using above 1000 when forward should
+        follow the bin indices. Fix this setting before hyperparameter search.
 
     dropout :
         The dropout ratio for the HiPPO projection layers.
@@ -59,7 +61,8 @@ class FiLM(BaseNNImputer):
     mode_type :
         The mode type of the SpectralConv1d layers.
         It has to be one of [0, 1, 2].
-        Suggested tuning range: 0, 1, or 2 (categorical).
+        Decision parameter: choose 0 for fixed low bins, 1 to size the low band, or 2 with modes1 above 1000 to use
+        shuffled bin indices. Fix this setting before hyperparameter search.
 
     d_model :
         Deprecated and unused.

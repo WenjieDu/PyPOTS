@@ -63,7 +63,8 @@ class Raindrop(BaseNNClassifier):
 
     sensor_wise_mask :
         Whether to apply the sensor-wise masking.
-        Suggested tuning range: False or True (categorical). Check the attention width for the selected branch.
+        Decision parameter: choose True when each sensor needs a copy of the time encoding and the resulting width fits
+        n_heads. Fix this setting before hyperparameter search.
 
     static :
         Whether to use the static features.
