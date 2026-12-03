@@ -7,6 +7,7 @@ from importlib import import_module
 
 # Resolve exports on demand so package imports keep optional dependencies lazy.
 _EXPORTS = {
+    "SCORED_BASELINES": ".baselines",
     "baseline_predictions": ".baselines",
     "build_candidate": ".candidates",
     "run_lock": ".artifacts",

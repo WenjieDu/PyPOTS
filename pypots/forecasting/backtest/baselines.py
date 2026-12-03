@@ -12,6 +12,13 @@ from ai4ts.evaluation.tables import (
     prediction_table,
 )
 
+_PERSISTENCE = "persistence"
+_SEASONAL_NAIVE = "seasonal_naive"
+SCORED_BASELINES = (
+    (_PERSISTENCE, "Carries forward the last finite observation, using a training mean when history is unavailable."),
+    (_SEASONAL_NAIVE, "Repeats the last season (24 hours by default), using persistence when a value is unavailable."),
+)
+
 
 def baseline_predictions(raw, positions, train_rows, period, *, timings=None):
     """Return fit-free persistence and seasonal-naive tables for the protocol positions."""
@@ -64,7 +71,7 @@ def baseline_predictions(raw, positions, train_rows, period, *, timings=None):
         )
     persistence_table = prediction_table(positions, persistence, fallback=persistence_fallback)
     if timings is not None:
-        timings["persistence"] = monotonic() - started
+        timings[_PERSISTENCE] = monotonic() - started
 
     started = monotonic()
     offsets = np.array(
@@ -81,5 +88,5 @@ def baseline_predictions(raw, positions, train_rows, period, *, timings=None):
         seasonal_fallback[index] = np.where(available, 0, FALLBACK_REFERENCE)
     seasonal_table = prediction_table(positions, seasonal, fallback=seasonal_fallback)
     if timings is not None:
-        timings["seasonal_naive"] = monotonic() - started
-    return {"persistence": persistence_table, "seasonal_naive": seasonal_table}
+        timings[_SEASONAL_NAIVE] = monotonic() - started
+    return {_PERSISTENCE: persistence_table, _SEASONAL_NAIVE: seasonal_table}

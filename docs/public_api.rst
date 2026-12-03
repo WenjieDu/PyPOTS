@@ -4,9 +4,11 @@ Public integration API
 The following Python imports support embedding PyPOTS backtests. They use
 the same plans, receipts and output paths as the backtest commands.
 
-* ``pypots.forecasting.backtest`` exports ``baseline_predictions``,
+* ``pypots.forecasting.backtest`` exports ``SCORED_BASELINES``, ``baseline_predictions``,
   ``build_candidate``, ``run_lock``, ``select``, ``test_attempts``,
-  ``test_run`` and ``verify_run``.
+  ``test_run`` and ``verify_run``. ``SCORED_BASELINES`` contains ordered
+  ``(name, description)`` pairs for persistence and seasonal naive (24 hours
+  by default). Persistence uses a training mean as a fallback.
 * ``pypots.imputation.backtest`` exports ``FittedCandidate``, ``build_model``,
   ``model_class``, ``render_report``, ``select``, ``test_run`` and ``verify_run``.
 * ``pypots.anomaly_detection.backtest`` exports ``ExternalCandidate``,

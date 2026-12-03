@@ -14,6 +14,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.cli.backtest", "backtest"),
     ("pypots.cli.pypots_cli", "cli"),
     ("pypots.cli.pypots_cli", "main"),
+    ("pypots.forecasting.backtest", "SCORED_BASELINES"),
     ("pypots.forecasting.backtest", "baseline_predictions"),
     ("pypots.forecasting.backtest", "build_candidate"),
     ("pypots.forecasting.backtest", "run_lock"),
