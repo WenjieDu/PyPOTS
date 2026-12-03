@@ -3,6 +3,7 @@
 # License: BSD-3-Clause
 
 import json
+from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
@@ -83,6 +84,54 @@ def test_artifact_cannot_supply_runtime_options(tmp_path):
     with pytest.raises(ValueError, match="UNSAFE_MODEL_PARAMETER"):
         pypots.load_model(path)
     assert not directory.exists()
+
+
+def test_partial_pretrained_restore_requires_matching_source(tmp_path, monkeypatch):
+    from pypots.imputation import GPT4TS
+    from pypots.imputation.gpt4ts import model as gpt4ts_model
+
+    def lightweight_core(**kwargs):
+        core = torch.nn.Module()
+        core.backbone = torch.nn.Module()
+        core.backbone.gpt2 = torch.nn.Linear(2, 2)
+        core.backbone.gpt2.config = SimpleNamespace(_commit_hash="a" * 40)
+        core.backbone.gpt2.weight.requires_grad_(False)
+        return core
+
+    monkeypatch.setattr(gpt4ts_model, "_GPT4TS", lightweight_core)
+    kwargs = {
+        "n_steps": 4,
+        "n_features": 2,
+        "patch_size": 2,
+        "patch_stride": 2,
+        "n_layers": 1,
+        "train_gpt_mlp": False,
+        "d_ffn": 4,
+        "dropout": 0.0,
+        "device": "cpu",
+    }
+    source, target = GPT4TS(**kwargs), GPT4TS(**kwargs)
+    path = tmp_path / "partial.pypots"
+    bias = source.model.backbone.gpt2.bias
+    with torch.no_grad():
+        bias.fill_(0.125)
+    source.save(path)
+    metadata = pypots.inspect_model(path)
+    assert metadata["state"]["type"] == "partial"
+    assert metadata["state"]["external_dependencies"][0]["revision"] == "a" * 40
+    with pytest.raises(ValueError, match="RESTORATION_UNSUPPORTED"):
+        pypots.load_model(path)
+    external = target.model.backbone.gpt2
+    initial_bias = external.bias.clone()
+    external.config._commit_hash = "b" * 40
+    with pytest.raises(ValueError, match="requires external weights"):
+        target.load(path)
+    assert torch.equal(initial_bias, external.bias)
+    external.config._commit_hash = "a" * 40
+    frozen = external.weight.clone()
+    target.load(path)
+    assert torch.equal(external.weight, frozen)
+    assert torch.equal(external.bias, bias)
 
 
 def test_static_report_for_legacy_never_deserializes(tmp_path):

@@ -232,6 +232,20 @@ def test_partial_llm_state_retains_trainable_backbone_weights():
         assert saved._metadata == wrapper.model.state_dict()._metadata
 
 
+def test_time_limit_records_the_observed_end_of_training(tmp_path):
+    model = _model(training_time_limit=1)
+    with patch.object(model, "_training_time_is_up", return_value=True):
+        model.fit(_data())
+    path = tmp_path / "timed.pypots"
+    model.save(path)
+    training = pypots.inspect_model(path)["training"]
+    assert model.training_time_exceeded
+    assert training["config"]["training_time_limit"] == 1
+    assert training["result"]["stop_reason"] == "time_limit"
+    assert training["result"]["completed_epochs"] == 1
+    assert training["snapshot"]["saved_epoch"] == 1
+
+
 def test_native_numpy_metric_serializes_without_mocking(tmp_path):
     model = _model(epochs=1, patience=None)
     model.fit(_data())

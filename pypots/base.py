@@ -561,6 +561,7 @@ class BaseModel(ABC):
             raise FileNotFoundError(f"Model file {path} does not exist.")
 
         self._apply_checkpoint(load_checkpoint(path, trusted_legacy=trusted_legacy))
+        logger.info(f"Model loaded successfully from {path}")
 
     def _apply_checkpoint(self, loaded_file):
         model = (
@@ -638,8 +639,6 @@ class BaseModel(ABC):
             else None
         )
         self.model.eval()  # set the model as eval status to freeze it.
-
-        logger.info(f"{self.__class__.__name__} model weights loaded successfully.")
 
     @abstractmethod
     def fit(

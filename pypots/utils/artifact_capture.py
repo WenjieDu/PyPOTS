@@ -172,6 +172,7 @@ def begin_training(model, train_loader, val_loader, *, lower_better):
         "monotonic_start": monotonic(),
         "config": {
             "max_epochs": model.epochs,
+            "training_time_limit": model.training_time_limit,
             "batch_size": train_loader.batch_size,
             "random_seed": None,
             "optimizer": component_description(model.optimizer),
