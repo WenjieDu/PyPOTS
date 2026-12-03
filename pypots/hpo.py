@@ -213,7 +213,7 @@ def optimize(
     task: str,
     train_set: dict | str | PathLike,
     val_set: dict | str | PathLike,
-    search_space: dict,
+    search_space: dict | None = None,
     n_trials: int = 50,
     timeout: float | None = None,
     sampler: str = "TPE",
@@ -238,8 +238,9 @@ def optimize(
     train_set, val_set : dict or path-like
         Training and validation inputs in the formats accepted by the model's ``fit`` method.
     search_space : dict
-        Constructor parameters (or optimizer ``lr``) mapped to YAML-style
-        ``int``, ``float``, or ``categorical`` distributions.
+        Required non-empty mapping of constructor parameters (or optimizer
+        ``lr``) to ``int``, ``float``, or ``categorical`` distributions.
+        See :ref:`hyperparameter-tuning` for examples.
     n_trials : int, default=50
         Maximum number of trials.
     timeout : float, optional
@@ -281,6 +282,11 @@ def optimize(
     started = monotonic()
     if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
         raise ValueError("timeout must be a finite, non-negative number of seconds")
+    if not search_space:
+        raise AssertionError(
+            "A non-empty 'search_space' is required. "
+            "See https://docs.pypots.com/en/latest/hyperparameter_tuning.html for ranges and examples."
+        )
     deadline = None if timeout is None else started + timeout
     optuna = _load_optuna()
 
@@ -289,7 +295,6 @@ def optimize(
     model_name = model if isinstance(model, str) else model.__name__
     logger.info(f"Validating model: task='{task}', model='{model_name}'")
     model_class = get_model_class(task, model_name) if isinstance(model, str) else model
-    assert search_space, "The config file must contain a non-empty 'search_space' section."
     constructor_params = inspect.signature(model_class).parameters
     invalid_params = search_space.keys() - {"lr"} - constructor_params.keys()
     if invalid_params:

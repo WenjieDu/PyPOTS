@@ -136,3 +136,14 @@ class TestPyPOTSCLIHPO(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@pytest.mark.parametrize("space_option", [{}, {"search_space": {}}])
+def test_hpo_requires_search_space_with_guide_link(tmp_path, space_option):
+    config = tmp_path / "hpo.yaml"
+    config.write_text(yaml.safe_dump({"task": "imputation", "model": {"name": "SAITS"}, **space_option}))
+    result = CliRunner().invoke(hpo, ["--config", str(config)])
+    assert result.exit_code == 1
+    assert isinstance(result.exception, AssertionError)
+    assert "non-empty 'search_space'" in str(result.exception)
+    assert "https://docs.pypots.com/en/latest/hyperparameter_tuning.html" in str(result.exception)

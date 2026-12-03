@@ -151,3 +151,10 @@ def test_timeout_interrupts_current_fit(tuning_data, n_trials, expected_states):
     assert [trial.status for trial in result.trials] == expected_states
     assert result.best_metric == result.trials[0].metric
     assert result.model is None
+
+
+@pytest.mark.parametrize("space_option", [{}, {"search_space": {}}, {"search_space": None}])
+def test_optimize_requires_a_nonempty_search_space(tuning_data, space_option):
+    train_set, val_set = tuning_data
+    with pytest.raises(AssertionError, match=r"non-empty 'search_space'.*hyperparameter_tuning\.html"):
+        hpo.optimize("SAITS", task="imputation", train_set=train_set, val_set=val_set, **space_option)
