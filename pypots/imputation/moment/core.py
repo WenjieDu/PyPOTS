@@ -11,8 +11,9 @@ import torch
 
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
-from ...nn.modules.moment import BackboneMOMENT
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.moment import MOMENT_CHECKPOINTS, BackboneMOMENT, CheckpointMOMENT
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
+from ...utils.logging import logger
 
 
 class _MOMENT(ModelCore):
@@ -40,7 +41,6 @@ class _MOMENT(ModelCore):
     ):
         super().__init__()
         self.n_steps = n_steps
-        self.n_features = n_features
         self.training_loss = training_loss
         if validation_metric.__class__.__name__ == "Criterion":
             # in this case, we need validation_metric.lower_better in _train_model() so only pass Criterion()
@@ -48,6 +48,19 @@ class _MOMENT(ModelCore):
             self.validation_metric = self.training_loss
         else:
             self.validation_metric = validation_metric
+
+        if transformer_backbone in MOMENT_CHECKPOINTS:
+            logger.info(
+                f"Loading the {transformer_backbone} checkpoint: its context length, patch size and encoder "
+                "dimensions replace the architecture arguments of this model."
+            )
+            self.backbone = CheckpointMOMENT.from_pretrained(
+                transformer_backbone,
+                head_dropout=head_dropout,
+                finetuning_mode=finetuning_mode,
+            )
+            self.mask_ratio = mask_ratio
+            return
 
         configs = {
             "task_name": "pre-training",
@@ -76,7 +89,7 @@ class _MOMENT(ModelCore):
                 if not name.startswith("head"):
                     param.requires_grad = False
 
-        self.saits_embedding = SaitsEmbedding(n_features * 2, d_model, with_pos=False)
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
 
     def forward(
         self,
@@ -85,22 +98,24 @@ class _MOMENT(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        # WDU: the original PatchTST paper isn't proposed for imputation task. Hence the model doesn't take
-        # the missing mask into account, which means, in the process, the model doesn't know which part of
-        # the input data is missing, and this may hurt the model's imputation performance. Therefore, I apply the
-        # SAITS embedding method to project the concatenation of features and masks into a hidden space, as well as
-        # the output layers to project back from the hidden space to the original space.
-        input_X = self.saits_embedding(X, missing_mask)
-        batch_size = X.shape[0]
-        input_mask = torch.ones([batch_size, self.n_steps], device=X.device)
-        input_X = input_X.permute(0, 2, 1)
+        from_checkpoint = isinstance(self.backbone, CheckpointMOMENT)
+        if from_checkpoint:
+            if self.training and calc_criterion:
+                X = inputs["X_ori"]
+                observed = missing_mask.bool() | inputs["indicating_mask"].bool()
+                missing_mask = self.backbone.mask_observations(observed, self.mask_ratio)
+                hidden_observed = observed & ~missing_mask
+                missing_mask = missing_mask.to(X.dtype)
+            reconstruction = self.backbone(X, missing_mask)
+        else:
+            input_X = self.saits_embedding(X, missing_mask)
+            batch_size = X.shape[0]
+            input_mask = torch.ones([batch_size, self.n_steps], device=X.device)
+            input_X = input_X.permute(0, 2, 1)
 
-        # MOMENT backbone processing
-        reconstruction = self.backbone(input_X, input_mask=input_mask).reconstruction
-        # print(f"reconstruction.shape {reconstruction.shape}")
-        reconstruction = reconstruction.permute(0, 2, 1)
-        # print(f"reconstruction.shape {reconstruction.shape}")
-        reconstruction = reconstruction[:, :, : self.n_features]
+            # MOMENT backbone processing
+            reconstruction = self.backbone(input_X, input_mask=input_mask).reconstruction
+            reconstruction = reconstruction.permute(0, 2, 1)
 
         # replace the observed part with values from X
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
@@ -114,7 +129,8 @@ class _MOMENT(ModelCore):
         if calc_criterion:
             if self.training:  # if in the training mode (the training stage), return loss result from training_loss
                 # `loss` is always the item for backward propagating to update the model
-                loss = self.training_loss(reconstruction, X, missing_mask)
+                loss_mask = hidden_observed if from_checkpoint else missing_mask
+                loss = self.training_loss(reconstruction, X, loss_mask)
                 results["loss"] = loss
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric
                 X_ori, indicating_mask = inputs["X_ori"], inputs["indicating_mask"]

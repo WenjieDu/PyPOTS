@@ -8,7 +8,7 @@ from torch import nn
 from ...nn.modules.autoformer import SeriesDecompositionBlock
 from ...nn.modules.dlinear import BackboneDLinear
 from ...nn.modules.loss import Criterion
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
 
 
 class _DLinear(nn.Module):
@@ -20,26 +20,19 @@ class _DLinear(nn.Module):
         n_pred_features,
         moving_avg_window_size: int,
         individual: bool,
-        d_model: int,
         training_loss: Criterion,
         validation_metric: Criterion,
     ):
         super().__init__()
 
         self.seq_len = n_steps
-        self.pred_len = n_pred_steps
         self.n_pred_features = n_pred_features
 
-        self.individual = individual
-
         self.series_decomp = SeriesDecompositionBlock(moving_avg_window_size)
-        self.backbone = BackboneDLinear(n_steps, n_features, individual, d_model)
+        self.backbone = BackboneDLinear(n_steps, n_features, individual, n_pred_steps=n_pred_steps)
 
-        if not individual:
-            self.seasonal_saits_embedding = SaitsEmbedding(n_features * 2, d_model, with_pos=False)
-            self.trend_saits_embedding = SaitsEmbedding(n_features * 2, d_model, with_pos=False)
-            self.linear_seasonal_output = nn.Linear(d_model, n_features)
-            self.linear_trend_output = nn.Linear(d_model, n_features)
+        self.seasonal_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
+        self.trend_saits_embedding = ChannelwiseSaitsEmbedding(n_features, individual=individual)
 
         self.training_loss = training_loss
         if validation_metric.__class__.__name__ == "Criterion":
@@ -59,19 +52,15 @@ class _DLinear(nn.Module):
         # input preprocessing and embedding for DLinear
         seasonal_init, trend_init = self.series_decomp(X)
 
-        if not self.individual:
-            seasonal_init = self.seasonal_saits_embedding(seasonal_init, missing_mask)
-            trend_init = self.trend_saits_embedding(trend_init, missing_mask)
+        seasonal_init = self.seasonal_saits_embedding(seasonal_init, missing_mask)
+        trend_init = self.trend_saits_embedding(trend_init, missing_mask)
 
         seasonal_output, trend_output = self.backbone(seasonal_init, trend_init)
 
-        if not self.individual:
-            seasonal_output = self.linear_seasonal_output(seasonal_output)
-            trend_output = self.linear_trend_output(trend_output)
-
         output = seasonal_output + trend_output
 
-        forecasting_result = output[:, -self.pred_len :]
+        # the original design forecasts every channel; X_pred holds the first n_pred_features of them (targets first)
+        forecasting_result = output[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

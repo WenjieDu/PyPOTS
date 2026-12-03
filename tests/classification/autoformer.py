@@ -17,7 +17,6 @@ from pypots.utils.logging import logger
 from tests.global_test_config import (
     DATA,
     DEVICE,
-    EPOCHS,
     GENERAL_H5_TEST_SET_PATH,
     GENERAL_H5_TRAIN_SET_PATH,
     GENERAL_H5_VAL_SET_PATH,
@@ -39,6 +38,7 @@ class TestAutoformer(unittest.TestCase):
     # initialize an Adam optimizer
     optimizer = Adam(lr=0.001, weight_decay=1e-5)
 
+    # two epochs leave Autoformer near chance level (ROC-AUC 0.41-0.61 across seeds, #982); five reach 0.71-0.83
     # initialize a Autoformer model
     autoformer = Autoformer(
         DATA["n_steps"],
@@ -51,7 +51,7 @@ class TestAutoformer(unittest.TestCase):
         factor=3,
         moving_avg_window_size=3,
         dropout=0,
-        epochs=EPOCHS,
+        epochs=5,
         saving_path=saving_path,
         optimizer=optimizer,
         device=DEVICE,

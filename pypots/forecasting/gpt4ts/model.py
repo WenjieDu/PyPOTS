@@ -18,6 +18,11 @@ from .core import _GPT4TS
 class GPT4TS(BaseNNForecaster):
     """The PyTorch implementation of the GPT4TS forecasting model :cite:`zhou2023gpt4ts`.
 
+    From the original paper: The method adapts a pretrained language Transformer to time series tasks. Input and
+    output layers are adapted to numerical sequences while attention and feed-forward layers remain frozen. Patching
+    and channel-independent processing reduce the input burden, and different output heads support several analysis
+    tasks.
+
     Parameters
     ----------
     n_steps :
@@ -68,6 +73,10 @@ class GPT4TS(BaseNNForecaster):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -127,6 +136,7 @@ class GPT4TS(BaseNNForecaster):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MSE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -142,6 +152,7 @@ class GPT4TS(BaseNNForecaster):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             enable_amp=True,

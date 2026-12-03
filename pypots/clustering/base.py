@@ -174,6 +174,10 @@ class BaseNNClusterer(BaseNNModel):
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
 
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     training_loss:
         The customized loss function designed by users for training the model.
         If not given, will use the default loss as claimed in the original paper.
@@ -231,6 +235,7 @@ class BaseNNClusterer(BaseNNModel):
         batch_size: int,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         num_workers: int = 0,
         device: str | torch.device | list | None = None,
         enable_amp: bool = False,
@@ -244,6 +249,7 @@ class BaseNNClusterer(BaseNNModel):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             enable_amp=enable_amp,

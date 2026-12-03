@@ -10,6 +10,8 @@ import os
 
 import click
 
+from .base import safe_print
+
 TASK_CHOICES = ["imputation", "classification", "forecasting", "anomaly_detection", "clustering", "representation"]
 
 
@@ -19,8 +21,8 @@ def _save_yaml(data: dict, path: str):
         import yaml
     except ImportError:
         raise ImportError("PyYAML is required to save YAML config files. Install it with: pip install pyyaml")
-    with open(path, "w") as f:
-        yaml.dump(data, f, default_flow_style=False, sort_keys=False)
+    with open(path, "w", encoding="utf-8") as f:
+        yaml.dump(data, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
 
     from ..utils.logging import logger
 
@@ -49,17 +51,17 @@ def model_list(task):
 
     models = list_available_models(task)
 
-    print("\n" + "=" * 70)
-    print(f"{'Task':<25} {'Count':<8} {'Models'}")
-    print("=" * 70)
+    safe_print("\n" + "=" * 70)
+    safe_print(f"{'Task':<25} {'Count':<8} {'Models'}")
+    safe_print("=" * 70)
     for task_name in SUPPORTED_TASKS:
         if task_name not in models:
             continue
         model_list_items = models[task_name]
         count = len(model_list_items)
         names_str = ", ".join(model_list_items) if model_list_items else "(none)"
-        print(f"{task_name:<25} {count:<8} {names_str}")
-    print("=" * 70 + "\n")
+        safe_print(f"{task_name:<25} {count:<8} {names_str}")
+    safe_print("=" * 70 + "\n")
 
 
 @model.command(name="describe", help="Show detailed information about a specific model")
@@ -72,30 +74,30 @@ def model_describe(name, task):
     model_class = get_model_class(task, name)
 
     # Print model docstring
-    print("\n" + "=" * 70)
-    print(f"Model: {name}  |  Task: {task}")
-    print("=" * 70)
+    safe_print("\n" + "=" * 70)
+    safe_print(f"Model: {name}  |  Task: {task}")
+    safe_print("=" * 70)
 
     docstring = model_class.__doc__
     if docstring:
-        print("\nDescription:")
-        print(docstring)
+        safe_print("\nDescription:")
+        safe_print(docstring)
     else:
-        print("\n(No docstring available)")
+        safe_print("\n(No docstring available)")
 
     # Print __init__ parameters
     params = get_model_init_params(task, name)
     if params:
-        print("-" * 70)
-        print(f"{'Parameter':<25} {'Type':<30} {'Default'}")
-        print("-" * 70)
+        safe_print("-" * 70)
+        safe_print(f"{'Parameter':<25} {'Type':<30} {'Default'}")
+        safe_print("-" * 70)
         for param_name, info in params.items():
             type_str = info.get("type", "-")
             default_str = repr(info["default"]) if "default" in info else "(required)"
-            print(f"{param_name:<25} {type_str:<30} {default_str}")
-        print("-" * 70 + "\n")
+            safe_print(f"{param_name:<25} {type_str:<30} {default_str}")
+        safe_print("-" * 70 + "\n")
     else:
-        print("(No __init__ parameters found)\n")
+        safe_print("(No __init__ parameters found)\n")
 
 
 @model.command(name="inspect", help="Inspect a saved .pypots model file")
@@ -158,7 +160,7 @@ def model_config(name, task, output):
         if ext in (".yaml", ".yml"):
             _save_yaml(template, output)
         elif ext == ".json":
-            with open(output, "w") as f:
+            with open(output, "w", encoding="utf-8") as f:
                 json.dump(template, f, indent=2, default=str)
 
             from ..utils.logging import logger
@@ -171,6 +173,6 @@ def model_config(name, task, output):
         try:
             import yaml
 
-            print(yaml.dump(template, default_flow_style=False, sort_keys=False))
+            safe_print(yaml.dump(template, default_flow_style=False, sort_keys=False, allow_unicode=False))
         except ImportError:
-            print(json.dumps(template, indent=2, default=str))
+            safe_print(json.dumps(template, indent=2, default=str))

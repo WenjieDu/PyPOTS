@@ -21,6 +21,11 @@ from .core import _TimesNet
 class TimesNet(BaseNNImputer):
     """The PyTorch implementation of the TimesNet model :cite:`wu2023timesnet`.
 
+    From the original paper: TimesNet models temporal variation by identifying periodic patterns in time series. It
+    reshapes a sequence into period-aligned tensors to expose variations within and across periods. A convolutional
+    block processes the resulting representations, which are combined and used for different time series analysis
+    tasks.
+
     Parameters
     ----------
     n_steps :
@@ -62,6 +67,10 @@ class TimesNet(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -117,6 +126,7 @@ class TimesNet(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -132,6 +142,7 @@ class TimesNet(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

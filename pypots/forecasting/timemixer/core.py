@@ -7,8 +7,6 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from torch import nn
-
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
 from ...nn.modules.timemixer import BackboneTimeMixer
@@ -54,7 +52,7 @@ class _TimeMixer(ModelCore):
             n_steps=n_steps,
             n_features=n_features,
             n_pred_steps=n_pred_steps,
-            n_pred_features=n_pred_features,
+            n_pred_features=n_features,  # the original's c_out equals the number of input channels
             n_layers=n_layers,
             d_model=d_model,
             d_ffn=d_ffn,
@@ -70,8 +68,6 @@ class _TimeMixer(ModelCore):
             use_norm=use_norm,
         )
 
-        self.output_projection = nn.Linear(n_features, n_pred_features)
-
     def forward(
         self,
         inputs: dict,
@@ -83,10 +79,9 @@ class _TimeMixer(ModelCore):
         # TimesMixer processing
         enc_out = self.model.forecast(X, None)
 
-        # project back the original data space
-        forecasting_result = self.output_projection(enc_out)
-        # the raw output has length = n_steps+n_pred_steps, we only need the last n_pred_steps
-        forecasting_result = forecasting_result[:, -self.n_pred_steps :]
+        # the raw output has length = n_steps+n_pred_steps, we only need the last n_pred_steps;
+        # as in the original design, every channel is forecast; X_pred holds the first n_pred_features (targets first)
+        forecasting_result = enc_out[:, -self.n_pred_steps :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

@@ -18,6 +18,11 @@ from .core import _MICN
 class MICN(BaseNNForecaster):
     """The PyTorch implementation of the MICN model :cite:`wang2023micn` for time series forecasting.
 
+    From the original paper: MICN forecasts a time series by separating trend and seasonal components. Its seasonal
+    network uses multiscale branches with downsampled convolution for local features and isometric convolution for
+    global context. Branch outputs are merged and combined with a trend prediction based on regression or mean
+    estimation.
+
     Parameters
     ----------
     n_steps :
@@ -30,7 +35,10 @@ class MICN(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. MICN forecasts every input channel, as in its original design,
+        and returns the first ``n_pred_features`` of them, so the target features must be the first columns of
+        ``X``. Its embedding and seasonal convolutions mix channels, as in the original, so the other input
+        channels can affect the target forecasts.
 
     n_layers :
         The number of layers in the MICN model.
@@ -55,6 +63,10 @@ class MICN(BaseNNForecaster):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -109,6 +121,7 @@ class MICN(BaseNNForecaster):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MSE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -124,6 +137,7 @@ class MICN(BaseNNForecaster):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

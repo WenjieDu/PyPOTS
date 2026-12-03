@@ -6,6 +6,8 @@ The implementation of TiDE for the partially-observed time-series imputation tas
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 from torch.utils.data import DataLoader
 
@@ -22,6 +24,10 @@ class TiDE(BaseNNImputer):
     """The PyTorch implementation of the TiDE model.
     TiDE is originally proposed by Das et al. in :cite:`das2023tide`.
 
+    From the original paper: TiDE uses dense residual multilayer perceptrons for long-horizon forecasting.
+    Covariates are projected and combined with past observations in an encoder. A decoder, temporal decoder and
+    linear residual connection produce predictions conditioned on future covariates.
+
     Parameters
     ----------
     n_steps :
@@ -34,7 +40,7 @@ class TiDE(BaseNNImputer):
         The number of layers in the TiDE model.
 
     d_model :
-        The dimension of the model.
+        Deprecated and unused. Pass None to omit the legacy embedding width.
 
     d_hidden :
         The dimension of the hidden layer in the model.
@@ -64,6 +70,10 @@ class TiDE(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -110,7 +120,7 @@ class TiDE(BaseNNImputer):
         n_steps: int,
         n_features: int,
         n_layers: int,
-        d_model: int,
+        d_model: int | None,
         d_hidden: int,
         d_feature_encode: int,
         d_temporal_decoder_hidden: int,
@@ -120,6 +130,7 @@ class TiDE(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -135,6 +146,7 @@ class TiDE(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,
@@ -146,6 +158,8 @@ class TiDE(BaseNNImputer):
         self.n_features = n_features
         # model hyperparameters
         self.n_layers = n_layers
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by TiDE.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
         self.d_hidden = d_hidden
         self.d_feature_encode = d_feature_encode
@@ -159,7 +173,6 @@ class TiDE(BaseNNImputer):
             n_steps=self.n_steps,
             n_features=self.n_features,
             n_layers=self.n_layers,
-            d_model=self.d_model,
             d_hidden=self.d_hidden,
             d_feature_encode=self.d_feature_encode,
             d_temporal_decoder_hidden=self.d_temporal_decoder_hidden,

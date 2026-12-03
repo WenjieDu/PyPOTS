@@ -25,6 +25,10 @@ from .data import DatasetForCRLI
 class CRLI(BaseNNClusterer):
     """The PyTorch implementation of the CRLI model :cite:`ma2021CRLI`.
 
+    From the original paper: CRLI learns temporal representations for clustering incomplete time series. A recurrent
+    generator imputes values while a discriminator encourages agreement with observed data. Joint clustering and
+    reconstruction objectives guide representation learning.
+
     Parameters
     ----------
     n_steps :
@@ -68,6 +72,10 @@ class CRLI(BaseNNClusterer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     G_optimizer :
         The optimizer for the generator training.
@@ -120,6 +128,7 @@ class CRLI(BaseNNClusterer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         G_optimizer: Optimizer | type = Adam,
         D_optimizer: Optimizer | type = Adam,
         num_workers: int = 0,
@@ -135,6 +144,7 @@ class CRLI(BaseNNClusterer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

@@ -23,6 +23,10 @@ class iTransformer(BaseNNImputer):
     """The PyTorch implementation of the iTransformer model.
     iTransformer is originally proposed by Liu et al. in :cite:`liu2024itransformer`.
 
+    From the original paper: iTransformer embeds the history of each variate as a token rather than embedding time
+    points as tokens. Attention models relations among variates, while feed-forward networks learn temporal
+    representations within tokens. A projection maps each token to its forecast horizon.
+
 
     Parameters
     ----------
@@ -77,6 +81,10 @@ class iTransformer(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -135,6 +143,7 @@ class iTransformer(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -150,6 +159,7 @@ class iTransformer(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

@@ -6,6 +6,8 @@ The implementation of FiLM for the partially-observed time-series forecasting ta
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 
 from ...nn.modules.loss import MSE, Criterion
@@ -17,6 +19,11 @@ from .core import _FiLM
 
 class FiLM(BaseNNForecaster):
     """The PyTorch implementation of the FiLM model :cite:`zhou2022film` for time series forecasting.
+
+    From the original paper: FiLM is a model for long-term forecasting that compresses historical observations into
+    a Legendre polynomial representation. A frequency-enhanced layer filters spectral components, with a low-rank
+    approximation to reduce computation. Multiscale experts combine forecasts derived from different historical
+    windows.
 
     Parameters
     ----------
@@ -30,7 +37,9 @@ class FiLM(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features.
+        Put target features in the first ``n_pred_features`` columns of ``X``.
+        Each forecast depends on the values and observation mask of its own input channel.
 
     window_size :
         A list including the window sizes for the HiPPO projection layers.
@@ -47,7 +56,7 @@ class FiLM(BaseNNForecaster):
         It has to be one of [0, 1, 2].
 
     d_model :
-        The dimension of the model.
+        Deprecated and unused.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -59,6 +68,10 @@ class FiLM(BaseNNForecaster):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -111,10 +124,11 @@ class FiLM(BaseNNForecaster):
         modes1: int = 32,
         dropout: float = 0.5,
         mode_type: int = 0,
-        d_model: int = 128,
+        d_model: int | None = None,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MSE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -130,6 +144,7 @@ class FiLM(BaseNNForecaster):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,
@@ -148,6 +163,8 @@ class FiLM(BaseNNForecaster):
         self.modes1 = modes1
         self.dropout = dropout
         self.mode_type = mode_type
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by FiLM.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
 
         # set up the model
@@ -161,7 +178,6 @@ class FiLM(BaseNNForecaster):
             modes1=self.modes1,
             ratio=self.dropout,
             mode_type=self.mode_type,
-            d_model=self.d_model,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

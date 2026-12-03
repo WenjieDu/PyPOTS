@@ -26,6 +26,11 @@ from .core import _USGAN
 class USGAN(BaseNNImputer):
     """The PyTorch implementation of the USGAN model. Refer to :cite:`miao2021SSGAN`.
 
+    From the original paper: USGAN is the unsupervised variant of the semi-supervised generative adversarial model
+    SSGAN. A generator imputes missing time series entries and a discriminator uses a temporal reminder matrix to
+    distinguish observed and imputed values. The full SSGAN paper additionally uses a classifier to guide the
+    generator with label information.
+
     Parameters
     ----------
     n_steps : int
@@ -62,6 +67,10 @@ class USGAN(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     G_optimizer : :class:`pypots.optim.Optimizer`
         The optimizer for the generator training.
@@ -109,6 +118,7 @@ class USGAN(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         G_optimizer: Optimizer | type = Adam,
         D_optimizer: Optimizer | type = Adam,
         num_workers: int = 0,
@@ -123,6 +133,7 @@ class USGAN(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

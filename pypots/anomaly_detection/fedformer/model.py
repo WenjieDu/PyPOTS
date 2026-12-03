@@ -21,6 +21,10 @@ from ..base import BaseNNDetector
 class FEDformer(BaseNNDetector):
     """The PyTorch implementation of the FEDformer model for the anomaly detection task.
 
+    From the original paper: FEDformer combines series decomposition with frequency-enhanced Transformer blocks.
+    Seasonal and trend components are separated inside the network. Fourier or wavelet representations replace dense
+    temporal attention with a reduced set of spectral modes.
+
     FEDformer was originally proposed by Zhou et al. in :cite:`zhou2022fedformer`.
 
     Parameters
@@ -76,6 +80,10 @@ class FEDformer(BaseNNDetector):
     patience : int, optional
         Patience for early stopping. Disabled if None.
 
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     training_loss : Criterion or type, optional
         Loss function during training. Default is MAE.
 
@@ -120,6 +128,7 @@ class FEDformer(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -137,6 +146,7 @@ class FEDformer(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

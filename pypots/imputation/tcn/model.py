@@ -22,6 +22,11 @@ class TCN(BaseNNImputer):
     """The PyTorch implementation of the TCN model.
     TCN is originally proposed by Bai et al. in :cite:`bai2018tcn`.
 
+    From the original paper: The generic temporal convolutional network uses causal dilated convolutions and
+    residual blocks for sequence modeling. The receptive field increases with depth and dilation while maintaining
+    the temporal ordering of outputs. The paper evaluates the architecture against canonical recurrent networks on
+    synthetic and sequence-modeling benchmarks.
+
     Parameters
     ----------
     n_steps :
@@ -58,6 +63,10 @@ class TCN(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -112,6 +121,7 @@ class TCN(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -127,6 +137,7 @@ class TCN(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

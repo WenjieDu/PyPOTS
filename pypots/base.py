@@ -5,7 +5,10 @@ The base (abstract) classes for models in PyPOTS.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import functools
+import inspect
 import os
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterable
 from copy import deepcopy
@@ -37,7 +40,50 @@ from .utils.devices import (
 )
 from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
-from .utils.logging import logger, logger_creator
+from .utils.logging import logger, quiet_logging
+
+
+# public entry points whose logging follows the model's own ``verbose`` setting
+_VERBOSITY_SCOPED = (
+    "fit",
+    "predict",
+    "impute",
+    "classify",
+    "forecast",
+    "cluster",
+    "detect",
+    "represent",
+    "predict_proba",
+    "save",
+    "load",
+)
+
+
+def _scope_to_verbosity(method):
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        with quiet_logging(not getattr(self, "verbose", True)):
+            return method(self, *args, **kwargs)
+
+    wrapper._pypots_verbosity_scoped = True
+    return wrapper
+
+
+def _scope_init_to_verbosity(init):
+    signature = inspect.signature(init)
+
+    @functools.wraps(init)
+    def wrapper(self, *args, **kwargs):
+        try:
+            arguments = signature.bind_partial(self, *args, **kwargs).arguments
+        except TypeError:
+            arguments = {}
+        verbose = arguments.get("verbose", getattr(signature.parameters.get("verbose"), "default", True))
+        with quiet_logging(verbose is False):
+            init(self, *args, **kwargs)
+
+    wrapper._pypots_verbosity_scoped = True
+    return wrapper
 
 
 class BaseModel(ABC):
@@ -91,6 +137,12 @@ class BaseModel(ABC):
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
         capture_constructor(cls)
+        # ``verbose=False`` silences INFO logs only while this model builds and runs, not for the whole process
+        for name in ("__init__", *_VERBOSITY_SCOPED):
+            method = cls.__dict__.get(name)
+            if callable(method) and not getattr(method, "_pypots_verbosity_scoped", False):
+                scope = _scope_init_to_verbosity if name == "__init__" else _scope_to_verbosity
+                setattr(cls, name, scope(method))
 
     def __init__(
         self,
@@ -115,9 +167,6 @@ class BaseModel(ABC):
         # default as false, determine in _setup_device() with consideration on enable_amp and cuda availability
         self.amp_enabled = False
         self.enable_amp = enable_amp
-
-        if not self.verbose:
-            logger_creator.set_level("warning")
 
         self.model = None
         self.summary_writer = None
@@ -230,6 +279,15 @@ class BaseModel(ABC):
             logger.info(f"Tensorboard file will be saved to {tb_saving_path}")
         else:
             logger.warning("‼️ saving_path not given. Model files and tensorboard file will not be saved.")
+
+    def _training_time_is_up(self, started: float) -> bool:
+        """Whether training_time_limit has been reached; under DDP, every rank stops if any rank has."""
+        if self.training_time_limit is None:
+            return False
+        reached = float(time.monotonic() - started >= self.training_time_limit)
+        if ddp_is_initialized():
+            reached = all_reduce_mean(reached)
+        return reached > 0
 
     def _sync_epoch_loss_if_ddp(self, mean_loss: float) -> float:
         """Average the per-epoch training/validation metric across DDP ranks.
@@ -651,6 +709,11 @@ class BaseModel(ABC):
         #  but we may have multi optimizers for a model, e.g. GANs, https://github.com/WenjieDu/PyPOTS/issues/599
 
 
+for _name in _VERBOSITY_SCOPED:
+    if callable(BaseModel.__dict__.get(_name)):
+        setattr(BaseModel, _name, _scope_to_verbosity(BaseModel.__dict__[_name]))
+
+
 class BaseNNModel(BaseModel):
     """The abstract class for all neural-network models.
 
@@ -666,6 +729,11 @@ class BaseNNModel(BaseModel):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock limit for training, in seconds. The time is checked at the end of every epoch: once the limit
+        is reached, training stops after that epoch and the best model so far is kept, like early stopping. A run
+        can therefore exceed the limit by up to one epoch. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -736,6 +804,7 @@ class BaseNNModel(BaseModel):
         batch_size: int,
         epochs: int,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         num_workers: int = 0,
         device: str | torch.device | list | None = None,
         enable_amp: bool = False,
@@ -796,6 +865,12 @@ class BaseNNModel(BaseModel):
         self.validation_metric = validation_metric
         self.validation_metric_name = validation_metric_name
         self.original_patience = patience
+        if training_time_limit is not None and (type(training_time_limit) is not int or training_time_limit <= 0):
+            raise ValueError(
+                f"training_time_limit must be a positive int (seconds) or None, got {training_time_limit!r}"
+            )
+        self.training_time_limit = training_time_limit
+        self.training_time_exceeded = False
         self.num_workers = num_workers
 
         self.model = None
@@ -881,6 +956,8 @@ class BaseNNModel(BaseModel):
         self.patience = self.original_patience
         lower_better = self.validation_metric.lower_better if val_dataloader is not None else True
         begin_training(self, train_dataloader, val_dataloader, lower_better=lower_better)
+        self.training_time_exceeded = False
+        training_started = time.monotonic()
 
         if lower_better:
             self.best_loss = float("inf")
@@ -988,6 +1065,14 @@ class BaseNNModel(BaseModel):
                 if self.patience == 0:
                     logger.info("Exceeded the training patience. Terminating the training procedure...")
                     finish_training(self, "completed", "early_stopping")
+                    break
+                if self._training_time_is_up(training_started):
+                    self.training_time_exceeded = True
+                    logger.info(
+                        f"Reached the training time limit of {self.training_time_limit} seconds after epoch {epoch}. "
+                        "Terminating the training procedure and keeping the best model so far..."
+                    )
+                    finish_training(self, "completed", "time_limit")
                     break
             else:
                 finish_training(self, "completed", "max_epochs")

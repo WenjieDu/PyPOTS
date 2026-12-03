@@ -22,6 +22,10 @@ from .data import DatasetForTRMF
 class TRMF(BaseImputer):
     """Temporal Regularized Matrix Factorization (TRMF) imputation method.
 
+    From the original paper: Temporal regularized matrix factorization jointly learns latent factors and temporal
+    dependencies for high-dimensional time series. An autoregressive regularizer captures dependencies among latent
+    temporal factors. The learned factors support both future prediction and reconstruction of missing observations.
+
     Parameters
     ----------
 

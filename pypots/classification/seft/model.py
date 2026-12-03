@@ -18,6 +18,11 @@ from .core import _SeFT
 class SeFT(BaseNNClassifier):
     """The PyTorch implementation of the SeFT model :cite:`horn2020seft`.
 
+    From the original paper: SeFT represents irregular time series as sets of timestamped observations rather than
+    regular sequences. A differentiable set function embeds observations and an attention mechanism aggregates their
+    contributions to the prediction. The model supports classification of asynchronous measurements and online
+    prediction.
+
     Parameters
     ----------
     n_steps :
@@ -65,6 +70,10 @@ class SeFT(BaseNNClassifier):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -121,6 +130,7 @@ class SeFT(BaseNNClassifier):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = CrossEntropy,
         validation_metric: Criterion | type = CrossEntropy,
         optimizer: Optimizer | type = Adam,
@@ -137,6 +147,7 @@ class SeFT(BaseNNClassifier):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

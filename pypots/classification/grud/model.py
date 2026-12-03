@@ -22,6 +22,10 @@ from .data import DatasetForGRUD
 class GRUD(BaseNNClassifier):
     """The PyTorch implementation of the GRU-D model :cite:`che2018GRUD`.
 
+    From the original paper: GRU-D incorporates missingness patterns into a gated recurrent unit. Masks identify
+    observed values while elapsed times drive learned decay mechanisms for inputs and hidden states. The recurrent
+    representation is used for classification of partially observed multivariate time series.
+
     Parameters
     ----------
     n_steps :
@@ -46,6 +50,10 @@ class GRUD(BaseNNClassifier):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -96,6 +104,7 @@ class GRUD(BaseNNClassifier):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = CrossEntropy,
         validation_metric: Criterion | type = CrossEntropy,
         optimizer: Optimizer | type = Adam,
@@ -112,6 +121,7 @@ class GRUD(BaseNNClassifier):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

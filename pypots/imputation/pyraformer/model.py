@@ -22,6 +22,10 @@ class Pyraformer(BaseNNImputer):
     """The PyTorch implementation of the Pyraformer model.
     Pyraformer is originally proposed by Liu et al. in :cite:`liu2022pyraformer`.
 
+    From the original paper: Pyraformer uses a pyramidal attention module to represent temporal dependencies at
+    multiple resolutions. Coarser-scale nodes summarize finer-scale nodes, and neighboring nodes communicate within
+    each scale. Forecasting heads produce either single-step predictions or multi-step outputs.
+
     Parameters
     ----------
     n_steps :
@@ -70,6 +74,10 @@ class Pyraformer(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -128,6 +136,7 @@ class Pyraformer(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -143,6 +152,7 @@ class Pyraformer(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,
