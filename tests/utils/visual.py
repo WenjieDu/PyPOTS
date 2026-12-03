@@ -5,6 +5,9 @@ Test cases for the functions in package `pypots.utils.visual`.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import shutil
+from pathlib import Path
+
 import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
@@ -14,10 +17,34 @@ from pypots.utils import visual
 from pypots.utils.visual.attention_map import plot_attention
 from pypots.utils.visual.clustering import plot_cluster_means, plot_clusters
 from pypots.utils.visual.data import plot_data, plot_missingness
-from tests.utils.visual_cases import example_plots, invalid_plot_calls
+from tests.utils import visual_checks
+from tests.utils.visual_cases import (
+    anomaly_overlap_example,
+    example_plots,
+    invalid_plot_calls,
+    shared_legend_example,
+)
 from tests.utils.visual_models import MODEL_PLOTS
 
 matplotlib.use("Agg")
+pytestmark = pytest.mark.xdist_group(name="utils-visualization")
+REVIEW_DPI = 120
+TestPlotArtists = visual_checks.PlotArtistChecks
+
+
+@pytest.fixture(scope="module", autouse=True)
+def review_directory():
+    from tests.global_test_config import RESULT_SAVING_DIR
+
+    directory = Path(RESULT_SAVING_DIR) / "visualization"
+    if directory.exists():
+        shutil.rmtree(directory)
+    directory.mkdir(parents=True)
+    return directory
+
+
+def save_review_image(directory, name, figure):
+    figure.savefig(directory / f"{name}.png", dpi=REVIEW_DPI)
 
 
 @pytest.fixture(autouse=True)
@@ -163,57 +190,6 @@ def test_plot_data_legacy_style_behavior():
     assert after == before
 
 
-def test_plot_forecast_facets(monkeypatch):
-    monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
-    history = np.arange(12).reshape(2, 3, 2)
-    forecast = np.arange(8).reshape(2, 2, 2)
-    fig, axes = plt.subplots(2, 2)
-    before = plt.rcParams.copy()
-
-    assert visual.plot_forecast(history, forecast, forecast + 1, sample_idx=[1, 0], axes=axes) is fig
-    assert len(fig.axes) == 4
-    first = axes[0, 0]
-    assert first.get_title() == "Sample 1 · Feature 0"
-    assert first.get_xlabel() == "Time step"
-    assert [line.get_label() for line in first.lines] == ["History", "Forecast", "Ground truth"]
-    np.testing.assert_array_equal(first.lines[0].get_xdata(), [-3, -2, -1])
-    np.testing.assert_array_equal(first.lines[0].get_ydata(), history[1, :, 0])
-    np.testing.assert_array_equal(first.lines[2].get_xdata(), [0, 1])
-    np.testing.assert_array_equal(axes[1, 1].lines[1].get_ydata(), forecast[0, :, 1])
-    assert plt.rcParams.copy() == before
-
-
-@pytest.mark.parametrize("lifts", [False, True])
-def test_plot_forecast_sample_interval(lifts):
-    samples = np.array([[[[0], [2]], [[2], [4]], [[4], [6]]]])
-    result = {"forecasting": samples}
-    if lifts:
-        result = {"forecasting": np.array([[[1], [3]]]), "forecasting_samples": samples}
-
-    fig = visual.plot_forecast([0, 1], result, interval=(0.25, 0.75))
-    ax = fig.axes[0]
-    np.testing.assert_array_equal(ax.lines[1].get_ydata(), [1, 3] if lifts else [2, 4])
-    band = ax.collections[0]
-    assert band.get_label() == "25%–75% sample quantiles"
-    assert set(band.get_paths()[0].vertices[:, 1]) == {1, 3, 5}
-
-
-def test_plot_forecast_explicit_quantiles():
-    fig = visual.plot_forecast([1, 2], quantiles={0.9: [5, 6], 0.1: [1, 2], 0.5: [3, 4]})
-    ax = fig.axes[0]
-    np.testing.assert_array_equal(ax.lines[1].get_ydata(), [3, 4])
-    assert ax.collections[0].get_label() == "10%–90% quantiles"
-    with pytest.raises(ValueError, match="ground_truth"):
-        visual.plot_forecast([1, 2], [3, 4], [5])
-
-
-def test_plot_forecast_one_step_quantile_interval():
-    fig = visual.plot_forecast([1, 2], quantiles={0.1: [2], 0.9: [4]})
-    ax = fig.axes[0]
-    assert len(ax.lines) == 1
-    np.testing.assert_array_equal(ax.collections[0].get_segments(), [[[0, 2], [0, 4]]])
-
-
 @pytest.fixture
 def missing_dataset():
     return np.array(
@@ -268,59 +244,6 @@ def test_plot_gap_lengths(missing_dataset):
     assert plt.rcParams.copy() == before
 
 
-@pytest.mark.parametrize("lifts", [False, True])
-def test_plot_imputation_uncertainty(lifts):
-    draws = np.array([[[[1], [2], [5]], [[1], [4], [5]], [[1], [6], [5]]]])
-    imputation = {"imputation": draws}
-    if lifts:
-        imputation = {"imputation": np.array([[[1], [5], [5]]]), "imputation_samples": draws}
-
-    fig, ax = plt.subplots()
-    before = plt.rcParams.copy()
-    assert visual.plot_imputation_uncertainty([1, np.nan, 5], imputation, interval=(0.25, 0.75), ax=ax) is fig
-    assert len(fig.axes) == 1
-    assert ax.get_xlabel() == "Time step"
-    assert ax.lines[1].get_marker() == "o"
-    np.testing.assert_array_equal(ax.lines[0].get_ydata(), [1, 5 if lifts else 4, 5])
-    np.testing.assert_array_equal(ax.lines[1].get_xdata(), [0, 2])
-    assert ax.collections[0].get_label() == "25%–75% sample quantiles"
-    vertices = ax.collections[0].get_paths()[0].vertices
-    assert set(vertices[vertices[:, 0] == 1, 1]) == {3, 5}
-    assert plt.rcParams.copy() == before
-
-
-def test_plot_imputation_error_by_gap():
-    target = [1, 2, np.nan, 4, 5]
-    imputed = [2, 5, np.nan, 9, 20]
-    mask = [1, 1, 0, 1, 0]
-    fig, ax = plt.subplots()
-    before = plt.rcParams.copy()
-    assert visual.plot_imputation_error_by_gap(target, imputed, mask, ax=ax) is fig
-    assert [bar.get_height() for bar in ax.patches] == [5, 2]
-    assert ax.get_ylabel() == "MAE"
-    assert ax.get_xlabel() == "Gap length (steps)"
-    assert plt.rcParams.copy() == before
-    with pytest.raises(ValueError, match="finite"):
-        visual.plot_imputation_error_by_gap(target, imputed, [1, 1, 1, 1, 0])
-    empty = visual.plot_imputation_error_by_gap(target, imputed, np.zeros(5))
-    assert len(empty.axes[0].patches) == 0
-
-
-def test_plot_imputer_comparison():
-    observed = [[0, 1], [0, np.nan], [0, 3]]
-    estimates = {"Method A": [[0, 1], [0, 1], [0, 3]], "Method B": [[0, 1], [0, 2], [0, 3]]}
-    truth = [[0, 1], [0, 2.5], [0, 3]]
-    fig, ax = plt.subplots()
-    before = plt.rcParams.copy()
-    assert visual.plot_imputer_comparison(observed, estimates, ground_truth=truth, feature_idx=1, ax=ax) is fig
-    assert len(fig.axes) == 1
-    assert [line.get_label() for line in ax.lines] == ["Method A", "Method B", "Ground truth", "Observed"]
-    np.testing.assert_array_equal(ax.lines[1].get_ydata(), [1, 2, 3])
-    np.testing.assert_array_equal(ax.lines[3].get_xdata(), [0, 2])
-    assert ax.get_xlabel() == "Time step"
-    assert plt.rcParams.copy() == before
-
-
 def test_plot_anomalies_threshold_and_segments():
     series = np.arange(10).reshape(2, 5, 1)
     scores = [[0, 0, 0, 0, 0], [0.1, 0.7, 0.8, 0.5, 0.9]]
@@ -358,49 +281,39 @@ def test_plot_anomalies_detector_result():
 
 
 @pytest.mark.parametrize("style", ["pypots", None])
-def test_plot_style_is_local(style):
-    with plt.rc_context({"figure.dpi": 143, "font.family": "serif"}):
+def test_review_images_cover_public_plotters(style, review_directory):
+    rc = {"figure.dpi": 143, "font.family": "serif"} if style is None else None
+    case = "caller_rc" if style is None else "default"
+    style_kwargs = {"style": None} if style is None else {}
+    with plt.rc_context(rc):
         before = plt.rcParams.copy()
         for plot, args, kwargs in example_plots():
-            fig = plot(*args, **kwargs, style=style)
+            fig = plot(*args, **kwargs, **style_kwargs)
             assert plt.rcParams.copy() == before
             assert fig.get_dpi() == (110 if style == "pypots" else 143)
             assert fig.axes[0].title.get_fontfamily() == (["DejaVu Sans"] if style == "pypots" else ["serif"])
+            save_review_image(review_directory, f"{plot.__name__}__{case}", fig)
             plt.close(fig)
+
+        original = np.arange(8, dtype=float).reshape(1, 4, 2)
+        observed = original.copy()
+        observed[:, 1:3, 0] = np.nan
+        plot_data(observed, original, original + 0.5, sample_idx=0, n_rows=1, n_cols=2, fig_size=(9, 3))
+        save_review_image(review_directory, f"plot_data__{case}", plt.gcf())
+
+    required = {name for name in visual.__all__ if name.startswith("plot_")} | {"plot_data"}
+    rendered = {path.name.split("__")[0] for path in review_directory.glob(f"*__{case}.png")}
+    assert required <= rendered, f"Missing review PNGs for: {sorted(required - rendered)}"
 
 
 @pytest.mark.parametrize("manual_axes", [False, True])
-def test_shared_legend_outside_panels(manual_axes):
-    fig = plt.figure(figsize=(5, 4))
-    if manual_axes:
-        axes = [fig.add_axes([0.15, 0.08, 0.35, 0.8]), fig.add_axes([0.55, 0.08, 0.35, 0.8])]
-    else:
-        axes = fig.subplots(1, 2)
-    history = [[0, 4], [1, 2], [2, 1]]
-    forecast = [[3, 0], [4, 1]]
-    visual.plot_forecast(history, forecast, [[2, 1], [3, 2]], axes=axes)
-    fig.canvas.draw()
-
-    assert len(fig.legends) == 1
-    assert [text.get_text() for text in fig.legends[0].texts] == ["History", "Forecast", "Ground truth"]
-    bbox = fig.legends[0].get_window_extent()
-    assert fig.bbox.contains(bbox.x0, bbox.y0)
-    assert fig.bbox.contains(bbox.x1, bbox.y1)
-    for ax in axes:
-        assert ax.get_legend() is None
-        assert bbox.y1 < ax.get_tightbbox(fig.canvas.get_renderer()).y0
+def test_shared_legend_outside_panels(manual_axes, review_directory):
+    case = "manual_axes_legend" if manual_axes else "external_legend"
+    save_review_image(review_directory, f"plot_forecast__{case}", shared_legend_example(manual_axes))
 
 
-def test_anomaly_overlap_uses_separate_opaque_bands():
-    fig = visual.plot_anomalies([1, 2, 3, 4], [0.1, 0.7, 0.8, 0.1], 0.5, true_anomalies=[0, 0, 1, 1])
-    fig.canvas.draw()
-    for ax in fig.axes:
-        true, predicted = ax.patches
-        true_box, predicted_box = true.get_extents(), predicted.get_extents()
-        assert true_box.x0 < predicted_box.x1
-        assert predicted_box.x0 < true_box.x1
-        assert predicted_box.y1 < true_box.y0
-        assert true.get_facecolor()[-1] == predicted.get_facecolor()[-1] == 1
+def test_anomaly_overlap_uses_separate_opaque_bands(review_directory):
+    save_review_image(review_directory, "plot_anomalies__overlap", anomaly_overlap_example())
 
 
 @pytest.mark.parametrize(("plot", "args", "kwargs", "error", "message"), invalid_plot_calls())
@@ -456,7 +369,7 @@ def test_narrow_panel_can_replace_legend():
 
 
 @pytest.mark.parametrize("model_case", MODEL_PLOTS)
-def test_real_model_output(model_case):
+def test_real_model_output(model_case, review_directory):
     import torch
 
     n_threads = torch.get_num_threads()
@@ -465,7 +378,9 @@ def test_real_model_output(model_case):
         with torch.random.fork_rng(devices=[]):
             torch.random.default_generator.manual_seed(2023)
             figures = MODEL_PLOTS[model_case]()
-        assert all(figure.axes for figure in figures.values())
+        for name, figure in figures.items():
+            assert figure.axes
+            save_review_image(review_directory, name, figure)
     finally:
         torch.set_num_threads(n_threads)
 

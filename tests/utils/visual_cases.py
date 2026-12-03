@@ -2,6 +2,7 @@
 
 # License: BSD-3-Clause
 
+import matplotlib.pyplot as plt
 import numpy as np
 
 from pypots.utils import visual
@@ -207,3 +208,38 @@ def invalid_plot_calls():
             id="anomaly-key",
         ),
     ]
+
+
+def shared_legend_example(manual_axes):
+    fig = plt.figure(figsize=(5, 4))
+    if manual_axes:
+        axes = [fig.add_axes([0.15, 0.08, 0.35, 0.8]), fig.add_axes([0.55, 0.08, 0.35, 0.8])]
+    else:
+        axes = fig.subplots(1, 2)
+    history = [[0, 4], [1, 2], [2, 1]]
+    forecast = [[3, 0], [4, 1]]
+    visual.plot_forecast(history, forecast, [[2, 1], [3, 2]], axes=axes)
+    fig.canvas.draw()
+
+    assert len(fig.legends) == 1
+    assert [text.get_text() for text in fig.legends[0].texts] == ["History", "Forecast", "Ground truth"]
+    bbox = fig.legends[0].get_window_extent()
+    assert fig.bbox.contains(bbox.x0, bbox.y0)
+    assert fig.bbox.contains(bbox.x1, bbox.y1)
+    for ax in axes:
+        assert ax.get_legend() is None
+        assert bbox.y1 < ax.get_tightbbox(fig.canvas.get_renderer()).y0
+    return fig
+
+
+def anomaly_overlap_example():
+    fig = visual.plot_anomalies([1, 2, 3, 4], [0.1, 0.7, 0.8, 0.1], 0.5, true_anomalies=[0, 0, 1, 1])
+    fig.canvas.draw()
+    for ax in fig.axes:
+        true, predicted = ax.patches
+        true_box, predicted_box = true.get_extents(), predicted.get_extents()
+        assert true_box.x0 < predicted_box.x1
+        assert predicted_box.x0 < true_box.x1
+        assert predicted_box.y1 < true_box.y0
+        assert true.get_facecolor()[-1] == predicted.get_facecolor()[-1] == 1
+    return fig
