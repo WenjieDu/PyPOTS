@@ -100,11 +100,13 @@ def test_plot_attention_draws_ticks_and_keeps_style_local():
     before = plt.rcParams.copy()
     fig = plot_attention([0, 1, 2, 3], np.eye(4), fontscale=1.5)
     heatmap, colorbar = fig.axes
-    assert len(heatmap.collections) == 1
+    assert len(heatmap.images) == 1
     assert [tick.get_text() for tick in heatmap.get_xticklabels()] == ["0", "2"]
     assert [tick.get_text() for tick in heatmap.get_yticklabels()] == ["0", "2"]
     assert heatmap.get_xlim() == (0, 4)
-    assert heatmap.collections[0].colorbar.ax is colorbar
+    assert heatmap.images[0].colorbar.ax is colorbar
+    assert heatmap.images[0].get_cmap().name == "viridis"
+    np.testing.assert_array_equal(heatmap.images[0].get_array(), np.eye(4))
     assert plt.rcParams.copy() == before
 
 
@@ -131,7 +133,7 @@ def test_public_plot_contract(function, monkeypatch):
         assert len(axes[0, 0].lines) == 3
     else:
         result = visual.plot_attention([0, 1], np.eye(2), fontscale=2, ax=axes[0, 0])
-        assert len(axes[0, 0].collections) == 1
+        assert len(axes[0, 0].images) == 1
 
     assert result is fig
     assert plt.get_fignums() == figures

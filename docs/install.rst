@@ -61,7 +61,6 @@ The current list is:
 * sympy
 * einops
 * pandas
-* seaborn
 * matplotlib
 * tensorboard
 * scikit-learn

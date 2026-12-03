@@ -38,16 +38,19 @@ def plot_attention(
         The attention heatmap and its colorbar.
     """
 
-    import seaborn as sns
-
+    attention = np.asarray(attention)
     assert attention.ndim == 2, "The attention matrix is not two-dimensional"
+    rows, cols = attention.shape
     labels = [str(step) for step in timeSteps]
     fig, (ax,) = _panel_axes(1, 1, ax)
-    sns.heatmap(attention, ax=ax, xticklabels=labels, yticklabels=labels, linewidths=0, cbar=True)
-    ax.set_xticks(ax.get_xticks()[::2], labels=labels[::2])
-    ax.set_yticks(ax.get_yticks()[::2], labels=labels[::2])
+    image = ax.imshow(
+        attention, extent=(0, cols, rows, 0), origin="upper", aspect="auto", cmap="viridis", interpolation="nearest"
+    )
+    ax.set_xticks(np.arange(0, min(cols, len(labels)), 2) + 0.5, labels=labels[:cols:2])
+    ax.set_yticks(np.arange(0, min(rows, len(labels)), 2) + 0.5, labels=labels[:rows:2])
+    colorbar = fig.colorbar(image, ax=ax)
     label_size = 10 if fontscale is None else 10 * fontscale
     ax.tick_params(left=True, bottom=True, labelsize=label_size)
-    ax.collections[-1].colorbar.ax.tick_params(labelsize=label_size)
+    colorbar.ax.tick_params(labelsize=label_size)
 
     return fig
