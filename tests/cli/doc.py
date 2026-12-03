@@ -8,6 +8,8 @@ Test cases for the CLI command `pypots.cli.doc`.
 import os
 import threading
 import unittest
+from io import StringIO
+from pathlib import Path
 
 import pytest
 from click.testing import CliRunner
@@ -81,6 +83,18 @@ class TestPyPOTSCLIDoc(unittest.TestCase):
         runner = CliRunner()
         result = runner.invoke(doc, ["--cleanup"], catch_exceptions=False)
         assert result.exit_code == 0, result.output
+
+
+def test_cli_guidance_heading_underlines():
+    docutils = pytest.importorskip("docutils.core")
+    source = Path(PROJECT_ROOT_DIR) / "docs" / "pypots_cli.rst"
+    warnings = StringIO()
+    docutils.publish_doctree(
+        source.read_text(encoding="utf-8"),
+        source_path=str(source),
+        settings_overrides={"warning_stream": warnings, "halt_level": 5},
+    )
+    assert "Title underline too short" not in warnings.getvalue(), warnings.getvalue()
 
 
 if __name__ == "__main__":

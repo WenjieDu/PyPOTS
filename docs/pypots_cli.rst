@@ -597,7 +597,7 @@ next-step preview. Estimate-only includes up to six candidate rows. Follow
 the artifact paths for the full results, or use ``show`` after selection.
 
 Imputation backtests
-~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~
 
 A ready AI4TS imputation plan binds the source, split and window layout.
 LOCF, Mean and Lerp always run. Neural models train on the training windows
