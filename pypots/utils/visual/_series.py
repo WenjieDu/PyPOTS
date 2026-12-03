@@ -39,3 +39,8 @@ def _draw_interval(ax, steps, lower, upper, color, label):
         ax.vlines(steps, lower, upper, alpha=0.5, color=color, label=label)
     else:
         ax.fill_between(steps, lower, upper, alpha=0.2, color=color, label=label)
+
+
+def _run_bounds(mask):
+    edges = np.flatnonzero(np.diff(mask, prepend=False, append=False))
+    return edges[::2], edges[1::2]

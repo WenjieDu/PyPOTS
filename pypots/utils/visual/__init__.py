@@ -9,13 +9,27 @@ from .attention_map import plot_attention
 from .clustering import plot_cluster_means, plot_clusters
 from .data import plot_missingness
 from .forecasting import plot_forecast
+from .missingness import (
+    co_missingness,
+    gap_length_counts,
+    missing_rate_by_time,
+    plot_co_missingness,
+    plot_gap_lengths,
+    plot_missing_rate,
+)
 
 __all__ = [
     "clustering",
+    "co_missingness",
     "data",
+    "gap_length_counts",
+    "missing_rate_by_time",
     "plot_attention",
     "plot_cluster_means",
     "plot_clusters",
+    "plot_co_missingness",
     "plot_forecast",
+    "plot_gap_lengths",
+    "plot_missing_rate",
     "plot_missingness",
 ]

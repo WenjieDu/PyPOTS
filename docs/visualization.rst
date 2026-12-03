@@ -48,3 +48,33 @@ mapping such as ``quantiles={0.1: lower, 0.5: median, 0.9: upper}``.
    samples = np.array([[[[3.0], [4.0]], [[4.0], [5.0]], [[5.0], [6.0]]]])
    result = {"forecasting": samples.mean(axis=1), "forecasting_samples": samples}
    figure = plot_forecast(history, result, ground_truth=[4.0, 5.0])
+
+Dataset missingness
+-------------------
+
+Dataset-level missingness uses NaNs in arrays of shape
+``(samples, steps, features)``. The array statistics can be used independently
+of the plots. Gap counts include runs at either end of a series and keep
+sample boundaries. Co-missingness is a joint fraction over all sample-step
+pairs, including pairs with neither feature missing.
+
+.. code-block:: python
+
+   import numpy as np
+   from pypots.utils.visual import (
+       co_missingness,
+       gap_length_counts,
+       missing_rate_by_time,
+       plot_co_missingness,
+       plot_gap_lengths,
+       plot_missing_rate,
+   )
+
+   X = np.array([[[1, np.nan], [np.nan, np.nan], [2, 3]],
+                 [[np.nan, 4], [5, 6], [7, np.nan]]])
+   rates = missing_rate_by_time(X)
+   rate_figure = plot_missing_rate(X)
+   counts = gap_length_counts(X)
+   gap_figure = plot_gap_lengths(X)
+   joint_rates = co_missingness(X)
+   joint_figure = plot_co_missingness(X)

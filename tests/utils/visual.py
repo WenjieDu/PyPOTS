@@ -215,3 +215,63 @@ def test_plot_forecast_one_step_quantile_interval():
     ax = fig.axes[0]
     assert len(ax.lines) == 1
     np.testing.assert_array_equal(ax.collections[0].get_segments(), [[[0, 2], [0, 4]]])
+
+
+@pytest.fixture
+def missing_dataset():
+    return np.array(
+        [
+            [[np.nan, np.nan], [np.nan, 1], [1, np.nan], [np.nan, 1]],
+            [[np.nan, 1], [1, np.nan], [1, np.nan], [1, 1]],
+        ]
+    )
+
+
+def test_dataset_missingness_statistics(missing_dataset):
+    from pypots.utils import visual
+
+    unchanged = missing_dataset.copy()
+    np.testing.assert_array_equal(
+        visual.missing_rate_by_time(missing_dataset),
+        [[1, 0.5], [0.5, 0.5], [0, 1], [0.5, 0]],
+    )
+    np.testing.assert_array_equal(visual.gap_length_counts(missing_dataset), [[2, 1, 0, 0], [2, 1, 0, 0]])
+    np.testing.assert_array_equal(visual.co_missingness(missing_dataset), [[0.5, 0.125], [0.125, 0.5]])
+    np.testing.assert_array_equal(missing_dataset, unchanged)
+    np.testing.assert_array_equal(visual.gap_length_counts(np.ones((1, 3, 1))), [[0, 0, 0]])
+    np.testing.assert_array_equal(visual.gap_length_counts(np.full((2, 3, 1), np.nan)), [[0, 0, 2]])
+
+
+@pytest.mark.parametrize(
+    ("function", "expected", "xlabel"),
+    [
+        ("plot_missing_rate", [[1, 0.5, 0, 0.5], [0.5, 0.5, 1, 0]], "Time step"),
+        ("plot_co_missingness", [[0.5, 0.125], [0.125, 0.5]], "Feature"),
+    ],
+)
+def test_dataset_missingness_heatmaps(missing_dataset, function, expected, xlabel):
+    from pypots.utils import visual
+
+    fig, ax = plt.subplots()
+    before = plt.rcParams.copy()
+    assert getattr(visual, function)(missing_dataset, ax=ax) is fig
+    assert len(fig.axes) == 2
+    np.testing.assert_array_equal(ax.images[0].get_array(), expected)
+    assert ax.images[0].get_clim() == (0, 1)
+    assert ax.get_xlabel() == xlabel
+    assert ax.get_ylabel() == "Feature"
+    assert plt.rcParams.copy() == before
+
+
+def test_plot_gap_lengths(missing_dataset):
+    from pypots.utils import visual
+
+    fig, axes = plt.subplots(2, 1)
+    before = plt.rcParams.copy()
+    assert visual.plot_gap_lengths(missing_dataset, axes=axes) is fig
+    assert len(fig.axes) == 2
+    for index, ax in enumerate(axes):
+        assert ax.get_title() == f"Feature {index}"
+        assert ax.get_xlabel() == "Gap length (steps)"
+        assert [bar.get_height() for bar in ax.patches] == [2, 1]
+    assert plt.rcParams.copy() == before
