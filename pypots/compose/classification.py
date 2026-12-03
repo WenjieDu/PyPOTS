@@ -12,7 +12,8 @@ from ..nn.modules import Criterion, ModelCore
 from ..nn.modules.loss import CrossEntropy
 from ..optim import Adam
 from ..optim.base import Optimizer
-from .model import ComposedForecaster, ComposedImputer, _Graph, _output_id
+from ..utils.artifact_registry import register_model_restorer
+from .model import ComposedForecaster, ComposedImputer, _artifact_factory, _Graph, _output_id
 from .spec import _compile
 
 
@@ -99,3 +100,6 @@ class ComposedClassifier(BaseNNClassifier):
         """Return class labels, probabilities and logits for dict or HDF5 inputs."""
         self._check_data(test_set, "test_set", file_type)
         return super().predict(test_set, file_type, **kwargs)
+
+
+register_model_restorer("classification", ComposedClassifier, factory=_artifact_factory(ComposedClassifier))

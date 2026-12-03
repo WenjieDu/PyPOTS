@@ -847,8 +847,13 @@ Usage: pypots-cli model inspect [OPTIONS]
   Inspect a saved .pypots model file
 
 Options:
-  --path PATH  Path to a saved .pypots model file  [required]
-  --help       Show this message and exit.
+  --path PATH            Path to a saved .pypots model file  [required]
+  --trusted-legacy       Allow code-executing legacy deserialization; trusted
+                         files only.
+  --check-compatibility  Report preliminary static compatibility diagnostics.
+  --verify-integrity     Stream and verify the tensor-payload SHA256 digest.
+  --json                 Output structured JSON.
+  --help                 Show this message and exit.
 
 Usage: pypots-cli model list [OPTIONS]
 
@@ -898,6 +903,8 @@ Options:
   --device TEXT                   Device override (e.g. 'cpu', 'cuda:0')
   --file_type TEXT                Input file type for the test set (default:
                                   hdf5)
+  --trusted-legacy                Allow code-executing legacy deserialization;
+                                  trusted files only.
   --help                          Show this message and exit.
 
 Usage: pypots-cli recommend [OPTIONS]

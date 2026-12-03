@@ -93,11 +93,13 @@ def test_pretrained_encoder_and_portable_checkpoint(tmp_path):
 
 def test_pretrained_encoder_rejects_unsupported_source(tmp_path):
     path = tmp_path / "unsupported.pypots"
-    torch.save({"model_class": "SAITS", "hyperparameters": {}, "model_state_dict": {}}, path)
+    from pypots.imputation import SAITS
+
+    SAITS(5, 3, 1, 4, 1, 4, 4, 8, device="cpu", verbose=False).save(str(path))
     spec = _classifier_spec(path)
     with pytest.raises(ValueError, match="Save a TS2Vec"):
         ComposedClassifier(spec, device="cpu", verbose=False)
-    torch.save({"model_class": "TS2Vec", "hyperparameters": {"n_features": 2}, "model_state_dict": {}}, path)
+    TS2Vec(5, 2, 4, 5, 1, device="cpu", verbose=False).save(str(path), overwrite=True)
     with pytest.raises(ValueError, match="n_features"):
         ComposedClassifier(spec, device="cpu", verbose=False)
     spec["stages"][-1]["pretrained"] = str(path)

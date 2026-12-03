@@ -8,6 +8,7 @@ import pytest
 import torch
 from torch import nn
 
+import pypots
 from pypots.compose import ComposedForecaster, load_composed, spec_json_schema, validate_spec
 from pypots.compose import spec as compiler
 
@@ -156,7 +157,7 @@ def _data():
     return {"X": x, "X_pred": y}
 
 
-def test_fit_predict_and_weights_only_roundtrip(spec, tmp_path, monkeypatch):
+def test_fit_predict_and_safe_artifact_roundtrip(spec, tmp_path, monkeypatch):
     model = ComposedForecaster(spec, batch_size=3, epochs=2, device="cpu", verbose=False)
     train, validation = _data(), _data()
     model.fit(train, validation)
@@ -165,16 +166,12 @@ def test_fit_predict_and_weights_only_roundtrip(spec, tmp_path, monkeypatch):
     assert expected.shape == (6, 2, 1) and np.isfinite(expected).all()
     path = tmp_path / "forecast.pypots"
     model.save(str(path))
-    assert torch.load(path, map_location="cpu", weights_only=True)["hyperparameters"]["spec"] == spec
+    assert pypots.inspect_model(path)["model"]["hyperparameters"]["spec"] == spec
 
-    real_load = torch.load
-
-    def safe_load(*args, **kwargs):
-        assert kwargs["weights_only"] is True
-        return real_load(*args, **kwargs)
-
-    monkeypatch.setattr(torch, "load", safe_load)
+    # Composed artifacts load through the safe format; nothing may reach pickle.
+    monkeypatch.setattr(torch, "load", lambda *args, **kwargs: pytest.fail("torch.load must not be called"))
     restored = load_composed(path, device="cpu", verbose=False, batch_size=3)
+    np.testing.assert_array_equal(pypots.load_model(path, device="cpu").predict(test)["forecasting"], expected)
     assert restored.spec == spec and not restored.model.training
     np.testing.assert_array_equal(restored.predict(test)["forecasting"], expected)
 
@@ -191,9 +188,18 @@ def test_fit_checks_dataset_dimensions(spec, key, dims, detail):
 
 
 def test_load_checkpoint_without_spec_fails(tmp_path):
+    from pypots.forecasting import DLinear
+
     path = tmp_path / "ordinary.pypots"
-    torch.save({"model_state_dict": {}, "hyperparameters": {}}, path)
+    DLinear(4, 1, 2, 1, moving_avg_window_size=3, device="cpu", verbose=False).save(str(path))
     with pytest.raises(ValueError, match="spec"):
+        load_composed(path, device="cpu")
+
+
+def test_legacy_pickle_checkpoint_is_refused(tmp_path):
+    path = tmp_path / "legacy.pypots"
+    torch.save({"model_state_dict": {}, "hyperparameters": {}}, path)
+    with pytest.raises(ValueError, match="Legacy PyTorch checkpoint refused"):
         load_composed(path, device="cpu")
 
 

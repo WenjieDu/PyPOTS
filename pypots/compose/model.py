@@ -22,6 +22,7 @@ from ..nn.modules.loss import MAE, MSE
 from ..nn.modules.saits import SaitsLoss
 from ..optim import Adam
 from ..optim.base import Optimizer
+from ..utils.artifact_registry import register_model_restorer
 from .checkpoint import initialize_ts2vec, read_weights
 from .spec import _compile, validate_spec
 
@@ -445,3 +446,21 @@ def load_composed(
     model.spec = spec
     model._restore(state)
     return model
+
+
+def _artifact_factory(model_class):
+    def build(spec, **kwargs):
+        # Composed artifacts embed every stage's weights, so restoration never reloads a pretrained source.
+        architecture = deepcopy(spec)
+        for stage in architecture["stages"]:
+            stage.pop("pretrained", None)
+        model = model_class(architecture, **kwargs)
+        model.spec = spec
+        return model
+
+    return build
+
+
+# Composed models live outside the task packages, so register them for constructor capture and artifact restoration.
+register_model_restorer("forecasting", ComposedForecaster, factory=_artifact_factory(ComposedForecaster))
+register_model_restorer("imputation", ComposedImputer, factory=_artifact_factory(ComposedImputer))
