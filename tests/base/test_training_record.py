@@ -43,7 +43,7 @@ def _build(cls, **overrides):
 _BASELINE = json.loads(Path(__file__).with_name("fixtures").joinpath("training_16dc761a.json").read_text())
 
 
-@pytest.mark.parametrize("cls", [SAITS])
+@pytest.mark.parametrize("cls", _MODELS)
 @pytest.mark.parametrize("validate", [False, True])
 def test_epoch_and_tensorboard_baseline(tmp_path, cls, validate):
     model = _build(cls, saving_path=str(tmp_path), model_saving_strategy=None)

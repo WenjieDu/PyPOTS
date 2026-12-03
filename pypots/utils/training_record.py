@@ -49,7 +49,7 @@ def _start_training(model, train_loader, val_loader, *, lower_better, monitor, e
         "execution": {
             "device_type": device.type,
             "distributed_strategy": "ddp" if ddp else "data_parallel" if parallel else "single",
-            "world_size": ddp_world_size() if ddp else len(model.device) if parallel else 1,
+            "world_size": ddp_world_size() if ddp else max(1, len(model.model.device_ids)) if parallel else 1,
             "precision": None,
         },
         "result": {

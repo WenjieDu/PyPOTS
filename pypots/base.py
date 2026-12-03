@@ -959,6 +959,84 @@ class BaseNNModel(BaseModel):
             self, train_loader, val_loader, lower_better=lower_better, monitor=monitor, early_stopping=early_stopping
         )
 
+    def _report_training_epoch(self, metric, epoch):
+        if self.optuna_trial is not None:
+            self.optuna_trial.report(metric, epoch)
+            if self.optuna_trial.should_prune():
+                import optuna
+
+                raise optuna.TrialPruned()
+
+    def _finish_training_epoch(
+        self,
+        record,
+        epoch,
+        train_loss,
+        val_metric=None,
+        *,
+        improved=None,
+        validation_results=None,
+        saving_name=None,
+        prune_before_save=False,
+        check_time_limit=True,
+        report_trial=True,
+        sync_metric=True,
+        require_finite=False,
+    ):
+        """Record a completed epoch, advance model selection and return whether to stop."""
+        metric = train_loss if val_metric is None else val_metric
+        if sync_metric:
+            metric = self._sync_epoch_loss_if_ddp(metric)
+        if np.isnan(metric):
+            logger.warning(f"‼️ Got NaN loss in epoch#{epoch}. This may lead to unexpected errors.")
+        if require_finite and not np.isfinite(metric):
+            raise ValueError("LIFTS joint training produced a non-finite loss.")
+
+        if improved is None:
+            improved = metric < self.best_loss if record.lower_better else metric > self.best_loss
+        else:
+            improved = improved(metric)
+        if improved:
+            self.best_loss = metric
+            self.best_epoch = epoch
+            self.best_model_dict = deepcopy(self.model.state_dict())
+            if record.early_stopping:
+                self.patience = self.original_patience
+        elif record.early_stopping:
+            self.patience -= 1
+
+        record.epoch(
+            epoch,
+            train_loss=train_loss,
+            val_metric=val_metric,
+            improved=improved,
+            selection_value=metric,
+            validation_results=validation_results,
+        )
+        if report_trial and prune_before_save:
+            self._report_training_epoch(metric, epoch)
+        self._auto_save_model_if_necessary(
+            confirm_saving=self.best_epoch == epoch and self.model_saving_strategy == "better",
+            saving_name=saving_name
+            or f"{self.__class__.__name__}_epoch{epoch}_{self.validation_metric_name}{metric:.4f}",
+        )
+        if report_trial and not prune_before_save:
+            self._report_training_epoch(metric, epoch)
+
+        if record.early_stopping and self.patience == 0:
+            logger.info("Exceeded the training patience. Terminating the training procedure...")
+            record.stop("early_stopping")
+            return True
+        if check_time_limit and self._training_time_is_up(record.started):
+            self.training_time_exceeded = True
+            logger.info(
+                f"Reached the training time limit of {self.training_time_limit} seconds after epoch {epoch}. "
+                "Terminating the training procedure and keeping the best model so far..."
+            )
+            record.stop("time_limit")
+            return True
+        return False
+
     def _train_model(
         self,
         train_dataloader: DataLoader,
@@ -1015,67 +1093,20 @@ class BaseNNModel(BaseModel):
                             f"training loss ({self.training_loss_name}): {mean_train_loss:.4f}, "
                             f"validation {self.validation_metric_name}: {mean_val_metric:.4f}"
                         )
-                        mean_loss = mean_val_metric
                     else:
                         logger.info(
                             f"Epoch {epoch:03d} - training loss ({self.training_loss_name}): {mean_train_loss:.4f}"
                         )
-                        mean_loss = mean_train_loss
 
-                    # under DDP, average the epoch metric across ranks so that the
-                    # early-stopping / best-epoch decisions below are identical on
-                    # every rank and no rank breaks the loop while others still
-                    # expect its collectives (no-op in single-process runs)
-                    mean_loss = self._sync_epoch_loss_if_ddp(mean_loss)
-
-                    if np.isnan(mean_loss):
-                        logger.warning(f"‼️ Got NaN loss in epoch#{epoch}. This may lead to unexpected errors.")
-
-                    improved = (lower_better and mean_loss < self.best_loss) or (
-                        not lower_better and mean_loss > self.best_loss
-                    )
-                    if improved:
-                        self.best_epoch = epoch
-                        self.best_loss = mean_loss
-                        self.best_model_dict = deepcopy(self.model.state_dict())
-                        self.patience = self.original_patience
-                    else:
-                        self.patience -= 1
-
-                    record.epoch(
+                    if self._finish_training_epoch(
+                        record,
                         epoch,
-                        train_loss=mean_train_loss,
-                        val_metric=mean_val_metric,
-                        selection_value=mean_loss,
-                        improved=improved,
+                        mean_train_loss,
+                        mean_val_metric,
                         validation_results={self.validation_metric_name: mean_val_metric}
                         if val_dataloader is not None
                         else None,
-                    )
-                    # save the model if necessary
-                    self._auto_save_model_if_necessary(
-                        confirm_saving=self.best_epoch == epoch and self.model_saving_strategy == "better",
-                        saving_name=f"{self.__class__.__name__}_epoch{epoch}_{self.validation_metric_name}{mean_loss:.4f}",
-                    )
-
-                    if self.optuna_trial is not None:
-                        self.optuna_trial.report(mean_loss, epoch)
-                        if self.optuna_trial.should_prune():
-                            import optuna
-
-                            raise optuna.TrialPruned()
-
-                    if self.patience == 0:
-                        logger.info("Exceeded the training patience. Terminating the training procedure...")
-                        record.stop("early_stopping")
-                        break
-                    if self._training_time_is_up(record.started):
-                        self.training_time_exceeded = True
-                        logger.info(
-                            f"Reached the training time limit of {self.training_time_limit} seconds after epoch {epoch}. "
-                            "Terminating the training procedure and keeping the best model so far..."
-                        )
-                        record.stop("time_limit")
+                    ):
                         break
 
         except KeyboardInterrupt:  # if keyboard interrupt, only warning
