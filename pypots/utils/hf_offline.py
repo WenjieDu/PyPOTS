@@ -45,3 +45,15 @@ def resolve_hf_repo_id(model_id: str) -> str:
     if not isinstance(model_id, str) or "/" in model_id or model_id.startswith("."):
         return model_id
     return _SHORT_ALIAS_TO_REPO_ID.get(model_id, model_id)
+
+
+def pretrained_weight_options():
+    """Prefer safetensors and restrict any upstream binary fallback."""
+    import torch
+    import transformers
+    from packaging.version import Version
+
+    if Version(torch.__version__) >= Version("2.6") and Version(transformers.__version__) >= Version("4.57.6"):
+        # Some official repositories or local caches only provide PyTorch weights.
+        return {"weights_only": True}
+    return {"use_safetensors": True}

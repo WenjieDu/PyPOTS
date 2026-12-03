@@ -62,6 +62,38 @@ def test_legacy_refused_without_explicit_trust(tmp_path, legacy_zip):
         mocked.assert_not_called()
 
 
+def test_legacy_objects_never_reach_deserializer_by_default(tmp_path):
+    path = tmp_path / "legacy-object.pypots"
+    # A full module requires object deserialization. The rejection test uses a harmless instance.
+    torch.save(DummyModel().model, path)
+    with patch("torch.load", side_effect=AssertionError("deserialization reached")) as load:
+        with pytest.raises(ValueError, match="trusted_legacy=True"):
+            DummyModel().load(path, trusted_legacy=1)
+        with pytest.raises(ValueError, match="trusted_legacy=True"):
+            DummyModel().load(path)
+        load.assert_not_called()
+
+
+@pytest.mark.parametrize("field, value", [("tensor_size_bytes", 1), ("dtypes", ["int64"])])
+def test_invalid_tensor_declaration_is_refused_before_model_update(tmp_path, field, value):
+    from pypots.utils.artifact import FORMAT_ID, encode_metadata
+
+    path = tmp_path / "invalid-state.pypots"
+    model = DummyModel()
+    bias = model.model.bias.detach().clone()
+    metadata = new_metadata()
+    metadata["state"].update(tensor_count=2, tensor_size_bytes=24, dtypes=["float32"])
+    metadata["state"][field] = value
+    save_file(
+        {"weight": torch.ones(2, 2), "bias": torch.ones(2)},
+        str(path),
+        metadata={"format": FORMAT_ID, "metadata": encode_metadata(metadata)},
+    )
+    with pytest.raises(ValueError, match="tensor declaration"):
+        model.load(path)
+    assert torch.equal(model.model.bias, bias)
+
+
 def test_trusted_legacy_dict_and_full_module_migrate(tmp_path):
     source = DummyModel()
     source.model.bias.data.fill_(3.14)

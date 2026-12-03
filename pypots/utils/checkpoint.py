@@ -197,6 +197,11 @@ def load_checkpoint(path, *, trusted_legacy=False):
             ):
                 raise ValueError("Invalid encoded complex checkpoint tensor.")
             state[key] = torch.view_as_complex(tensor.contiguous())
+        declaration = metadata["state"]
+        size = sum(tensor.numel() * tensor.element_size() for tensor in state.values())
+        dtypes = sorted({str(tensor.dtype).removeprefix("torch.") for tensor in state.values()})
+        if size != declaration["tensor_size_bytes"] or dtypes != sorted(declaration["dtypes"]):
+            raise ValueError("Checkpoint tensor declaration does not match the stored weights.")
         state._metadata = metadata["state"]["module_versions"]
         return {"model_state_dict": state, "metadata": metadata}
 

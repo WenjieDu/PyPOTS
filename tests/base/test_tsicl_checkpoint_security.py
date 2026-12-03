@@ -31,6 +31,21 @@ def test_pinned_and_explicit_trust_load_same_bytes(tmp_path):
     assert result["config"]["max_context_len"] == 16
 
 
+@pytest.mark.parametrize(
+    "torch_version, transformers_version, expected",
+    [
+        ("2.3.0", "4.57.6", {"use_safetensors": True}),
+        ("2.9.0", "4.40.0", {"use_safetensors": True}),
+        ("2.9.0+cpu", "4.57.6", {"weights_only": True}),
+    ],
+)
+def test_hugging_face_binary_fallback_is_restricted(torch_version, transformers_version, expected):
+    from pypots.utils.hf_offline import pretrained_weight_options
+
+    with patch("torch.__version__", torch_version), patch("transformers.__version__", transformers_version):
+        assert pretrained_weight_options() == expected
+
+
 @pytest.mark.parametrize("target", ["builtins.str", "pathlib.Path", "pypots.nn.modules.tsicl.Unknown"])
 def test_checkpoint_config_rejects_arbitrary_targets(target):
     with pytest.raises(ValueError, match="architecture target"):
