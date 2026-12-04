@@ -1,13 +1,14 @@
 """Transfer train-only gaps to the observed portion of an imputation evaluation split."""
 
 from collections import Counter
-from hashlib import sha256
 
 import numpy as np
-import pandas as pd
-from ai4ts.data_protocols.preparation.scaling import state_sha256
-from ai4ts.evaluation import IMPUTATION_PROTOCOL_VERSION
-from ai4ts.evaluation.imputation import ImputationPositions, ImputationSplit, prepare_imputation
+from ai4ts.evaluation.imputation import (
+    build_causal_queries,
+    check_causal_queries,
+    positions_from_mask,
+    prepare_imputation,
+)
 from ai4ts.evaluation.imputation import build_positions as fixed_positions
 
 
@@ -107,10 +108,32 @@ def _natural_mask(split, eligible, events, rate, rng):
     return mask
 
 
-def build_positions(source, plan, role, *, rate=None, pattern="points", block_length=None, seed=None, train=None):
+def build_positions(
+    source,
+    plan,
+    role,
+    *,
+    rate=None,
+    pattern="points",
+    block_length=None,
+    seed=None,
+    train=None,
+    context="retrospective",
+    delay=0,
+):
     """Build evaluation masks without changing the model's training inputs."""
     if pattern != "natural":
-        return fixed_positions(source, plan, role, rate=rate, pattern=pattern, block_length=block_length, seed=seed)
+        return fixed_positions(
+            source,
+            plan,
+            role,
+            rate=rate,
+            pattern=pattern,
+            block_length=block_length,
+            seed=seed,
+            context=context,
+            delay=delay,
+        )
     if role not in ("val", "test"):
         raise ValueError("Natural imputation holdout requires role 'val' or 'test'.")
     rate = plan["parameters"]["missing_rate"] if rate is None else rate
@@ -136,35 +159,15 @@ def build_positions(source, plan, role, *, rate=None, pattern="points", block_le
         "seed": seed,
         **summary,
     }
-    windows, steps, features = mask.nonzero()
-    truth = split.values[mask]
-    frame = pd.DataFrame(
-        {
-            "entity": split.entities[windows],
-            "time_row": split.rows[windows, steps],
-            "feature": np.asarray(split.features)[features],
-            "truth": truth,
-        }
+    return positions_from_mask(split, mask, plan, settings, context=context, delay=delay)
+
+
+def evaluation_inputs(source, plan, role, train, settings):
+    """Bind the evaluation positions to the inputs and their optional causal check."""
+    positions, split = build_positions(source, plan, role, train=train, **settings)
+    if positions.settings.get("context") != "causal":
+        return positions, split, None
+    queries = build_causal_queries(
+        source, plan, role, positions, window=train.values.shape[1], delay=positions.settings["delay"]
     )
-    digest = state_sha256({"version": IMPUTATION_PROTOCOL_VERSION, "plan": plan["sha256"], **settings})
-    fingerprint = sha256(digest.encode() + frame.to_csv(index=False).encode()).hexdigest()
-    counts = {
-        "observed": observed,
-        "held_out": held_out,
-        "natural_missing": int(valid.sum() * len(split.features) - observed),
-        "padding": int((~valid).sum() * len(split.features)),
-    }
-    positions = ImputationPositions(
-        frame,
-        truth,
-        np.ones(held_out, dtype=bool),
-        mask,
-        fingerprint,
-        settings,
-        counts,
-        split.features,
-        tuple(dict.fromkeys(split.entities.tolist())),
-    )
-    values = split.values.copy()
-    values[mask] = np.nan
-    return positions, ImputationSplit(values, split.rows, split.entities, split.features)
+    return positions, queries, check_causal_queries(source, plan, positions, queries)

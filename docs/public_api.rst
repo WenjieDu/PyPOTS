@@ -10,7 +10,8 @@ the same plans, receipts and output paths as the backtest commands.
   ``(name, description)`` pairs for persistence and seasonal naive (24 hours
   by default). Persistence uses a training mean as a fallback.
 * ``pypots.imputation.backtest`` exports ``FittedCandidate``, ``build_model``,
-  ``model_class``, ``render_report``, ``select``, ``test_run`` and ``verify_run``.
+  ``causal_baseline_predictions``, ``model_class``, ``predict_fitted_queries``,
+  ``render_report``, ``select``, ``test_run`` and ``verify_run``.
 * ``pypots.anomaly_detection.backtest`` exports ``ExternalCandidate``,
   ``render_report``, ``select`` and ``test_run``.
 * ``pypots.sample_backtest`` exports ``IneligibleSampleCandidate``,

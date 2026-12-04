@@ -200,3 +200,89 @@ def test_natural_holdout_requires_training_gaps(setup):
     source, plan, _ = setup
     with pytest.raises(ValueError, match="training.*points.*blocks"):
         build_positions(source, json.loads(plan.read_text()), "val", pattern="natural")
+
+
+def test_causal_selection_test_and_verification_bind_the_delay(setup, tmp_path):
+    source, plan, run = setup
+    selected = invoke(
+        "select",
+        "--input",
+        source,
+        "--plan",
+        plan,
+        "--output_dir",
+        run,
+        "--context",
+        "causal",
+        "--delay",
+        2,
+        "--candidates",
+        "DLinear",
+        "--max_epochs",
+        1,
+        "--json",
+    )
+    assert selected.exit_code == 0, selected.output
+    selection = json.loads(selected.stdout)
+    rows = {row["method"]: row for row in selection["candidates"]}
+    assert set(rows) == {"LOCF", "Mean", "DLinear"}
+    assert rows["DLinear"]["status"] == "evaluated", rows["DLinear"]
+    assert selection["holdout"]["context"] == "causal" and selection["holdout"]["delay"] == 2
+    val = pd.read_csv(run / "val_imputations.csv")
+    assert selection["counts"]["queries"] == val[["entity", "time_row"]].drop_duplicates().shape[0]
+
+    path = run / "run.json"
+    original = path.read_bytes()
+    state = json.loads(original)
+    assert state["holdout"]["context"] == "causal" and state["holdout"]["delay"] == 2
+    state["holdout"]["delay"] = 1
+    path.write_text(json.dumps(state))
+    rejected = invoke("test", "--run", run)
+    assert rejected.exit_code != 0 and "context and delay" in rejected.output
+    manifest_path = run / "manifest.json"
+    assert not json.loads(manifest_path.read_bytes())["test_access"]
+    path.write_bytes(original)
+
+    result = invoke("test", "--run", run, "--json")
+    assert result.exit_code == 0, result.output
+    tested = json.loads(result.stdout)
+    assert tested["holdout"]["delay"] == 2 and tested["counts"]["queries"] > 0
+    verified = invoke("verify", "--run", run, "--json")
+    assert verified.exit_code == 0, verified.output
+    manifest = json.loads(manifest_path.read_bytes())
+    checks = json.loads(verified.stdout)["causal_check"]
+    for role in ("val", "test"):
+        assert manifest["imputation_protocol"][role]["causal_check"] == checks[role]
+        assert checks[role]["cutoff"] == checks[role]["held_out"] == "passed"
+    report = tmp_path / "causal.md"
+    result = invoke("report", "--run", run, "--output", report)
+    assert result.exit_code == 0, result.output
+    text = report.read_text()
+    assert "Lerp" in text and "later anchor" in text
+    assert "delay 2" in text and "queries" in text and "training masks" in text
+
+    manifest["imputation_protocol"]["val"]["causal_check"]["cutoff"] = "failed"
+    manifest_path.write_text(json.dumps(manifest))
+    rejected = invoke("verify", "--run", run)
+    assert rejected.exit_code != 0 and "val.causal_check.cutoff" in rejected.output
+
+
+def test_causal_mean_does_not_pool_earlier_and_later_queries(setup):
+    from dataclasses import replace
+
+    from ai4ts.data_protocols.preparation.scaling import transform_values
+    from ai4ts.evaluation.imputation import build_causal_queries, build_positions, prepare_training
+
+    from pypots.imputation.backtest.candidates import baseline_tables
+
+    source, plan_path, _ = setup
+    plan = json.loads(plan_path.read_text())
+    _, scaler = prepare_training(source, plan)
+    positions, _ = build_positions(source, plan, "val", context="causal")
+    queries = build_causal_queries(source, plan, "val", positions, window=24, delay=0)
+    inputs = transform_values(queries.values, scaler)
+    first = positions.query_indices()[0] == 0
+    early = replace(positions, frame=positions.frame[first], mask=positions.mask[first], truth=positions.truth[first])
+    alone = baseline_tables(inputs[:1], early, scaler)["Mean"].values
+    pooled = baseline_tables(inputs, positions, scaler)["Mean"].values[first]
+    np.testing.assert_array_equal(alone, pooled)

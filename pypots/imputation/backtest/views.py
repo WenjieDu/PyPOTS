@@ -20,6 +20,16 @@ def render_report(output, *, validation_only=False):
     """Report raw-feature metrics before scores used to rank validation candidates."""
     selection, tested, _ = read_receipts(output, selection=True, test=not validation_only)
     lines = ["# Imputation backtest", "", f"Selected on validation: **{selection['selected_method']}**.", ""]
+    if selection["holdout"].get("context") == "causal":
+        lines += [
+            f"Causal context, reporting delay {selection['holdout']['delay']} rows.",
+            "Neural candidates retain their published training masks. These masks can differ from the trailing gaps in use.",
+            "",
+            "Excluded methods",
+            "",
+            *(f"- **{name}**. {reason}" for name, reason in selection["excluded_methods"].items()),
+            "",
+        ]
     for title, result in (("Validation", selection), ("Test", tested)):
         if result is None:
             continue
@@ -44,6 +54,8 @@ def render_report(output, *, validation_only=False):
                 lines += [f"- {', '.join(group['features'])}: {group['events']}"]
             lines += [""]
         counts = result["counts"]
+        if "queries" in counts:
+            lines += [f"Evaluation used {counts['queries']} causal queries.", ""]
         lines += [
             (
                 f"Scored {counts['held_out']} cells. Excluded {counts['natural_missing']} natural gaps and "

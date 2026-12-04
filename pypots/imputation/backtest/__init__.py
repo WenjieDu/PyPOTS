@@ -6,7 +6,9 @@ from importlib import import_module
 _EXPORTS = {
     "FittedCandidate": ".run",
     "build_model": ".candidates",
+    "causal_baseline_predictions": ".candidates",
     "model_class": ".candidates",
+    "predict_fitted_queries": ".candidate_evaluation",
     "render_report": ".views",
     "commit_selection": "pypots.forecasting.backtest.selection_receipts",
     "recover_selection": "pypots.forecasting.backtest.selection_receipts",

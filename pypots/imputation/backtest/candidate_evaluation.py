@@ -2,6 +2,7 @@
 
 # License: BSD-3-Clause
 
+from dataclasses import replace
 from time import monotonic
 
 import numpy as np
@@ -21,10 +22,33 @@ def _evaluated(record, table, positions, scaler):
     return {**record, "status": "evaluated", "score": score(table, positions, scaler)}
 
 
+def predict_fitted_queries(adapter, train, queries):
+    """Give a fitted candidate one raw-unit causal query at a time."""
+    return np.concatenate(
+        [
+            adapter.predict(
+                train,
+                replace(
+                    queries,
+                    values=queries.values[i : i + 1],
+                    rows=queries.rows[i : i + 1],
+                    entities=queries.entities[i : i + 1],
+                ),
+            )
+            for i in range(len(queries.values))
+        ]
+    )
+
+
 def _measure_external(method, adapter, train, split, positions, scaler):
     started = monotonic()
     record = _record(method, "fitted", **adapter.metadata)
-    table = prediction_table(positions, positions.from_windows(adapter.predict(train, split)))
+    values = (
+        positions.from_queries(predict_fitted_queries(adapter, train, split))
+        if positions.settings.get("context") == "causal"
+        else positions.from_windows(adapter.predict(train, split))
+    )
+    table = prediction_table(positions, values)
     return _evaluated(record, table, positions, scaler) | {"elapsed_seconds": monotonic() - started}, table
 
 

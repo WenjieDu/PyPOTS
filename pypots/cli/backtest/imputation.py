@@ -59,13 +59,15 @@ def imputation():
 @click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @click.option("--plan", "plan_path", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 @SELECT_OUTPUT
-@click.option("--candidates", help="Comma-separated neural models. LOCF, Mean and Lerp always run.")
+@click.option("--candidates", help="Comma-separated neural models. LOCF and Mean run in both contexts.")
 @click.option(
     "--configs", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="YAML/JSON model overrides"
 )
 @click.option("--holdout_rate", type=click.FloatRange(0, 1, min_open=True, max_open=True))
 @click.option("--holdout_pattern", type=click.Choice(["natural", "points", "blocks"]), default="points")
 @click.option("--block_length", type=click.IntRange(min=1))
+@click.option("--context", type=click.Choice(["retrospective", "causal"]), default="retrospective")
+@click.option("--delay", type=click.IntRange(min=0), default=0, help="Reporting delay in rows for causal evaluation.")
 @click.option("--max_epochs", type=click.IntRange(min=1), default=20)
 @click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800)
 @click.option("--device", default="cpu")

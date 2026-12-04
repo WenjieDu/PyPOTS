@@ -1,7 +1,7 @@
 """Verify natural-mask imputation runs against the sealed source and training pattern."""
 
 from ai4ts.data_protocols.preparation.scaling import state_sha256
-from ai4ts.evaluation.imputation import prepare_training, score
+from ai4ts.evaluation.imputation import prepare_training, score, verify_causal_receipt
 from ai4ts.evaluation.imputation import verify_run as verify_fixed_run
 from ai4ts.evaluation.receipts import check_artifacts, confirmatory_evidence, read_json, read_receipts, read_run
 from ai4ts.evaluation.tables import read_tables
@@ -21,6 +21,7 @@ def verify_run(output):
     train, scaler = prepare_training(source, plan)
     compare_values(selection["scaler_sha256"], state_sha256(scaler), "scaler_sha256")
     access = manifest["test_access"]
+    causal_checks = {}
     for role, result in (("val", selection), ("test", tested)):
         if result is None:
             continue
@@ -35,8 +36,15 @@ def verify_run(output):
         receipt = dict(stored) if stored is not None else None
         if receipt is not None:
             compare_values(receipt.pop("holdout"), positions.settings, f"{role}.manifest.holdout")
+        if positions.settings.get("context") == "causal":
+            receipt, causal_checks[role] = verify_causal_receipt(source, plan, role, positions, receipt)
         methods = {row["method"]: row["score"] for row in result["candidates"] if row["status"] == "evaluated"}
         tables = read_tables(directory / f"{role}_imputations.csv", positions, methods, receipt=receipt)
         for name, table in tables.items():
             compare_values(methods[name], score(table, positions, scaler), f"{role}.{name}")
-    return {"status": "verified", "artifacts_checked": len(manifest["artifacts"]), "test_accesses": len(access)}
+    return {
+        "status": "verified",
+        "artifacts_checked": len(manifest["artifacts"]),
+        "test_accesses": len(access),
+        **({"causal_check": causal_checks} if causal_checks else {}),
+    }

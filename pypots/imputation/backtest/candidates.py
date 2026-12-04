@@ -17,6 +17,8 @@ from ...utils.random import set_random_seed
 from ..base import BaseNNImputer
 
 BASELINES = ("LOCF", "Mean", "Lerp")
+CAUSAL_BASELINES = ("LOCF", "Mean")
+CAUSAL_EXCLUSIONS = {"Lerp": "Requires a later anchor to fill a trailing gap."}
 INELIGIBLE = {
     "CSDI": "returns sampled imputations",
     "GPVAE": "returns sampled imputations",
@@ -101,9 +103,30 @@ def build_model(cls, params, device, seed, seconds=None):
 def window_table(model, inputs, positions, scaler):
     """Convert the PyPOTS imputation result from model scale to protocol scale."""
     values = model.predict({"X": inputs})["imputation"]
-    return prediction_table(positions, positions.from_windows(transform_values(values, scaler, inverse=True)))
+    extract = positions.from_queries if positions.settings.get("context") == "causal" else positions.from_windows
+    return prediction_table(positions, extract(transform_values(values, scaler, inverse=True)))
+
+
+def causal_baseline_predictions(name, inputs):
+    """Predict scaled causal queries with independent LOCF or the training feature means."""
+    if name == "Mean":
+        # The training mean is zero in standardized units.
+        return np.where(np.isnan(inputs), 0, inputs)
+    if name == "LOCF":
+        return get_model_class("imputation", name)().predict({"X": inputs})["imputation"]
+    raise ValueError(f"{name} is not a causal imputation baseline.")
 
 
 def baseline_tables(inputs, positions, scaler):
-    """Always evaluate the public PyPOTS baselines on the same masked windows."""
+    """Evaluate the eligible PyPOTS baselines on the evaluation inputs."""
+    if positions.settings.get("context") == "causal":
+        return {
+            name: prediction_table(
+                positions,
+                positions.from_queries(
+                    transform_values(causal_baseline_predictions(name, inputs), scaler, inverse=True)
+                ),
+            )
+            for name in CAUSAL_BASELINES
+        }
     return {name: window_table(get_model_class("imputation", name)(), inputs, positions, scaler) for name in BASELINES}

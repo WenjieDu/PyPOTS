@@ -17,9 +17,9 @@ from ...forecasting.backtest.artifacts import lock_run, recorded_budget, version
 from ...forecasting.backtest.attempts import require_selection_open
 from ...forecasting.backtest.candidates import forecasting_device
 from .candidate_evaluation import _evaluated, _measure_external, _rank, _record, _train_one
-from .candidates import BASELINES, baseline_tables
+from .candidates import BASELINES, CAUSAL_EXCLUSIONS, baseline_tables
 from .heldout import score_heldout
-from .holdout import build_positions
+from .holdout import evaluation_inputs
 
 
 @dataclass(frozen=True)
@@ -39,6 +39,8 @@ def select(
     external=None,
     configs=None,
     holdout=None,
+    context="retrospective",
+    delay=0,
     max_epochs=20,
     budget_seconds=1800,
     device="cpu",
@@ -50,6 +52,13 @@ def select(
     source, plan_path, output = (Path(value).resolve() for value in (source, plan_path, output))
     plan = read_json(plan_path)
     external, configs = external or {}, configs or {}
+    if context not in ("retrospective", "causal") or type(delay) is not int or delay < 0:
+        raise ValueError("Use retrospective or causal context and a nonnegative integer delay.")
+    if context != "causal" and delay:
+        raise ValueError("A reporting delay requires causal imputation context.")
+    holdout = {**(holdout or {}), "seed": seed}
+    if context == "causal":
+        holdout.update(context=context, delay=delay)
     names = [*BASELINES, *candidates, *external]
     if len(names) != len(set(names)):
         raise ValueError("Candidate names must be distinct from each other and the required baselines.")
@@ -61,7 +70,7 @@ def select(
         raise ValueError("Model overrides must name a requested neural candidate.")
     state = {
         "source": str(source),
-        "holdout": {**(holdout or {}), "seed": seed},
+        "holdout": holdout,
         "configs": configs,
         "identity": {
             "source_sha256": file_sha256(source),
@@ -94,10 +103,11 @@ def select(
             write_json(state_path, {**state, "commands": [list(command)]})
             state["commands"] = [list(command)]
         train, scaler = prepare_training(source, plan)
-        positions, masked = build_positions(source, plan, "val", train=train, **state["holdout"])
+        positions, masked, causal_check = evaluation_inputs(source, plan, "val", train, state["holdout"])
         train_set = {"X": transform_values(train.values, scaler)}
         val_set = {"X": transform_values(masked.values, scaler), "X_ori": masked.values.copy()}
-        val_set["X_ori"][positions.window_mask] = positions.truth
+        targets = positions.query_indices() if causal_check is not None else positions.window_mask
+        val_set["X_ori"][targets] = positions.truth
         val_set["X_ori"] = transform_values(val_set["X_ori"], scaler)
         tables = baseline_tables(val_set["X"], positions, scaler)
         rows = [_evaluated(_record(name, "fit_free"), table, positions, scaler) for name, table in tables.items()]
@@ -139,6 +149,9 @@ def select(
         receipt = write_tables(output / "val_imputations.csv", positions, tables)
         if positions.settings["pattern"] == "natural":
             receipt["holdout"] = positions.settings
+        if causal_check is not None:
+            receipt["causal_check"] = causal_check
+            result["excluded_methods"] = CAUSAL_EXCLUSIONS
         write_json(output / "selection.json", result)
         write_manifest(output, state, plan.get("temporal_result"), [], receipt, protocol="imputation")
         return result

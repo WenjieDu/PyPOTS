@@ -682,7 +682,7 @@ Imputation backtests
 ~~~~~~~~~~~~~~~~~~~~
 
 A ready AI4TS imputation plan binds the source, split and window layout.
-LOCF, Mean and Lerp always run. Neural models train on the training windows
+Retrospective runs use LOCF, Mean and Lerp. Neural models train on the training windows
 and use a fixed validation holdout for checkpoint selection. The protocol
 ranks candidates by pooled standardized MAE with training-only scale.
 Reports show per-feature MAE and RMSE in original units first.
@@ -702,6 +702,15 @@ the plan's rate and can be changed with ``--holdout_rate``. Natural gaps and
 window padding are counted separately. Use ``--retry`` after a failure before
 metrics, or ``--exploratory --reason TEXT`` after test use. Use ``--configs``
 with a JSON or YAML mapping from model names to constructor overrides.
+
+Use ``--context causal --delay N`` on selection for imputation at the time of
+the gap. For each evaluated row, a query ends at that row. Readings newer
+than the row minus the reporting delay and all held-out readings for the
+evaluated split are masked. The delay defaults to zero rows. The Mean
+baseline uses the training feature means. Causal runs exclude Lerp because
+it needs a later anchor. Neural candidates retain their published training
+masks. The report counts evaluation queries and records the exclusions.
+Test uses the context and delay from the selection receipt.
 
 Sample classification and clustering backtests
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

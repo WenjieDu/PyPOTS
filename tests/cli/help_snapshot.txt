@@ -338,12 +338,15 @@ Options:
   --input FILE                    [required]
   --plan FILE                     [required]
   --output_dir DIRECTORY          [required]
-  --candidates TEXT               Comma-separated neural models. LOCF, Mean and
-                                  Lerp always run.
+  --candidates TEXT               Comma-separated neural models. LOCF and Mean
+                                  run in both contexts.
   --configs FILE                  YAML/JSON model overrides
   --holdout_rate FLOAT RANGE      [0<x<1]
   --holdout_pattern [natural|points|blocks]
   --block_length INTEGER RANGE    [x>=1]
+  --context [retrospective|causal]
+  --delay INTEGER RANGE           Reporting delay in rows for causal evaluation.
+                                  [x>=0]
   --max_epochs INTEGER RANGE      [x>=1]
   --budget_seconds FLOAT RANGE    [x>0]
   --device TEXT

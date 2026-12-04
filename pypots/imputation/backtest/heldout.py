@@ -19,7 +19,7 @@ from ...forecasting.backtest.artifacts import run_lock
 from ...forecasting.backtest.attempts import scoring_attempt
 from .candidate_evaluation import _evaluated, _measure_external
 from .candidates import BASELINES, build_model, model_class, window_table
-from .holdout import build_positions
+from .holdout import evaluation_inputs
 
 
 def score_heldout(output, *, external, command, mode, reason, baseline_tables):
@@ -31,13 +31,16 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
         selection, _, _ = read_receipts(output, selection=True)
         state = read_json(output / "run.json")
         identity = state["identity"]
+        for setting, default in (("context", "retrospective"), ("delay", 0)):
+            if state["holdout"].get(setting, default) != selection["holdout"].get(setting, default):
+                raise ValueError("Test requires the context and delay recorded during selection.")
         if identity["external"] != {name: adapter.metadata for name, adapter in external.items()}:
             raise ValueError("Test requires the same fitted candidates and versions used in selection.")
         with scoring_attempt(output, None, command, mode=mode, reason=reason) as (attempt, artifacts):
             train, scaler = prepare_training(source, plan)
             if state_sha256(scaler) != selection["scaler_sha256"]:
                 raise ValueError("Training scaler differs from the selected run.")
-            positions, masked = build_positions(source, plan, "test", train=train, **state["holdout"])
+            positions, masked, causal_check = evaluation_inputs(source, plan, "test", train, state["holdout"])
             inputs = transform_values(masked.values, scaler)
             tables = baseline_tables(inputs, positions, scaler)
             rows = []
@@ -74,6 +77,8 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
             receipt = write_tables(artifacts / "test_imputations.csv", positions, tables)
             if positions.settings["pattern"] == "natural":
                 receipt["holdout"] = positions.settings
+            if causal_check is not None:
+                receipt["causal_check"] = causal_check
             write_json(artifacts / "test.json", result)
             complete_test(output, attempt, receipt)
             return {**result, "test_path": str((artifacts / "test.json").resolve())}
