@@ -14,6 +14,7 @@ from ai4ts.evaluation.receipts import check_artifacts, read_json, read_receipts,
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
 from ..forecasting.backtest.artifacts import lock_run, progress, versions
+from ..forecasting.backtest.attempts import require_selection_open
 from ..forecasting.backtest.candidates import forecasting_device
 from .candidate_evaluation import _description, _ranking, _validation_candidate
 from .candidates import SamplePrediction, fit_neural, ineligible_models
@@ -83,6 +84,7 @@ def select(
     }
     state = {"source": str(source), "identity": identity, "configs": configs}
     with lock_run(output, resume) as state_path:
+        require_selection_open(output)
         bound_plan = output / "plan.json"
         if resume:
             saved = read_json(state_path)

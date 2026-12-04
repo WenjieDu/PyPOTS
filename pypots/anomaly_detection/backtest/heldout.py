@@ -4,7 +4,7 @@
 
 from pathlib import Path
 
-from ai4ts.evaluation.anomaly import ANOMALY_TEST_ARTIFACTS, build_positions
+from ai4ts.evaluation.anomaly import build_positions
 from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
 from ai4ts.evaluation.tables import write_tables
 
@@ -13,12 +13,12 @@ from ...forecasting.backtest.attempts import scoring_attempt
 from .candidates import _identity, _run_one
 
 
-def test_run(output, *, external=None, force=False, command=(), rescore=False, reason=None):
+def test_run(output, *, external=None, command=(), mode="first", reason=None):
     """Open the held-out role once and score the frozen validation candidates."""
     output = Path(output)
     external = external or {}
     with run_lock(output):
-        manifest, source, plan = read_run(output)
+        _, source, plan = read_run(output)
         selection, _, _ = read_receipts(output, selection=True)
         state = read_json(output / "run.json")
         identity = state["identity"]
@@ -26,15 +26,7 @@ def test_run(output, *, external=None, force=False, command=(), rescore=False, r
             raise ValueError("There is no test access or accuracy without labels.")
         if identity["external"] != _identity(external) or identity["versions"] != versions():
             raise ValueError("Test requires the same candidate versions and settings as validation.")
-        with scoring_attempt(
-            output,
-            manifest,
-            None,
-            command,
-            rescore=rescore or force,
-            reason=reason,
-            test_artifacts=ANOMALY_TEST_ARTIFACTS,
-        ) as manifest:
+        with scoring_attempt(output, None, command, mode=mode, reason=reason) as (attempt, artifacts):
             positions, inputs = build_positions(source, plan, "test")
             rows, tables = [], {}
             validated = [row for row in selection["candidates"] if row["status"] == "evaluated"]
@@ -68,7 +60,7 @@ def test_run(output, *, external=None, force=False, command=(), rescore=False, r
                 "plan": plan,
                 "candidates": rows,
             }
-            receipt = write_tables(output / "test_anomaly_scores.csv", positions, tables)
-            write_json(output / "test.json", result)
-            complete_test(output, manifest, receipt, protocol="anomaly", test_artifacts=ANOMALY_TEST_ARTIFACTS)
-            return result
+            receipt = write_tables(artifacts / "test_anomaly_scores.csv", positions, tables)
+            write_json(artifacts / "test.json", result)
+            complete_test(output, attempt, receipt)
+            return {**result, "test_path": str((artifacts / "test.json").resolve())}

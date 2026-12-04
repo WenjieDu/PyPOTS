@@ -7,7 +7,7 @@ from pathlib import Path
 from time import monotonic
 
 from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
-from ai4ts.evaluation.samples import SAMPLE_TEST_ARTIFACTS, build_positions, load_split, validate_source, write_tables
+from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
 from ..forecasting.backtest.artifacts import run_lock, versions
 from ..forecasting.backtest.attempts import scoring_attempt
@@ -15,11 +15,11 @@ from .candidate_evaluation import _description, _evaluate
 from .candidates import predict_neural
 
 
-def test_run(output, *, task, external=None, force=False, command=(), rescore=False, reason=None):
+def test_run(output, *, task, external=None, command=(), mode="first", reason=None):
     """Score the frozen candidate set within one recorded access to test samples."""
     output, external = Path(output), external or {}
     with run_lock(output):
-        manifest, source, plan = read_run(output)
+        _, source, plan = read_run(output)
         if plan["protocol"] != task:
             raise ValueError(f"Expected a {task} run, received {plan['protocol']}.")
         selection, _, _ = read_receipts(output, selection=True)
@@ -29,15 +29,7 @@ def test_run(output, *, task, external=None, force=False, command=(), rescore=Fa
         if identity["versions"] != {**versions(), "scikit-learn": version("scikit-learn")}:
             raise ValueError("Test requires the same PyPOTS, AI4TS, Python, Torch, NumPy and scikit-learn versions.")
         validate_source(source, plan)
-        with scoring_attempt(
-            output,
-            manifest,
-            None,
-            command,
-            rescore=rescore or force,
-            reason=reason,
-            test_artifacts=SAMPLE_TEST_ARTIFACTS,
-        ) as manifest:
+        with scoring_attempt(output, None, command, mode=mode, reason=reason) as (attempt, artifacts):
             train = load_split(source, plan, "train")
             heldout = load_split(source, plan, "test")
             positions = build_positions(source, plan, "test")
@@ -59,7 +51,7 @@ def test_run(output, *, task, external=None, force=False, command=(), rescore=Fa
                 "sample_count": len(positions.ids),
                 "candidates": rows,
             }
-            receipt = write_tables(output / "test_predictions.csv", positions, tables)
-            write_json(output / "test.json", result)
-            complete_test(output, manifest, receipt, protocol=task, test_artifacts=SAMPLE_TEST_ARTIFACTS)
-            return result
+            receipt = write_tables(artifacts / "test_predictions.csv", positions, tables)
+            write_json(artifacts / "test.json", result)
+            complete_test(output, attempt, receipt)
+            return {**result, "test_path": str((artifacts / "test.json").resolve())}

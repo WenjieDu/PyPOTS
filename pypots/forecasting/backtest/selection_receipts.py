@@ -5,17 +5,22 @@
 
 from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation import FORECAST_PROTOCOL_VERSION
-from ai4ts.evaluation.receipts import TEST_ARTIFACTS, check_artifacts, read_json, require_unaccessed
+from ai4ts.evaluation.receipts import check_artifacts, read_json, recover_pending, test_state
 
 from .configuration import _feature_names, _override_paths
 
 
-def read_selection_run(output, state_path, resume, identity, source, force, baselines_only, names, variants, configs):
+def read_selection_run(output, state_path, resume, identity, source, baselines_only, names, variants, configs):
     """Validate saved state and resolve candidate override paths."""
     manifest_path = output / "manifest.json"
+    recover_pending(output)
     previous = read_json(manifest_path) if manifest_path.is_file() else None
-    access = previous.get("test_access", []) if previous is not None else []
-    require_unaccessed(access, force, "select again")
+    access = []
+    if previous is not None:
+        tested = test_state(output)
+        if tested["used"]:
+            raise ValueError("Selection is frozen after test use. Start a new run directory.")
+        access = tested["attempts"]
     state = (
         read_json(state_path)
         if resume
@@ -38,9 +43,7 @@ def read_selection_run(output, state_path, resume, identity, source, force, base
             raise ValueError(f"{name} configuration changed. Restore the original configs or use a new --output_dir.")
         state["candidates"][name] = hashes
     if previous is not None and previous.get("selection_status") == "completed":
-        active = previous["active_test"]
-        interrupted_test = active is not None and access[active]["status"] == "incomplete"
-        check_artifacts(output, previous, ignore=TEST_ARTIFACTS if interrupted_test else ())
+        check_artifacts(output, previous)
     if previous is not None:
         state["commands"] = previous["commands"]
 

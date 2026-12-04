@@ -532,9 +532,8 @@ Use ``--baselines_only`` in place of ``--candidates`` to score persistence and
 seasonal naive on the same validation windows without training or probing.
 This mode cannot be combined with ``--estimate_only``. The selection summary
 includes a command to add a candidate with ``--resume`` and the original
-settings. After held-out test access, changing the selection in the same run
-requires ``--force_reevaluate``. To keep the existing test receipt, use a new
-``--output_dir`` for the candidate run.
+settings. After held-out scoring produces metrics, the selection is frozen.
+Use a new ``--output_dir`` to compare another selection.
 
 Text-mode selection prints one progress line per candidate and writes training
 diagnostics to ``--output_dir/.training.log``. The log is separate from the
@@ -632,11 +631,11 @@ selected candidate's ``stop_reason`` and ``still_improving`` are copied
 into the test report when available. Use ``--block`` as a duration on a regular
 plan or as a positive number of
 consecutive forecast origins. Test results for other trained candidates are
-listed separately, including prediction failures. Once access has been
-recorded, a second ``test`` or a
-resumed ``select`` requires ``--force_reevaluate``, including after an
-interrupted test. Resuming selection this way clears the active test result
-and preserves its access history.
+listed separately, including prediction failures. Use ``--retry`` after an
+attempt failed before producing metrics. After test use, run
+``test --exploratory --reason TEXT`` to score the frozen selection again.
+Exploratory results are saved under ``.test-attempts/``. Reports and verification
+use the confirmatory result.
 
 ``verify`` checks the bound source and run artifact hashes and recomputes the
 scores from the raw-unit forecast CSVs and source truth. It exits nonzero at
@@ -692,8 +691,8 @@ Reports show per-feature MAE and RMSE in original units first.
 Use ``--holdout_pattern blocks --block_length N`` to withhold contiguous
 observed values within each entity and feature. The point rate defaults to
 the plan's rate and can be changed with ``--holdout_rate``. Natural gaps and
-window padding are counted separately. A second test access requires
-``--force_reevaluate`` and is recorded in the run manifest. Use ``--configs``
+window padding are counted separately. Use ``--retry`` after a failure before
+metrics, or ``--exploratory --reason TEXT`` after test use. Use ``--configs``
 with a JSON or YAML mapping from model names to constructor overrides.
 
 Sample classification and clustering backtests

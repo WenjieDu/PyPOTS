@@ -508,7 +508,7 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
 
     add_candidates = shlex.split(summary["next_steps"]["add_candidates"])[1:]
     denied = CliRunner().invoke(cli, add_candidates)
-    assert denied.exit_code != 0 and "--force_reevaluate" in denied.output
+    assert denied.exit_code != 0 and "new run directory" in denied.output
     assert len(_read(run / "manifest.json")["test_access"]) == 1
 
 
@@ -601,16 +601,16 @@ def test_test_once_and_bootstrap_reproducibility(source_plan, tmp_path):
     assert report["non_selected_candidates"]
     assert set(report["comparison"]) == {"persistence", "seasonal_naive"}
     assert report["selected"]["negative_forecast_share"] is not None
-    for args, flag in ((_test_args(output), "--rescore"), ([*select_args, "--resume"], "--force_reevaluate")):
+    for args, flag in ((_test_args(output), "--exploratory"), ([*select_args, "--resume"], "new run directory")):
         denied = CliRunner().invoke(cli, args)
         assert denied.exit_code != 0
         assert flag in denied.output
-    _invoke(_test_args(output, "--rescore", "--reason", "Verify the same frozen selection"))
+    _invoke(_test_args(output, "--exploratory", "--reason", "Verify the same frozen selection"))
     assert _read(output / "test.json") == report
     assert [row["status"] for row in _read(output / "manifest.json")["test_access"]] == ["completed", "completed"]
-    _invoke([*select_args, "--resume", "--force_reevaluate"])
     assert len(_read(output / "manifest.json")["test_access"]) == 2
-    assert not (output / "test.json").exists()
+    assert _read(output / "test.json") == report
+    assert _read(output / ".test-attempts/2/test.json") == report
     _invoke(["backtest", "verify", "--run", str(output), "--json"])
 
 
@@ -630,13 +630,12 @@ cli.main(args=sys.argv[1:])
 """
     interrupted = subprocess.run([sys.executable, "-c", script, *_test_args(output)], check=False)
     assert interrupted.returncode == 77
-    assert _read(output / "manifest.json")["test_access"][-1]["status"] == "incomplete"
+    assert _read(output / "manifest.json")["test_access"][-1]["status"] == "started"
     assert not (output / "test.json").exists()
-    assert CliRunner().invoke(cli, _test_args(output)).exit_code != 0
-    incomplete = CliRunner().invoke(cli, ["backtest", "verify", "--run", str(output)])
-    assert "incomplete" in incomplete.output
-    _invoke(_test_args(output, "--rescore", "--reason", "Verify the same frozen selection"))
-    assert [row["status"] for row in _read(output / "manifest.json")["test_access"]] == ["incomplete", "completed"]
+    assert "--retry" in CliRunner().invoke(cli, _test_args(output)).output
+    assert not _invoke(["backtest", "verify", "--run", str(output), "--json"])["test"]
+    _invoke(_test_args(output, "--retry"))
+    assert [row["status"] for row in _read(output / "manifest.json")["test_access"]] == ["failed", "completed"]
 
 
 def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
@@ -669,6 +668,7 @@ def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     manifest_path = output / "manifest.json"
     manifest = _read(manifest_path)
     manifest["artifacts"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest["test_access"][manifest["active_test"]]["artifacts"][path.name] = manifest["artifacts"][path.name]
     manifest_path.write_text(json.dumps(manifest))
     result = CliRunner().invoke(cli, args)
     assert result.exit_code != 0
@@ -1240,6 +1240,7 @@ def test_test_and_verify_json_are_quiet(tmp_path, monkeypatch):
             "selected_method": "persistence",
             "metrics": {"macro_mae": 1.0},
             "comparison": {},
+            "test_path": str(tmp_path / "test.json"),
         }
 
     def verify_run(*_):

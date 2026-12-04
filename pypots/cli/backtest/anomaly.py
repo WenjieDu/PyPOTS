@@ -9,7 +9,7 @@ import click
 
 from ..workflows.configuration import load_config
 from .imputation import JSON_OPTION, RUN_OPTION, imputation_command
-from .options import RESCORE, RESCORE_REASON, SELECT_OUTPUT
+from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
 
 
 @click.group(help="Compare threshold-free anomaly scores on an AI4TS anomaly protocol")
@@ -61,15 +61,16 @@ def select(ctx, source, plan_path, candidates, configs, seed, quantile, anomaly_
 
 @anomaly.command()
 @RUN_OPTION
-@RESCORE
-@RESCORE_REASON
+@RETRY
+@EXPLORATORY
+@EXPLORATORY_REASON
 @JSON_OPTION
 @click.pass_context
 @imputation_command
-def test(ctx, output, rescore, reason):
+def test(ctx, output, retry, exploratory, reason):
     from ...anomaly_detection.backtest.run import test_run
 
-    return test_run(output, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
+    return test_run(output, mode=test_mode(retry, exploratory), reason=reason, command=ctx.meta["backtest_command"])
 
 
 @anomaly.command()

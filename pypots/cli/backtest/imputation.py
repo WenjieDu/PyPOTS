@@ -11,7 +11,7 @@ from pathlib import Path
 import click
 
 from ..workflows.configuration import load_config
-from .options import RESCORE, RESCORE_REASON, SELECT_OUTPUT
+from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
 
 RUN_OPTION = click.option(
     "--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path)
@@ -88,15 +88,16 @@ def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length
 
 @imputation.command()
 @RUN_OPTION
-@RESCORE
-@RESCORE_REASON
+@RETRY
+@EXPLORATORY
+@EXPLORATORY_REASON
 @JSON_OPTION
 @click.pass_context
 @imputation_command
-def test(ctx, output, rescore, reason):
+def test(ctx, output, retry, exploratory, reason):
     from ...imputation.backtest.run import test_run
 
-    return test_run(output, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
+    return test_run(output, mode=test_mode(retry, exploratory), reason=reason, command=ctx.meta["backtest_command"])
 
 
 @imputation.command()
@@ -117,15 +118,13 @@ def verify(output):
 @JSON_OPTION
 @imputation_command
 def show(output, section):
-    from ai4ts.evaluation.receipts import read_json, read_receipts
-
-    from ...forecasting.backtest.attempts import test_attempts
+    from ai4ts.evaluation.receipts import read_receipts, test_state
 
     selection, tested, _ = read_receipts(output, selection=section != "test", test=section != "validation")
     if section == "test":
         return {
             **(tested or {"status": "not_tested"}),
-            "test_attempts": test_attempts(read_json(output / "manifest.json")),
+            "test_attempts": test_state(output)["attempts"],
         }
     if section == "validation":
         return selection

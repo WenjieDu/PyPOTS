@@ -51,7 +51,6 @@ from .options import JSON_OPTION, SELECT_OUTPUT
 @click.option(
     "--search_space", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Optuna YAML/JSON search space"
 )
-@click.option("--force_reevaluate", "force", is_flag=True, help="Allow selection after recorded test access")
 @JSON_OPTION
 @click.pass_context
 def select(ctx, tune_trials, json_output, **options):

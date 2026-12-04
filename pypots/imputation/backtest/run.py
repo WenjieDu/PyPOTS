@@ -14,6 +14,7 @@ from ai4ts.evaluation.receipts import read_json, read_receipts, write_bytes, wri
 from ai4ts.evaluation.tables import write_tables
 
 from ...forecasting.backtest.artifacts import lock_run, recorded_budget, versions
+from ...forecasting.backtest.attempts import require_selection_open
 from ...forecasting.backtest.candidates import forecasting_device
 from .candidate_evaluation import _evaluated, _measure_external, _rank, _record, _train_one
 from .candidates import BASELINES, baseline_tables
@@ -75,6 +76,7 @@ def select(
         },
     }
     with lock_run(output, resume) as state_path:
+        require_selection_open(output)
         bound_plan = output / "plan.json"
         if resume:
             saved = read_json(state_path)
@@ -142,14 +144,13 @@ def select(
         return result
 
 
-def test_run(output, *, external=None, force=False, command=(), rescore=False, reason=None):
+def test_run(output, *, external=None, command=(), mode="first", reason=None):
     """Score the frozen validation candidates on their held-out mask."""
     return score_heldout(
         output,
         external=external,
-        force=force,
         command=command,
-        rescore=rescore,
+        mode=mode,
         reason=reason,
         baseline_tables=baseline_tables,
     )

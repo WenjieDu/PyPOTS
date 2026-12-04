@@ -12,7 +12,7 @@ from pathlib import Path
 import click
 
 from ..workflows.configuration import load_config
-from .options import RESCORE, RESCORE_REASON, SELECT_OUTPUT
+from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
 
 _SOURCE = click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
@@ -90,16 +90,19 @@ def sample_backtest(task):
 
     @group.command("test")
     @_RUN
-    @RESCORE
-    @RESCORE_REASON
+    @RETRY
+    @EXPLORATORY
+    @EXPLORATORY_REASON
     @_JSON
     @click.pass_context
     @_command
-    def test(ctx, output, rescore, reason):
+    def test(ctx, output, retry, exploratory, reason):
         """Evaluate the frozen candidates once on test."""
         from ...sample_backtest.run import test_run
 
-        return test_run(output, task=task, rescore=rescore, reason=reason, command=ctx.meta["backtest_command"])
+        return test_run(
+            output, task=task, mode=test_mode(retry, exploratory), reason=reason, command=ctx.meta["backtest_command"]
+        )
 
     @group.command("verify")
     @_RUN

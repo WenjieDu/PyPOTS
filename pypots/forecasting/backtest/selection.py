@@ -16,7 +16,7 @@ import numpy as np
 from ai4ts.data_protocols.preparation.ingestion_plans import validate_ingestion_plan
 from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation.positions import positions_from_registry, seasonal_period
-from ai4ts.evaluation.receipts import TEST_ARTIFACTS, write_bytes, write_json, write_manifest
+from ai4ts.evaluation.receipts import write_bytes, write_json, write_manifest
 from ai4ts.evaluation.scoring import FORECAST_SELECTION_METRICS, forecast_selection_winner, score
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
@@ -62,7 +62,6 @@ def select(
     output,
     resume,
     command,
-    force=False,
     tune_trials=0,
     search_space=None,
     estimate_only=False,
@@ -97,9 +96,8 @@ def select(
         raise SelectionUsageError("Supply --candidates or use --baselines_only.")
     if not math.isfinite(budget_seconds) or budget_seconds <= 0:
         raise ValueError("Set --budget_seconds to a finite positive duration.")
-    if estimate_only and (resume or force):
-        conflicting = " and ".join(flag for flag, used in (("--resume", resume), ("--force_reevaluate", force)) if used)
-        raise ValueError(f"--estimate_only cannot be combined with {conflicting}. Drop {conflicting} to probe only.")
+    if estimate_only and resume:
+        raise ValueError("--estimate_only cannot be combined with --resume. Drop --resume to probe only.")
     device = forecasting_device(device)
     if search_space and not tune_trials:
         raise ValueError("--search_space requires --tune_trials. Add --tune_trials 10 or drop --search_space.")
@@ -163,7 +161,7 @@ def select(
             return result
 
         manifest_path, previous, access, state, names, paths = read_selection_run(
-            output, state_path, resume, identity, source, force, baselines_only, names, variants, configs
+            output, state_path, resume, identity, source, baselines_only, names, variants, configs
         )
         previously_spent = recorded_budget(output)
 
@@ -188,8 +186,6 @@ def select(
         write_json(state_path, state)
         emit("selection_started", None)
         write_bytes(output / "plan.json", plan_bytes)
-        for name in TEST_ARTIFACTS:
-            (output / name).unlink(missing_ok=True)
         (output / "candidates").mkdir(exist_ok=True)
         if not tune_trials:
             for pending in (output / "candidates").glob("*/.*.pending"):
@@ -322,10 +318,8 @@ def select(
             if baselines_only:
                 args.extend(("--candidates", "DLinear", "--targets_only", targets_only))
                 args.extend(("--output_dir", str(output.resolve()), "--resume"))
-                if access:
-                    args.append("--force_reevaluate")
                 next_steps.update(
-                    message="No trained model took part. Adding candidates after test access requires --force_reevaluate.",
+                    message="No trained model took part. Use a new run directory to add candidates after test use.",
                     add_candidates=shlex.join(args),
                 )
             else:

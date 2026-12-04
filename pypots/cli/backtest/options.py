@@ -42,5 +42,12 @@ SELECT_OUTPUT = click.option(
 )
 
 
-RESCORE = click.option("--rescore", is_flag=True, help="Score the same frozen selection again.")
-RESCORE_REASON = click.option("--reason", help="Reason for rescoring the frozen selection.")
+RETRY = click.option("--retry", is_flag=True, help="Retry an attempt that failed before metrics.")
+EXPLORATORY = click.option("--exploratory", is_flag=True, help="Score separately after a test use.")
+EXPLORATORY_REASON = click.option("--reason", help="Reason for the exploratory scoring attempt.")
+
+
+def test_mode(retry, exploratory):
+    if retry and exploratory:
+        raise click.UsageError("Choose either --retry or --exploratory.")
+    return "retry" if retry else "exploratory" if exploratory else "first"

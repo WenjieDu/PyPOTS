@@ -69,9 +69,9 @@ def test_imputation_workflow(setup, tmp_path, monkeypatch):
         assert result.exit_code == 0, result.output
         assert manifest_path.read_bytes() == first_manifest
     repeated = invoke("test", "--run", run)
-    assert repeated.exit_code != 0 and "--rescore" in repeated.output
-    assert invoke("test", "--run", run, "--rescore").exit_code != 0
-    rescored = invoke("test", "--run", run, "--rescore", "--reason", "Check scoring.")
+    assert repeated.exit_code != 0 and "--exploratory" in repeated.output
+    assert invoke("test", "--run", run, "--exploratory").exit_code != 0
+    rescored = invoke("test", "--run", run, "--exploratory", "--reason", "Check scoring.")
     assert rescored.exit_code == 0, rescored.output
     manifest = json.loads(manifest_path.read_bytes())
     attempts = manifest["test_access"]
@@ -85,12 +85,12 @@ def test_imputation_workflow(setup, tmp_path, monkeypatch):
 
     with monkeypatch.context() as patch:
         patch.setattr(backend, "baseline_tables", fail)
-        failed = invoke("test", "--run", run, "--rescore", "--reason", "Exercise recovery.")
+        failed = invoke("test", "--run", run, "--exploratory", "--reason", "Exercise recovery.")
     assert failed.exit_code != 0 and "Synthetic scoring failure." in failed.output
     assert invoke("verify", "--run", run).exit_code == 0
     viewed = invoke("show", "--run", run, "--section", "test", "--json")
     assert json.loads(viewed.stdout)["test_attempts"][-1]["status"] == "failed"
-    assert json.loads(manifest_path.read_bytes())["active_test"] == 1
+    assert json.loads(manifest_path.read_bytes())["active_test"] == 0
 
     from hashlib import sha256
 
@@ -102,7 +102,7 @@ def test_imputation_workflow(setup, tmp_path, monkeypatch):
     changed = json.loads(original_manifest)
     changed["artifacts"]["selection.json"] = sha256(selection.read_bytes()).hexdigest()
     manifest_path.write_text(json.dumps(changed))
-    denied = invoke("test", "--run", run, "--rescore", "--reason", "Changed selection.")
+    denied = invoke("test", "--run", run, "--exploratory", "--reason", "Changed selection.")
     assert denied.exit_code != 0 and "selection digest" in denied.output
     selection.write_bytes(original_selection)
     manifest_path.write_bytes(original_manifest)

@@ -13,6 +13,7 @@ from ai4ts.evaluation.receipts import artifact_hashes, read_json, read_receipts,
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from ...forecasting.backtest.artifacts import lock_run, read_candidate, versions
+from ...forecasting.backtest.attempts import require_selection_open
 from ...forecasting.backtest.candidates import forecasting_device
 from .candidates import _identity, _run_one
 from .heldout import test_run
@@ -71,6 +72,7 @@ def select(
     if not np.isfinite(budget_seconds) or budget_seconds <= 0:
         raise ValueError("Use a finite positive training budget.")
     with lock_run(output, resume) as state_path:
+        require_selection_open(output)
         bound_plan = output / "plan.json"
         if resume:
             if plan != read_json(bound_plan):

@@ -119,11 +119,9 @@ def show_run(run, section, offset):
     if section == "cost":
         return _page(_cost_rows(selected), offset)
     if section == "test":
-        from ai4ts.evaluation.receipts import read_json
+        from ai4ts.evaluation.receipts import test_state
 
-        from ...forecasting.backtest.attempts import test_attempts
-
-        attempts = test_attempts(read_json(run / "manifest.json"))
+        attempts = test_state(run)["attempts"]
         if tested is None:
             return {"status": "not_tested", "test_attempts": attempts}
         return {
@@ -182,7 +180,7 @@ def table(section, rows, *, markdown=False):
 
 
 def render_report(run, *, validation_only=False):
-    from ai4ts.evaluation.receipts import read_receipts
+    from ai4ts.evaluation.receipts import read_receipts, test_state
 
     selection, tested, hashes = read_receipts(run, selection=True, test=not validation_only)
 
@@ -211,9 +209,11 @@ def render_report(run, *, validation_only=False):
     if tested is None:
         parts.append("No completed test receipt.")
     else:
+        attempt = test_state(run)["confirmatory"]
+        receipt = run / attempt.get("directory", ".") / "test.json"
         parts.extend(
             [
-                source("test.json"),
+                f"Source `{receipt}` (SHA-256 `{attempt['artifacts']['test.json']}`).",
                 table("test", _test_rows(tested), markdown=True),
                 table("comparisons", test_comparisons(tested["comparison"]), markdown=True),
             ]

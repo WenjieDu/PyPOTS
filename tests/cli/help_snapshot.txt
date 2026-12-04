@@ -121,8 +121,9 @@ Usage: pypots-cli backtest anomaly test [OPTIONS]
 
 Options:
   --run DIRECTORY  [required]
-  --rescore        Score the same frozen selection again.
-  --reason TEXT    Reason for rescoring the frozen selection.
+  --retry          Retry an attempt that failed before metrics.
+  --exploratory    Score separately after a test use.
+  --reason TEXT    Reason for the exploratory scoring attempt.
   --json
   --help           Show this message and exit.
 
@@ -206,8 +207,9 @@ Usage: pypots-cli backtest classification test [OPTIONS]
 
 Options:
   --run DIRECTORY  [required]
-  --rescore        Score the same frozen selection again.
-  --reason TEXT    Reason for rescoring the frozen selection.
+  --retry          Retry an attempt that failed before metrics.
+  --exploratory    Score separately after a test use.
+  --reason TEXT    Reason for the exploratory scoring attempt.
   --json
   --help           Show this message and exit.
 
@@ -293,8 +295,9 @@ Usage: pypots-cli backtest clustering test [OPTIONS]
 
 Options:
   --run DIRECTORY  [required]
-  --rescore        Score the same frozen selection again.
-  --reason TEXT    Reason for rescoring the frozen selection.
+  --retry          Retry an attempt that failed before metrics.
+  --exploratory    Score separately after a test use.
+  --reason TEXT    Reason for the exploratory scoring attempt.
   --json
   --help           Show this message and exit.
 
@@ -361,8 +364,9 @@ Usage: pypots-cli backtest imputation test [OPTIONS]
 
 Options:
   --run DIRECTORY  [required]
-  --rescore        Score the same frozen selection again.
-  --reason TEXT    Reason for rescoring the frozen selection.
+  --retry          Retry an attempt that failed before metrics.
+  --exploratory    Score separately after a test use.
+  --reason TEXT    Reason for the exploratory scoring attempt.
   --json
   --help           Show this message and exit.
 
@@ -421,7 +425,6 @@ Options:
   --tune_trials INTEGER RANGE     Optuna trials per candidate and variant
                                   [x>=1]
   --search_space FILE             Optuna YAML/JSON search space
-  --force_reevaluate              Allow selection after recorded test access
   --json                          Emit only a compact JSON object on stdout
   --help                          Show this message and exit.
 
@@ -455,8 +458,9 @@ Options:
   --bootstrap INTEGER RANGE  [default: 1000; x>=1]
   --block TEXT               Moving block duration or positive origin count
                              [default: 7d]
-  --rescore                  Score the same frozen selection again.
-  --reason TEXT              Reason for rescoring the frozen selection.
+  --retry                    Retry an attempt that failed before metrics.
+  --exploratory              Score separately after a test use.
+  --reason TEXT              Reason for the exploratory scoring attempt.
   --json                     Emit only a compact JSON object on stdout
   --help                     Show this message and exit.
 

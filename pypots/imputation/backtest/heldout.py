@@ -7,7 +7,6 @@ from pathlib import Path
 from ai4ts.data_protocols.preparation.scaling import state_sha256, transform_values
 from ai4ts.evaluation.imputation import prepare_training
 from ai4ts.evaluation.receipts import (
-    IMPUTATION_TEST_ARTIFACTS,
     complete_test,
     read_json,
     read_receipts,
@@ -23,26 +22,18 @@ from .candidates import BASELINES, build_model, model_class, window_table
 from .holdout import build_positions
 
 
-def score_heldout(output, *, external, force, command, rescore, reason, baseline_tables):
+def score_heldout(output, *, external, command, mode, reason, baseline_tables):
     """Score the frozen validation candidates on their held-out mask."""
     output = Path(output)
     external = external or {}
     with run_lock(output):
-        manifest, source, plan = read_run(output)
+        _, source, plan = read_run(output)
         selection, _, _ = read_receipts(output, selection=True)
         state = read_json(output / "run.json")
         identity = state["identity"]
         if identity["external"] != {name: adapter.metadata for name, adapter in external.items()}:
             raise ValueError("Test requires the same fitted candidates and versions used in selection.")
-        with scoring_attempt(
-            output,
-            manifest,
-            None,
-            command,
-            rescore=rescore or force,
-            reason=reason,
-            test_artifacts=IMPUTATION_TEST_ARTIFACTS,
-        ) as manifest:
+        with scoring_attempt(output, None, command, mode=mode, reason=reason) as (attempt, artifacts):
             train, scaler = prepare_training(source, plan)
             if state_sha256(scaler) != selection["scaler_sha256"]:
                 raise ValueError("Training scaler differs from the selected run.")
@@ -80,9 +71,9 @@ def score_heldout(output, *, external, force, command, rescore, reason, baseline
                 "counts": positions.counts,
                 "candidates": rows,
             }
-            receipt = write_tables(output / "test_imputations.csv", positions, tables)
+            receipt = write_tables(artifacts / "test_imputations.csv", positions, tables)
             if positions.settings["pattern"] == "natural":
                 receipt["holdout"] = positions.settings
-            write_json(output / "test.json", result)
-            complete_test(output, manifest, receipt, protocol="imputation", test_artifacts=IMPUTATION_TEST_ARTIFACTS)
-            return result
+            write_json(artifacts / "test.json", result)
+            complete_test(output, attempt, receipt)
+            return {**result, "test_path": str((artifacts / "test.json").resolve())}

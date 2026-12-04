@@ -6,7 +6,7 @@
 from numbers import Integral
 
 from ai4ts.evaluation.positions import positions_from_registry
-from ai4ts.evaluation.receipts import complete_test, read_json, read_run, write_json
+from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
 from ai4ts.evaluation.scoring import block_steps, raw_forecasts, test_report
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
@@ -28,11 +28,11 @@ def validate_bootstrap(plan, *, replicates, block):
     return block_steps(plan, block)
 
 
-def test_run(output, replicates, block, force=False, command=(), *, predict_external=None, rescore=False, reason=None):
+def test_run(output, replicates, block, command=(), *, predict_external=None, mode="first", reason=None):
     """Record access before preparing or predicting on the test split."""
     with run_lock(output):
         manifest, source, plan = read_run(output)
-        selection = read_json(output / "selection.json")
+        selection, _, _ = read_receipts(output, selection=True)
         candidates = [row for row in selection["candidates"] if row["status"] in ("trained", "evaluated")]
         if predict_external is None and any(row["status"] == "evaluated" for row in candidates):
             raise ValueError("This run has external candidates. Use its originating workflow to evaluate test.")
@@ -43,7 +43,7 @@ def test_run(output, replicates, block, force=False, command=(), *, predict_exte
             "block_origins": validate_bootstrap(plan, replicates=replicates, block=block),
             "seed": manifest["seed"],
         }
-        with scoring_attempt(output, manifest, bootstrap, command, rescore=rescore or force, reason=reason) as manifest:
+        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             selected = selection["selected_method"]
             train_rows = plan["split"]["rows"]["train"]
             prepared, raw = prepare_test(source, plan, state)
@@ -80,12 +80,13 @@ def test_run(output, replicates, block, force=False, command=(), *, predict_exte
                 failures,
                 selected_candidate,
             )
-            write_json(output / "test_registry.json", registry.to_dict())
-            protocol_receipt = write_tables(output / "test_forecasts.csv", positions, tables)
-            write_json(output / "test.json", report)
-            complete_test(output, manifest, protocol_receipt)
+            write_json(artifacts / "test_registry.json", registry.to_dict())
+            protocol_receipt = write_tables(artifacts / "test_forecasts.csv", positions, tables)
+            write_json(artifacts / "test.json", report)
+            complete_test(output, attempt, protocol_receipt)
             return {
                 "status": report["status"],
+                "test_path": str((artifacts / "test.json").resolve()),
                 "selected_method": selected,
                 "metrics": {k: v for k, v in report["selected"]["metrics"].items() if isinstance(v, float)},
                 "comparison": report["comparison"],
