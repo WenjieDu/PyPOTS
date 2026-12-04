@@ -6,6 +6,8 @@ from importlib import import_module
 _EXPORTS = {
     "ExternalCandidate": ".run",
     "render_report": ".views",
+    "commit_selection": "pypots.forecasting.backtest.selection_receipts",
+    "recover_selection": "pypots.forecasting.backtest.selection_receipts",
     "select": ".run",
     "test_run": ".heldout",
 }

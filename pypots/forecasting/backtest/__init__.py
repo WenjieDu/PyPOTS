@@ -11,6 +11,8 @@ _EXPORTS = {
     "baseline_predictions": ".baselines",
     "build_candidate": ".candidates",
     "run_lock": ".artifacts",
+    "commit_selection": ".selection_receipts",
+    "recover_selection": ".selection_receipts",
     "select": ".selection",
     "recover_test": ".attempts",
     "test_result": ".attempts",

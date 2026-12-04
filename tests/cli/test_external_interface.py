@@ -2,6 +2,8 @@
 
 # License: BSD-3-Clause
 
+import json
+from hashlib import sha256
 from importlib import import_module
 
 import pytest
@@ -9,6 +11,8 @@ import pytest
 EXTERNAL_IMPORTS = (
     ("pypots.anomaly_detection.backtest", "ExternalCandidate"),
     ("pypots.anomaly_detection.backtest", "render_report"),
+    ("pypots.anomaly_detection.backtest", "commit_selection"),
+    ("pypots.anomaly_detection.backtest", "recover_selection"),
     ("pypots.anomaly_detection.backtest", "select"),
     ("pypots.anomaly_detection.backtest", "test_run"),
     ("pypots.cli.backtest", "backtest"),
@@ -18,6 +22,8 @@ EXTERNAL_IMPORTS = (
     ("pypots.forecasting.backtest", "baseline_predictions"),
     ("pypots.forecasting.backtest", "build_candidate"),
     ("pypots.forecasting.backtest", "run_lock"),
+    ("pypots.forecasting.backtest", "commit_selection"),
+    ("pypots.forecasting.backtest", "recover_selection"),
     ("pypots.forecasting.backtest", "select"),
     ("pypots.forecasting.backtest", "recover_test"),
     ("pypots.forecasting.backtest", "test_result"),
@@ -29,6 +35,8 @@ EXTERNAL_IMPORTS = (
     ("pypots.imputation.backtest", "build_model"),
     ("pypots.imputation.backtest", "model_class"),
     ("pypots.imputation.backtest", "render_report"),
+    ("pypots.imputation.backtest", "commit_selection"),
+    ("pypots.imputation.backtest", "recover_selection"),
     ("pypots.imputation.backtest", "select"),
     ("pypots.imputation.backtest", "test_run"),
     ("pypots.imputation.backtest", "verify_run"),
@@ -37,6 +45,8 @@ EXTERNAL_IMPORTS = (
     ("pypots.sample_backtest", "SampleCandidate"),
     ("pypots.sample_backtest", "SamplePrediction"),
     ("pypots.sample_backtest", "render_report"),
+    ("pypots.sample_backtest", "commit_selection"),
+    ("pypots.sample_backtest", "recover_selection"),
     ("pypots.sample_backtest", "select"),
     ("pypots.sample_backtest", "test_run"),
 )
@@ -61,6 +71,42 @@ def test_validate_bootstrap_uses_planned_origin_spacing():
         validate_bootstrap(plan, replicates=0, block="5h")
     with pytest.raises(ValueError, match="--block"):
         validate_bootstrap({**plan, "time_basis": "observation_index"}, replicates=32, block="5h")
+
+
+@pytest.mark.parametrize("interrupted", [False, True])
+def test_external_selection_commit(tmp_path, interrupted):
+    from pypots.imputation.backtest import commit_selection, recover_selection
+
+    selection = tmp_path / "selection.json"
+    manifest = tmp_path / "manifest.json"
+    selection.write_text('{"selected_method":"old"}')
+    previous = sha256(selection.read_bytes()).hexdigest()
+    manifest.write_text(
+        json.dumps(
+            {
+                "version": 2,
+                "selection_status": "completed",
+                "test_access": [],
+                "active_test": None,
+                "artifacts": {"selection.json": previous},
+            }
+        )
+    )
+    choice = {"selected_method": "new", "selection_metric": "mae", "tie_rule": "simplest"}
+    if interrupted:
+        pending = tmp_path / ".workflow-selection.json"
+        contents = json.dumps(choice, ensure_ascii=False, indent=2) + "\n"
+        pending.write_text(json.dumps({"prior_sha256": previous, "receipt": contents}))
+        selection.write_text(contents)
+        recover_selection(tmp_path)
+        assert not pending.exists()
+        recover_selection(tmp_path)
+    else:
+        commit_selection(tmp_path, choice, {"name": "external"}, prior_sha256=previous)
+    assert json.loads(selection.read_bytes()) == choice
+    assert (
+        json.loads(manifest.read_bytes())["artifacts"]["selection.json"] == sha256(selection.read_bytes()).hexdigest()
+    )
 
 
 def test_legacy_backtest_paths_and_registry_remain_importable():

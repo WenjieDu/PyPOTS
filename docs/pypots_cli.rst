@@ -535,6 +535,14 @@ includes a command to add a candidate with ``--resume`` and the original
 settings. After held-out scoring produces metrics, the selection is frozen.
 Use a new ``--output_dir`` to compare another selection.
 
+External selectors can call ``commit_selection(run, receipt, selector)`` from
+``pypots.forecasting.backtest``, ``pypots.imputation.backtest``,
+``pypots.anomaly_detection.backtest`` or ``pypots.sample_backtest``. The API
+commits the choice under the run lock and returns its digest. Pass
+``prior_sha256`` to bind the update to the validation receipt used in the
+decision. The selector metadata identifies who made the choice and which
+metric and tie rule they used.
+
 Text-mode selection prints one progress line per candidate and writes training
 diagnostics to ``--output_dir/.training.log``. The log is separate from the
 sealed receipts. Use ``backtest status --run run`` for live epoch progress and

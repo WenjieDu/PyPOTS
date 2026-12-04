@@ -8,6 +8,8 @@ _EXPORTS = {
     "SampleCandidate": ".run",
     "SamplePrediction": ".candidates",
     "render_report": ".views",
+    "commit_selection": "pypots.forecasting.backtest.selection_receipts",
+    "recover_selection": "pypots.forecasting.backtest.selection_receipts",
     "select": ".run",
     "test_run": ".heldout",
 }

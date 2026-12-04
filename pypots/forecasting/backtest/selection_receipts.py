@@ -3,11 +3,45 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import json
+
 from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation import FORECAST_PROTOCOL_VERSION
 from ai4ts.evaluation.receipts import check_artifacts, read_json, recover_pending, test_state
+from ai4ts.evaluation.receipts import commit_selection as commit_receipt
 
+from .artifacts import run_lock
 from .configuration import _feature_names, _override_paths
+
+
+def commit_selection(run, receipt, selector, *, prior_sha256=None):
+    """Commit an external selector's validation choice under the run lock.
+
+    Supply the digest of the selection the decision used to detect stale changes.
+    The returned digest binds the final receipt to the run manifest.
+    """
+    with run_lock(run):
+        recover_pending(run)
+        prior = file_sha256(run / "selection.json") if prior_sha256 is None else prior_sha256
+        return commit_receipt(run, receipt, selector=selector, prior_sha256=prior)
+
+
+def recover_selection(run):
+    """Finish a pending selection commit, including a legacy workflow handoff."""
+    pending = run / ".workflow-selection.json"
+    recover_pending(run)
+    if pending.is_file():
+        with run_lock(run):
+            if pending.is_file():
+                update = read_json(pending)
+                receipt = json.loads(update["receipt"])
+                selector = {
+                    "name": "agentictsa",
+                    "metric": receipt["selection_metric"],
+                    "tie_rule": receipt["tie_rule"],
+                }
+                return commit_receipt(run, receipt, selector=selector, prior_sha256=update["prior_sha256"])
+    return None
 
 
 def read_selection_run(output, state_path, resume, identity, source, baselines_only, names, variants, configs):
