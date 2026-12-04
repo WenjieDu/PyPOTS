@@ -181,10 +181,10 @@ def table(section, rows, *, markdown=False):
     )
 
 
-def render_report(run):
+def render_report(run, *, validation_only=False):
     from ai4ts.evaluation.receipts import read_receipts
 
-    selection, tested, hashes = read_receipts(run, selection=True, test=True)
+    selection, tested, hashes = read_receipts(run, selection=True, test=not validation_only)
 
     def source(name):
         return f"Source `{run / name}` (SHA-256 `{hashes[name]}`)."

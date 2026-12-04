@@ -378,11 +378,12 @@ Usage: pypots-cli backtest report [OPTIONS]
   Write or check a Markdown report from saved backtest results
 
 Options:
-  --run DIRECTORY  [required]
-  --output FILE    Markdown file outside --run  [required]
-  --check          Fail if the file differs from the current artifact-backed
-                   report
-  --help           Show this message and exit.
+  --run DIRECTORY    [required]
+  --output FILE      Markdown file outside --run  [required]
+  --check            Fail if the file differs from the current artifact-backed
+                     report
+  --validation-only  Render the report as it reads before held-out scoring
+  --help             Show this message and exit.
 
 Usage: pypots-cli backtest select [OPTIONS]
 

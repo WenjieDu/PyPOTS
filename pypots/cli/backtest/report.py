@@ -22,15 +22,19 @@ from .options import RUN_OPTION
     help="Markdown file outside --run",
 )
 @click.option("--check", is_flag=True, help="Fail if the file differs from the current artifact-backed report")
-def report(output, path, check):
+@click.option("--validation-only", is_flag=True, help="Render the report as it reads before held-out scoring")
+def report(output, path, check, validation_only):
     run, path = output.resolve(), path.resolve()
     try:
         if path.is_relative_to(run):
             raise ValueError("Set --output to a Markdown path outside --run to preserve the seal.")
-        contents = render_report(run)
+        contents = render_report(run, validation_only=validation_only)
         if check:
             if not path.is_file() or path.read_bytes() != contents.encode("utf-8"):
-                command = shlex.join(["pypots-cli", "backtest", "report", "--run", str(output), "--output", str(path)])
+                args = ["pypots-cli", "backtest", "report", "--run", str(output), "--output", str(path)]
+                if validation_only:
+                    args.append("--validation-only")
+                command = shlex.join(args)
                 raise ValueError(
                     f"Report differs from the run artifacts or is missing: {path}. Regenerate with {command}"
                 )

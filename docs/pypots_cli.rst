@@ -522,6 +522,11 @@ one day. Otherwise, supply ``--seasonal_period`` in observation steps.
    pypots-cli backtest show --run run --section validation --json
    pypots-cli backtest report --run run --output report-backtest.md
    pypots-cli backtest report --run run --output report-backtest.md --check
+   pypots-cli backtest report --run run --output validation-backtest.md --validation-only
+
+Use ``--validation-only`` to render the same report that the run produced before
+held-out scoring. Add ``--check`` to compare a saved validation report against
+the run's validation receipts.
 
 Use ``--baselines_only`` in place of ``--candidates`` to score persistence and
 seasonal naive on the same validation windows without training or probing.

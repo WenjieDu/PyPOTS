@@ -1123,6 +1123,7 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     for section in ("test", "entities"):
         assert _invoke([*show, section, "--json"])["status"] == "not_tested"
     assert CliRunner().invoke(cli, report).exit_code == 0
+    before_test = (tmp_path / "report.md").read_bytes()
     assert (run / "manifest.json").read_bytes() == manifest
     (run / "test.json").unlink()
     unavailable.rename(source)
@@ -1148,6 +1149,15 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     assert CliRunner().invoke(cli, report).exit_code == 0
     generated = tmp_path / "report.md"
     original = generated.read_text()
+    validation_only = [*report[:-1], str(tmp_path / "validation.md"), "--validation-only"]
+    validation_output = CliRunner().invoke(cli, validation_only)
+    assert validation_output.exit_code == 0, validation_output.output
+    validation_report = tmp_path / "validation.md"
+    assert validation_report.read_bytes() == before_test
+    assert CliRunner().invoke(cli, [*validation_only, "--check"]).exit_code == 0
+    validation_report.write_bytes(before_test + b"Edited.\n")
+    mismatch_validation = CliRunner().invoke(cli, [*validation_only, "--check"])
+    assert mismatch_validation.exit_code != 0 and "--validation-only" in mismatch_validation.output
     assert all(
         f"{name}` (SHA-256 `{digest}`)" in original
         for name, digest in _read(run / "manifest.json")["artifacts"].items()
