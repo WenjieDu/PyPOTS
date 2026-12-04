@@ -638,6 +638,33 @@ cli.main(args=sys.argv[1:])
     assert [row["status"] for row in _read(output / "manifest.json")["test_access"]] == ["failed", "completed"]
 
 
+def test_legacy_lost_test_allows_only_exploratory_scoring(source_plan, tmp_path):
+    source, plan, _ = source_plan
+    output = tmp_path / "run"
+    _invoke(_args(source, plan, output, "--baselines_only", candidates=None))
+    _invoke(_test_args(output))
+    path = output / "manifest.json"
+    manifest = _read(path)
+    manifest.pop("test_attempt_version")
+    for field in ("number", "mode"):
+        del manifest["test_access"][0][field]
+    for name in manifest["test_access"][0]["artifacts"]:
+        (output / name).unlink()
+        del manifest["artifacts"][name]
+    del manifest["forecast_protocol"]["test"]
+    manifest["active_test"] = None
+    path.write_text(json.dumps(manifest))
+
+    verified = CliRunner().invoke(cli, ["backtest", "verify", "--run", str(output)])
+    assert verified.exit_code != 0 and "new run directory" in verified.output
+    retry = CliRunner().invoke(cli, _test_args(output, "--retry"))
+    assert retry.exit_code != 0 and "--exploratory" in retry.output
+    explored = _invoke(_test_args(output, "--exploratory", "--reason", "Explore this frozen choice."))
+    assert explored["paths"]["test"] == str((output / ".test-attempts/2/test.json").resolve())
+    assert not (output / "test.json").exists()
+    assert _read(path)["active_test"] is None
+
+
 def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     source, plan, _ = source_plan
     output = tmp_path / "run"

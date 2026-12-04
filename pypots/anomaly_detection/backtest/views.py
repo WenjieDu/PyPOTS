@@ -9,10 +9,10 @@ def _metric(value):
     return "—" if value is None else f"{value:.6g}"
 
 
-def render_report(output):
+def render_report(output, *, validation_only=False):
     """Show baselines, candidate metrics and costs across available roles."""
     output = Path(output)
-    selection, tested, _ = read_receipts(output, selection=True, test=True)
+    selection, tested, _ = read_receipts(output, selection=True, test=not validation_only)
     plan = selection["plan"]
     mode = plan["mode"]
     lines = ["# Anomaly detection", "", f"Protocol version {plan['version']}, {mode} mode, seed {plan['seed']}."]

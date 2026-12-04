@@ -3,10 +3,10 @@
 from ai4ts.evaluation.receipts import read_json, read_receipts
 
 
-def render_report(output):
+def render_report(output, *, validation_only=False):
     """Describe the split, eligible methods, scores and held-out access."""
     plan = read_json(output / "plan.json")
-    validation, test, _ = read_receipts(output, selection=True, test=True)
+    validation, test, _ = read_receipts(output, selection=True, test=not validation_only)
     task = plan["protocol"]
     counts = ", ".join(f"{role} {len(indices)}" for role, indices in plan["roles"].items())
     lines = [

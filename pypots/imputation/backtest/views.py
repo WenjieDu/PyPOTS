@@ -16,9 +16,9 @@ def _feature_table(rows, metric):
         yield f"| {' | '.join(cells)} |"
 
 
-def render_report(output):
+def render_report(output, *, validation_only=False):
     """Report raw-feature metrics before scores used to rank validation candidates."""
-    selection, tested, _ = read_receipts(output, selection=True, test=True)
+    selection, tested, _ = read_receipts(output, selection=True, test=not validation_only)
     lines = ["# Imputation backtest", "", f"Selected on validation: **{selection['selected_method']}**.", ""]
     for title, result in (("Validation", selection), ("Test", tested)):
         if result is None:
