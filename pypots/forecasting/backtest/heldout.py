@@ -3,6 +3,8 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+from numbers import Integral
+
 from ai4ts.evaluation.positions import positions_from_registry
 from ai4ts.evaluation.receipts import complete_test, read_json, read_run, write_json
 from ai4ts.evaluation.scoring import block_steps, raw_forecasts, test_report
@@ -13,6 +15,17 @@ from .attempts import scoring_attempt
 from .baselines import baseline_predictions
 from .candidates import build_candidate
 from .data import model_data, prepare_test
+
+
+def validate_bootstrap(plan, *, replicates, block):
+    """Check settings against an ingestion plan and return the moving block length in planned origins.
+
+    A block is a positive origin count string or, for regular timestamps, a duration such as `"7d"`.
+    This check only uses the plan and does not open the held-out split.
+    """
+    if isinstance(replicates, bool) or not isinstance(replicates, Integral) or replicates < 1:
+        raise ValueError("Use --bootstrap with a positive number of replicates.")
+    return block_steps(plan, block)
 
 
 def test_run(output, replicates, block, force=False, command=(), *, predict_external=None, rescore=False, reason=None):
@@ -27,7 +40,7 @@ def test_run(output, replicates, block, force=False, command=(), *, predict_exte
         bootstrap = {
             "replicates": replicates,
             "block": block,
-            "block_origins": block_steps(plan, block),
+            "block_origins": validate_bootstrap(plan, replicates=replicates, block=block),
             "seed": manifest["seed"],
         }
         with scoring_attempt(output, manifest, bootstrap, command, rescore=rescore or force, reason=reason) as manifest:

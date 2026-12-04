@@ -21,6 +21,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.forecasting.backtest", "select"),
     ("pypots.forecasting.backtest", "test_attempts"),
     ("pypots.forecasting.backtest", "test_run"),
+    ("pypots.forecasting.backtest", "validate_bootstrap"),
     ("pypots.forecasting.backtest", "verify_run"),
     ("pypots.imputation.backtest", "FittedCandidate"),
     ("pypots.imputation.backtest", "build_model"),
@@ -42,6 +43,22 @@ EXTERNAL_IMPORTS = (
 @pytest.mark.parametrize(("module", "name"), EXTERNAL_IMPORTS)
 def test_external_import(module, name):
     assert getattr(import_module(module), name) is not None
+
+
+def test_validate_bootstrap_uses_planned_origin_spacing():
+    from pypots.forecasting.backtest import validate_bootstrap
+
+    plan = {
+        "time_basis": "regular_timestamp",
+        "sampling": [{"regular_step_seconds": 3600}],
+        "parameters": {"window_stride": 2},
+    }
+    assert validate_bootstrap(plan, replicates=32, block="5h") == 3
+    assert validate_bootstrap(plan, replicates=32, block="5") == 5
+    with pytest.raises(ValueError, match="--bootstrap"):
+        validate_bootstrap(plan, replicates=0, block="5h")
+    with pytest.raises(ValueError, match="--block"):
+        validate_bootstrap({**plan, "time_basis": "observation_index"}, replicates=32, block="5h")
 
 
 def test_legacy_backtest_paths_and_registry_remain_importable():
