@@ -10,6 +10,7 @@ import numpy as np
 from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.data_protocols.preparation.scaling import state_sha256, transform_values
 from ai4ts.evaluation.imputation import prepare_training
+from ai4ts.evaluation.imputation_bootstrap import plan_bootstrap
 from ai4ts.evaluation.receipts import read_json, read_receipts, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.tables import write_tables
 
@@ -31,6 +32,12 @@ class FittedCandidate:
     metadata: dict
 
 
+def validate_bootstrap(source, plan, *, replicates=None, block=None, seed=2024):
+    """Check imputation bootstrap settings before opening an evaluation role."""
+    settings, _ = plan_bootstrap(source, plan, replicates=replicates, block=block, seed=seed)
+    return settings
+
+
 def select(
     source,
     plan_path,
@@ -46,6 +53,8 @@ def select(
     budget_seconds=1800,
     device="cpu",
     seed=2024,
+    bootstrap=None,
+    block=None,
     resume=False,
     command=(),
 ):
@@ -85,6 +94,8 @@ def select(
             "external": {name: adapter.metadata for name, adapter in external.items()},
         },
     }
+    if bootstrap is not None or block is not None:
+        state["bootstrap"] = validate_bootstrap(source, plan, replicates=bootstrap, block=block, seed=seed)
     with lock_run(output, resume) as state_path:
         require_selection_open(output)
         bound_plan = output / "plan.json"
@@ -147,6 +158,8 @@ def select(
             "candidates": [*ranked, *(row for row in rows if row["status"] != "evaluated")],
             "budget": {"seconds": budget_seconds, "used_seconds": used, **soft_budget_fields(budget_seconds - used)},
         }
+        if "bootstrap" in state:
+            result["bootstrap"] = state["bootstrap"]
         receipt = write_tables(output / "val_imputations.csv", positions, tables)
         if positions.settings["pattern"] == "natural":
             receipt["holdout"] = positions.settings

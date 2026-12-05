@@ -3,6 +3,7 @@
 from ai4ts.data_protocols.preparation.scaling import state_sha256
 from ai4ts.evaluation.imputation import prepare_training, score, verify_causal_receipt
 from ai4ts.evaluation.imputation import verify_run as verify_fixed_run
+from ai4ts.evaluation.imputation_bootstrap import verify_intervals
 from ai4ts.evaluation.receipts import check_artifacts, confirmatory_evidence, read_json, read_receipts, read_run
 from ai4ts.evaluation.tables import read_tables
 from ai4ts.evaluation.verification import compare_values
@@ -12,7 +13,8 @@ from .holdout import build_positions
 
 def verify_run(output):
     """Check hashes, replay deterministic positions and recompute the stored scores."""
-    settings = read_json(output / "run.json")["holdout"]
+    state = read_json(output / "run.json")
+    settings = state["holdout"]
     if settings.get("pattern") != "natural":
         return verify_fixed_run(output)
     manifest, source, plan = read_run(output)
@@ -42,6 +44,10 @@ def verify_run(output):
         tables = read_tables(directory / f"{role}_imputations.csv", positions, methods, receipt=receipt)
         for name, table in tables.items():
             compare_values(methods[name], score(table, positions, scaler), f"{role}.{name}")
+        if role == "test":
+            verify_intervals(
+                source, plan, state, selection, result, access[manifest["active_test"]], tables, positions, scaler
+            )
     return {
         "status": "verified",
         "artifacts_checked": len(manifest["artifacts"]),

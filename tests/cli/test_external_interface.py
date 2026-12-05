@@ -45,6 +45,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.imputation.backtest", "test_run"),
     ("pypots.imputation.backtest", "verify_run"),
     ("pypots.imputation.backtest", "validate_candidates"),
+    ("pypots.imputation.backtest", "validate_bootstrap"),
     ("pypots.model_registry", "get_model_class"),
     ("pypots.sample_backtest", "IneligibleSampleCandidate"),
     ("pypots.sample_backtest", "SampleCandidate"),

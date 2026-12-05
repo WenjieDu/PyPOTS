@@ -712,6 +712,13 @@ it needs a later anchor. Neural candidates retain their published training
 masks. The report counts evaluation queries and records the exclusions.
 Test uses the context and delay from the selection receipt.
 
+Use ``--bootstrap N --block B`` on selection to request paired 95% intervals
+for normalized MAE per feature and across features. Blocks are drawn across
+the common time grid for every candidate and entity. Hourly data defaults to
+a 7-day block, and other inputs require a block length. Use at least 20 complete
+blocks in the evaluated span. Test and verification use the recorded selection
+settings in both imputation contexts.
+
 Sample classification and clustering backtests
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

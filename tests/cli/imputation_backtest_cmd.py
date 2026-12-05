@@ -36,6 +36,23 @@ def invoke(command, *args):
     return CliRunner().invoke(cli, ["backtest", "imputation", command, *map(str, args)])
 
 
+def test_retrospective_bootstrap_preserves_point_scores_and_predictions(setup):
+    source, plan, path = setup
+    payloads, predictions = [], []
+    for suffix, settings in (("legacy", ()), ("bootstrap", ("--bootstrap", 10, "--block", 1))):
+        run = path.with_name(suffix)
+        selected = invoke("select", "--input", source, "--plan", plan, "--output_dir", run, *settings)
+        assert selected.exit_code == 0, selected.output
+        tested = invoke("test", "--run", run)
+        assert tested.exit_code == 0, tested.output
+        payloads.append(json.loads((run / "test.json").read_text()))
+        predictions.append((run / "test_imputations.csv").read_bytes())
+
+    assert set(payloads[1]) - set(payloads[0]) == {"bootstrap", "comparison"}
+    assert payloads[0] == {key: payloads[1][key] for key in payloads[0]}
+    assert predictions[0] == predictions[1]
+
+
 def test_imputation_workflow(setup, tmp_path, monkeypatch):
     source, plan, run = setup
     selected = invoke(
@@ -50,6 +67,10 @@ def test_imputation_workflow(setup, tmp_path, monkeypatch):
         "DLinear,CSDI",
         "--max_epochs",
         1,
+        "--bootstrap",
+        40,
+        "--block",
+        1,
         "--json",
     )
     assert selected.exit_code == 0, selected.output
@@ -62,6 +83,11 @@ def test_imputation_workflow(setup, tmp_path, monkeypatch):
     assert invoke("verify", "--run", run).exit_code == 0
     first = invoke("test", "--run", run, "--json")
     assert first.exit_code == 0, first.output
+    tested = json.loads((run / "test.json").read_text())
+    assert tested["bootstrap"] == json.loads((run / "run.json").read_text())["bootstrap"]
+    assert tested["bootstrap"]["block_count"] == 32
+    assert tested["bootstrap"]["scheme"] == "shared_time_blocks"
+    assert all(set(row["per_feature"]) == {"x", "y"} for row in tested["comparison"].values())
     manifest_path = run / "manifest.json"
     first_manifest = manifest_path.read_bytes()
     for command, options in (("verify", ()), ("show", ("--section", "test"))):
@@ -193,6 +219,41 @@ def test_natural_holdout_transfers_training_lengths_and_groups_only(tmp_path):
     assert revalidated.settings == validation.settings
     pd.testing.assert_frame_equal(revalidated.frame, validation.frame)
 
+    from hashlib import sha256
+
+    plan_path, run = tmp_path / "plan.json", tmp_path / "run"
+    plan_path.write_text(json.dumps(plan_for(frame)))
+    select = invoke(
+        "select",
+        "--input",
+        source,
+        "--plan",
+        plan_path,
+        "--output_dir",
+        run,
+        "--holdout_pattern",
+        "natural",
+        "--bootstrap",
+        10,
+        "--block",
+        1,
+    )
+    assert select.exit_code == 0, select.output
+    tested = invoke("test", "--run", run)
+    assert tested.exit_code == 0, tested.output
+    assert invoke("verify", "--run", run).exit_code == 0
+    test_path, manifest_path = run / "test.json", run / "manifest.json"
+    report, manifest = (json.loads(path.read_text()) for path in (test_path, manifest_path))
+    interval = next(iter(report["comparison"].values()))["macro"]["interval_95"]
+    interval[0] -= 1
+    test_path.write_text(json.dumps(report))
+    digest = sha256(test_path.read_bytes()).hexdigest()
+    manifest["artifacts"]["test.json"] = digest
+    manifest["test_access"][manifest["active_test"]]["artifacts"]["test.json"] = digest
+    manifest_path.write_text(json.dumps(manifest))
+    invalid = invoke("verify", "--run", run)
+    assert invalid.exit_code != 0 and "test.comparison" in invalid.output
+
 
 def test_natural_holdout_requires_training_gaps(setup):
     from pypots.imputation.backtest.holdout import build_positions
@@ -219,6 +280,10 @@ def test_causal_selection_test_and_verification_bind_the_delay(setup, tmp_path):
         "--candidates",
         "DLinear",
         "--max_epochs",
+        1,
+        "--bootstrap",
+        40,
+        "--block",
         1,
         "--json",
     )
@@ -247,6 +312,8 @@ def test_causal_selection_test_and_verification_bind_the_delay(setup, tmp_path):
     assert result.exit_code == 0, result.output
     tested = json.loads(result.stdout)
     assert tested["holdout"]["delay"] == 2 and tested["counts"]["queries"] > 0
+    assert tested["bootstrap"] == selection["bootstrap"] == state["bootstrap"]
+    assert set(tested["comparison"]) == {"LOCF", "Mean", "DLinear"} - {tested["selected_method"]}
     verified = invoke("verify", "--run", run, "--json")
     assert verified.exit_code == 0, verified.output
     manifest = json.loads(manifest_path.read_bytes())

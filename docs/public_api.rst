@@ -27,6 +27,8 @@ dimensions without training. Missing required constructor options are reported b
 For forecasting, supply the source to ``validate_bootstrap(plan, replicates=...,
 block=..., source=...)`` to check that the planned origin grid supports at least
 20 complete blocks.
+For imputation, ``validate_bootstrap(source, plan, ...)`` performs the same check
+on the held-out time grid and returns the settings that selection and test bind.
 
 The Click integration points are ``pypots.cli.pypots_cli.cli``,
 ``pypots.cli.pypots_cli.main`` and ``pypots.cli.backtest.backtest``.

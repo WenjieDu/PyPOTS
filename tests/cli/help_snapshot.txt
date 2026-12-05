@@ -344,6 +344,10 @@ Options:
   --holdout_rate FLOAT RANGE      [0<x<1]
   --holdout_pattern [natural|points|blocks]
   --block_length INTEGER RANGE    [x>=1]
+  --bootstrap INTEGER RANGE       Number of paired block-bootstrap replicates
+                                  [x>=1]
+  --block TEXT                    Bootstrap block duration or observation count
+                                  (hourly default: 7d)
   --context [retrospective|causal]
   --delay INTEGER RANGE           Reporting delay in rows for causal evaluation.
                                   [x>=0]

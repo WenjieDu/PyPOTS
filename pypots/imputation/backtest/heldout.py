@@ -6,6 +6,7 @@ from pathlib import Path
 
 from ai4ts.data_protocols.preparation.scaling import state_sha256, transform_values
 from ai4ts.evaluation.imputation import prepare_training
+from ai4ts.evaluation.imputation_bootstrap import paired_intervals, plan_bootstrap
 from ai4ts.evaluation.receipts import (
     complete_test,
     read_json,
@@ -36,7 +37,16 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
                 raise ValueError("Test requires the context and delay recorded during selection.")
         if identity["external"] != {name: adapter.metadata for name, adapter in external.items()}:
             raise ValueError("Test requires the same fitted candidates and versions used in selection.")
-        with scoring_attempt(output, None, command, mode=mode, reason=reason) as (attempt, artifacts):
+        bootstrap, grid = state.get("bootstrap"), None
+        if bootstrap != selection.get("bootstrap"):
+            raise ValueError("Test requires the bootstrap settings recorded during selection.")
+        if bootstrap is not None:
+            expected, grid = plan_bootstrap(
+                source, plan, replicates=bootstrap["replicates"], block=bootstrap["block"], seed=identity["seed"]
+            )
+            if expected != bootstrap:
+                raise ValueError("Imputation bootstrap settings differ from the bound plan.")
+        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             train, scaler = prepare_training(source, plan)
             if state_sha256(scaler) != selection["scaler_sha256"]:
                 raise ValueError("Training scaler differs from the selected run.")
@@ -74,6 +84,9 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
                 "counts": positions.counts,
                 "candidates": rows,
             }
+            if bootstrap is not None:
+                result["bootstrap"] = bootstrap
+                result["comparison"] = paired_intervals(tables, selected, positions, scaler, bootstrap, grid)
             receipt = write_tables(artifacts / "test_imputations.csv", positions, tables)
             if positions.settings["pattern"] == "natural":
                 receipt["holdout"] = positions.settings
