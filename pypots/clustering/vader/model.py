@@ -208,6 +208,8 @@ class VaDER(BaseNNClusterer):
                 record.phase("training")
                 main_training = True
                 for epoch in range(1, self.epochs + 1):
+                    if self._stop_before_backtest_epoch(record):
+                        break
                     record.start_epoch()
                     validation_metric = None
                     self.model.train()
@@ -288,6 +290,8 @@ class VaDER(BaseNNClusterer):
     def _pretrain_for_gmm(self, train_dataloader, record):
         # pretrain to initialize parameters of GMM layer
         for epoch in range(self.pretrain_epochs):
+            if self._stop_before_backtest_epoch(record):
+                raise ValueError("The backtest budget expired during VaDER pretraining.")
             self.model.train()
             for idx, data in enumerate(train_dataloader):
                 inputs = self._assemble_input_for_training(data)

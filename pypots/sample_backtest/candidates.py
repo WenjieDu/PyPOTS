@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 from importlib.util import find_spec
 from inspect import signature
+from time import monotonic
 
 import numpy as np
 from sklearn.cluster import KMeans
@@ -145,10 +146,12 @@ def _predict(model, name, task, train, values, plan, folder):
 
 def fit_neural(name, train, validation, plan, identity, overrides, folder, seconds):
     """Fit once, publish native model state, and predict validation rows."""
+    started = monotonic()
     task = plan["protocol"]
     cls = neural_class(task, name)
     config = model_config(cls, task, name, train.values, plan, overrides, identity["max_epochs"])
     model = _model(cls, config, identity["device"], plan["seed"], max(1, int(seconds)))
+    model._backtest_budget_remaining = lambda: seconds - (monotonic() - started)
     encoder = name == REPRESENTATION[task]
     fit = _inputs(train.values, None if encoder else train.labels)
     validation_set = None if encoder else _inputs(validation.values, validation.labels)

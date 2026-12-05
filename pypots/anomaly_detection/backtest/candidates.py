@@ -69,11 +69,14 @@ def neural_scores(name, inputs, output, state, seconds, *, load=False):
         remaining = seconds - (monotonic() - started)
         if not load and remaining <= 0:
             raise ValueError(f"Neural budget exhausted before fitting {item.entity}.")
-        limit = max(1, int(remaining / (len(inputs) - index))) if not load else None
+        share = remaining / (len(inputs) - index)
+        limit = max(1, int(share)) if not load else None
+        deadline = monotonic() + share
         model = build_model(cls, config, identity["device"], identity["seed"], limit)
         if load:
             model.load(str(checkpoint))
         else:
+            model._backtest_budget_remaining = lambda deadline=deadline: deadline - monotonic()
             model.fit({"X": train_windows})
             if state["mode"] == "point":
                 pending = checkpoint.with_name("." + checkpoint.name)
@@ -96,6 +99,8 @@ def _run_one(name, folder, inputs, positions, state, external, budget, *, testin
     row = {"method": name, "kind": adapter.kind if adapter else "trained", "status": "evaluated"}
     if adapter:
         row["details"] = adapter.metadata
+    if adapter is None and not (testing and state["mode"] == "point") and budget <= 0:
+        return {**row, "status": "over_budget", "elapsed_seconds": 0.0}, None
     started = monotonic()
     table = None
     try:

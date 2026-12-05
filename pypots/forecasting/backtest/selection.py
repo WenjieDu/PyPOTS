@@ -227,11 +227,11 @@ def select(
                     _record_cost(record)
                     emit("reused", method, status=record["status"], message=record.get("message", "")[:300])
                 else:
-                    if on_candidate is not None:
-                        on_candidate(method)
                     left = sum(not (output / "candidates" / n / v / "result.json").is_file() for n, v in pending)
                     share = _time_share(remaining(), left)
                     deadline = monotonic() + share
+                    if share > 0 and on_candidate is not None:
+                        on_candidate(method)
 
                     def scoped(deadline=deadline):
                         return min(remaining(), deadline - monotonic())

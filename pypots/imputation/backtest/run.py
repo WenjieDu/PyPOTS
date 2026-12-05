@@ -15,6 +15,7 @@ from ai4ts.evaluation.tables import write_tables
 
 from ...forecasting.backtest.artifacts import lock_run, recorded_budget, versions
 from ...forecasting.backtest.attempts import require_selection_open
+from ...forecasting.backtest.budget import soft_budget_fields
 from ...forecasting.backtest.candidates import forecasting_device
 from .candidate_evaluation import _evaluated, _measure_external, _rank, _record, _train_one
 from .candidates import BASELINES, CAUSAL_EXCLUSIONS, baseline_tables
@@ -144,7 +145,7 @@ def select(
             "counts": positions.counts,
             "scaler_sha256": state_sha256(scaler),
             "candidates": [*ranked, *(row for row in rows if row["status"] != "evaluated")],
-            "budget": {"seconds": budget_seconds, "used_seconds": used},
+            "budget": {"seconds": budget_seconds, "used_seconds": used, **soft_budget_fields(budget_seconds - used)},
         }
         receipt = write_tables(output / "val_imputations.csv", positions, tables)
         if positions.settings["pattern"] == "natural":

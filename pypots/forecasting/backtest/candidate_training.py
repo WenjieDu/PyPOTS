@@ -41,8 +41,9 @@ def _evaluate_candidate(
     build,
 ):
     started = clock()
-    emit("started", method)
-    logger.info(f"Backtest candidate {method} started")
+    if remaining() > 0:
+        emit("started", method)
+        logger.info(f"Backtest candidate {method} started")
     record = {"method": method, "model": name, "variant": variant, "seed": seed, "epochs": 0, "budget_stopped": False}
     record["time_share_seconds"] = getattr(remaining, "share", None)
     directory.parent.mkdir(exist_ok=True)
@@ -171,11 +172,15 @@ def _fit_candidate(
         # the candidate's time share becomes the model's own training_time_limit (whole seconds, at least one)
         limited = {**config, "training": {**config["training"], "training_time_limit": max(1, int(remaining()))}}
         model = build(name, limited, train_set, device, seed, cap)
+        model._backtest_budget_remaining = remaining
         model._raise_on_training_error = True
         if remaining() <= 0:
             record["status"] = "over_budget"
             return
         emit("training", method, estimated_seconds=record["estimated_seconds"], **details)
+        if remaining() <= 0:
+            record["status"] = "over_budget"
+            return
         model._epoch_callback = lambda epoch: emit("epoch", method, epoch=epoch, **details)
         logger.info(f"Backtest candidate {method} training" + (f" trial {trial}" if trial is not None else ""))
         fit_started = clock()

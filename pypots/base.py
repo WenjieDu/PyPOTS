@@ -276,12 +276,29 @@ class BaseModel(ABC):
 
     def _training_time_is_up(self, started: float) -> bool:
         """Whether training_time_limit has been reached; under DDP, every rank stops if any rank has."""
-        if self.training_time_limit is None:
+        remaining = getattr(self, "_backtest_budget_remaining", None)
+        if self.training_time_limit is None and remaining is None:
             return False
-        reached = float(time.monotonic() - started >= self.training_time_limit)
+        reached = float(
+            (remaining is not None and remaining() <= 0)
+            or (self.training_time_limit is not None and time.monotonic() - started >= self.training_time_limit)
+        )
         if ddp_is_initialized():
             reached = all_reduce_mean(reached)
         return reached > 0
+
+    def _stop_before_backtest_epoch(self, record) -> bool:
+        remaining = getattr(self, "_backtest_budget_remaining", None)
+        if remaining is None:
+            return False
+        reached = float(remaining() <= 0)
+        if ddp_is_initialized():
+            reached = all_reduce_mean(reached)
+        if reached <= 0:
+            return False
+        self.training_time_exceeded = True
+        record.stop("time_limit")
+        return True
 
     def _sync_epoch_loss_if_ddp(self, mean_loss: float) -> float:
         """Average the per-epoch training/validation metric across DDP ranks.
@@ -1055,6 +1072,8 @@ class BaseNNModel(BaseModel):
         try:
             with record:
                 for epoch in range(1, self.epochs + 1):
+                    if self._stop_before_backtest_epoch(record):
+                        break
                     record.start_epoch()
                     if epoch_callback is not None:
                         epoch_callback(epoch)

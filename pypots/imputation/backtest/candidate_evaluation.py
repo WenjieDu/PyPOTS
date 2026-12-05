@@ -74,6 +74,7 @@ def _train_one(name, folder, train, val, positions, scaler, state, seconds, used
             config = candidate_config(name, cls, train["X"], state["configs"].get(name, {}), settings["max_epochs"])
             seed, device = settings["seed"], settings["device"]
             model = build_model(cls, config, device, seed, max(1, int(seconds)))
+            model._backtest_budget_remaining = lambda: seconds - (monotonic() - started)
             model._epoch_callback = lambda epoch: progress(
                 folder.parents[1], "epoch", name, epoch=epoch, budget_seconds_used=used + monotonic() - started
             )

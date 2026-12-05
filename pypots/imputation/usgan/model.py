@@ -277,6 +277,8 @@ class USGAN(BaseNNImputer):
         try:
             with record:
                 for epoch in range(1, self.epochs + 1):
+                    if self._stop_before_backtest_epoch(record):
+                        break
                     record.start_epoch()
                     validation_metric = None
                     self.model.train()

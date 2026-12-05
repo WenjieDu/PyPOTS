@@ -91,10 +91,15 @@ def _record_error(record, status, error):
     record.update(status=status, error_type=type(error).__name__, message=str(error) or type(error).__name__)
 
 
+def soft_budget_fields(seconds_left):
+    return {"policy": "finish_current_epoch", "overrun_seconds": max(0.0, -seconds_left)}
+
+
 def budget_summary(budget_seconds, seconds_left, records):
     """Summarize the measured costs of this selection."""
     counts = Counter(row.get("stop_reason") for row in records)
     return {
+        **soft_budget_fields(seconds_left),
         "budget_seconds": budget_seconds,
         "training_seconds_used": sum(
             trial.get("training_seconds", 0.0) for row in records for trial in row.get("trials", (row,))

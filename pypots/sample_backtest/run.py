@@ -15,6 +15,7 @@ from ai4ts.evaluation.samples import build_positions, load_split, validate_sourc
 
 from ..forecasting.backtest.artifacts import lock_run, progress, versions
 from ..forecasting.backtest.attempts import require_selection_open
+from ..forecasting.backtest.budget import soft_budget_fields
 from ..forecasting.backtest.candidates import forecasting_device
 from .candidate_evaluation import _description, _ranking, _validation_candidate
 from .candidates import SamplePrediction, fit_neural, ineligible_models
@@ -139,7 +140,7 @@ def select(
             "sample_count": len(positions.ids),
             "candidates": ranked,
             "ineligible_models": ineligible_models(task),
-            "budget": {"seconds": budget_seconds, "used_seconds": used},
+            "budget": {"seconds": budget_seconds, "used_seconds": used, **soft_budget_fields(budget_seconds - used)},
         }
         receipt = write_tables(output / "val_predictions.csv", positions, tables)
         write_json(output / "selection.json", result)

@@ -265,6 +265,8 @@ class CRLI(BaseNNClusterer):
                 epoch_train_loss_G_collector = []
                 epoch_train_loss_D_collector = []
                 for epoch in range(1, self.epochs + 1):
+                    if self._stop_before_backtest_epoch(record):
+                        break
                     record.start_epoch()
                     validation_metric = None
                     self.model.train()

@@ -90,6 +90,17 @@ def test_no_limit_by_default():
     assert model.training_time_limit is None and not model.training_time_exceeded
 
 
+def test_expired_backtest_budget_does_not_start_an_epoch():
+    model = _model(training_time_limit=1)
+    epochs = []
+    model._backtest_budget_remaining = lambda: 0.0
+    model._epoch_callback = epochs.append
+    with pytest.raises(ValueError):
+        model.fit(_data(), _data(1))
+    assert epochs == []
+    assert model.training_time_exceeded
+
+
 @pytest.mark.parametrize("value", [0, -5, 1.5, True, "10"])
 def test_invalid_limits_are_rejected(value):
     with pytest.raises(ValueError, match="training_time_limit"):

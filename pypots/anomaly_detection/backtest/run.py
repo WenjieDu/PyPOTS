@@ -14,6 +14,7 @@ from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from ...forecasting.backtest.artifacts import lock_run, read_candidate, versions
 from ...forecasting.backtest.attempts import require_selection_open
+from ...forecasting.backtest.budget import soft_budget_fields
 from ...forecasting.backtest.candidates import forecasting_device
 from .candidates import _identity, _run_one
 from .heldout import test_run
@@ -146,6 +147,11 @@ def select(
             "selected_method": selected,
             "plan": plan,
             "candidates": rows,
+            "budget": {
+                "seconds": budget_seconds,
+                "used_seconds": budget_seconds - remaining,
+                **soft_budget_fields(remaining),
+            },
         }
         if ranked:
             result["message"] = "Accuracy cannot be measured without labels."
