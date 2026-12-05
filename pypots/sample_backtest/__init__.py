@@ -13,6 +13,7 @@ _EXPORTS = {
     "select": ".run",
     "test_run": ".heldout",
     "validate_candidates": ".candidates",
+    "validate_bootstrap": ".run",
 }
 __all__ = list(_EXPORTS)
 

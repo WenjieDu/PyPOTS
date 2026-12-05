@@ -42,11 +42,18 @@ def test_classification_representation_backtest(tmp_path, monkeypatch):
         "TS2Vec-LR,Raindrop",
         "--max_epochs",
         1,
+        "--independent-samples",
+        "--bootstrap",
+        12,
     )
     assert selection["selected_method"] == "TS2Vec-LR"
     assert selection["candidates"][1]["status"] == "ineligible"
     assert read_json(output / "manifest.json")["test_access"] == []
-    assert run("test", "--run", output)["sample_count"] == 4
+    test = run("test", "--run", output)
+    assert test["sample_count"] == 4
+    assert test["bootstrap"] == selection["bootstrap"] == read_json(output / "run.json")["bootstrap"]
+    assert test["bootstrap"]["scheme"] == "independent_sample_bootstrap"
+    assert test["bootstrap"]["independent_samples"] is True and test["bootstrap"]["replicates"] == 12
     assert run("verify", "--run", output)["test_accesses"] == 1
     repeat = runner.invoke(backtest, ["classification", "test", "--run", str(output)])
     assert "--exploratory" in repeat.output

@@ -745,6 +745,12 @@ provide ``show`` and ``report``. Stored CSV predictions use plan class
 order for classification codes and class probabilities. Verification
 recomputes scores from the source and frozen tables.
 
+Classification intervals resample the declared ``entities`` with replacement.
+With no entities, declare ``--independent-samples`` on selection only if the
+samples are independent. ``--bootstrap N`` sets the replicate count for paired
+95% accuracy and macro-F1 intervals. With neither declaration the report gives
+point estimates and states that the dependence structure was unspecified.
+
 Python integration
 ------------------
 

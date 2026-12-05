@@ -57,6 +57,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.sample_backtest", "select"),
     ("pypots.sample_backtest", "test_run"),
     ("pypots.sample_backtest", "validate_candidates"),
+    ("pypots.sample_backtest", "validate_bootstrap"),
 )
 
 

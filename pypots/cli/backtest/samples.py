@@ -38,6 +38,17 @@ def _command(fn):
 def sample_backtest(task):
     """Create sample-task verbs with an explicit protocol binding."""
 
+    def bootstrap_options(function):
+        if task == "classification":
+            function = click.option(
+                "--independent-samples", is_flag=True, help="Declare independence when entities are omitted."
+            )(function)
+            function = click.option("--block", type=click.Choice(["1"]), help="One whole group per draw.")(function)
+            function = click.option(
+                "--bootstrap", type=click.IntRange(min=1), help="Paired bootstrap replicate count."
+            )(function)
+        return function
+
     @click.group(name=task, help=f"Compare {task} candidates on a held-out sample split.")
     def group():
         pass
@@ -73,6 +84,7 @@ def sample_backtest(task):
     @click.option("--device", default="cpu")
     @click.option("--seed", type=click.IntRange(0, 2**32 - 1))
     @click.option("--resume", is_flag=True)
+    @bootstrap_options
     @_JSON
     @click.pass_context
     @_command

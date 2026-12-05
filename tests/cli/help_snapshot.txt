@@ -193,6 +193,9 @@ Options:
   --device TEXT
   --seed INTEGER RANGE          [0<=x<=4294967295]
   --resume
+  --bootstrap INTEGER RANGE     Paired bootstrap replicate count.  [x>=1]
+  --block [1]                   One whole group per draw.
+  --independent-samples         Declare independence when entities are omitted.
   --json
   --help                        Show this message and exit.
 

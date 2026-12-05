@@ -10,6 +10,7 @@ from pathlib import Path
 
 import numpy as np
 from ai4ts.data_protocols.preparation.registry import file_sha256
+from ai4ts.evaluation.classification_bootstrap import plan_bootstrap
 from ai4ts.evaluation.receipts import check_artifacts, read_json, read_receipts, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
@@ -21,7 +22,7 @@ from .candidate_evaluation import _description, _ranking, _validation_candidate
 from .candidates import SamplePrediction, fit_neural, ineligible_models
 from .heldout import test_run
 
-__all__ = ["SampleCandidate", "select", "test_run"]
+__all__ = ["SampleCandidate", "select", "test_run", "validate_bootstrap"]
 
 
 @dataclass(frozen=True)
@@ -31,6 +32,12 @@ class SampleCandidate:
     predict: Callable[..., SamplePrediction]
     metadata: dict
     kind: str = "fitted"
+
+
+def validate_bootstrap(source, plan, **options):
+    """Check classification resampling settings and return the receipt fields."""
+    settings, _ = plan_bootstrap(source, plan, **options)
+    return settings
 
 
 def select(
@@ -46,6 +53,9 @@ def select(
     budget_seconds=1800,
     device="cpu",
     seed=None,
+    bootstrap=None,
+    block=None,
+    independent_samples=False,
     resume=False,
     command=(),
 ):
@@ -54,6 +64,9 @@ def select(
     plan = read_json(plan_path)
     if plan["protocol"] != task or (seed is not None and seed != plan["seed"]):
         raise ValueError("The task and seed must agree with the sample plan.")
+    explicit_bootstrap = bootstrap is not None or block is not None or independent_samples
+    if task != "classification" and explicit_bootstrap:
+        raise ValueError("Bootstrap settings apply only to classification.")
     validate_source(source, plan)
     external, configs = external or {}, configs or {}
     candidates = list(candidates)
@@ -87,9 +100,13 @@ def select(
     with lock_run(output, resume) as state_path:
         require_selection_open(output)
         bound_plan = output / "plan.json"
+        saved = read_json(state_path) if resume else None
+        if task == "classification" and (saved is None or "bootstrap" in saved or explicit_bootstrap):
+            state["bootstrap"] = validate_bootstrap(
+                source, plan, independent_samples=independent_samples, replicates=bootstrap, block=block
+            )
         if resume:
-            saved = read_json(state_path)
-            if state != {key: saved[key] for key in state} or file_sha256(bound_plan) != identity["plan_sha256"]:
+            if state != {key: saved.get(key) for key in state} or file_sha256(bound_plan) != identity["plan_sha256"]:
                 raise ValueError("Resume requires the original source, plan and candidate settings.")
             if (output / "manifest.json").exists():
                 check_artifacts(output, read_json(output / "manifest.json"))
@@ -142,6 +159,8 @@ def select(
             "ineligible_models": ineligible_models(task),
             "budget": {"seconds": budget_seconds, "used_seconds": used, **soft_budget_fields(budget_seconds - used)},
         }
+        if "bootstrap" in state:
+            result["bootstrap"] = state["bootstrap"]
         receipt = write_tables(output / "val_predictions.csv", positions, tables)
         write_json(output / "selection.json", result)
         write_manifest(output, state, None, [], receipt, protocol=task)

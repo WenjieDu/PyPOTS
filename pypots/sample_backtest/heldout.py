@@ -6,6 +6,7 @@ from importlib.metadata import version
 from pathlib import Path
 from time import monotonic
 
+from ai4ts.evaluation.classification_bootstrap import paired_intervals, plan_bootstrap
 from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
@@ -23,13 +24,26 @@ def test_run(output, *, task, external=None, command=(), mode="first", reason=No
         if plan["protocol"] != task:
             raise ValueError(f"Expected a {task} run, received {plan['protocol']}.")
         selection, _, _ = read_receipts(output, selection=True)
-        identity = read_json(output / "run.json")["identity"]
+        state = read_json(output / "run.json")
+        identity = state["identity"]
         if identity["external"] != _description(external):
             raise ValueError("Test requires the same external adapters and versions used in selection.")
         if identity["versions"] != {**versions(), "scikit-learn": version("scikit-learn")}:
             raise ValueError("Test requires the same PyPOTS, AI4TS, Python, Torch, NumPy and scikit-learn versions.")
         validate_source(source, plan)
-        with scoring_attempt(output, None, command, mode=mode, reason=reason) as (attempt, artifacts):
+        bootstrap, groups = state.get("bootstrap"), None
+        if bootstrap != selection.get("bootstrap"):
+            raise ValueError("Test requires the bootstrap settings recorded during selection.")
+        if bootstrap is not None:
+            expected, groups = plan_bootstrap(
+                source,
+                plan,
+                independent_samples=bootstrap.get("independent_samples", False),
+                replicates=bootstrap.get("replicates"),
+            )
+            if expected != bootstrap:
+                raise ValueError("Classification bootstrap settings differ from the bound plan.")
+        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             train = load_split(source, plan, "train")
             heldout = load_split(source, plan, "test")
             positions = build_positions(source, plan, "test")
@@ -51,6 +65,12 @@ def test_run(output, *, task, external=None, command=(), mode="first", reason=No
                 "sample_count": len(positions.ids),
                 "candidates": rows,
             }
+            if bootstrap is not None:
+                result["bootstrap"] = bootstrap
+                if groups is not None:
+                    result["comparison"] = paired_intervals(
+                        positions, tables, rows, selection["selected_method"], bootstrap, groups
+                    )
             receipt = write_tables(artifacts / "test_predictions.csv", positions, tables)
             write_json(artifacts / "test.json", result)
             complete_test(output, attempt, receipt)
