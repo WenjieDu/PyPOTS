@@ -3,35 +3,42 @@
 import json
 
 import numpy as np
+import pytest
 from click.testing import CliRunner
 
 from pypots.cli.backtest import backtest
 from pypots.cli.pypots_cli import cli
 
 
-def test_classification_representation_backtest(tmp_path, monkeypatch):
+@pytest.mark.parametrize("provenance", [False, True])
+def test_classification_representation_backtest(tmp_path, monkeypatch, provenance):
     from ai4ts.evaluation.receipts import read_json
 
     import pypots.sample_backtest.candidates as models
 
     monkeypatch.setattr(models, "find_spec", lambda _: None)
     source = tmp_path / "source.json"
-    y = np.tile([0, 1], 12)
-    x = np.random.default_rng(2024).normal(size=(24, 8, 1)) + y[:, None, None]
+    count = 200 if provenance else 24
+    y = np.tile([0, 1], count // 2)
+    x = np.random.default_rng(2024).normal(size=(count, 8, 1)) + y[:, None, None]
     np.save(tmp_path / "values.npy", x)
-    source.write_text(
-        json.dumps({"values": "values.npy", "labels": y.tolist(), "split": ["train"] * 20 + ["test"] * 4})
-    )
+    metadata = {"values": "values.npy", "labels": y.tolist()}
+    if provenance:
+        metadata.update(timelines=["series"] * count, starts=list(range(count)))
+    else:
+        metadata["split"] = ["train"] * 20 + ["test"] * 4
+    source.write_text(json.dumps(metadata))
     runner = CliRunner()
 
-    def run(*args):
+    def run(*args, ok=True):
         result = runner.invoke(cli, ["backtest", "classification", *map(str, args), "--json"])
-        assert result.exit_code == 0, result.output
-        return json.loads(result.stdout)["data"]
+        assert (result.exit_code == 0) == ok, result.output
+        envelope = json.loads(result.stdout)
+        return envelope["data"] if ok else envelope["diagnostics"][0]
 
     plan, output = tmp_path / "plan.json", tmp_path / "run"
     run("plan", "--input", source, "--output", plan)
-    selection = run(
+    options = (
         "select",
         "--input",
         source,
@@ -43,18 +50,32 @@ def test_classification_representation_backtest(tmp_path, monkeypatch):
         "TS2Vec-LR,Raindrop",
         "--max_epochs",
         1,
-        "--independent-samples",
         "--bootstrap",
         12,
     )
+    diagnostic = run(*options, "--block", 8, ok=False)
+    assert diagnostic["code"] == "PYPOTS_INPUT"
+    assert "--block" in diagnostic["fix"]
+    assert ("5 complete blocks" if provenance else "Use --block 1.") in diagnostic["message"]
+    bootstrap_options = ("--block", 2) if provenance else ("--independent-samples",)
+    selection = run(*options, *bootstrap_options, "--output_dir", tmp_path / "selected")
+    output = tmp_path / "selected"
     assert selection["selected_method"] == "TS2Vec-LR"
     assert selection["candidates"][1]["status"] == "ineligible"
     assert read_json(output / "manifest.json")["test_access"] == []
     test = run("test", "--run", output)
-    assert test["sample_count"] == 4
+    assert test["sample_count"] == (40 if provenance else 4)
     assert test["bootstrap"] == selection["bootstrap"] == read_json(output / "run.json")["bootstrap"]
-    assert test["bootstrap"]["scheme"] == "independent_sample_bootstrap"
-    assert test["bootstrap"]["independent_samples"] is True and test["bootstrap"]["replicates"] == 12
+    assert test["bootstrap"]["replicates"] == 12
+    if provenance:
+        assert test["bootstrap"]["scheme"] == "shared_time_blocks"
+        assert test["bootstrap"]["block_count"] == 20
+        report = run("report", "--run", output)["report"]
+        assert "\n\nSample starts share a position axis." in report
+        assert "remains valid for unrelated timelines" in report
+    else:
+        assert test["bootstrap"]["scheme"] == "independent_sample_bootstrap"
+        assert test["bootstrap"]["independent_samples"] is True
     assert run("verify", "--run", output)["test_accesses"] == 1
     repeat = runner.invoke(backtest, ["classification", "test", "--run", str(output)])
     assert "--exploratory" in repeat.output

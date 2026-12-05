@@ -40,6 +40,7 @@ def test_run(output, *, task, external=None, command=(), mode="first", reason=No
                 plan,
                 independent_samples=bootstrap.get("independent_samples", False),
                 replicates=bootstrap.get("replicates"),
+                block=bootstrap.get("block"),
             )
             if expected != bootstrap:
                 raise ValueError("Classification bootstrap settings differ from the bound plan.")
