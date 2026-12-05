@@ -2,6 +2,7 @@
 
 from ai4ts.evaluation.receipts import read_receipts
 
+from ...utils.interval_report import paired_interval_lines
 from .candidates import BASELINES
 
 
@@ -92,4 +93,6 @@ def render_report(output, *, validation_only=False):
                     f"- {row['method']} ({row['library']} {row['library_version']}) — {row['missing_values']}",
                 ]
         lines.append("")
+    if intervals := paired_interval_lines(tested):
+        lines.extend([*intervals, ""])
     return "\n".join(lines)

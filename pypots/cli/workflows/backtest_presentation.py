@@ -182,6 +182,8 @@ def table(section, rows, *, markdown=False):
 def render_report(run, *, validation_only=False):
     from ai4ts.evaluation.receipts import read_receipts, test_state
 
+    from ...utils.interval_report import bootstrap_summary
+
     selection, tested, hashes = read_receipts(run, selection=True, test=not validation_only)
 
     def source(name):
@@ -218,6 +220,8 @@ def render_report(run, *, validation_only=False):
                 table("comparisons", test_comparisons(tested["comparison"]), markdown=True),
             ]
         )
+        if summary := bootstrap_summary(tested):
+            parts.append(summary)
     return "\n\n".join(parts) + "\n"
 
 

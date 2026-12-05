@@ -4,6 +4,8 @@ from pathlib import Path
 
 from ai4ts.evaluation.receipts import read_receipts
 
+from ...utils.interval_report import paired_interval_lines
+
 
 def _metric(value):
     return "—" if value is None else f"{value:.6g}"
@@ -113,6 +115,7 @@ def render_report(output, *, validation_only=False):
                     "",
                     "The best baseline matched or exceeded every fitted and trained candidate on the headline metric.",
                 ]
+    lines.extend(paired_interval_lines(tested))
     adapters = [row for row in selection["candidates"] if row["kind"] != "trained"]
     if adapters:
         lines += ["", "## Baselines and statistical detector settings", ""]

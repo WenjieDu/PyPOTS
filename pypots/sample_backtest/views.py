@@ -2,6 +2,8 @@
 
 from ai4ts.evaluation.receipts import read_json, read_receipts
 
+from ..utils.interval_report import paired_interval_lines
+
 
 def render_report(output, *, validation_only=False):
     """Describe the split, eligible methods, scores and held-out access."""
@@ -52,6 +54,7 @@ def render_report(output, *, validation_only=False):
                     lines.extend(["", f"- {row['method']}. {row['message']}"])
                 if row.get("silhouette_space"):
                     lines.extend(["", f"- {row['method']} silhouette space is {row['silhouette_space']}."])
+    lines.extend(paired_interval_lines(test))
     baselines = [
         row
         for row in validation["candidates"]

@@ -1,0 +1,56 @@
+"""Render uncertainty settings and paired comparisons from a sealed test result."""
+
+_SCHEMES = {
+    "shared_time_blocks": "Shared time blocks",
+    "independent_entity_blocks": "Independent entity blocks",
+    "series_bootstrap": "Independent series",
+    "entity_cluster_bootstrap": "Entity clusters",
+    "independent_sample_bootstrap": "Independent samples",
+}
+
+
+def bootstrap_summary(result):
+    settings = (result or {}).get("bootstrap") or {}
+    if "scheme" not in settings:
+        return None
+    scheme = settings["scheme"]
+    if scheme is None:
+        return settings["reason"]
+    count = settings["block_count"]
+    if "block" in settings:
+        units = f"{count} complete blocks of length `{settings['block']}` ({settings['block_length']} steps)"
+    else:
+        units = f"{count} resampling units with one unit per draw"
+    return f"{_SCHEMES[scheme]} (`{scheme}`) used {units}, {settings['replicates']} replicates and seed {settings['seed']}."
+
+
+def paired_interval_lines(result):
+    """Render interval estimates only when their stored resampling scheme is available."""
+    summary = bootstrap_summary(result)
+    if summary is None:
+        return []
+    lines = ["", "### Paired 95% intervals", "", summary]
+    if "longest_test_event" in result:
+        lines.append(f"The longest labelled test event spans {result['longest_test_event']} steps.")
+    if not (comparison := result.get("comparison")):
+        return lines
+    lines += [
+        "",
+        f"Differences are `{result['selected_method']}` minus each comparison method.",
+        "",
+        "| Comparator | Metric | 95% interval | Valid replicates |",
+        "| --- | --- | --- | ---: |",
+    ]
+    for name, metrics in comparison.items():
+        if "per_feature" in metrics:
+            metrics = {
+                "Normalized MAE (macro)": metrics["macro"],
+                **{f"Normalized MAE ({feature})": interval for feature, interval in metrics["per_feature"].items()},
+            }
+        for label, interval in metrics.items():
+            text = "—"
+            if bounds := interval["interval_95"]:
+                text = f"[{bounds[0]:.6g}, {bounds[1]:.6g}]"
+            label = label.replace("_", " ").replace("|", r"\|").replace("\n", " ")
+            lines.append(f"| {name} | {label} | {text} | {interval['valid_replicates']} |")
+    return lines
