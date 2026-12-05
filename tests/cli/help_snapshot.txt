@@ -171,6 +171,9 @@ Options:
                                   [0<x<1]
   --test_fraction FLOAT RANGE     [0<x<1]
   --n_clusters INTEGER RANGE      [x>=2]
+  --embargo INTEGER RANGE         Positions between roles on a shared timeline.
+                                  At least one window length, the default.
+                                  [x>=1]
   --json
   --help                          Show this message and exit.
 
@@ -265,6 +268,9 @@ Options:
                                   [0<x<1]
   --test_fraction FLOAT RANGE     [0<x<1]
   --n_clusters INTEGER RANGE      [x>=2]
+  --embargo INTEGER RANGE         Positions between roles on a shared timeline.
+                                  At least one window length, the default.
+                                  [x>=1]
   --json
   --help                          Show this message and exit.
 

@@ -79,3 +79,22 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
     assert run("verify", "--run", output)["test_accesses"] == 1
     repeat = runner.invoke(backtest, ["classification", "test", "--run", str(output)])
     assert "--exploratory" in repeat.output
+
+
+def test_sample_plan_passes_the_embargo_through(tmp_path):
+    source = tmp_path / "source.json"
+    np.save(tmp_path / "values.npy", np.zeros((60, 4, 1)))
+    labels = np.tile([0, 1], 30).tolist()
+    source.write_text(
+        json.dumps({"values": "values.npy", "labels": labels, "timelines": ["line"] * 60, "starts": list(range(60))})
+    )
+    runner = CliRunner()
+
+    def plan(*extra):
+        args = ["backtest", "classification", "plan", "--input", str(source), "--output", str(tmp_path / "plan.json")]
+        return runner.invoke(cli, [*args, *extra, "--json"])
+
+    assert plan("--embargo", "6").exit_code == 0
+    assert json.loads((tmp_path / "plan.json").read_text())["embargo"] == 6
+    refused = plan("--embargo", "2")
+    assert refused.exit_code == 1 and "one window length" in json.loads(refused.stdout)["diagnostics"][0]["message"]

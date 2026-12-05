@@ -69,6 +69,11 @@ def sample_backtest(task):
     @click.option("--validation_fraction", type=click.FloatRange(0, 1, min_open=True, max_open=True), default=0.2)
     @click.option("--test_fraction", type=click.FloatRange(0, 1, min_open=True, max_open=True), default=0.2)
     @click.option("--n_clusters", type=click.IntRange(min=2))
+    @click.option(
+        "--embargo",
+        type=click.IntRange(min=1),
+        help="Positions between roles on a shared timeline. At least one window length, the default.",
+    )
     @_JSON
     @_command
     def plan(source, output, **options):
