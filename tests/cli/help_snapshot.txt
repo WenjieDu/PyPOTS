@@ -105,6 +105,11 @@ Options:
   --threshold_quantile FLOAT RANGE
                                   [0<=x<=1]
   --anomaly_rate FLOAT RANGE      [0<x<=1]
+  --bootstrap INTEGER RANGE       Paired bootstrap replicate count.  [x>=1]
+  --block TEXT                    Point-label bootstrap block duration or
+                                  observation count.
+  --independent-entities          Declare independent point-labelled entities
+                                  without a common clock.
   --resume
   --json
   --help                          Show this message and exit.

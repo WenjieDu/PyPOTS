@@ -26,6 +26,8 @@ def test_anomaly_cli(tmp_path, version):
     truth = (np.arange(24) == 7).astype(int)
     files = {"train": write("train", values), "val": write("val", val), "test": write("test", val)}
     files.update(val_truth=write("val-truth", truth), test_truth=write("test-truth", truth))
+    if version == 2:
+        files["time_grid"] = {"cadence_seconds": 3600, "start": "2024-01-01T00:00:00Z"}
     source.write_text(json.dumps({"mode": "point", "entities": {"normalized": files}}))
     plan = tmp_path / "plan.json"
     plan.write_text(json.dumps({**build_plan(source), "version": version}))
@@ -37,7 +39,19 @@ def test_anomaly_cli(tmp_path, version):
         return result
 
     result = call(
-        "select", "--input", source, "--plan", plan, "--output_dir", output, "--max_epochs", 1, "--window", 8, "--json"
+        "select",
+        "--input",
+        source,
+        "--plan",
+        plan,
+        "--output_dir",
+        output,
+        "--max_epochs",
+        1,
+        "--window",
+        8,
+        "--json",
+        *(("--bootstrap", 10, "--block", 1) if version == 2 else ()),
     )
     selected = json.loads(result.stdout)
     assert selected["selected_method"] == "DLinear"
@@ -47,6 +61,12 @@ def test_anomaly_cli(tmp_path, version):
     assert json.loads(call("verify", "--run", output, "--json").stdout)["test_accesses"] == 0
     tested = json.loads(call("test", "--run", output, "--json").stdout)
     assert tested["candidates"][0]["metrics"] == val_row["metrics"]
+    assert tested["bootstrap"] == selected["bootstrap"]
+    if version == 2:
+        assert tested["bootstrap"]["block_count"] == 24
+        assert tested["longest_test_event"] == 1
+    else:
+        assert tested["bootstrap"]["scheme"] is None and "comparison" not in tested
     assert "--exploratory" in call("test", "--run", output, ok=False).output
     assert json.loads(call("verify", "--run", output, "--json").stdout)["test_accesses"] == 1
     report = call("report", "--run", output).output

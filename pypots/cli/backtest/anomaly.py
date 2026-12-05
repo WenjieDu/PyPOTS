@@ -30,6 +30,11 @@ def anomaly():
 @click.option("--seed", type=click.IntRange(0, 2**32 - 1), default=2024)
 @click.option("--threshold_quantile", "quantile", type=click.FloatRange(0, 1))
 @click.option("--anomaly_rate", type=click.FloatRange(0, 1, min_open=True))
+@click.option("--bootstrap", type=click.IntRange(min=1), help="Paired bootstrap replicate count.")
+@click.option("--block", help="Point-label bootstrap block duration or observation count.")
+@click.option(
+    "--independent-entities", is_flag=True, help="Declare independent point-labelled entities without a common clock."
+)
 @click.option("--resume", is_flag=True)
 @JSON_OPTION
 @click.pass_context

@@ -16,6 +16,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.anomaly_detection.backtest", "select"),
     ("pypots.anomaly_detection.backtest", "test_run"),
     ("pypots.anomaly_detection.backtest", "validate_candidates"),
+    ("pypots.anomaly_detection.backtest", "validate_bootstrap"),
     ("pypots.cli.backtest", "backtest"),
     ("pypots.cli.pypots_cli", "cli"),
     ("pypots.cli.pypots_cli", "main"),

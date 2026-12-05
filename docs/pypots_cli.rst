@@ -784,6 +784,17 @@ Validation point PR-AUC still drives selection. For unlabelled data,
 AgenticTSA ``detect`` workflow to include both robust baselines and optional
 statistical detectors.
 
+For point-labelled intervals, add a ``time_grid`` to every entity in the source
+manifest. Use either ``{"timestamps": [...]}`` in train, validation and test row
+order or ``{"cadence_seconds": 3600, "start": "2024-01-01T00:00:00Z"}`` starting at
+the first training row. Optional ``train_truth`` uses the same array reference
+format as ``val_truth``. With independent entities and no shared clock, declare
+``--independent-entities`` on selection. Use ``--bootstrap N`` for the replicate
+count and ``--block B`` for duration or steps. Hourly input defaults to seven
+days. Planning requires 20 complete blocks and a block at least as long as the
+longest labelled pretest event. Single-anomaly evaluation resamples entire test
+series. Point-labelled runs without either declaration give point estimates.
+
 Other commands
 --------------
 

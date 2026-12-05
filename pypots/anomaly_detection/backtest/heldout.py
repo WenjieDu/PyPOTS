@@ -5,6 +5,7 @@
 from pathlib import Path
 
 from ai4ts.evaluation.anomaly import build_positions
+from ai4ts.evaluation.anomaly_bootstrap import interval_evidence
 from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
 from ai4ts.evaluation.tables import write_tables
 
@@ -26,7 +27,10 @@ def test_run(output, *, external=None, command=(), mode="first", reason=None):
             raise ValueError("There is no test access or accuracy without labels.")
         if identity["external"] != _identity(external) or identity["versions"] != versions():
             raise ValueError("Test requires the same candidate versions and settings as validation.")
-        with scoring_attempt(output, None, command, mode=mode, reason=reason) as (attempt, artifacts):
+        bootstrap = state.get("bootstrap")
+        if bootstrap != selection.get("bootstrap"):
+            raise ValueError("Test requires the bootstrap settings recorded during selection.")
+        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             positions, inputs = build_positions(source, plan, "test")
             rows, tables = [], {}
             validated = [row for row in selection["candidates"] if row["status"] == "evaluated"]
@@ -60,6 +64,14 @@ def test_run(output, *, external=None, command=(), mode="first", reason=None):
                 "plan": plan,
                 "candidates": rows,
             }
+            if bootstrap is not None:
+                result["bootstrap"] = bootstrap
+                if bootstrap["scheme"] is not None:
+                    result.update(
+                        interval_evidence(
+                            source, plan, positions, tables, rows, selection["selected_method"], bootstrap
+                        )
+                    )
             receipt = write_tables(artifacts / "test_anomaly_scores.csv", positions, tables)
             write_json(artifacts / "test.json", result)
             complete_test(output, attempt, receipt)

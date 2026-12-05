@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation.anomaly import build_plan, build_positions, rank_csv
+from ai4ts.evaluation.anomaly_bootstrap import plan_bootstrap as validate_bootstrap
 from ai4ts.evaluation.receipts import artifact_hashes, read_json, read_receipts, write_json, write_manifest
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
@@ -19,7 +20,7 @@ from ...forecasting.backtest.candidates import forecasting_device
 from .candidates import _identity, _run_one
 from .heldout import test_run
 
-__all__ = ["ExternalCandidate", "select", "test_run"]
+__all__ = ["ExternalCandidate", "select", "test_run", "validate_bootstrap"]
 
 
 @dataclass(frozen=True)
@@ -50,6 +51,9 @@ def select(
     budget_seconds=1800,
     window=32,
     device="cpu",
+    bootstrap=None,
+    block=None,
+    independent_entities=False,
     resume=False,
     command=(),
 ):
@@ -74,6 +78,12 @@ def select(
         raise ValueError("Use a finite positive training budget.")
     with lock_run(output, resume) as state_path:
         require_selection_open(output)
+        saved = read_json(state_path) if resume else None
+        settings = None
+        if saved is None or "bootstrap" in saved or bootstrap is not None or block is not None or independent_entities:
+            settings = validate_bootstrap(
+                source, plan, replicates=bootstrap, block=block, independent_entities=independent_entities
+            )
         bound_plan = output / "plan.json"
         if resume:
             if plan != read_json(bound_plan):
@@ -99,8 +109,9 @@ def select(
             "configs": configs,
             "commands": [list(command)],
         }
+        if settings is not None:
+            state["bootstrap"] = settings
         if resume:
-            saved = read_json(state_path)
             if {**saved, "commands": state["commands"]} != state:
                 raise ValueError("Resume requires the original source, candidates, runtime and settings.")
             state = saved
@@ -153,6 +164,8 @@ def select(
                 **soft_budget_fields(remaining),
             },
         }
+        if settings is not None:
+            result["bootstrap"] = settings
         if ranked:
             result["message"] = "Accuracy cannot be measured without labels."
         receipt = write_tables(output / "val_anomaly_scores.csv", positions, tables)
