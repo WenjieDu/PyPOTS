@@ -19,6 +19,7 @@ _EXPORTS = {
     "test_state": ".attempts",
     "test_run": ".heldout",
     "validate_bootstrap": ".heldout",
+    "validate_candidates": ".configuration",
     "verify_run": ".verification",
 }
 __all__ = list(_EXPORTS)

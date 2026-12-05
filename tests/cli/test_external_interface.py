@@ -15,6 +15,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.anomaly_detection.backtest", "recover_selection"),
     ("pypots.anomaly_detection.backtest", "select"),
     ("pypots.anomaly_detection.backtest", "test_run"),
+    ("pypots.anomaly_detection.backtest", "validate_candidates"),
     ("pypots.cli.backtest", "backtest"),
     ("pypots.cli.pypots_cli", "cli"),
     ("pypots.cli.pypots_cli", "main"),
@@ -30,6 +31,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.forecasting.backtest", "test_state"),
     ("pypots.forecasting.backtest", "test_run"),
     ("pypots.forecasting.backtest", "validate_bootstrap"),
+    ("pypots.forecasting.backtest", "validate_candidates"),
     ("pypots.forecasting.backtest", "verify_run"),
     ("pypots.imputation.backtest", "FittedCandidate"),
     ("pypots.imputation.backtest", "build_model"),
@@ -42,6 +44,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.imputation.backtest", "select"),
     ("pypots.imputation.backtest", "test_run"),
     ("pypots.imputation.backtest", "verify_run"),
+    ("pypots.imputation.backtest", "validate_candidates"),
     ("pypots.model_registry", "get_model_class"),
     ("pypots.sample_backtest", "IneligibleSampleCandidate"),
     ("pypots.sample_backtest", "SampleCandidate"),
@@ -51,6 +54,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.sample_backtest", "recover_selection"),
     ("pypots.sample_backtest", "select"),
     ("pypots.sample_backtest", "test_run"),
+    ("pypots.sample_backtest", "validate_candidates"),
 )
 
 

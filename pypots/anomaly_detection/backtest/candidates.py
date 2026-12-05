@@ -44,26 +44,53 @@ def _config(name, cls, windows, overrides, limit):
     return filter_model_kwargs(cls, params, strict=True)
 
 
-def neural_scores(name, inputs, output, state, seconds, *, load=False):
-    """Fit one detector per entity or use its frozen point-protocol checkpoint."""
+def _candidate_settings(name, overrides):
     cls = get_model_class("anomaly_detection", name)
     if not issubclass(cls, BaseNNDetector) or "return_scores" not in signature(cls.predict).parameters:
         raise ValueError(f"{name} does not expose threshold-free reconstruction scores.")
-    identity = state["identity"]
-    overrides = state["configs"].get(name, {}).copy()
+    overrides = overrides.copy()
     cap = overrides.pop("train_windows", None)
     if cap is not None and (type(cap) is not int or cap < 1):
         raise ValueError("train_windows must be a positive integer.")
+    return cls, overrides, cap
+
+
+def _training_windows(train, width, cap):
+    scaler = fit_scaler(train, [str(i) for i in range(train.shape[1])])
+    windows = _windows(transform_values(train, scaler), width)
+    windows = windows[np.isfinite(windows).any(axis=(1, 2))]
+    if cap is not None and len(windows) > cap:
+        windows = windows[np.linspace(0, len(windows) - 1, cap, dtype=int)]
+    return windows, scaler
+
+
+def validate_candidates(source, plan, candidates, *, configs=None, window=32, max_epochs=10, device="cpu"):
+    """Validate detector constructors for the planned validation entities."""
+    from ai4ts.evaluation.anomaly import build_positions
+
+    configs = configs or {}
+    if set(configs) - set(candidates):
+        raise ValueError("Only requested neural candidates accept constructor overrides.")
+    if candidates:
+        _, inputs = build_positions(source, plan, "val")
+        for name in candidates:
+            cls, overrides, cap = _candidate_settings(name, configs.get(name, {}))
+            for item in inputs:
+                train, _ = _training_windows(item.train, window, cap)
+                config = _config(name, cls, train, overrides, max_epochs)
+                build_model(cls, config, device, plan["seed"])
+
+
+def neural_scores(name, inputs, output, state, seconds, *, load=False):
+    """Fit one detector per entity or use its frozen point-protocol checkpoint."""
+    identity = state["identity"]
+    cls, overrides, cap = _candidate_settings(name, state["configs"].get(name, {}))
     started = monotonic()
     arrays, configurations = [], {}
     for index, item in enumerate(inputs):
         train, values = item.train, item.values
         width = identity["window"]
-        scaler = fit_scaler(train, [str(i) for i in range(train.shape[1])])
-        train_windows = _windows(transform_values(train, scaler), width)
-        train_windows = train_windows[np.isfinite(train_windows).any(axis=(1, 2))]
-        if cap is not None and len(train_windows) > cap:
-            train_windows = train_windows[np.linspace(0, len(train_windows) - 1, cap, dtype=int)]
+        train_windows, scaler = _training_windows(train, width, cap)
         config = _config(name, cls, train_windows, overrides, identity["max_epochs"])
         checkpoint = output / f"entity-{index}.pypots"
         remaining = seconds - (monotonic() - started)

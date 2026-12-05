@@ -15,6 +15,7 @@ _EXPORTS = {
     "select": ".run",
     "test_run": ".run",
     "verify_run": ".verification",
+    "validate_candidates": ".candidates",
 }
 __all__ = list(_EXPORTS)
 

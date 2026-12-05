@@ -10,6 +10,7 @@ _EXPORTS = {
     "recover_selection": "pypots.forecasting.backtest.selection_receipts",
     "select": ".run",
     "test_run": ".heldout",
+    "validate_candidates": ".candidates",
 }
 __all__ = list(_EXPORTS)
 

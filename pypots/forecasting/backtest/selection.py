@@ -26,7 +26,7 @@ from .baselines import baseline_predictions
 from .budget import STOP_REASONS, _estimate_candidates, _measure, _record_cost, _time_share, budget_summary
 from .candidate_training import _evaluate_candidate, _fit_candidate
 from .candidates import build_candidate, forecasting_device, probe_candidate
-from .configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE, _candidate_config, _candidate_inputs
+from .configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE, _candidate_config, _candidate_inputs, candidate_variants
 from .data import prepare_validation
 from .recommendations import _inconclusive_candidates, _next_steps
 from .selection_receipts import read_selection_run, selection_protocol, selection_summary
@@ -119,10 +119,7 @@ def select(
     names = [] if baselines_only else [name.strip() for name in candidates.split(",")]
     if len(names) != len(set(names)) or any(name not in available for name in names):
         raise ValueError("Use unique --candidates names from pypots-cli model list --task forecasting.")
-    has_covariates = plan["preview"]["train"]["X_shape"][-1] != len(plan["parameters"]["targets"])
-    variants = [] if targets_only == "only" else ["full"]
-    if targets_only in ("on", "only") or (targets_only == "auto" and has_covariates):
-        variants.append("targets_only")
+    variants = candidate_variants(plan, targets_only)
 
     identity = {
         **({"orchestrator": orchestrator_id} if orchestrator_id is not None else {}),

@@ -100,6 +100,22 @@ def build_model(cls, params, device, seed, seconds=None):
     return model
 
 
+def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=20, seed=2024, device="cpu"):
+    """Validate imputer constructors on the same scaled training input as selection."""
+    from ai4ts.evaluation.imputation import prepare_training
+
+    configs = configs or {}
+    if set(configs) - set(candidates):
+        raise ValueError("Model overrides must name a requested neural candidate.")
+    if candidates:
+        train, scaler = prepare_training(source, plan)
+        values = transform_values(train.values, scaler)
+        for name in candidates:
+            cls = model_class(name)
+            config = candidate_config(name, cls, values, configs.get(name, {}), max_epochs)
+            build_model(cls, config, device, seed)
+
+
 def window_table(model, inputs, positions, scaler):
     """Convert the PyPOTS imputation result from model scale to protocol scale."""
     values = model.predict({"X": inputs})["imputation"]

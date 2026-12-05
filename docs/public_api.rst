@@ -21,6 +21,10 @@ the same plans, receipts and output paths as the backtest commands.
   same class as the CLI registry. It can be used from Python to reconstruct
   a saved model, without loading the command layer.
 
+Each backtest package exports ``validate_candidates(source, plan, candidates, ...)``.
+It resolves the planned candidates and constructor overrides against the fitted input
+dimensions without training. Missing required constructor options are reported by name.
+
 The Click integration points are ``pypots.cli.pypots_cli.cli``,
 ``pypots.cli.pypots_cli.main`` and ``pypots.cli.backtest.backtest``.
 Use them for command discovery or invocation. Programmatic backtest operations

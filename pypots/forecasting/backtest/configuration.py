@@ -4,11 +4,34 @@
 # License: BSD-3-Clause
 
 from ...cli.workflows.configuration import load_config
-from .candidates import forecast_config, forecast_properties
-from .data import model_data
+from .candidates import build_candidate, forecast_config, forecast_properties
+from .data import model_data, prepare_validation
 
 DEFAULT_EPOCHS = 100
 DEFAULT_PATIENCE = 10
+
+
+def candidate_variants(plan, targets_only):
+    has_covariates = plan["preview"]["train"]["X_shape"][-1] != len(plan["parameters"]["targets"])
+    variants = [] if targets_only == "only" else ["full"]
+    if targets_only in ("on", "only") or (targets_only == "auto" and has_covariates):
+        variants.append("targets_only")
+    return variants
+
+
+def validate_candidates(
+    source, plan, candidates, *, configs=None, targets_only="auto", device="cpu", seed=2024, max_epochs=DEFAULT_EPOCHS
+):
+    """Validate forecast constructors for their planned input variants."""
+    if not candidates:
+        return
+    variants = candidate_variants(plan, targets_only)
+    train, val, _ = prepare_validation(source, plan)
+    splits, properties = _candidate_inputs(train, val, variants)
+    for name in candidates:
+        for variant, overrides in _override_paths(configs, name, variants).items():
+            config = _candidate_config(name, variant, properties, overrides, device)
+            build_candidate(name, config, splits[variant][0], device, seed, max_epochs)
 
 
 def _candidate_inputs(train, val, variants):

@@ -144,6 +144,22 @@ def _predict(model, name, task, train, values, plan, folder):
     return SamplePrediction(result["clustering"], features=result["latent_vars"]["mu_tilde"])
 
 
+def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=20, device="cpu"):
+    """Validate sample-model constructors using the planned training role."""
+    from ai4ts.evaluation.samples import load_split
+
+    configs = configs or {}
+    if set(configs) - set(candidates) or any(not isinstance(value, dict) for value in configs.values()):
+        raise ValueError("Configs must map requested neural candidate names to constructor options.")
+    if candidates:
+        task = plan["protocol"]
+        train = load_split(source, plan, "train")
+        for name in candidates:
+            cls = neural_class(task, name)
+            config = model_config(cls, task, name, train.values, plan, configs.get(name, {}), max_epochs)
+            _model(cls, config, device, plan["seed"])
+
+
 def fit_neural(name, train, validation, plan, identity, overrides, folder, seconds):
     """Fit once, publish native model state, and predict validation rows."""
     started = monotonic()
