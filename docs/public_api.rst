@@ -24,6 +24,9 @@ the same plans, receipts and output paths as the backtest commands.
 Each backtest package exports ``validate_candidates(source, plan, candidates, ...)``.
 It resolves the planned candidates and constructor overrides against the fitted input
 dimensions without training. Missing required constructor options are reported by name.
+For forecasting, supply the source to ``validate_bootstrap(plan, replicates=...,
+block=..., source=...)`` to check that the planned origin grid supports at least
+20 complete blocks.
 
 The Click integration points are ``pypots.cli.pypots_cli.cli``,
 ``pypots.cli.pypots_cli.main`` and ``pypots.cli.backtest.backtest``.

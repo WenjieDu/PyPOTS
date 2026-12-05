@@ -597,6 +597,8 @@ def test_test_once_and_bootstrap_reproducibility(source_plan, tmp_path):
     assert first["status"] == "completed"
     report = _read(output / "test.json")
     assert set(report["baselines"]) == {"persistence", "seasonal_naive"}
+    assert report["bootstrap"]["scheme"] == "shared_time_blocks"
+    assert report["bootstrap"]["block_length"] == 2 and report["bootstrap"]["block_count"] > 0
     assert report["selected"]["metrics"]["macro_rmse"] >= 0
     assert report["non_selected_candidates"]
     assert set(report["comparison"]) == {"persistence", "seasonal_naive"}

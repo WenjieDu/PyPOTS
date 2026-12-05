@@ -5,7 +5,8 @@
 
 from numbers import Integral
 
-from ai4ts.evaluation.positions import positions_from_registry
+from ai4ts.evaluation.bootstrap import bootstrap_settings
+from ai4ts.evaluation.positions import forecast_bootstrap_grid, positions_from_registry
 from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
 from ai4ts.evaluation.scoring import block_steps, raw_forecasts, test_report
 from ai4ts.evaluation.tables import prediction_table, write_tables
@@ -17,7 +18,7 @@ from .candidates import build_candidate
 from .data import model_data, prepare_test
 
 
-def validate_bootstrap(plan, *, replicates, block):
+def validate_bootstrap(plan, *, replicates, block, source=None):
     """Check settings against an ingestion plan and return the moving block length in planned origins.
 
     A block is a positive origin count string or, for regular timestamps, a duration such as `"7d"`.
@@ -25,10 +26,16 @@ def validate_bootstrap(plan, *, replicates, block):
     """
     if isinstance(replicates, bool) or not isinstance(replicates, Integral) or replicates < 1:
         raise ValueError("Use --bootstrap with a positive number of replicates.")
-    return block_steps(plan, block)
+    length = block_steps(plan, block)
+    if source is not None:
+        _, span = forecast_bootstrap_grid(source, plan)
+        bootstrap_settings(span, length, replicates, plan["parameters"]["seed"])
+    return length
 
 
-def test_run(output, replicates, block, command=(), *, predict_external=None, mode="first", reason=None):
+def test_run(
+    output, replicates, block, command=(), *, predict_external=None, mode="first", reason=None, shared_blocks=True
+):
     """Record access before preparing or predicting on the test split."""
     with run_lock(output):
         manifest, source, plan = read_run(output)
@@ -43,6 +50,14 @@ def test_run(output, replicates, block, command=(), *, predict_external=None, mo
             "block_origins": validate_bootstrap(plan, replicates=replicates, block=block),
             "seed": manifest["seed"],
         }
+        grid = None
+        if shared_blocks:
+            grid = forecast_bootstrap_grid(source, plan)
+            bootstrap.update(
+                bootstrap_settings(
+                    grid[1], bootstrap["block_origins"], replicates, manifest["seed"], require_minimum=False
+                )
+            )
         with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             selected = selection["selected_method"]
             train_rows = plan["split"]["rows"]["train"]
@@ -79,6 +94,7 @@ def test_run(output, replicates, block, command=(), *, predict_external=None, mo
                 bootstrap,
                 failures,
                 selected_candidate,
+                grid=grid,
             )
             write_json(artifacts / "test_registry.json", registry.to_dict())
             protocol_receipt = write_tables(artifacts / "test_forecasts.csv", positions, tables)
