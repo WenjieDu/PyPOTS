@@ -11,6 +11,7 @@ from pathlib import Path
 
 import click
 
+from ..agent_contract import publish
 from ..workflows.configuration import load_config
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
 
@@ -27,6 +28,8 @@ def _command(fn):
                 result = fn(*args, **kwargs)
         except (ValueError, OSError, KeyError, TypeError, RuntimeError, ImportError) as error:
             raise click.ClickException(str(error)) from error
+        if publish({"report": result} if isinstance(result, str) else result):
+            return
         if isinstance(result, str):
             click.echo(result, nl=False)
         else:

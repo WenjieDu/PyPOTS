@@ -7,6 +7,7 @@ import shlex
 
 import click
 
+from ..agent_contract import CommandError, machine_requested
 from ..workflows.backtest_presentation import SECTIONS, echo_json, show_run, table
 from .options import JSON_OPTION, RUN_OPTION
 
@@ -17,10 +18,13 @@ from .options import JSON_OPTION, RUN_OPTION
 @click.option("--offset", type=click.IntRange(min=0), default=0, help="Start the next page at this row offset")
 @JSON_OPTION
 def show(output, section, offset, json_output):
+    json_output = json_output or machine_requested()
     try:
         result = show_run(output, section, offset)
     except (ValueError, OSError, KeyError) as error:
-        raise click.ClickException(str(error)) from error
+        raise CommandError(
+            str(error), code="PYPOTS_STATE", target="--run", fix="Pass a valid saved backtest run."
+        ) from error
     if result.get("status") == "not_tested":
         result["next_steps"] = {
             "command": shlex.join(["pypots-cli", "backtest", "test", "--run", str(output)]),

@@ -34,7 +34,7 @@ def test_compose_validate_and_count(spec_path):
     args = ["compose", "validate", str(spec_path)]
     result = runner.invoke(cli, [*args, "--json", "--count-params"])
     assert result.exit_code == 0, result.output
-    value = json.loads(result.output)
+    value = json.loads(result.stdout)["data"]
     assert value["valid"] and value["parameter_count"] == 16
     assert value["stages"][-1]["output_shape"] == ["B", 2, 1]
     human = runner.invoke(cli, args)
@@ -49,18 +49,18 @@ def test_compose_validate_invalid_spec_and_json(spec_path):
     args = ["compose", "validate", str(spec_path), "--json"]
     result = runner.invoke(cli, args)
     assert result.exit_code == 1
-    report = json.loads(result.output)
+    report = json.loads(result.stdout)["data"]
     assert not report["valid"] and "stage 1" in report["error"] and "d_in" in report["error"]
     assert "Remove those keys from params" in report["error"]
     spec_path.write_text("{broken", encoding="utf-8")
     result = runner.invoke(cli, args)
-    assert result.exit_code == 1 and not json.loads(result.output)["valid"]
+    assert result.exit_code == 1 and not json.loads(result.stdout)["data"]["valid"]
 
 
 def test_compose_schema_cli():
     result = CliRunner().invoke(cli, ["compose", "schema", "--json"])
     assert result.exit_code == 0, result.output
-    assert json.loads(result.output)["properties"]["task"]["const"] == "forecasting"
+    assert json.loads(result.stdout)["data"]["properties"]["task"]["const"] == "forecasting"
 
 
 def test_model_spec_cli_h5_train_and_predict(tmp_path, spec_path):

@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Time-series CLI response",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "tool", "command", "status", "data", "diagnostics", "next_steps"],
+  "properties": {
+    "schema": {"const": "tsa-cli/1"},
+    "tool": {"enum": ["agentictsa", "ai4ts-cli", "pypots-cli"]},
+    "command": {"type": "string", "minLength": 1},
+    "status": {"enum": ["ok", "needs_input", "error"]},
+    "data": {"type": "object"},
+    "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},
+    "next_steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["command", "why"],
+        "properties": {
+          "command": {"type": "string", "minLength": 1},
+          "why": {"type": "string", "minLength": 1}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["severity", "code", "message"],
+      "properties": {
+        "severity": {"enum": ["error", "warning", "info"]},
+        "code": {"type": "string", "pattern": "^(AGENTICTSA|AI4TS|PYPOTS)_[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"},
+        "message": {"type": "string", "minLength": 1},
+        "target": {"type": "string", "minLength": 1},
+        "fix": {"type": "string", "minLength": 1},
+        "cause": {"$ref": "#/$defs/diagnostic"}
+      }
+    }
+  }
+}

@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 from click.testing import CliRunner
 
+from pypots.cli.pypots_cli import cli
 from pypots.cli.recommend import recommend
 from pypots.cli.train import train
 from pypots.data.saving.h5 import save_dict_into_h5
@@ -185,8 +186,6 @@ def test_forecasting_recommend_validates_models_on_h5(tmp_path):
 
     import yaml
 
-    from pypots.cli.pypots_cli import cli
-
     train_path = tmp_path / "train.h5"
     save_dict_into_h5(
         {"X": np.ones((16, 12, 2)), "X_pred": np.ones((16, 3, 1))},
@@ -213,7 +212,7 @@ def test_forecasting_recommend_validates_models_on_h5(tmp_path):
         ],
     )
     assert result.exit_code == 0, result.output
-    records = {row["model"]: row for row in json.loads(result.stdout)["models"]}
+    records = {row["model"]: row for row in json.loads(result.stdout)["data"]["models"]}
     tefn = records["TEFN"]
     assert tefn["status"] == "ok"
     assert tefn["n_parameters"] > 0
@@ -226,23 +225,22 @@ def test_forecasting_recommend_validates_models_on_h5(tmp_path):
     assert config["model"]["n_pred_steps"] == 3
     assert config["model"]["n_pred_features"] == 1
     assert config["data"]["train_set"] == str(train_path)
-    assert json.loads(result.stdout)["data_properties"]["target_features"] == ["pm"]
+    assert json.loads(result.stdout)["data"]["data_properties"]["target_features"] == ["pm"]
 
 
 def test_model_list_reports_capabilities():
     import json
 
-    from pypots.cli.pypots_cli import cli
     from pypots.model_docs import describe_model
 
     result = CliRunner().invoke(cli, ["model", "list", "--task", "forecasting", "--json"])
     assert result.exit_code == 0, result.output
-    records = {row["model"]: row for row in json.loads(result.stdout)}
+    records = {row["model"]: row for row in json.loads(result.stdout)["data"]["models"]}
     assert records["TEFN"]["capabilities"] == describe_model("forecasting", "TEFN")["capabilities"]
     assert records["DLinear"]["capabilities"]["channel_mixing"]["value"] == "unsupported"
     result = CliRunner().invoke(cli, ["model", "list", "--task", "imputation", "--json"])
     assert result.exit_code == 0, result.output
-    records = {row["model"]: row for row in json.loads(result.stdout)}
+    records = {row["model"]: row for row in json.loads(result.stdout)["data"]["models"]}
     assert records["BRITS"]["capabilities"] == {}
 
 
@@ -250,8 +248,8 @@ def test_tide_recommendation_disables_the_deprecated_width():
     import json
 
     result = CliRunner().invoke(
-        recommend,
-        ["--task", "imputation", "--model", "TiDE", "--n_steps", "24", "--n_features", "3", "--json"],
+        cli,
+        ["recommend", "--task", "imputation", "--model", "TiDE", "--n_steps", "24", "--n_features", "3", "--json"],
     )
     assert result.exit_code == 0, (result.output, result.exception)
-    assert json.loads(result.stdout)["model"]["d_model"] is None
+    assert json.loads(result.stdout)["data"]["model"]["d_model"] is None

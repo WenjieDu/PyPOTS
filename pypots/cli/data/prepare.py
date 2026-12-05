@@ -9,6 +9,7 @@ import shlex
 
 import click
 
+from ..agent_contract import publish
 from ..base import safe_print
 from ..workflows.data_operations.preparation import prepare_files, require_source_bridge
 
@@ -229,3 +230,5 @@ def data_prepare(
     safe_print(f"  pypots-cli data describe --input {desc_target}")
     if role == "train":
         safe_print(f"  pypots-cli recommend --task {task} --data {desc_target}")
+
+    publish({"task": task, "output_dir": str(output_dir)})

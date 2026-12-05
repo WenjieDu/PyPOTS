@@ -6,6 +6,7 @@ import numpy as np
 from click.testing import CliRunner
 
 from pypots.cli.backtest import backtest
+from pypots.cli.pypots_cli import cli
 
 
 def test_classification_representation_backtest(tmp_path, monkeypatch):
@@ -24,9 +25,9 @@ def test_classification_representation_backtest(tmp_path, monkeypatch):
     runner = CliRunner()
 
     def run(*args):
-        result = runner.invoke(backtest, ["classification", *map(str, args), "--json"])
+        result = runner.invoke(cli, ["backtest", "classification", *map(str, args), "--json"])
         assert result.exit_code == 0, result.output
-        return json.loads(result.stdout)
+        return json.loads(result.stdout)["data"]
 
     plan, output = tmp_path / "plan.json", tmp_path / "run"
     run("plan", "--input", source, "--output", plan)

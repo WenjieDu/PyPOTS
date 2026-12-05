@@ -16,11 +16,11 @@ def test_block_list_json_and_task_filter():
     runner = CliRunner()
     result = runner.invoke(cli, ["block", "list", "--json"])
     assert result.exit_code == 0, result.output
-    all_blocks = json.loads(result.output)
+    all_blocks = json.loads(result.stdout)["data"]["blocks"]
     assert {"saits_embedding", "transformer_encoder", "time_linear"} <= {entry["name"] for entry in all_blocks}
     filtered = runner.invoke(cli, ["block", "list", "--task", "classification", "--json"])
     assert filtered.exit_code == 0, filtered.output
-    entries = json.loads(filtered.output)
+    entries = json.loads(filtered.stdout)["data"]["blocks"]
     assert 0 < len(entries) < len(all_blocks)
     assert entries == [entry for entry in all_blocks if "classification" in entry["tasks"]]
 
@@ -29,13 +29,13 @@ def test_block_describe_json_and_unknown_name():
     runner = CliRunner()
     result = runner.invoke(cli, ["block", "describe", "transformer_encoder", "--json"])
     assert result.exit_code == 0, result.output
-    entry = json.loads(result.output)
+    entry = json.loads(result.stdout)["data"]
     assert entry["target"] == "pypots.nn.modules.transformer:TransformerEncoder"
     assert entry["inputs"] == [{"name": "x", "shape": ["B", "L", "D"]}]
     assert entry["output"] == {"shape": ["B", "L", "D"], "select": 0}
     missing = runner.invoke(cli, ["block", "describe", "transformer_encodr", "--json"])
     assert missing.exit_code == 1
-    assert "transformer_encoder" in json.loads(missing.output)["error"]
+    assert "transformer_encoder" in json.loads(missing.stdout)["diagnostics"][0]["message"]
 
 
 def test_block_commands_print_summary_and_description():

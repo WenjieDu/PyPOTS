@@ -8,6 +8,7 @@ import os
 
 import click
 
+from .agent_contract import publish
 from .base import safe_print
 from .workflows.evaluation.anomaly import evaluate_anomaly
 from .workflows.evaluation.classification import evaluate_classification
@@ -137,3 +138,5 @@ def evaluate(predictions, ground_truth, task, metrics, output):
 
     if output is not None:
         _save_results(output, results)
+
+    publish({"task": task, "metrics": results, "path": output})

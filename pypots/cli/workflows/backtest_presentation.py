@@ -11,6 +11,8 @@ from pathlib import Path
 
 import click
 
+from ..agent_contract import publish
+
 SECTIONS = ("summary", "validation", "cost", "test", "entities")
 PAGE_SIZE = 10
 COLUMNS = {
@@ -226,7 +228,8 @@ def render_report(run, *, validation_only=False):
 
 
 def echo_json(value):
-    click.echo(json.dumps(value, allow_nan=False, separators=(",", ":")))
+    if not publish(value):
+        click.echo(json.dumps(value, allow_nan=False, separators=(",", ":")))
 
 
 def show_command(output, section):

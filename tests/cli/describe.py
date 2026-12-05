@@ -7,6 +7,7 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.cli.data import data
+from pypots.cli.pypots_cli import cli
 from pypots.data.saving.h5 import save_dict_into_h5
 
 
@@ -24,9 +25,9 @@ def test_describe_h5_preserves_text_and_json(tmp_path, extension):
     assert "Total samples: 2" in human.stdout
     assert "Sequence length: 2" in human.stdout
 
-    machine = runner.invoke(data, [*args, "--json"])
+    machine = runner.invoke(cli, ["data", *args, "--json"])
     assert machine.exit_code == 0, machine.output
-    value = json.loads(machine.stdout)
+    value = json.loads(machine.stdout)["data"]
     assert value["format"] == "h5"
     assert (value["n_samples"], value["n_steps"], value["n_features"]) == (2, 2, 1)
     assert set(value["keys"]) == {"X", "y"}

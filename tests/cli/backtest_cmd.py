@@ -81,7 +81,7 @@ def _args(source, plan, output, *args, candidates="DLinear,MixLinear", max_epoch
 def _invoke(args):
     result = CliRunner().invoke(cli, args)
     assert result.exit_code == 0, (result.output, result.exception)
-    return json.loads(result.stdout)
+    return json.loads(result.stdout)["data"]
 
 
 def _read(path):
@@ -481,7 +481,7 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     assert receipt["baselines_only"] is True and receipt["candidates"] == []
     assert {row["method"] for row in summary["validation"]} == {"persistence", "seasonal_naive"}
     assert summary["budget"]["training_seconds_used"] == 0
-    assert "No trained model took part" in summary["next_steps"]["message"]
+    assert "No trained model took part" in summary["guidance"]["message"]
     assert not _read(run / "manifest.json")["test_access"]
 
     resumed = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"] + ["--resume"])
@@ -490,7 +490,7 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     show = ["backtest", "show", "--run", str(run), "--section"]
     shown = _invoke([*show, "summary", "--json"])
     assert shown["baselines_only"] is True
-    assert shown["next_steps"]["add_candidates"] == summary["next_steps"]["add_candidates"]
+    assert shown["guidance"]["add_candidates"] == summary["guidance"]["add_candidates"]
     assert len(_invoke([*show, "validation", "--json"])["rows"]) == 2
     assert _invoke([*show, "cost", "--json"])["rows"] == []
     for section in ("test", "entities"):
@@ -506,7 +506,7 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     assert CliRunner().invoke(cli, report).exit_code == 0
     assert CliRunner().invoke(cli, [*report, "--check"]).exit_code == 0
 
-    add_candidates = shlex.split(summary["next_steps"]["add_candidates"])[1:]
+    add_candidates = shlex.split(summary["guidance"]["add_candidates"])[1:]
     denied = CliRunner().invoke(cli, add_candidates)
     assert denied.exit_code != 0 and "new run directory" in denied.output
     assert len(_read(run / "manifest.json")["test_access"]) == 1
@@ -1251,11 +1251,11 @@ def test_select_json_is_bounded_and_quiet(source_plan, tmp_path, monkeypatch):
     assert result.exit_code == 0, result.output
     assert "training chatter" in result.stderr
     assert len(result.stdout.encode()) < 4096
-    summary = json.loads(result.stdout)
+    summary = json.loads(result.stdout)["data"]
     assert summary["validation_total"] == len(rows)
     assert {rows[-1]["method"], "persistence", "seasonal_naive"} <= {r["method"] for r in summary["validation"]}
     assert summary["paths"]["selection"].endswith("selection.json")
-    assert len(summary["next_steps"]["untried_eligible_models"]) <= 8
+    assert len(summary["guidance"]["untried_eligible_models"]) <= 8
 
 
 def test_test_and_verify_json_are_quiet(tmp_path, monkeypatch):
@@ -1281,7 +1281,7 @@ def test_test_and_verify_json_are_quiet(tmp_path, monkeypatch):
         result = CliRunner().invoke(cli, ["backtest", command, "--run", str(tmp_path), "--json"])
         assert result.exit_code == 0, result.output
         assert f"{command} diagnostic" in result.stderr
-        assert json.loads(result.stdout)["status"] == status
+        assert json.loads(result.stdout)["data"]["status"] == status
 
 
 def test_text_select_logs_epochs_and_names_next_command(source_plan, tmp_path):

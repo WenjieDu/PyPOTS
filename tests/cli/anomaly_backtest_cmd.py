@@ -53,13 +53,13 @@ def test_anomaly_cli(tmp_path, version):
         "--json",
         *(("--bootstrap", 10, "--block", 1) if version == 2 else ()),
     )
-    selected = json.loads(result.stdout)
+    selected = json.loads(result.stdout)["data"]
     assert selected["selected_method"] == "DLinear"
     val_row = selected["candidates"][0]
     assert val_row["details"]["entity_configs"]["normalized"]["epochs"] == 1
     assert not (output / "test.json").exists()
-    assert json.loads(call("verify", "--run", output, "--json").stdout)["test_accesses"] == 0
-    tested = json.loads(call("test", "--run", output, "--json").stdout)
+    assert json.loads(call("verify", "--run", output, "--json").stdout)["data"]["test_accesses"] == 0
+    tested = json.loads(call("test", "--run", output, "--json").stdout)["data"]
     assert tested["candidates"][0]["metrics"] == val_row["metrics"]
     assert tested["bootstrap"] == selected["bootstrap"]
     if version == 2:
@@ -68,10 +68,10 @@ def test_anomaly_cli(tmp_path, version):
     else:
         assert tested["bootstrap"]["scheme"] is None and "comparison" not in tested
     assert "--exploratory" in call("test", "--run", output, ok=False).output
-    assert json.loads(call("verify", "--run", output, "--json").stdout)["test_accesses"] == 1
+    assert json.loads(call("verify", "--run", output, "--json").stdout)["data"]["test_accesses"] == 1
     report = call("report", "--run", output).output
     assert "Point PR-AUC" in report and "Legacy event F1" in report
     assert ("Composite F1" in report) == (version == 2)
     assert ("composite_f1" in val_row["metrics"]) == (version == 2)
     assert ("event_f1" in val_row["metrics"]) == (version == 1)
-    assert json.loads(call("show", "--run", output, "--json").stdout)["status"] == "tested"
+    assert json.loads(call("show", "--run", output, "--json").stdout)["data"]["status"] == "tested"

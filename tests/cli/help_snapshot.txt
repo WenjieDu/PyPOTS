@@ -7,6 +7,7 @@ Usage: pypots-cli [OPTIONS] COMMAND [ARGS]...
   come from the installed version, so prefer these commands over web docs.
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -53,6 +54,7 @@ Usage: pypots-cli backtest [OPTIONS] COMMAND [ARGS]...
   Compare forecasts and baselines on held-out time series
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -72,6 +74,7 @@ Usage: pypots-cli backtest anomaly [OPTIONS] COMMAND [ARGS]...
   Compare threshold-free anomaly scores on an AI4TS anomaly protocol
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -87,6 +90,7 @@ Options:
   --run DIRECTORY  [required]
   --output FILE
   --check
+  --json           Emit one JSON response.
   --help           Show this message and exit.
 
 Usage: pypots-cli backtest anomaly select [OPTIONS]
@@ -144,6 +148,7 @@ Usage: pypots-cli backtest classification [OPTIONS] COMMAND [ARGS]...
   Compare classification candidates on a held-out sample split.
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -176,6 +181,7 @@ Usage: pypots-cli backtest classification report [OPTIONS]
 Options:
   --run DIRECTORY  [required]
   --output FILE
+  --json           Emit one JSON response.
   --help           Show this message and exit.
 
 Usage: pypots-cli backtest classification select [OPTIONS]
@@ -235,6 +241,7 @@ Usage: pypots-cli backtest clustering [OPTIONS] COMMAND [ARGS]...
   Compare clustering candidates on a held-out sample split.
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -267,6 +274,7 @@ Usage: pypots-cli backtest clustering report [OPTIONS]
 Options:
   --run DIRECTORY  [required]
   --output FILE
+  --json           Emit one JSON response.
   --help           Show this message and exit.
 
 Usage: pypots-cli backtest clustering select [OPTIONS]
@@ -323,6 +331,7 @@ Usage: pypots-cli backtest imputation [OPTIONS] COMMAND [ARGS]...
   Compare point imputers on an AI4TS imputation plan
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -338,6 +347,7 @@ Options:
   --run DIRECTORY  [required]
   --output FILE    [required]
   --check
+  --json           Emit one JSON response.
   --help           Show this message and exit.
 
 Usage: pypots-cli backtest imputation select [OPTIONS]
@@ -402,6 +412,7 @@ Options:
   --check            Fail if the file differs from the current artifact-backed
                      report
   --validation-only  Render the report as it reads before held-out scoring
+  --json             Emit one JSON response.
   --help             Show this message and exit.
 
 Usage: pypots-cli backtest select [OPTIONS]
@@ -500,6 +511,7 @@ Options:
   --output TEXT         Override output file path for benchmark results JSON
   --artifacts_dir PATH  New directory for per-candidate predictions, config and
                         checkpoint
+  --json                Emit one JSON response.
   --help                Show this message and exit.
 
 Usage: pypots-cli block [OPTIONS] COMMAND [ARGS]...
@@ -507,6 +519,7 @@ Usage: pypots-cli block [OPTIONS] COMMAND [ARGS]...
   List and describe composable neural network blocks
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -544,6 +557,7 @@ Usage: pypots-cli compose [OPTIONS] COMMAND [ARGS]...
   Validate and describe declarative model specs
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -584,6 +598,7 @@ Usage: pypots-cli data [OPTIONS] COMMAND [ARGS]...
   Data management: prepare, reconstruct, convert, split, describe, load, list
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -602,6 +617,7 @@ Usage: pypots-cli data convert [OPTIONS]
 Options:
   --input PATH   Input file path  [required]
   --output TEXT  Output file path  [required]
+  --json         Emit one JSON response.
   --help         Show this message and exit.
 
 Usage: pypots-cli data describe [OPTIONS]
@@ -618,6 +634,7 @@ Usage: pypots-cli data list [OPTIONS]
   List benchmark datasets and indicate which have a PyPOTS H5 loader
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Usage: pypots-cli data load [OPTIONS]
@@ -638,6 +655,7 @@ Options:
   --seed INTEGER                  Actual NumPy masking seed for standard-v1
   --pattern [point|subseq|block]  Missing pattern for benchmark dataset
                                   (default: point)
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.
 
 Usage: pypots-cli data prepare [OPTIONS]
@@ -685,6 +703,7 @@ Options:
   --unit_state PATH               Saved training units JSON for evaluation
                                   inputs
   --plan PATH                     Ready source-bound ingestion plan JSON
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.
 
 Usage: pypots-cli data reconstruct [OPTIONS]
@@ -700,6 +719,7 @@ Options:
   --key TEXT          Prediction key (default: declared task key, then legacy X)
   --source_csv PATH   Original CSV for bound imputation export. Without it,
                       write generic feature columns.
+  --json              Emit one JSON response.
   --help              Show this message and exit.
 
 Usage: pypots-cli data split [OPTIONS]
@@ -713,6 +733,7 @@ Options:
   --val_ratio FLOAT    Validation set ratio (default: 0.1)
   --test_ratio FLOAT   Test set ratio (default: 0.2)
   --seed INTEGER       Random seed for reproducible splitting (default: 2024)
+  --json               Emit one JSON response.
   --help               Show this message and exit.
 
 Usage: pypots-cli dev [OPTIONS]
@@ -747,6 +768,7 @@ Options:
                                   Show the code coverage report after running
                                   tests
   --lint-code, --lint_code        Format and lint code with Ruff
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.
 
 Usage: pypots-cli doc [OPTIONS]
@@ -765,6 +787,7 @@ Options:
   -p, --port INTEGER        Use which port to deploy the web server for doc view
   -c, --cleanup             Delete all caches and static resources like HTML and
                             CSS files
+  --json                    Emit one JSON response.
   --help                    Show this message and exit.
 
 Usage: pypots-cli env [OPTIONS]
@@ -778,6 +801,7 @@ Options:
                                   python environment  [required]
   --tool [conda|pip]              Setup the environment with pip or conda, have
                                   to be specific  [required]
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.
 
 Usage: pypots-cli evaluate [OPTIONS]
@@ -796,6 +820,7 @@ Options:
                                   (default: all applicable metrics for the task)
   --output TEXT                   Path to save evaluation results as JSON
                                   (optional; if not given, only prints)
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.
 
 Usage: pypots-cli hpo [OPTIONS]
@@ -814,6 +839,7 @@ Options:
                                   (default: 50)
   --device TEXT                   Override the device to use (e.g. 'cpu',
                                   'cuda:0')
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.
 
 Usage: pypots-cli info [OPTIONS]
@@ -821,6 +847,7 @@ Usage: pypots-cli info [OPTIONS]
   Display PyPOTS version, environment, and device information
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Usage: pypots-cli model [OPTIONS] COMMAND [ARGS]...
@@ -828,6 +855,7 @@ Usage: pypots-cli model [OPTIONS] COMMAND [ARGS]...
   Model facts and management: list, describe, profile, inspect, config
 
 Options:
+  --json  Emit one JSON response.
   --help  Show this message and exit.
 
 Commands:
@@ -848,6 +876,7 @@ Options:
                                   Task type to specify the model  [required]
   --output TEXT                   Output file path for generated config
                                   (supports .yaml, .yml, .json)
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.
 
 Usage: pypots-cli model describe [OPTIONS]
@@ -925,6 +954,7 @@ Options:
                                   hdf5)
   --trusted-legacy                Allow code-executing legacy deserialization;
                                   trusted files only.
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.
 
 Usage: pypots-cli recommend [OPTIONS]
@@ -978,6 +1008,7 @@ Options:
                                   'cuda:0', 'mps')
   --saving_path TEXT              Override the model saving path
   --seed INTEGER                  Random seed for reproducibility
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.
 
 'pypots-cli tune' is deprecated and will be removed in a future release. Use 'pypots-cli hpo' instead. PyPOTS names hyperparameter optimization 'hpo' because 'tune' and 'tuning' can be read as fine-tuning a pretrained model (see #592).
@@ -997,4 +1028,5 @@ Options:
                                   (default: 50)
   --device TEXT                   Override the device to use (e.g. 'cpu',
                                   'cuda:0')
+  --json                          Emit one JSON response.
   --help                          Show this message and exit.

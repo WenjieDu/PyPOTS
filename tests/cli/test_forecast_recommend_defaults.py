@@ -80,7 +80,7 @@ def test_forecasting_defaults_in_text_and_json():
     assert "n_encoder_layers: 6" in text.stdout
     result = runner.invoke(cli, [*args, "--json"])
     assert result.exit_code == 0, result.output
-    config = json.loads(result.stdout)
+    config = json.loads(result.stdout)["data"]
     # Without --data the CLI has no horizon, so it leaves the task's own placeholders for the user.
     assert all(str(config["model"].pop(key)).startswith("<") for key in ("n_pred_steps", "n_pred_features"))
     _assert_no_architecture_placeholders(config["model"])

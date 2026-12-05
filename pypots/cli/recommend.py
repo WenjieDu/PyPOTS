@@ -11,6 +11,7 @@ from pathlib import Path
 
 import click
 
+from .agent_contract import machine_requested, publish
 from .base import safe_print
 from .workflows.recommendation import (
     DEFAULT_MODELS,
@@ -87,6 +88,7 @@ def recommend(
     Review any remaining placeholders in the generated config before training.
     """
 
+    json_output = json_output or machine_requested()
     if (models is not None or output_dir is not None) and (
         task != "forecasting" or not data_path or models is None or output_dir is None or model_name or output_path
     ):
@@ -100,7 +102,8 @@ def recommend(
         except (OSError, ValueError) as error:
             raise click.ClickException(str(error)) from error
         if json_output:
-            click.echo(json.dumps(summary, allow_nan=False))
+            if not publish(summary):
+                click.echo(json.dumps(summary, allow_nan=False))
         else:
             for record in summary["models"]:
                 safe_print(f"Recommended Configuration: {record['model']} for forecasting ({record['status']})")
@@ -119,7 +122,8 @@ def recommend(
         task, model_name, data_path, n_steps, n_features, n_samples, n_classes, output_path
     )
     if json_output:
-        click.echo(json.dumps(config, allow_nan=False))
+        if not publish(config):
+            click.echo(json.dumps(config, allow_nan=False))
         return
 
     safe_print(f"Recommended Configuration: {model_name} for {task}")

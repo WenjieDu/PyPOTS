@@ -11,6 +11,7 @@ from math import prod
 
 import click
 
+from .agent_contract import CommandError, machine_requested, publish
 from .base import safe_print
 
 TASK_CHOICES = ["imputation", "classification", "forecasting", "anomaly_detection", "clustering", "representation"]
@@ -64,18 +65,23 @@ def _print_capabilities(capabilities):
 @click.pass_context
 def model_profile(ctx, task, name, json_output):
     """Print the capabilities declared in the model's docstring."""
+    json_output = json_output or machine_requested()
     from ..model_docs import describe_model
 
     try:
         capabilities = describe_model(task, name)["capabilities"]
     except (ImportError, OSError, ValueError) as error:
         if json_output:
+            if machine_requested():
+                publish({"status": "error", "error": str(error)})
+                raise CommandError(str(error), target="--name", fix="Run pypots-cli model list --json.") from error
             click.echo(json.dumps({"status": "error", "error": str(error)}))
         else:
             safe_print(str(error))
         ctx.exit(1)
     if json_output:
-        click.echo(json.dumps(capabilities, ensure_ascii=False, allow_nan=False))
+        if not publish(capabilities):
+            click.echo(json.dumps(capabilities, ensure_ascii=False, allow_nan=False))
     else:
         _print_capabilities(capabilities)
 
@@ -85,10 +91,13 @@ def model_profile(ctx, task, name, json_output):
 @click.option("--json", "json_output", is_flag=True, help="Emit a JSON array of model summaries")
 def model_list(task, json_output):
     """List available models, optionally filtered by task."""
+    json_output = json_output or machine_requested()
     if json_output:
         from ..model_docs import list_model_docs
 
-        click.echo(json.dumps(list_model_docs(task), ensure_ascii=False, allow_nan=False))
+        models = list_model_docs(task)
+        if not publish({"models": models}):
+            click.echo(json.dumps(models, ensure_ascii=False, allow_nan=False))
         return
 
     from .utils import SUPPORTED_TASKS, list_available_models
@@ -115,15 +124,20 @@ def model_list(task, json_output):
 @click.pass_context
 def model_describe(ctx, name, task, json_output):
     """Show detailed information about a specific model."""
+    json_output = json_output or machine_requested()
     if json_output:
         from ..model_docs import describe_model
 
         try:
             value = describe_model(task, name)
         except (ImportError, OSError, ValueError) as error:
+            if machine_requested():
+                publish({"status": "error", "error": str(error)})
+                raise CommandError(str(error), target="--name", fix="Run pypots-cli model list --json.") from error
             click.echo(json.dumps({"status": "error", "error": str(error)}, ensure_ascii=False))
             ctx.exit(1)
-        click.echo(json.dumps(value, ensure_ascii=False, allow_nan=False))
+        if not publish(value):
+            click.echo(json.dumps(value, ensure_ascii=False, allow_nan=False))
         return
 
     from ..model_docs import parse_model_docstring
@@ -168,6 +182,7 @@ def model_describe(ctx, name, task, json_output):
 @click.option("--json", "as_json", is_flag=True, help="Output structured JSON.")
 def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, as_json):
     """Inspect a model artifact without loading its weights by default."""
+    as_json = as_json or machine_requested()
     from ..utils.model_artifact import inspect_model
 
     try:
@@ -207,7 +222,8 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
         if not as_json:
             click.echo(f"Model file: {path}")
             click.echo(f"File size: {_format_file_size(os.path.getsize(path))}")
-        click.echo(json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False))
+        if not publish(report):
+            click.echo(json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False))
         if shapes:
             size = sum(prod(shape) for shape in shapes.values())
             click.echo(f"\nModel state dict ({len(shapes)} layers, {size:,} parameters):")
@@ -220,6 +236,13 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
     if (check_compatibility and report["metadata"] is None) or (
         verify_integrity and report["compatibility"]["checks"]["integrity"] == "incompatible"
     ):
+        if machine_requested():
+            raise CommandError(
+                "Checkpoint compatibility or integrity check failed.",
+                code="PYPOTS_STATE",
+                target="--path",
+                fix="Inspect the returned compatibility checks.",
+            )
         raise click.exceptions.Exit(1)
 
 
@@ -248,7 +271,7 @@ def model_config(name, task, output):
             logger.info(f"Config template saved to {output}")
         else:
             raise ValueError(f"Unsupported output format '{ext}'. Use .yaml, .yml, or .json.")
-    else:
+    elif not publish(template):
         # Print to stdout: prefer YAML, fall back to JSON
         try:
             import yaml

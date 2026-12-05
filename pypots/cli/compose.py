@@ -8,6 +8,7 @@ from pathlib import Path
 
 import click
 
+from .agent_contract import CommandError, machine_requested, publish
 from .workflows.composition import read_spec, resolve_model_spec
 
 __all__ = [
@@ -44,11 +45,17 @@ def compose_validate(ctx, spec_path, json_output, count_params):
     try:
         report = validate_spec(read_spec(spec_path), count_params=count_params)
     except (OSError, ValueError) as error:
+        if machine_requested():
+            publish({"valid": False, "error": str(error)})
+            raise CommandError(
+                str(error), target="SPEC", fix="Correct the model composition and validate it again."
+            ) from error
         if not json_output:
             raise click.ClickException(str(error)) from error
         click.echo(json.dumps({"valid": False, "error": str(error)}))
         ctx.exit(1)
-    click.echo(json.dumps(report, indent=None if json_output else 2, allow_nan=False))
+    if not publish(report):
+        click.echo(json.dumps(report, indent=None if json_output else 2, allow_nan=False))
 
 
 @compose.command(
@@ -66,7 +73,9 @@ def compose_validate(ctx, spec_path, json_output, count_params):
 def compose_schema(task, json_output):
     from ..compose import spec_json_schema
 
-    click.echo(json.dumps(spec_json_schema(task), indent=None if json_output else 2, allow_nan=False))
+    schema = spec_json_schema(task)
+    if not publish(schema):
+        click.echo(json.dumps(schema, indent=None if json_output else 2, allow_nan=False))
 
 
 @compose.command(
@@ -83,8 +92,14 @@ def compose_profile(ctx, spec_path, json_output):
     try:
         profile = derive_profile(read_spec(spec_path))
     except (OSError, ValueError) as error:
+        if machine_requested():
+            publish({"status": "invalid", "error": str(error)})
+            raise CommandError(
+                str(error), target="SPEC", fix="Correct the model composition and validate it again."
+            ) from error
         if not json_output:
             raise click.ClickException(str(error)) from error
         click.echo(json.dumps({"status": "invalid", "error": str(error)}))
         ctx.exit(1)
-    click.echo(json.dumps(profile, indent=None if json_output else 2, allow_nan=False))
+    if not publish(profile):
+        click.echo(json.dumps(profile, indent=None if json_output else 2, allow_nan=False))

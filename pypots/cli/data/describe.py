@@ -8,6 +8,7 @@ import os
 
 import click
 
+from ..agent_contract import machine_requested, publish
 from ..base import safe_print
 from ..workflows.data_operations.description import describe_h5
 
@@ -19,6 +20,7 @@ from ..workflows.data_operations.description import describe_h5
 )
 def data_describe(input_path, json_output):
     """Inspect and describe model datasets stored as H5."""
+    json_output = json_output or machine_requested()
     from ...utils.logging import logger
 
     input_ext = os.path.splitext(input_path)[1].lower()
@@ -31,12 +33,14 @@ def data_describe(input_path, json_output):
 
 def render_h5_description(input_path, json_output, logger):
     """Render an H5 description in the requested format."""
+    json_output = json_output or machine_requested()
     import numpy as np
 
     result, loaded = describe_h5(input_path, logger)
     n_samples, seq_length, n_features = result["n_samples"], result["n_steps"], result["n_features"]
     if json_output:
-        safe_print(json.dumps(result, indent=2))
+        if not publish(result):
+            safe_print(json.dumps(result, indent=2))
     else:
         safe_print(f"\n{'=' * 60}")
         safe_print(f"Dataset: {input_path}")

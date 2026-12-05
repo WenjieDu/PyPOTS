@@ -13,6 +13,8 @@ import warnings
 
 import click
 
+from .agent_contract import ContractGroup, add_json_options
+
 # Mapping from command name to the module attribute that holds the Click
 # command/group object.  Format: "cmd_name": ("module_path", "attr_name")
 _COMMAND_MAP = {
@@ -35,7 +37,7 @@ _COMMAND_MAP = {
 }
 
 
-class LazyGroup(click.Group):
+class LazyGroup(ContractGroup):
     """A Click Group that lazily imports command modules on first use.
 
     This avoids importing heavyweight libraries (torch, numpy, …) just to
@@ -50,7 +52,7 @@ class LazyGroup(click.Group):
             return None
         module_path, attr_name = _COMMAND_MAP[cmd_name]
         mod = importlib.import_module(module_path)
-        return getattr(mod, attr_name)
+        return add_json_options(getattr(mod, attr_name))
 
     def format_commands(self, ctx, formatter):
         # Click shortens each command's help to about 45 characters; agents read this list, so keep it whole.
@@ -104,6 +106,9 @@ Run "pypots-cli COMMAND --help" for details. Docs: https://docs.pypots.com
 )
 def cli():
     """PyPOTS CLI — a command-line tool for managing PyPOTS models, data, training, and more."""
+
+
+add_json_options(cli)
 
 
 def main():

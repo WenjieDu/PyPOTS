@@ -9,7 +9,12 @@ Check the installation
 ----------------------
 
 Use ``info`` to see the installed PyPOTS version and available devices.
-Each command and subgroup has its own ``--help``.
+Each command and subgroup has its own ``--help``. With ``--json``, stdout
+contains one ``tsa-cli/1`` response. Read the operation payload from ``data``,
+errors and remedies from ``diagnostics``, and follow-up commands from
+``next_steps[].command``. The exit code distinguishes invalid command lines
+(2) from failed operations (1). A completed operation or request for input
+exits 0.
 
 .. code-block:: bash
 

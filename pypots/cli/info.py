@@ -9,6 +9,7 @@ import platform
 
 import click
 
+from .agent_contract import publish
 from .base import safe_print
 from .workflows.model_registry import SUPPORTED_TASKS, list_available_models
 
@@ -106,3 +107,5 @@ def info():
         safe_print(f"  {description:<45} {status}")
 
     safe_print("\n" + "=" * 60)
+
+    publish({"version": __version__, "python": platform.python_version(), "os": platform.system()})

@@ -5,6 +5,7 @@
 
 import click
 
+from ..agent_contract import CommandError, machine_requested
 from ..workflows.backtest_presentation import echo_json
 from .options import JSON_OPTION, RUN_OPTION
 
@@ -13,12 +14,15 @@ from .options import JSON_OPTION, RUN_OPTION
 @RUN_OPTION
 @JSON_OPTION
 def status(output, json_output):
+    json_output = json_output or machine_requested()
     try:
         from ...forecasting.backtest.status import run_status
 
         result = run_status(output)
     except (ValueError, OSError, KeyError) as error:
-        raise click.ClickException(str(error)) from error
+        raise CommandError(
+            str(error), code="PYPOTS_STATE", target="--run", fix="Inspect the saved run and its receipts."
+        ) from error
     if json_output:
         echo_json(result)
         return

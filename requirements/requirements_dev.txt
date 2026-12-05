@@ -15,3 +15,4 @@ sphinx
 sphinxcontrib-bibtex
 sphinxcontrib-gtagjs
 sphinx-autodoc-typehints
+jsonschema

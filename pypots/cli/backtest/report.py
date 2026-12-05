@@ -8,6 +8,7 @@ from pathlib import Path
 
 import click
 
+from ..agent_contract import CommandError, publish
 from ..workflows.backtest_presentation import render_report
 from .options import RUN_OPTION
 
@@ -42,5 +43,8 @@ def report(output, path, check, validation_only):
             with click.open_file(path, mode="wb", atomic=True) as stream:
                 stream.write(contents.encode("utf-8"))
     except (ValueError, OSError, KeyError) as error:
-        raise click.ClickException(str(error)) from error
-    click.echo(f"{'Checked' if check else 'Wrote'} {path}")
+        raise CommandError(
+            str(error), code="PYPOTS_STATE", target="--run", fix="Inspect the saved run and its receipts."
+        ) from error
+    if not publish({"status": "checked" if check else "written", "path": str(path)}):
+        click.echo(f"{'Checked' if check else 'Wrote'} {path}")

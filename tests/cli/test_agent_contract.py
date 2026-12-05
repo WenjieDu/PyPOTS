@@ -1,0 +1,160 @@
+"""Exercise the machine-readable contract at the Click entry point."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
+
+import json
+from pathlib import Path
+
+import click
+import pytest
+from click.testing import CliRunner
+from jsonschema import Draft202012Validator
+
+from pypots.cli.pypots_cli import cli
+
+SCHEMA = Path(__file__).resolve().parents[2] / "docs" / "tsa-cli-1.schema.json"
+VALIDATOR = Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
+
+
+def command_leaves(group, prefix=()):
+    with click.Context(group) as context:
+        for name in group.list_commands(context):
+            command = group.get_command(context, name)
+            path = (*prefix, name)
+            if isinstance(command, click.Group):
+                yield from command_leaves(command, path)
+            else:
+                yield pytest.param(path, command, id=" ".join(path))
+
+
+def assert_response(result, path, status, exit_code):
+    assert result.exit_code == exit_code, result.output
+    response = json.loads(result.stdout)
+    VALIDATOR.validate(response)
+    assert (response["tool"], response["command"], response["status"]) == ("pypots-cli", " ".join(path), status)
+    return response
+
+
+@pytest.fixture(autouse=True)
+def isolated_home(monkeypatch, tmp_path):
+    for name in ("HOME", "USERPROFILE", "TIMESERIES_AI_HOME", "PYPOTS_HOME"):
+        monkeypatch.setenv(name, str(tmp_path))
+
+
+def required_args(command, tmp_path):
+    source = tmp_path / "source.csv"
+    source.write_text("x\n1\n", encoding="utf-8")
+    args = []
+    for param in command.params:
+        if not param.required:
+            continue
+        if isinstance(param.type, click.Choice):
+            value = str(param.type.choices[0])
+        elif isinstance(param.type, click.Path):
+            value = str(source if param.type.file_okay else tmp_path)
+        elif isinstance(param.type, (click.types.IntParamType, click.types.FloatParamType)):
+            value = str(max(1, getattr(param.type, "min", 1) or 1))
+        else:
+            value = "example"
+        if isinstance(param, click.Option):
+            args.append(param.opts[0])
+            if param.is_flag:
+                continue
+        args.extend([value] * max(1, param.nargs))
+    return args
+
+
+@pytest.mark.parametrize(("path", "command"), list(command_leaves(cli)))
+def test_usage_error(path, command):
+    result = CliRunner().invoke(cli, [*path, "--json", "--unknown-option"])
+    response = assert_response(result, path, "error", 2)
+    assert response["diagnostics"][0]["code"] == "PYPOTS_USAGE"
+    assert "--unknown-option" in response["diagnostics"][0]["message"]
+
+
+@pytest.mark.parametrize(("path", "command"), list(command_leaves(cli)))
+def test_input_error(path, command, tmp_path, monkeypatch):
+    # Fail at the operation boundary so even service and write commands stay offline.
+    def invalid_input(**params):
+        print("operation detail")
+        raise ValueError("Invalid fixture input.")
+
+    monkeypatch.setattr(command, "callback", invalid_input)
+    result = CliRunner().invoke(cli, [*path, *required_args(command, tmp_path), "--json"])
+    response = assert_response(result, path, "error", 1)
+    assert response["diagnostics"][0]["code"] == "PYPOTS_INPUT"
+    assert "operation detail" in result.stderr
+
+
+def test_empty_run_has_structured_failure(tmp_path):
+    path = ("backtest", "show")
+    result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--json"])
+    response = assert_response(result, path, "error", 1)
+    assert response["diagnostics"][0]["code"] == "PYPOTS_STATE"
+    assert response["diagnostics"][0]["fix"]
+
+
+def test_models_list_success():
+    path = ("model", "list")
+    response = assert_response(CliRunner().invoke(cli, [*path, "--json"]), path, "ok", 0)
+    assert response["data"]["models"]
+
+
+@pytest.mark.parametrize(
+    ("path", "field"),
+    [
+        (("block", "list"), "blocks"),
+        (("compose", "schema"), "properties"),
+    ],
+)
+def test_catalogue_group_success(path, field):
+    response = assert_response(CliRunner().invoke(cli, [*path, "--json"]), path, "ok", 0)
+    assert response["data"][field]
+
+
+def test_data_group_success(tmp_path):
+    import h5py
+    import numpy as np
+
+    source = tmp_path / "samples.h5"
+    with h5py.File(source, "w") as stream:
+        stream["X"] = np.ones((2, 3, 1))
+    path = ("data", "describe")
+    result = CliRunner().invoke(cli, [*path, "--input", str(source), "--json"])
+    assert assert_response(result, path, "ok", 0)["data"]["n_samples"] == 2
+
+
+def test_backtest_groups_publish_verified_output(tmp_path, monkeypatch):
+    from ai4ts.evaluation import anomaly, samples
+
+    from pypots.forecasting.backtest import verification as forecast
+    from pypots.imputation.backtest import verification as imputation
+
+    def verify(*args, **kwargs):
+        return {"status": "verified", "test": False, "artifacts": 1}
+
+    for module in (forecast, imputation, anomaly, samples):
+        monkeypatch.setattr(module, "verify_run", verify)
+    for group in ((), ("imputation",), ("anomaly",), ("classification",), ("clustering",)):
+        path = ("backtest", *group, "verify")
+        result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--json"])
+        assert assert_response(result, path, "ok", 0)["data"]["status"] == "verified"
+
+
+def test_backtest_unscored_stage_needs_input(tmp_path, monkeypatch):
+    from importlib import import_module
+
+    show = import_module("pypots.cli.backtest.show")
+    monkeypatch.setattr(show, "show_run", lambda *_: {"status": "not_tested"})
+    path = ("backtest", "show")
+    result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--section", "test", "--json"])
+    response = assert_response(result, path, "needs_input", 0)
+    assert response["data"]["status"] == "not_tested"
+    assert response["next_steps"][0]["command"].startswith("pypots-cli backtest test")
+
+
+def test_command_uses_registered_name_with_module_launcher():
+    path = ("block", "list")
+    result = CliRunner().invoke(cli, [*path, "--json"], prog_name="python -m pypots.cli.pypots_cli")
+    assert_response(result, path, "ok", 0)

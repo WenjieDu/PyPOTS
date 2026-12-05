@@ -9,6 +9,7 @@ from pathlib import Path
 
 import click
 
+from ..agent_contract import machine_requested
 from ..base import safe_print, training_log
 from ..workflows.backtest_presentation import echo_json, selection_summary, show_command
 from .options import JSON_OPTION, SELECT_OUTPUT
@@ -54,6 +55,7 @@ from .options import JSON_OPTION, SELECT_OUTPUT
 @JSON_OPTION
 @click.pass_context
 def select(ctx, tune_trials, json_output, **options):
+    json_output = json_output or machine_requested()
     output = options["output"]
     console = sys.stdout
     if not json_output and not options["estimate_only"] and not options["baselines_only"]:

@@ -5,3 +5,4 @@ twine
 pytest
 pytest-cov
 pytest-xdist
+jsonschema
