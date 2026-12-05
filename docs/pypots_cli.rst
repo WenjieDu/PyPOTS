@@ -371,7 +371,7 @@ plan before writing the H5 data.
      --set_type train --output train.h5
 
 For transformed inputs, pass the resulting ``data.csv`` and the matching
-``--reshape-result`` or ``--temporal-result`` to the AI4TS plan creator.
+``--result`` or ``--result`` to the AI4TS plan creator.
 See the AI4TS guides for
 `long-to-wide ingestion <https://github.com/WenjieDu/ai4ts/blob/main/docs/long-format-ingestion.md>`_
 and

@@ -75,7 +75,7 @@ def test_derived_cli_plan_prepare_and_train_analysis_scope(tmp_path):
             "imputation",
             "--window_size",
             "2",
-            "--temporal-result",
+            "--result",
             str(result_dir),
         ],
     )
@@ -109,7 +109,7 @@ def test_derived_cli_plan_prepare_and_train_analysis_scope(tmp_path):
             str(result_dir / "data.csv"),
             "--output",
             str(tmp_path / "analysis"),
-            "--temporal-result",
+            "--result",
             str(result_dir),
             "--scope",
             "train",

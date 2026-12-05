@@ -95,7 +95,7 @@ def make_result(tmp_path, count=1):
 
 def test_plan_run_inspect_preserves_quoted_features_and_json(tmp_path):
     runner, root = make_result(tmp_path)
-    result = runner.invoke(ai4ts_cli, ["data", "reshape", "inspect", "--result", str(root)])
+    result = runner.invoke(ai4ts_cli, ["data", "inspect", "--result", str(root)])
     assert result.exit_code == 0 and json.loads(result.stdout)["roles"]["feature_cols"] == ["b,C", "a"]
     with (root / "data.csv").open() as stream:
         rows = list(csv.reader(stream))
@@ -125,7 +125,7 @@ def test_reshape_reference_reaches_ingestion_prepare_analysis_and_time(tmp_path)
             "plan",
             "--input",
             str(root / "data.csv"),
-            "--reshape-result",
+            "--result",
             str(root),
             "--task",
             "imputation",
@@ -166,7 +166,7 @@ def test_reshape_reference_reaches_ingestion_prepare_analysis_and_time(tmp_path)
             "plan",
             "--input",
             str(root / "data.csv"),
-            "--reshape-result",
+            "--result",
             str(root),
             "--output",
             str(tmp_path / "profile"),
@@ -184,7 +184,7 @@ def test_reshape_reference_reaches_ingestion_prepare_analysis_and_time(tmp_path)
             "plan",
             "--input",
             str(root / "data.csv"),
-            "--reshape-result",
+            "--result",
             str(root),
             "--mode",
             "regularize",
@@ -203,7 +203,7 @@ def test_reshape_reference_reaches_ingestion_prepare_analysis_and_time(tmp_path)
                 *command,
                 "--input",
                 str(root / "data.csv"),
-                "--reshape-result",
+                "--result",
                 str(root),
                 "--timestamp",
                 "wrong",

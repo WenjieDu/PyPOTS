@@ -38,7 +38,7 @@ def test_merge_errors_help_and_clarification(tmp_path):
         ["data", "merge", "run", "--plan", str(tmp_path / "ready/plan.json"), "--output", str(tmp_path / "merged")],
     )
     assert result.exit_code == 0, result.stdout
-    result = runner.invoke(ai4ts_cli, ["data", "merge", "inspect", "--result", str(tmp_path / "merged")])
+    result = runner.invoke(ai4ts_cli, ["data", "inspect", "--result", str(tmp_path / "merged")])
     assert result.exit_code == 0 and json.loads(result.stdout)["status"] == "success"
     result = runner.invoke(
         ai4ts_cli,
@@ -47,7 +47,7 @@ def test_merge_errors_help_and_clarification(tmp_path):
             "time-basis",
             "--input",
             str(tmp_path / "merged/data.csv"),
-            "--merge-result",
+            "--result",
             str(tmp_path / "merged"),
         ],
     )
