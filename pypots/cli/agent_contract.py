@@ -101,8 +101,17 @@ def publish(data):
     if response is None:
         return False
     response.data = dict(data)
+    # data.stage: the command's own lifecycle position (an open enum), independent of the response status.
+    if isinstance(data.get("status"), str):
+        response.data.setdefault("stage", data["status"])
     if hints := response.data.pop("next_steps", None):
-        response.data["guidance"] = hints
+        # Commands become next steps, explanations become notes, and structured suggestions stay in data.guidance.
+        texts = ("message", "tuning", "budget", "retry")
+        commands = ("command", "add_candidates", "inconclusive_candidates")
+        if notes := [{"text": hints[key]} for key in texts if isinstance(hints.get(key), str)]:
+            response.data["notes"] = notes
+        if rest := {key: value for key, value in hints.items() if key not in (*texts, *commands)}:
+            response.data["guidance"] = rest
         for key, why in (
             ("command", "Inspect the saved result or continue the backtest."),
             ("add_candidates", "Add candidates to the previous selection."),
@@ -221,7 +230,9 @@ class ContractGroup(click.Group):
             except (TypeError, ValueError) as error:
                 failure = core.diagnostic(TOOL, "INTERNAL", f"The command result is not valid JSON: {error}.")
                 document = core.build(TOOL, response.command, diagnostics=[*response.diagnostics, failure])
-            payload, exit_code = core.render(document, detail_output=response.detail_output, prefix=f"{TOOL}-")
+            payload, exit_code = core.render(
+                document, detail_output=response.detail_output, keep=("stage", "status"), prefix=f"{TOOL}-"
+            )
         finally:
             _active.reset(token)
         # UTF-8 bytes whatever the console encoding, so the byte bound and the digest hold.

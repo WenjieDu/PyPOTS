@@ -78,10 +78,16 @@ def _args(source, plan, output, *args, candidates="DLinear,MixLinear", max_epoch
     ]
 
 
-def _invoke(args):
+def _invoke(args, *, response=False):
     result = CliRunner().invoke(cli, args)
     assert result.exit_code == 0, (result.output, result.exception)
-    return json.loads(result.stdout)["data"]
+    document = json.loads(result.stdout)
+    return document if response else document["data"]
+
+
+def _step(document, word):
+    """The argv of the next step whose command adds or retries, from a full response."""
+    return next(step["argv"] for step in document["next_steps"] if word in step["argv"])
 
 
 def _read(path):
@@ -475,26 +481,31 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     source, plan, _ = source_plan
     run = tmp_path / "baseline run"
     args = _args(source, plan, run, "--baselines_only", candidates=None)
-    summary = _invoke(args)
+    document = _invoke(args, response=True)
+    summary = document["data"]
     receipt = _read(run / "selection.json")
     assert summary["status"] == "baseline_selected" and summary["baselines_only"] is True
     assert receipt["baselines_only"] is True and receipt["candidates"] == []
     assert {row["method"] for row in summary["validation"]} == {"persistence", "seasonal_naive"}
     assert summary["budget"]["training_seconds_used"] == 0
-    assert "No trained model took part" in summary["guidance"]["message"]
+    # Explanations are notes; the command that adds candidates is a next step.
+    assert any("No trained model took part" in note["text"] for note in summary["notes"])
+    add_candidates = _step(document, "--resume")
     assert not _read(run / "manifest.json")["test_access"]
 
     resumed = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"] + ["--resume"])
     assert resumed.exit_code == 0 and "No trained model took part" in resumed.stdout
     assert _read(run / "selection.json")["baselines"] == receipt["baselines"]
     show = ["backtest", "show", "--run", str(run), "--section"]
-    shown = _invoke([*show, "summary", "--json"])
-    assert shown["baselines_only"] is True
-    assert shown["guidance"]["add_candidates"] == summary["guidance"]["add_candidates"]
+    shown = _invoke([*show, "summary", "--json"], response=True)
+    assert shown["data"]["baselines_only"] is True
+    assert _step(shown, "--resume") == add_candidates
     assert len(_invoke([*show, "validation", "--json"])["rows"]) == 2
     assert _invoke([*show, "cost", "--json"])["rows"] == []
     for section in ("test", "entities"):
-        assert _invoke([*show, section, "--json"])["status"] == "not_tested"
+        shown_section = _invoke([*show, section, "--json"], response=True)
+        # A read-only view of an untested run is ok; the run's position is the stage.
+        assert shown_section["status"] == "ok" and shown_section["data"]["stage"] == "not_tested"
 
     tested = _invoke(_test_args(run))
     assert tested["selected_method"] == summary["selected_method"]
@@ -506,8 +517,7 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     assert CliRunner().invoke(cli, report).exit_code == 0
     assert CliRunner().invoke(cli, [*report, "--check"]).exit_code == 0
 
-    add_candidates = shlex.split(summary["guidance"]["add_candidates"])[1:]
-    denied = CliRunner().invoke(cli, add_candidates)
+    denied = CliRunner().invoke(cli, add_candidates[1:])
     assert denied.exit_code != 0 and "new run directory" in denied.output
     assert len(_read(run / "manifest.json")["test_access"]) == 1
 
