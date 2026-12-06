@@ -1,5 +1,356 @@
 {
   "origin": "pypots-cli",
   "exceptions": {},
-  "reasons": {}
+  "reasons": {
+    "ARTIFACT_METADATA_INVALID": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact's PyPOTS header or metadata is malformed.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "ARTIFACT_PAYLOAD_INVALID": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact's tensor container or stored tensors are malformed.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "ARTIFACT_FORMAT_UNSUPPORTED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The artifact uses a newer PyPOTS format than this installation reads.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "ARTIFACT_FORMAT_LEGACY": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The file uses the legacy pickle format, which can execute code when loaded.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "MODEL_IDENTITY_MISSING": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact records no model task or name.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "MODEL_NOT_REGISTERED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The recorded model is not registered in this installation.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "MODEL_NAME_CHANGED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The recorded model name now resolves to a renamed class.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "MODEL_PARAMETER_MISSING": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The installed model requires a constructor argument the artifact does not record.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ]
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "MODEL_PARAMETER_UNKNOWN": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The artifact records a constructor argument the installed model does not accept.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ]
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "MODEL_PARAMETER_INVALID": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "A recorded constructor argument is not valid for the installed model.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ]
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "MODEL_PARAMETER_UNSAFE": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact sets an argument that only the local runtime may set.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ]
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "MODEL_RESTORATION_UNSUPPORTED": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The model cannot be rebuilt from the artifact alone.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unavailable_parameters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "DEPENDENCY_VERSION_CHANGED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "A dependency's installed version differs from the version recorded in the artifact.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "dependency": {
+            "type": "string"
+          },
+          "saved_version": {
+            "type": "string"
+          },
+          "current_version": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "DEPENDENCY_MISSING": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "A dependency recorded in the artifact is not installed.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "dependency": {
+            "type": "string"
+          },
+          "saved_version": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "EXTERNAL_WEIGHTS_REQUIRED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The model needs pretrained weights from outside the artifact; the check is inconclusive here.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "ARTIFACT_DIGEST_MISMATCH": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The tensor payload does not match the recorded SHA-256 digest.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "ARTIFACT_DIGEST_MISSING": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact records no payload digest, so integrity cannot be verified.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    },
+    "FILE_INACCESSIBLE": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "A file exists but cannot be opened or read.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py"
+    }
+  }
 }

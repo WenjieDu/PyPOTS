@@ -11,7 +11,7 @@ from math import prod
 
 import click
 
-from .agent_contract import CommandError, machine_requested, publish
+from .agent_contract import CommandError, machine_requested, publish, report
 from .base import safe_print
 
 TASK_CHOICES = ["imputation", "classification", "forecasting", "anomaly_detection", "clustering", "representation"]
@@ -189,24 +189,24 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
         shapes = {}
         if trusted_legacy:
             if check_compatibility or verify_integrity:
-                raise ValueError("Static compatibility and integrity checks require a new-format artifact.")
+                raise click.UsageError("Static compatibility and integrity checks require a new-format artifact.")
             from ..utils.checkpoint import load_checkpoint
 
             checkpoint = load_checkpoint(path, trusted_legacy=True)
             if not isinstance(checkpoint, dict):
                 raise TypeError("Full-module legacy files must be migrated with BaseModel.load() and save().")
-            report = checkpoint.get("metadata")
+            found = checkpoint.get("metadata")
             if not as_json:
                 shapes = {
                     name: list(tensor.shape)
                     for name, tensor in checkpoint.get("model_state_dict", {}).items()
                     if hasattr(tensor, "shape")
                 }
-            if report is None:
+            if found is None:
                 # Only the old descriptive fields, never arbitrary object conversion.
                 from ..utils.artifact import normalize_metadata
 
-                report = normalize_metadata(
+                found = normalize_metadata(
                     {
                         key: checkpoint[key]
                         for key in ("model_class", "pypots_version", "hyperparameters", "save_timestamp")
@@ -214,37 +214,78 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
                     }
                 )
         else:
-            report = inspect_model(path, check_compatibility=check_compatibility, verify_integrity=verify_integrity)
-            if not as_json and (not check_compatibility or report["metadata"] is not None):
+            found = inspect_model(path, check_compatibility=check_compatibility, verify_integrity=verify_integrity)
+            if not as_json and (not check_compatibility or found["metadata"] is not None):
                 from ..utils.checkpoint import checkpoint_tensor_shapes
 
                 shapes = checkpoint_tensor_shapes(path)
         if not as_json:
             click.echo(f"Model file: {path}")
             click.echo(f"File size: {_format_file_size(os.path.getsize(path))}")
-        if not publish(report):
-            click.echo(json.dumps(report, indent=2, ensure_ascii=True, allow_nan=False))
+        checked = not trusted_legacy and (check_compatibility or verify_integrity)
+        if checked and machine_requested():
+            # A checker reports each finding as a diagnostic, and each check's state in data.checks.
+            report(found["compatibility"]["diagnostics"])
+            publish(_checker_data(found, check_compatibility, verify_integrity))
+        elif not publish(found):
+            click.echo(json.dumps(found, indent=2, ensure_ascii=True, allow_nan=False))
         if shapes:
             size = sum(prod(shape) for shape in shapes.values())
             click.echo(f"\nModel state dict ({len(shapes)} layers, {size:,} parameters):")
             for name, shape in shapes.items():
                 safe_print(f"{name!r:<50} {shape}")
+    except click.ClickException:
+        raise
     except Exception as e:
+        if reason := getattr(e, "reason", None):
+            # A classified refusal of the artifact keeps its reason, category and details.
+            raise CommandError(
+                f"Cannot read model file '{path}': {e}",
+                category=e.category,
+                reason=reason,
+                target="--path",
+                details=getattr(e, "details", None),
+            ) from e
         raise click.ClickException(
             f"Failed to inspect model file '{path}': {e}. Check that --path points to a readable PyPOTS checkpoint."
         ) from e
-    if (check_compatibility and report["metadata"] is None) or (
-        verify_integrity and report["compatibility"]["checks"]["integrity"] == "incompatible"
-    ):
-        if machine_requested():
-            raise CommandError(
-                "Checkpoint compatibility or integrity check failed.",
-                category="STATE",
-                target="--path",
-                fix="Inspect the returned compatibility checks.",
-                requires_approval=False,
-            )
+    failed = checked and any(item["severity"] == "error" for item in found["compatibility"]["diagnostics"])
+    if failed and not machine_requested():
         raise click.exceptions.Exit(1)
+
+
+def _checker_data(found, check_compatibility, verify_integrity):
+    """Map the artifact check values to tsa-cli/1 check states; the findings are diagnostics."""
+    from ..utils.model_artifact import CHECK_OF
+
+    values = found["compatibility"]["checks"]
+    requested = ["format", "metadata"]
+    if check_compatibility:
+        requested += ["architecture", "environment", "external_dependencies"]
+    if verify_integrity:
+        requested.append("integrity")
+    counts = {name: {"errors": 0, "warnings": 0} for name in requested}
+    for item in found["compatibility"]["diagnostics"]:
+        if (check := CHECK_OF.get(item.get("reason"))) in counts and item["severity"] in ("error", "warning"):
+            counts[check][f"{item['severity']}s"] += 1
+    checks, blocking = {}, None
+    for name in requested:
+        errors, warnings = counts[name]["errors"], counts[name]["warnings"]
+        if values[name] == "not_checked":
+            state = "not_executed"
+        elif errors:
+            state = "findings"
+        elif values[name] == "unknown":
+            state = "inconclusive"
+        else:
+            state = "findings" if warnings else "passed"
+        checks[name] = {"state": state, "errors": errors, "warnings": warnings}
+        if state == "not_executed" and not errors and blocking:
+            checks[name]["blocked_by"] = blocking
+        if name in ("format", "metadata") and errors and blocking is None:
+            blocking = name
+    compatibility = {key: value for key, value in found["compatibility"].items() if key != "diagnostics"}
+    return {"metadata": found["metadata"], "compatibility": compatibility, "checks": checks}
 
 
 @model.command(name="config", help="Generate a template configuration file for a model")

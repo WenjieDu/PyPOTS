@@ -186,9 +186,91 @@ Basic inspection returns the metadata object. With compatibility or integrity
 checks enabled, it returns ``metadata`` and a ``compatibility`` object
 containing ``status``, ``checks``, and ``diagnostics``. For an invalid
 header, unsupported format, or legacy file, a compatibility report contains
-null metadata and a diagnostic code. Version changes are warnings. Missing,
+null metadata and one diagnostic. Version changes are warnings. Missing,
 renamed, or unknown constructor options are reported separately. Runtime
 tensor compatibility is validated by loading the artifact.
+
+Each diagnostic has ``severity`` (``error``, ``warning`` or ``info``),
+``origin``, ``category``, ``reason``, ``message`` and, where it has facts to
+give, ``details``. Branch on ``reason`` and ``details``, never on the message.
+The parameter checks compare the recorded constructor arguments with the
+installed model class. A failure shows that this installation cannot restore
+the artifact, not which side changed, so these reasons are ``ENVIRONMENT``.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Reason
+     - Check
+     - Severity
+     - Category
+   * - ``ARTIFACT_METADATA_INVALID``
+     - metadata
+     - error
+     - INPUT
+   * - ``ARTIFACT_PAYLOAD_INVALID``
+     - format
+     - error
+     - INPUT
+   * - ``ARTIFACT_FORMAT_UNSUPPORTED`` (a newer format)
+     - format
+     - error
+     - ENVIRONMENT
+   * - ``ARTIFACT_FORMAT_LEGACY``
+     - format
+     - error
+     - INPUT
+   * - ``MODEL_IDENTITY_MISSING``
+     - architecture
+     - error
+     - INPUT
+   * - ``MODEL_NOT_REGISTERED``
+     - architecture
+     - error
+     - ENVIRONMENT
+   * - ``MODEL_NAME_CHANGED``
+     - architecture
+     - warning
+     - ENVIRONMENT
+   * - ``MODEL_PARAMETER_MISSING``, ``MODEL_PARAMETER_UNKNOWN``,
+       ``MODEL_PARAMETER_INVALID``
+     - architecture; ``details`` give ``parameter``, ``check``,
+       ``recorded_version`` and ``installed_version``
+     - error
+     - ENVIRONMENT
+   * - ``MODEL_PARAMETER_UNSAFE``
+     - architecture
+     - error
+     - INPUT
+   * - ``MODEL_RESTORATION_UNSUPPORTED``
+     - architecture; ``details.limit`` explains why
+     - error
+     - INPUT
+   * - ``DEPENDENCY_VERSION_CHANGED``
+     - environment; ``details.dependency`` names the package
+     - warning
+     - ENVIRONMENT
+   * - ``DEPENDENCY_MISSING``
+     - environment
+     - warning
+     - ENVIRONMENT
+   * - ``EXTERNAL_WEIGHTS_REQUIRED``
+     - external_dependencies (inconclusive)
+     - warning
+     - ENVIRONMENT
+   * - ``ARTIFACT_DIGEST_MISMATCH``
+     - integrity
+     - error
+     - INPUT
+   * - ``ARTIFACT_DIGEST_MISSING``
+     - integrity, requested but not executed
+     - error
+     - INPUT
+
+``load_model`` and ``inspect_model`` raise their usual exception types. Each
+refusal also carries ``origin``, ``category``, ``reason`` and ``details``
+attributes with the values above; a file that exists but cannot be read is
+``FILE_INACCESSIBLE`` (``ENVIRONMENT``).
 
 ``load_model`` uses CPU by default. It restores registered models with full
 tensor state and supported constructor arguments. A registered model can
@@ -219,8 +301,11 @@ CLI and legacy migration
    pypots-cli predict --model_path model.pypots --test_set test.h5 --config model.yaml
 
 The text inspection output includes tensor names and shapes from the header.
-The JSON flag emits metadata and any requested diagnostics as JSON. An invalid
-file or failed integrity check returns a nonzero status. Configuration-based
+With checks, ``--json`` follows the tsa-cli/1 contract of checker commands:
+each finding is a top-level diagnostic, ``data.checks`` gives each requested
+check's state (``passed``, ``findings``, ``not_executed`` with an optional
+``blocked_by``, or ``inconclusive``), and any error finding makes the status
+``error`` with exit code 1. Configuration-based
 prediction continues to use the supplied model constructor settings.
 
 For a legacy file whose provenance you have verified, construct the matching

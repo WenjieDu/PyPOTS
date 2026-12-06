@@ -32,6 +32,10 @@ class ArtifactFormatError(ValueError):
     """The file does not use a supported PyPOTS artifact format."""
 
 
+class ArtifactFormatUnsupported(ArtifactFormatError):
+    """The artifact uses a newer PyPOTS format than this installation supports."""
+
+
 def normalize_metadata(value):
     """Convert finite JSON data to built-in types, without invoking arbitrary object conversion."""
     if value is None or type(value) in (str, bool, int):
@@ -203,6 +207,11 @@ def validate_metadata(metadata):
     ):
         raise ValueError("Invalid model artifact metadata namespaces.")
     if metadata["format"] != FORMAT or type(metadata["format"].get("version")) is not int:
+        version = metadata["format"].get("version")
+        if metadata["format"].get("name") == FORMAT["name"] and type(version) is int and version > FORMAT["version"]:
+            raise ArtifactFormatUnsupported(
+                f"The artifact uses PyPOTS format version {version}; this installation reads up to {FORMAT['version']}."
+            )
         raise ArtifactFormatError("Unsupported PyPOTS artifact format version.")
     identity = metadata["identity"]
     if set(identity) != {"artifact_id", "training_run_id", "parent_artifact_id"}:

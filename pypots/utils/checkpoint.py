@@ -18,7 +18,14 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
 
-from .artifact import FORMAT_ID, ArtifactFormatError, decode_metadata, encode_metadata, new_metadata
+from .artifact import (
+    FORMAT_ID,
+    ArtifactFormatError,
+    ArtifactFormatUnsupported,
+    decode_metadata,
+    encode_metadata,
+    new_metadata,
+)
 from .logging import logger
 
 _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY = "weights_only" in inspect.signature(torch.load).parameters
@@ -218,6 +225,10 @@ def load_checkpoint(path, *, trusted_legacy=False):
 def _read_metadata(checkpoint):
     header = checkpoint.metadata() or {}
     if header.get("format") != FORMAT_ID or set(header) != {"format", "metadata"}:
+        stem, _, version = str(header.get("format", "")).rpartition("-v")
+        current = FORMAT_ID.rpartition("-v")
+        if stem == current[0] and version.isdigit() and int(version) > int(current[2]):
+            raise ArtifactFormatUnsupported(f"The artifact uses the newer format {header['format']}.")
         raise ArtifactFormatError("Unsupported PyPOTS checkpoint format.")
     try:
         metadata = decode_metadata(header["metadata"])

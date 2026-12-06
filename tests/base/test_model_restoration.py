@@ -57,19 +57,25 @@ def test_static_diagnostics_report_unknown_model_and_parameter(tmp_path):
     save_checkpoint(path, checkpoint, overwrite=True)
     with patch.object(model_type, "__init__", autospec=True, side_effect=AssertionError("model initialized")):
         result = CliRunner().invoke(model_inspect, ["--path", str(path), "--check-compatibility", "--json"])
-    assert result.exit_code == 0, result.output
+    # An incompatible architecture is an error of the check.
+    assert result.exit_code == 1, result.output
     compatibility = json.loads(result.output)["compatibility"]
     assert compatibility["checks"]["runtime"] == "not_checked"
-    assert {"UNKNOWN_MODEL_PARAMETER", "PYPOTS_VERSION_CHANGED"} <= {
-        item["code"] for item in compatibility["diagnostics"]
-    }
+    found = {item["reason"]: item for item in compatibility["diagnostics"]}
+    unknown = found["MODEL_PARAMETER_UNKNOWN"]
+    assert (unknown["severity"], unknown["category"], unknown["origin"]) == ("error", "ENVIRONMENT", "pypots-cli")
+    assert unknown["details"]["parameter"] == "dropped_parameter" and unknown["details"]["check"] == "accepted"
+    assert unknown["details"]["recorded_version"] == "0.0.1" and unknown["details"]["installed_version"]
+    assert found["DEPENDENCY_VERSION_CHANGED"]["details"]["dependency"] == "pypots"
+    assert found["DEPENDENCY_VERSION_CHANGED"]["severity"] == "warning"
     model["name"] = "__init__"
     save_checkpoint(path, checkpoint, overwrite=True)
     report = pypots.inspect_model(path, check_compatibility=True)["compatibility"]
     assert report["checks"]["architecture"] == "incompatible"
-    assert any(item["code"] == "MODEL_NOT_REGISTERED" for item in report["diagnostics"])
-    with pytest.raises(ValueError, match="MODEL_NOT_REGISTERED"):
+    assert any(item["reason"] == "MODEL_NOT_REGISTERED" for item in report["diagnostics"])
+    with pytest.raises(ValueError, match="MODEL_NOT_REGISTERED") as refused:
         pypots.load_model(path)
+    assert (refused.value.reason, refused.value.category) == ("MODEL_NOT_REGISTERED", "ENVIRONMENT")
 
 
 def test_artifact_cannot_supply_runtime_options(tmp_path):
@@ -80,8 +86,9 @@ def test_artifact_cannot_supply_runtime_options(tmp_path):
     checkpoint = load_checkpoint(path)
     checkpoint["metadata"]["model"]["hyperparameters"]["saving_path"] = str(directory)
     save_checkpoint(path, checkpoint, overwrite=True)
-    with pytest.raises(ValueError, match="UNSAFE_MODEL_PARAMETER"):
+    with pytest.raises(ValueError, match="MODEL_PARAMETER_UNSAFE") as refused:
         pypots.load_model(path)
+    assert refused.value.category == "INPUT" and refused.value.details["parameter"] == "saving_path"
     assert not directory.exists()
 
 
@@ -125,7 +132,7 @@ def test_partial_pretrained_restore_requires_matching_source(tmp_path, monkeypat
     metadata = pypots.inspect_model(path)
     assert metadata["state"]["type"] == "partial"
     assert metadata["state"]["external_dependencies"][0]["revision"] == "a" * 40
-    with pytest.raises(ValueError, match="RESTORATION_UNSUPPORTED"):
+    with pytest.raises(ValueError, match="MODEL_RESTORATION_UNSUPPORTED"):
         pypots.load_model(path)
     external = target.model.backbone.gpt2
     initial_bias = external.bias.clone()
@@ -151,7 +158,7 @@ def test_static_report_for_legacy_never_deserializes(tmp_path):
     with patch("torch.load", side_effect=AssertionError("inspection used pickle")):
         report = pypots.inspect_model(path, check_compatibility=True)
     assert report["metadata"] is None
-    assert report["compatibility"]["diagnostics"][0]["code"] == "LEGACY_FORMAT_UNSAFE"
+    assert report["compatibility"]["diagnostics"][0]["reason"] == "ARTIFACT_FORMAT_LEGACY"
 
 
 def test_registered_factory_and_renamed_class(tmp_path, monkeypatch):
@@ -175,5 +182,5 @@ def test_registered_factory_and_renamed_class(tmp_path, monkeypatch):
     checkpoint["metadata"]["model"]["name"] = "OldRegisteredModel"
     save_checkpoint(path, checkpoint, overwrite=True)
     report = pypots.inspect_model(path, check_compatibility=True)["compatibility"]
-    assert any(item["code"] == "MODEL_RENAMED" for item in report["diagnostics"])
+    assert any(item["reason"] == "MODEL_NAME_CHANGED" for item in report["diagnostics"])
     assert pypots.load_model(path).model.weight.shape == (3, 3)

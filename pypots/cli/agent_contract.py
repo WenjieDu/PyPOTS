@@ -84,6 +84,12 @@ def diagnostic(error):
     return core.from_error(error, TOOL, message=message, target=target, category=category)
 
 
+def report(diagnostics):
+    """Add diagnostics that a checker command found, such as artifact checks."""
+    if (response := _active.get()) is not None:
+        response.diagnostics.extend(diagnostics)
+
+
 def _step(command, why):
     # shortcut: steps recovered from guidance need approval until producers emit typed steps (round 7, semantics).
     return core.step(shlex.split(command), requires_approval=True, why=why)

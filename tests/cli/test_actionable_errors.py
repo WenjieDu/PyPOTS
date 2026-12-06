@@ -10,6 +10,7 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
+from pypots.utils.tsa_cli_core import load_child
 
 
 @pytest.mark.parametrize(
@@ -205,8 +206,15 @@ def test_invalid_checkpoint_names_the_cli_option(tmp_path, monkeypatch):
     checkpoint = tmp_path / "corrupt.pypots"
     checkpoint.touch()
     result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(checkpoint)])
-    assert result.exit_code != 0
-    assert "Check that --path points to a readable PyPOTS checkpoint" in result.output
+    assert result.exit_code == 1
+    assert f"Cannot read model file '{checkpoint}'" in result.output
+    result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(checkpoint), "--json"])
+    refusal = load_child(result.stdout)["diagnostics"][0]
+    assert (refusal["reason"], refusal["category"], refusal["target"]) == (
+        "ARTIFACT_PAYLOAD_INVALID",
+        "INPUT",
+        "--path",
+    )
 
 
 def test_developer_root_and_conda_remedies(tmp_path, monkeypatch):
