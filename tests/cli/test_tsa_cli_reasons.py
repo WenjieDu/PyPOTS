@@ -140,6 +140,7 @@ def test_lock_check_allows_additions_only():
             "LIMIT_EXCEEDED": json.loads(json.dumps(base).replace('"cells"]', '"cells", "rows"]'))
         },
         "key required": {"LIMIT_EXCEEDED": json.loads(json.dumps(base).replace('["limit"]', '["limit", "unit"]'))},
+        "key no longer required": {"LIMIT_EXCEEDED": json.loads(json.dumps(base).replace('["limit"]', "[]"))},
         "type changed": {
             "LIMIT_EXCEEDED": json.loads(
                 json.dumps(base).replace('"type": "string", "known"', '"type": "integer", "known"')

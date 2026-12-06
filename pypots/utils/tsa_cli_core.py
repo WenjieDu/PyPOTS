@@ -416,21 +416,49 @@ def load_child(stdout, detail_path=None):
         if document.get("complete") is not True:
             raise ValueError("The child response is incomplete and names no detail file.")
         return document
-    if detail_path and os.path.abspath(detail.get("path", "")) != os.path.abspath(detail_path):
+    if not isinstance(detail, dict) or not isinstance(detail.get("path"), str):
+        raise ValueError("The child's detail locator is malformed.")  # noqa: TRY004 - callers expect ValueError
+    if detail_path and os.path.abspath(detail["path"]) != os.path.abspath(detail_path):
         raise ValueError("The child wrote its detail file somewhere else.")
     try:
         with open(detail["path"], "rb") as stream:
             payload = stream.read()
-    except (OSError, KeyError, TypeError) as error:
+    except OSError as error:
         raise ValueError("The child's detail file cannot be read.") from error
     if len(payload) != detail.get("bytes") or hashlib.sha256(payload).hexdigest() != detail.get("sha256"):
         raise ValueError("The child's detail file disagrees with its stdout.")
-    full = json.loads(payload)
-    if any(full.get(key) != document.get(key) for key in ("schema", "tool", "command", "status")) or any(
-        len(full.get(key, ())) != detail.get(key) for key in LISTS
+    try:
+        full = json.loads(payload)
+    except ValueError as error:
+        raise ValueError("The child's detail file is not a tsa-cli/1 document.") from error
+    if (
+        not isinstance(full, dict)
+        or full.get("schema") != SCHEMA
+        or not isinstance(full.get("data"), dict)
+        or not all(isinstance(full.get(key), list) for key in LISTS)
     ):
+        raise ValueError("The child's detail file is not a tsa-cli/1 document.")
+    if not _shows(document, full):
         raise ValueError("The child's detail file disagrees with its stdout.")
     return full
+
+
+def _shows(document, full):
+    """Whether stdout is the full response (when complete) or a faithful compact view of it."""
+    counted = document["detail"]
+    if any(len(full[key]) != counted.get(key) for key in LISTS):
+        return False
+    if document.get("complete") is True:
+        return {key: value for key, value in document.items() if key != "detail"} == full
+    data = document.get("data")
+    return (
+        all(full.get(key) == document.get(key) for key in ("schema", "tool", "command", "status"))
+        and isinstance(data, dict)
+        and all(full["data"].get(key) == value for key, value in data.items())
+        and all(
+            isinstance(document.get(key), list) and full[key][: len(document[key])] == document[key] for key in LISTS
+        )
+    )
 
 
 def _text_problems(where, item, key, limit=None):
@@ -682,6 +710,8 @@ def _schema_problems(where, old, new):
         problems.append(f"{where}: known values removed")
     if set(new.get("required", ())) - set(old.get("required", ())):
         problems.append(f"{where}: a key became required")
+    if set(old.get("required", ())) - set(new.get("required", ())):
+        problems.append(f"{where}: a required key became optional")
     for key, value in old.get("properties", {}).items():
         if key not in new.get("properties", {}):
             problems.append(f"{where}.{key}: removed")

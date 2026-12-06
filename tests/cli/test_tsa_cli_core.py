@@ -240,3 +240,23 @@ def test_a_requested_detail_file_must_exist(tmp_path):
     assert core.load_child(text)["data"] == {"x": 1}
     with pytest.raises(ValueError, match="no detail file"):
         core.load_child(text, str(tmp_path / "missing.json"))
+
+
+def test_a_child_detail_file_must_match_its_stdout(tmp_path):
+    full = core.build("pypots-cli", "doctor", data={"x": 1}, questions=[])
+    path = str(tmp_path / "detail.json")
+    text, _ = core.render(full, detail_output=path)
+    assert core.load_child(text, path)["data"] == {"x": 1}
+    edited = json.loads(text)
+    edited["data"]["x"] = 2
+    with pytest.raises(ValueError, match="disagrees"):
+        core.load_child(json.dumps(edited), path)
+    for malformed in ([], {"path": 3}):
+        with pytest.raises(ValueError, match="malformed"):
+            core.load_child(json.dumps({**edited, "detail": malformed}), path)
+    compact, _ = core.render(render_document({"questions": 30}), bound=3000, detail_output=str(tmp_path / "c.json"))
+    shown = json.loads(compact)
+    assert len(core.load_child(compact, str(tmp_path / "c.json"))["questions"]) == 30
+    shown["questions"][0]["question"] = "Something else?"
+    with pytest.raises(ValueError, match="disagrees"):
+        core.load_child(json.dumps(shown), str(tmp_path / "c.json"))
