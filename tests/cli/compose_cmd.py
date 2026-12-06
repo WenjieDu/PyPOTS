@@ -11,7 +11,7 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
-from pypots.cli.tsa_cli_core import load_child
+from pypots.utils.tsa_cli_core import load_child
 
 
 @pytest.fixture

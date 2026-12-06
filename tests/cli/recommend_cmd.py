@@ -19,8 +19,8 @@ from click.testing import CliRunner
 from pypots.cli.pypots_cli import cli
 from pypots.cli.recommend import recommend
 from pypots.cli.train import train
-from pypots.cli.tsa_cli_core import load_child
 from pypots.data.saving.h5 import save_dict_into_h5
+from pypots.utils.tsa_cli_core import load_child
 from tests.cli.config import PROJECT_ROOT_DIR
 
 

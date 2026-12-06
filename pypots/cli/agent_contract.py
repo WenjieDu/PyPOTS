@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 import click
 
-from . import tsa_cli_core as core
+from ..utils import tsa_cli_core as core
 
 TOOL = "pypots-cli"
 _active = ContextVar("pypots_cli_response", default=None)

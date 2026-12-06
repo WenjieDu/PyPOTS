@@ -16,9 +16,9 @@ from click.testing import CliRunner
 
 from pypots.cli.model import model
 from pypots.cli.pypots_cli import cli
-from pypots.cli.tsa_cli_core import load_child
 from pypots.model_docs import describe_model, parse_model_docstring
 from pypots.utils._model_registry import get_model_class, list_available_models
+from pypots.utils.tsa_cli_core import load_child
 from pypots.version import __version__
 from tests.cli.config import PROJECT_ROOT_DIR
 

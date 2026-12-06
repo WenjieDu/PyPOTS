@@ -27,6 +27,18 @@ MAX_DETAILS_BYTES = 2048
 MAX_CAUSE_DEPTH = 4
 DEFAULT_BOUND = 8192
 LISTS = ("diagnostics", "questions", "next_steps")
+CONDITIONS = (
+    "MISSING", "INVALID", "UNREADABLE", "INACCESSIBLE", "UNSUPPORTED", "LEGACY", "CHANGED", "MISMATCH", "STALE",
+    "UNDECLARED", "AMBIGUOUS", "UNKNOWN", "UNSAFE", "FAILED", "RESOLVED", "UNRESOLVED", "ALREADY_USED", "TOO_SHORT",
+    "EXCEEDED", "REQUIRED", "OCCUPIED",
+)  # fmt: skip
+# Reasons that the core itself reports for every tool.
+CORE_REASONS = {
+    "DETAIL_OUTPUT_OCCUPIED": {"form": "diagnostic", "category": "STATE"},
+    "DETAIL_OUTPUT_INVALID": {"form": "diagnostic", "category": "USAGE"},
+    "DETAIL_WRITE_FAILED": {"form": "diagnostic", "category": "ENVIRONMENT"},
+    "CHILD_INVOCATION_INVALID": {"form": "diagnostic", "category": "INTERNAL"},
+}
 _RANK = {"error": 0, "warning": 1, "info": 2}
 _CHOICE_ACTIONS = ("args", "argv", "edit")
 
@@ -209,6 +221,24 @@ def question(origin, reason, text, why, *, target=None, details=None, choices=No
     return value
 
 
+def stored(diagnostics=(), questions=()):
+    """The entries a saved plan keeps (D§17): no fix_commands, and no question id, answer or choice actions."""
+    entries = {}
+    if diagnostics:
+        entries["diagnostics"] = [{k: v for k, v in item.items() if k != "fix_commands"} for item in diagnostics]
+    if questions:
+        kept = []
+        for item in questions:
+            item = {k: v for k, v in item.items() if k not in ("id", "answer")}
+            if "choices" in item:
+                item["choices"] = [
+                    {k: v for k, v in entry.items() if k in ("value", "label", "evidence")} for entry in item["choices"]
+                ]
+            kept.append(item)
+        entries["questions"] = kept
+    return entries
+
+
 def order(diagnostics):
     """Errors first, then warnings, then information; the producer's order within each severity."""
     return sorted(diagnostics, key=lambda item: _RANK.get(item.get("severity"), 0))
@@ -307,7 +337,7 @@ def detail_path_problem(path, outputs=()):
             continue
         root = os.path.abspath(output).rstrip(os.sep)
         if target == root or target.startswith(root + os.sep):
-            return "USAGE", "DETAIL_OUTPUT_INSIDE_OUTPUT", f"The detail output {path} lies inside the output {output}."
+            return "USAGE", "DETAIL_OUTPUT_INVALID", f"The detail output {path} lies inside the output {output}."
     return None
 
 
@@ -556,3 +586,92 @@ def check(document):
     elif detail is None:
         problems.append("a compact response needs detail")
     return problems
+
+
+def reason_form_problem(name, exceptions=()):
+    """Whether a reason name breaks the <OBJECT>_<CONDITION> form (D§6); recorded exceptions pass."""
+    if not REASON.fullmatch(name) or len(name) > MAX_REASON:
+        return f"{name} is not a valid reason"
+    if name in exceptions:
+        return None
+    parts = name.split("_")
+    for size in (1, 2):
+        condition = "_".join(parts[-size:])
+        if len(parts) > size and condition in CONDITIONS:
+            return None
+    if "NOT" in parts[:-1] and parts.index("NOT") > 0:
+        return None
+    return f"{name} does not end in a known condition or NOT_<participle>"
+
+
+def registry_problems(registry):
+    """Problems of one package's reason registry: forms, categories, names and details schemas."""
+    problems = []
+    exceptions = registry.get("exceptions", {})
+    for name, entry in registry.get("reasons", {}).items():
+        if problem := reason_form_problem(name, exceptions):
+            problems.append(problem)
+        if entry.get("form") not in ("diagnostic", "question"):
+            problems.append(f"{name}: form must be diagnostic or question")
+        if entry.get("form") == "diagnostic" and entry.get("category") not in CATEGORIES:
+            problems.append(f"{name}: a diagnostic reason needs a category")
+        if entry.get("form") == "question" and "category" in entry:
+            problems.append(f"{name}: a question reason has no category")
+        if not isinstance(entry.get("definition"), str) or not entry["definition"]:
+            problems.append(f"{name}: definition is required")
+        if not isinstance(entry.get("details", {}), dict):
+            problems.append(f"{name}: details must be a JSON Schema object")
+        if name in CORE_REASONS:
+            problems.append(f"{name}: the core owns this reason")
+    return problems
+
+
+def _schema_problems(where, old, new):
+    problems = []
+    for key in ("type", "unit", "nullable", "pattern", "const"):
+        if old.get(key) != new.get(key):
+            problems.append(f"{where}: {key} changed")
+    for key, narrower in (("minimum", lambda o, n: n > o), ("maximum", lambda o, n: n < o)):
+        if key in new and (key not in old or narrower(old[key], new[key])):
+            problems.append(f"{where}: {key} narrowed")
+    if "enum" in old:
+        if bool(old.get("open")) != bool(new.get("open")):
+            problems.append(f"{where}: enum openness changed")
+        elif not set(old["enum"]) <= set(new.get("enum", ())):
+            problems.append(f"{where}: enum values removed")
+        elif not old.get("open") and set(new["enum"]) != set(old["enum"]):
+            problems.append(f"{where}: closed enum extended")
+    if set(new.get("required", ())) - set(old.get("required", ())):
+        problems.append(f"{where}: a key became required")
+    for key, value in old.get("properties", {}).items():
+        if key not in new.get("properties", {}):
+            problems.append(f"{where}.{key}: removed")
+        else:
+            problems += _schema_problems(f"{where}.{key}", value, new["properties"][key])
+    if "items" in old:
+        problems += _schema_problems(f"{where}[]", old["items"], new.get("items", {}))
+    return problems
+
+
+def lock_problems(registry, lock):
+    """Structural changes since the last release that the lock forbids (D§18)."""
+    problems = []
+    reasons = registry.get("reasons", {})
+    for name, old in lock.get("reasons", {}).items():
+        new = reasons.get(name)
+        if new is None:
+            problems.append(f"{name}: removed or renamed")
+            continue
+        for key in ("form", "category"):
+            if old.get(key) != new.get(key):
+                problems.append(f"{name}: {key} changed")
+        if old.get("retired") and not new.get("retired"):
+            problems.append(f"{name}: unretired")
+        problems += _schema_problems(f"{name}.details", old.get("details", {}), new.get("details", {}))
+    return problems
+
+
+def lock_of(registry):
+    """The lock entries that a release freezes."""
+    keys = ("form", "category", "details", "retired")
+    return {"reasons": {name: {k: e[k] for k in keys if k in e} for name, e in registry.get("reasons", {}).items()}}

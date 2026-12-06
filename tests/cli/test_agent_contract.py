@@ -12,7 +12,7 @@ from click.testing import CliRunner
 from jsonschema import Draft202012Validator
 
 from pypots.cli.pypots_cli import cli
-from pypots.cli.tsa_cli_core import load_child
+from pypots.utils.tsa_cli_core import load_child
 
 SCHEMA = Path(__file__).resolve().parents[2] / "docs" / "tsa-cli-1.schema.json"
 VALIDATOR = Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))

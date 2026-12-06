@@ -10,7 +10,7 @@ import sys
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
-from pypots.cli.tsa_cli_core import load_child
+from pypots.utils.tsa_cli_core import load_child
 
 
 def test_block_list_json_and_task_filter():
