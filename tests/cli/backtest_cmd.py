@@ -1331,3 +1331,22 @@ def test_failed_backtest_remedies(source_plan, tmp_path):
         result = runner.invoke(cli, args)
         assert result.exit_code == 1
         assert remedy in result.output
+
+
+def test_a_plan_that_is_not_ready_is_reported_as_its_wrapper(source_plan, tmp_path):
+    """AI4TS refuses a plan that is not ready; PyPOTS wraps that refusal instead of flattening it to INPUT."""
+    source, _, plan = source_plan
+    pending = tmp_path / "pending.json"
+    pending.write_text(json.dumps({**plan, "status": "needs_clarification", "unresolved": ["Declare the horizon"]}))
+    result = CliRunner().invoke(cli, _args(source, pending, tmp_path / "run"))
+    refusal = json.loads(result.stdout)["diagnostics"][0]
+    assert result.exit_code == 1 and (refusal["origin"], refusal["category"]) == ("pypots-cli", "STATE")
+    assert "reason" not in refusal and refusal["cause"]["origin"] == "ai4ts-cli"
+    assert refusal["cause"]["reason"] == "PLAN_NOT_READY"
+    assert refusal["cause"]["details"]["texts"] == ["Declare the horizon"]
+
+    unsupported = tmp_path / "unsupported.json"
+    unsupported.write_text(json.dumps({**plan, "version": 99}))
+    result = CliRunner().invoke(cli, _args(source, unsupported, tmp_path / "other"))
+    refusal = json.loads(result.stdout)["diagnostics"][0]
+    assert result.exit_code == 1 and refusal["category"] == "INPUT" and "cause" not in refusal

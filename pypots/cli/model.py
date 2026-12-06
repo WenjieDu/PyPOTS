@@ -215,7 +215,7 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
                 )
         else:
             found = inspect_model(path, check_compatibility=check_compatibility, verify_integrity=verify_integrity)
-            if not as_json and (not check_compatibility or found["metadata"] is not None):
+            if not as_json and (not (check_compatibility or verify_integrity) or found["metadata"] is not None):
                 from ..utils.checkpoint import checkpoint_tensor_shapes
 
                 shapes = checkpoint_tensor_shapes(path)
@@ -246,6 +246,8 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
                 target="--path",
                 details=getattr(e, "details", None),
             ) from e
+        if not trusted_legacy and not isinstance(e, (OSError, ValueError)):
+            raise  # a defect, not an unreadable file: reported as INTERNAL
         raise click.ClickException(
             f"Failed to inspect model file '{path}': {e}. Check that --path points to a readable PyPOTS checkpoint."
         ) from e

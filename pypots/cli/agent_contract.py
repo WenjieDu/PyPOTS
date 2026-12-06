@@ -69,6 +69,9 @@ def machine_requested():
 
 def diagnostic(error):
     """Convert an exception at the CLI boundary, keeping Click's message and option name."""
+    if type(error) is click.ClickException and core.carries_contract(error.__cause__):
+        # A command re-raised a stated refusal as Click text: report the refusal, a wrapper if another tool's.
+        return core.from_error(error.__cause__, TOOL)
     category, target, message = None, None, None
     if isinstance(error, click.ClickException):
         message = error.format_message()

@@ -192,3 +192,28 @@ def test_checker_states_follow_the_outcome_table(tmp_path):
     assert checks["format"]["state"] == "findings"
     assert checks["architecture"] == {"state": "not_executed", "errors": 0, "warnings": 0, "blocked_by": "format"}
     assert checks["integrity"]["blocked_by"] == "format"
+
+    # Integrity alone on a file that cannot be parsed: the requested check is blocked, not silently absent.
+    result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(broken), "--verify-integrity", "--json"])
+    response = load_child(result.stdout)
+    assert result.exit_code == 1 and [item["reason"] for item in response["diagnostics"]] == [
+        "ARTIFACT_PAYLOAD_INVALID"
+    ]
+    checks = response["data"]["checks"]
+    assert checks["format"]["state"] == "findings" and "architecture" not in checks
+    assert checks["integrity"] == {"state": "not_executed", "errors": 0, "warnings": 0, "blocked_by": "format"}
+
+
+def test_an_unexpected_inspect_failure_is_internal(tmp_path, monkeypatch):
+    from pypots.cli.pypots_cli import cli
+    from pypots.utils import model_artifact
+    from pypots.utils.tsa_cli_core import load_child
+
+    def broken(*args, **kwargs):
+        raise AttributeError("a defect")
+
+    monkeypatch.setattr(model_artifact, "inspect_model", broken)
+    path = tmp_path / "model.pypots"
+    path.write_bytes(b"\x00" * 16)
+    result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(path), "--json"])
+    assert result.exit_code == 1 and load_child(result.stdout)["diagnostics"][0]["category"] == "INTERNAL"

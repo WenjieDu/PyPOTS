@@ -69,6 +69,30 @@ def test_registry_keeps_the_released_shapes():
     assert core.lock_problems(REGISTRY, LOCK) == []
 
 
+def test_the_registry_dialect_is_checked():
+    assert core.registry_problems(
+        {
+            "reasons": {
+                "LIMIT_EXCEEDED": {
+                    "form": "diagnostic",
+                    "category": "STATE",
+                    "definition": "A limit.",
+                    "details": {
+                        "type": "object",
+                        "properties": {
+                            "limit": {"type": "string", "enum": ["a"], "known": ["a"]},
+                            "unit": {"type": "string", "format": "email"},
+                        },
+                    },
+                }
+            }
+        }
+    ) == [
+        "LIMIT_EXCEEDED.details.limit: an enum is either closed (enum) or open (known)",
+        "LIMIT_EXCEEDED.details.unit: unsupported keyword format",
+    ]
+
+
 def test_details_schemas_are_json_schemas():
     jsonschema = pytest.importorskip("jsonschema")
     for entry in REGISTRY["reasons"].values():
@@ -98,14 +122,14 @@ def test_lock_check_allows_additions_only():
             "type": "object",
             "required": ["limit"],
             "properties": {
-                "limit": {"type": "string", "enum": ["rows"], "open": True},
+                "limit": {"type": "string", "known": ["rows"]},
                 "unit": {"type": "string", "enum": ["bytes", "cells"]},
             },
         },
     }
     lock = core.lock_of({"reasons": {"LIMIT_EXCEEDED": base}})
     allowed = json.loads(json.dumps(base))
-    allowed["details"]["properties"]["limit"]["enum"].append("cells")
+    allowed["details"]["properties"]["limit"]["known"].append("cells")
     allowed["details"]["properties"]["measured"] = {"type": "integer"}
     allowed["retired"] = True
     assert core.lock_problems({"reasons": {"LIMIT_EXCEEDED": allowed, "PLAN_MISSING": base}}, lock) == []
@@ -118,7 +142,28 @@ def test_lock_check_allows_additions_only():
         "key required": {"LIMIT_EXCEEDED": json.loads(json.dumps(base).replace('["limit"]', '["limit", "unit"]'))},
         "type changed": {
             "LIMIT_EXCEEDED": json.loads(
-                json.dumps(base).replace('"type": "string", "enum": ["rows"]', '"type": "integer", "enum": ["rows"]')
+                json.dumps(base).replace('"type": "string", "known"', '"type": "integer", "known"')
+            )
+        },
+        "known value removed": {"LIMIT_EXCEEDED": json.loads(json.dumps(base).replace('["rows"]', "[]"))},
+        "open enum closed": {
+            "LIMIT_EXCEEDED": json.loads(json.dumps(base).replace('"known": ["rows"]', '"enum": ["rows"]'))
+        },
+        "closed enum added": {
+            "LIMIT_EXCEEDED": {
+                **base,
+                "details": {
+                    **base["details"],
+                    "properties": {**base["details"]["properties"], "limit": {"type": "string", "enum": ["rows"]}},
+                },
+            }
+        },
+        "length narrowed": {
+            "LIMIT_EXCEEDED": json.loads(json.dumps(base).replace('"known"', '"maxLength": 1, "known"'))
+        },
+        "items narrowed": {
+            "LIMIT_EXCEEDED": json.loads(
+                json.dumps(base).replace('"enum": ["bytes", "cells"]', '"enum": ["bytes", "cells"], "maxItems": 2')
             )
         },
     }

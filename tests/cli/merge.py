@@ -10,7 +10,7 @@ def test_merge_errors_help_and_clarification(tmp_path):
     runner = CliRunner()
     for args in (["merge", "--bad"], ["merge", "plan", "--bad"]):
         result = runner.invoke(ai4ts_cli, ["data", *args])
-        assert result.exit_code == 1 and json.loads(result.stdout)["status"] == "failed"
+        assert result.exit_code == 2 and json.loads(result.stdout)["status"] == "failed"
     assert runner.invoke(ai4ts_cli, ["data", "merge", "--help"]).exit_code == 0
     sources = []
     for i in range(2):
@@ -29,7 +29,7 @@ def test_merge_errors_help_and_clarification(tmp_path):
     declaration.write_text(json.dumps({"sources": sources}))
     args = ["merge", "plan", "--sources", str(declaration), "--join", "outer", "--output", str(tmp_path / "clarify")]
     result = runner.invoke(ai4ts_cli, ["data", *args])
-    assert result.exit_code == 2 and json.loads(result.stdout)["status"] == "needs_clarification"
+    assert result.exit_code == 0 and json.loads(result.stdout)["status"] == "needs_clarification"
     args[args.index(str(tmp_path / "clarify"))] = str(tmp_path / "ready")
     result = runner.invoke(ai4ts_cli, ["data", *args, "--entity-meaning", "same devices"])
     assert result.exit_code == 0 and json.loads(result.stdout)["status"] == "ready"

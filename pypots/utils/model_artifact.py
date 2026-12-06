@@ -213,7 +213,7 @@ def inspect_model(path, *, check_compatibility=False, verify_integrity=False):
         metadata = inspect_checkpoint(path)
     except (ArtifactFormatError, CheckpointMetadataError, SafetensorError) as error:
         reason = _format_reason(error)
-        if not check_compatibility:
+        if not check_compatibility and not verify_integrity:
             raise _refusal(error, reason)
         if reason == "ARTIFACT_METADATA_INVALID":
             checks["metadata"] = "incompatible"

@@ -204,3 +204,39 @@ def test_errors_carry_their_contract():
     upstream.diagnostic = {"severity": "error", "origin": "pypots-cli", "category": "STATE", "message": "No receipt."}
     upstream.diagnostic["future"] = 1
     assert core.from_error(upstream, "agentictsa") == upstream.diagnostic
+
+
+def test_an_internal_failure_carries_no_fix():
+    failure = RuntimeError("The worker failed.")
+    failure.fix, failure.requires_approval = "Read the log.", True
+    found = core.from_error(failure, "ai4ts-cli")
+    assert found["category"] == "INTERNAL" and "fix" not in found and "requires_approval" not in found
+    assert core.check(core.build("ai4ts-cli", "test", diagnostics=[found])) == []
+
+
+def test_an_in_process_refusal_of_another_tool_is_wrapped():
+    class NotReady(ValueError):
+        origin, category, reason = "ai4ts-cli", "STATE", "PLAN_NOT_READY"
+        fix, requires_approval = "Plan again.", False
+
+    found = core.from_error(NotReady("The plan is not ready."), "pypots-cli")
+    assert (found["origin"], found["category"]) == ("pypots-cli", "STATE")
+    assert "reason" not in found and "fix" not in found
+    assert (found["cause"]["origin"], found["cause"]["reason"]) == ("ai4ts-cli", "PLAN_NOT_READY")
+    assert core.from_error(NotReady("Same tool."), "ai4ts-cli")["reason"] == "PLAN_NOT_READY"
+
+
+@pytest.mark.parametrize("requested", [False, True])
+def test_the_bound_covers_the_printed_line(tmp_path, requested):
+    for size in range(7900, 8200, 7):
+        document = core.build("ai4ts-cli", "test", data={"x": "a" * size})
+        detail = str(tmp_path / f"d{size}.json") if requested else None
+        text, _ = core.render(document, bound=8192, detail_output=detail)
+        assert len(text.encode("utf-8")) + 1 <= 8192, size
+
+
+def test_a_requested_detail_file_must_exist(tmp_path):
+    text = core.encode(core.build("pypots-cli", "doctor", data={"x": 1}))
+    assert core.load_child(text)["data"] == {"x": 1}
+    with pytest.raises(ValueError, match="no detail file"):
+        core.load_child(text, str(tmp_path / "missing.json"))

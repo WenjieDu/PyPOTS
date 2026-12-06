@@ -21,6 +21,7 @@ from ai4ts.evaluation.scoring import FORECAST_SELECTION_METRICS, forecast_select
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from ...cli.workflows.model_registry import list_available_models
+from ...utils.tsa_cli_core import carries_contract
 from .artifacts import lock_run, progress, read_candidate, recorded_budget, versions
 from .baselines import baseline_predictions
 from .budget import STOP_REASONS, _estimate_candidates, _measure, _record_cost, _time_share, budget_summary
@@ -110,6 +111,8 @@ def select(
             raise ValueError("Run ai4ts-cli data plan --task forecasting with your original input and split options.")
         period = seasonal_period(plan, period)
     except (KeyError, TypeError, ValueError) as error:
+        if carries_contract(error):
+            raise  # a stated refusal of the plan, such as AI4TS's PLAN_NOT_READY, is reported as its wrapper
         raise ValueError(
             f"{error} Check errors and unresolved in --plan. Regenerate with ai4ts-cli data plan --task forecasting "
             "for the same --input and split if needed, or correct --seasonal_period."

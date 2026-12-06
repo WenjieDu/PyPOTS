@@ -124,8 +124,14 @@ def from_error(error, origin, *, message=None, target=None, category=None, sever
     given = getattr(error, "diagnostic", None)
     if isinstance(given, dict):
         return given
+    upstream = getattr(error, "origin", None)
+    if _depth == 0 and upstream and upstream != origin and carries_contract(error):
+        # Another tool, called in-process, refused (D§10): this tool reports a wrapper with the refusal as its cause.
+        return wrap(origin, from_error(error, upstream, _depth=1), message or str(error) or type(error).__name__)
     stated = getattr(error, "category", None)
     category = category or (stated if stated in CATEGORIES else fallback_category(error))
+    # An INTERNAL failure is a defect: it carries no fix (§8), whatever the raising code attached.
+    owned = category != "INTERNAL"
     cause = error.__cause__
     return diagnostic(
         getattr(error, "origin", None) or origin,
@@ -135,9 +141,9 @@ def from_error(error, origin, *, message=None, target=None, category=None, sever
         reason=getattr(error, "reason", None),
         target=target or getattr(error, "target", None),
         protects=getattr(error, "protects", None),
-        fix=getattr(error, "fix", None),
-        requires_approval=getattr(error, "requires_approval", None),
-        fix_commands=getattr(error, "fix_commands", None),
+        fix=getattr(error, "fix", None) if owned else None,
+        requires_approval=getattr(error, "requires_approval", None) if owned else None,
+        fix_commands=getattr(error, "fix_commands", None) if owned else None,
         details=getattr(error, "details", None),
         cause=(
             from_error(cause, origin, _depth=_depth + 1)
@@ -294,6 +300,11 @@ def build(tool, command, *, data=None, diagnostics=(), questions=(), next_steps=
     }
 
 
+def _printed(value):
+    """The bytes a response takes on stdout: its JSON and the newline that ends it."""
+    return len(encode(value).encode("utf-8")) + 1
+
+
 def _size(value):
     return len(encode(value).encode("utf-8"))
 
@@ -354,12 +365,12 @@ def compact(document, detail, bound=DEFAULT_BOUND, keep=()):
         "data": {key: document["data"][key] for key in keep if key in document["data"]},
         **{key: [] for key in LISTS},
     }
-    if _size(result) > bound:
+    if _printed(result) > bound:
         result["data"] = {}
     for key in LISTS:
         for item in document[key]:
             result[key].append(item)
-            if _size(result) > bound:
+            if _printed(result) > bound:
                 result[key].pop()
                 return result
     return result
@@ -373,8 +384,9 @@ def render(document, *, bound=DEFAULT_BOUND, detail_output=None, keep=(), prefix
     try:
         if detail_output:
             detail = write_detail(full, detail_output, prefix=prefix)
-        if len(full.encode("utf-8")) <= bound:
-            return encode({**document, "detail": _counted(detail, document)} if detail else document), code
+        printed = {**document, "detail": _counted(detail, document)} if detail else document
+        if _printed(printed) <= bound:
+            return encode(printed), code
         if detail is None:
             detail = write_detail(full, prefix=prefix)
     except OSError as error:
@@ -399,6 +411,8 @@ def load_child(stdout, detail_path=None):
         raise ValueError("The child wrote no tsa-cli/1 document.")
     detail = document.get("detail")
     if detail is None:
+        if detail_path:
+            raise ValueError("The child wrote no detail file, although one was requested.")
         if document.get("complete") is not True:
             raise ValueError("The child response is incomplete and names no detail file.")
         return document
@@ -621,26 +635,51 @@ def registry_problems(registry):
             problems.append(f"{name}: definition is required")
         if not isinstance(entry.get("details", {}), dict):
             problems.append(f"{name}: details must be a JSON Schema object")
+        else:
+            problems += _dialect_problems(f"{name}.details", entry.get("details", {}))
         if name in CORE_REASONS:
             problems.append(f"{name}: the core owns this reason")
     return problems
 
 
+# The registry's details schemas use these JSON Schema keywords only, so that the lock can judge every change.
+# `known` lists the known values of an open enum: a string that a JSON Schema `enum` would wrongly close (§5).
+KEYWORDS = {"type", "properties", "items", "required", "enum", "known", "pattern", "const", "minimum", "maximum",
+            "minLength", "maxLength", "minItems", "maxItems", "unit", "nullable"}  # fmt: skip
+# A keyword whose new value must stay within the old one: (lower bound, upper bound).
+BOUNDS = (("minimum", "maximum"), ("minLength", "maxLength"), ("minItems", "maxItems"))
+
+
+def _dialect_problems(where, schema):
+    if not isinstance(schema, dict):
+        return [f"{where}: a schema must be an object"]
+    problems = [f"{where}: unsupported keyword {key}" for key in sorted(set(schema) - KEYWORDS)]
+    if "enum" in schema and "known" in schema:
+        problems.append(f"{where}: an enum is either closed (enum) or open (known)")
+    for key, value in schema.get("properties", {}).items():
+        problems += _dialect_problems(f"{where}.{key}", value)
+    if "items" in schema:
+        problems += _dialect_problems(f"{where}[]", schema["items"])
+    return problems
+
+
 def _schema_problems(where, old, new):
+    """Changes from OLD to NEW that an older consumer could not read (D§18): only additions are allowed."""
     problems = []
     for key in ("type", "unit", "nullable", "pattern", "const"):
         if old.get(key) != new.get(key):
             problems.append(f"{where}: {key} changed")
-    for key, narrower in (("minimum", lambda o, n: n > o), ("maximum", lambda o, n: n < o)):
-        if key in new and (key not in old or narrower(old[key], new[key])):
-            problems.append(f"{where}: {key} narrowed")
-    if "enum" in old:
-        if bool(old.get("open")) != bool(new.get("open")):
-            problems.append(f"{where}: enum openness changed")
-        elif not set(old["enum"]) <= set(new.get("enum", ())):
-            problems.append(f"{where}: enum values removed")
-        elif not old.get("open") and set(new["enum"]) != set(old["enum"]):
-            problems.append(f"{where}: closed enum extended")
+    for low, high in BOUNDS:
+        if low in new and (low not in old or new[low] > old[low]):
+            problems.append(f"{where}: {low} narrowed")
+        if high in new and (high not in old or new[high] < old[high]):
+            problems.append(f"{where}: {high} narrowed")
+    if "enum" in new and set(new["enum"]) != set(old.get("enum", ())):
+        problems.append(f"{where}: closed enum changed")
+    if "enum" in old and "enum" not in new:
+        problems.append(f"{where}: closed enum removed")
+    if "known" in old and ("known" not in new or not set(old["known"]) <= set(new["known"])):
+        problems.append(f"{where}: known values removed")
     if set(new.get("required", ())) - set(old.get("required", ())):
         problems.append(f"{where}: a key became required")
     for key, value in old.get("properties", {}).items():
@@ -650,6 +689,8 @@ def _schema_problems(where, old, new):
             problems += _schema_problems(f"{where}.{key}", value, new["properties"][key])
     if "items" in old:
         problems += _schema_problems(f"{where}[]", old["items"], new.get("items", {}))
+    elif "items" in new:
+        problems.append(f"{where}: items constrained")
     return problems
 
 
