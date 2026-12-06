@@ -14,7 +14,9 @@ import pytest
 HERE = Path(__file__).resolve().parent
 ROOT = next(path for path in HERE.parents if (path / "pyproject.toml").is_file())
 CORE_PATH = next(
-    path for pattern in ("*/utils/tsa_cli_core.py", "src/*/core/tsa_cli_core.py") for path in ROOT.glob(pattern)
+    path
+    for pattern in ("*/tsa_cli_core.py", "*/utils/tsa_cli_core.py", "src/*/core/tsa_cli_core.py")
+    for path in ROOT.glob(pattern)
 )
 VECTORS = json.loads((HERE / "contract_vectors.json").read_text(encoding="utf-8"))
 SCHEMA = json.loads((ROOT / "docs" / "tsa-cli-1.schema.json").read_text(encoding="utf-8"))
