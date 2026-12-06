@@ -27,7 +27,9 @@ spec.loader.exec_module(core)
 
 
 def reported_reasons():
-    """Literal reasons in the package: reason="X", {"reason": "X"}, and question(origin, "X", ...)."""
+    """Literal reasons in the package: reason="X", {"reason": "X"}, and the first reason literal of the question
+    builders question(origin, "X", ...), ask("X", ...) and require(plan, "X", ...), including either branch of a
+    conditional expression."""
     found = {}
     for path in PACKAGE.rglob("*.py"):
         if path == CORE_PATH:
@@ -37,8 +39,14 @@ def reported_reasons():
             if isinstance(node, ast.Call):
                 values += [item.value for item in node.keywords if item.arg == "reason"]
                 name = getattr(node.func, "attr", getattr(node.func, "id", None))
-                if name == "question" and len(node.args) > 1:
-                    values.append(node.args[1])
+                if name in ("question", "ask", "require"):
+                    for argument in node.args:
+                        branches = [argument.body, argument.orelse] if isinstance(argument, ast.IfExp) else [argument]
+                        literals = [item for item in branches if isinstance(item, ast.Constant)]
+                        if literals and all(isinstance(item.value, str) and core.REASON.fullmatch(item.value)
+                                            for item in literals):  # fmt: skip
+                            values += literals
+                            break
             elif isinstance(node, ast.Dict):
                 values += [
                     v for k, v in zip(node.keys, node.values) if isinstance(k, ast.Constant) and k.value == "reason"
