@@ -12,6 +12,7 @@ from click.testing import CliRunner
 from jsonschema import Draft202012Validator
 
 from pypots.cli.pypots_cli import cli
+from pypots.cli.tsa_cli_core import load_child
 
 SCHEMA = Path(__file__).resolve().parents[2] / "docs" / "tsa-cli-1.schema.json"
 VALIDATOR = Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
@@ -30,7 +31,8 @@ def command_leaves(group, prefix=()):
 
 def assert_response(result, path, status, exit_code):
     assert result.exit_code == exit_code, result.output
-    response = json.loads(result.stdout)
+    VALIDATOR.validate(json.loads(result.stdout))
+    response = load_child(result.stdout)
     VALIDATOR.validate(response)
     assert (response["tool"], response["command"], response["status"]) == ("pypots-cli", " ".join(path), status)
     return response
@@ -69,7 +71,7 @@ def required_args(command, tmp_path):
 def test_usage_error(path, command):
     result = CliRunner().invoke(cli, [*path, "--json", "--unknown-option"])
     response = assert_response(result, path, "error", 2)
-    assert response["diagnostics"][0]["code"] == "PYPOTS_USAGE"
+    assert response["diagnostics"][0]["category"] == "USAGE"
     assert "--unknown-option" in response["diagnostics"][0]["message"]
 
 
@@ -83,7 +85,7 @@ def test_input_error(path, command, tmp_path, monkeypatch):
     monkeypatch.setattr(command, "callback", invalid_input)
     result = CliRunner().invoke(cli, [*path, *required_args(command, tmp_path), "--json"])
     response = assert_response(result, path, "error", 1)
-    assert response["diagnostics"][0]["code"] == "PYPOTS_INPUT"
+    assert response["diagnostics"][0]["category"] == "INPUT"
     assert "operation detail" in result.stderr
 
 
@@ -91,7 +93,7 @@ def test_empty_run_has_structured_failure(tmp_path):
     path = ("backtest", "show")
     result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--json"])
     response = assert_response(result, path, "error", 1)
-    assert response["diagnostics"][0]["code"] == "PYPOTS_STATE"
+    assert response["diagnostics"][0]["category"] == "STATE"
     assert response["diagnostics"][0]["fix"]
 
 
@@ -142,14 +144,14 @@ def test_backtest_groups_publish_verified_output(tmp_path, monkeypatch):
         assert assert_response(result, path, "ok", 0)["data"]["status"] == "verified"
 
 
-def test_backtest_unscored_stage_needs_input(tmp_path, monkeypatch):
+def test_backtest_unscored_stage_is_ok(tmp_path, monkeypatch):
     from importlib import import_module
 
     show = import_module("pypots.cli.backtest.show")
     monkeypatch.setattr(show, "show_run", lambda *_: {"status": "not_tested"})
     path = ("backtest", "show")
     result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--section", "test", "--json"])
-    response = assert_response(result, path, "needs_input", 0)
+    response = assert_response(result, path, "ok", 0)
     assert response["data"]["status"] == "not_tested"
     assert response["next_steps"][0]["command"].startswith("pypots-cli backtest test")
 

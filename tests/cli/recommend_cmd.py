@@ -19,6 +19,7 @@ from click.testing import CliRunner
 from pypots.cli.pypots_cli import cli
 from pypots.cli.recommend import recommend
 from pypots.cli.train import train
+from pypots.cli.tsa_cli_core import load_child
 from pypots.data.saving.h5 import save_dict_into_h5
 from tests.cli.config import PROJECT_ROOT_DIR
 
@@ -212,7 +213,7 @@ def test_forecasting_recommend_validates_models_on_h5(tmp_path):
         ],
     )
     assert result.exit_code == 0, result.output
-    records = {row["model"]: row for row in json.loads(result.stdout)["data"]["models"]}
+    records = {row["model"]: row for row in load_child(result.stdout)["data"]["models"]}
     tefn = records["TEFN"]
     assert tefn["status"] == "ok"
     assert tefn["n_parameters"] > 0
@@ -229,18 +230,17 @@ def test_forecasting_recommend_validates_models_on_h5(tmp_path):
 
 
 def test_model_list_reports_capabilities():
-    import json
 
     from pypots.model_docs import describe_model
 
     result = CliRunner().invoke(cli, ["model", "list", "--task", "forecasting", "--json"])
     assert result.exit_code == 0, result.output
-    records = {row["model"]: row for row in json.loads(result.stdout)["data"]["models"]}
+    records = {row["model"]: row for row in load_child(result.stdout)["data"]["models"]}
     assert records["TEFN"]["capabilities"] == describe_model("forecasting", "TEFN")["capabilities"]
     assert records["DLinear"]["capabilities"]["channel_mixing"]["value"] == "unsupported"
     result = CliRunner().invoke(cli, ["model", "list", "--task", "imputation", "--json"])
     assert result.exit_code == 0, result.output
-    records = {row["model"]: row for row in json.loads(result.stdout)["data"]["models"]}
+    records = {row["model"]: row for row in load_child(result.stdout)["data"]["models"]}
     assert records["BRITS"]["capabilities"] == {}
 
 

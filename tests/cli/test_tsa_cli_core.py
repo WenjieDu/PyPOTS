@@ -1,0 +1,204 @@
+"""Run the shared tsa-cli/1 contract vectors through this repository's copy of the core.
+
+This file and contract_vectors.json are identical in AI4TS, PyPOTS and AgenticTSA.
+"""
+
+import hashlib
+import importlib.util
+import json
+import stat
+from pathlib import Path
+
+import pytest
+
+HERE = Path(__file__).resolve().parent
+ROOT = next(path for path in HERE.parents if (path / "pyproject.toml").is_file())
+CORE_PATH = next(
+    path for pattern in ("*/cli/tsa_cli_core.py", "src/*/cli/tsa_cli_core.py") for path in ROOT.glob(pattern)
+)
+VECTORS = json.loads((HERE / "contract_vectors.json").read_text(encoding="utf-8"))
+SCHEMA = json.loads((ROOT / "docs" / "tsa-cli-1.schema.json").read_text(encoding="utf-8"))
+
+spec = importlib.util.spec_from_file_location("tsa_cli_core_under_test", CORE_PATH)
+core = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(core)
+
+
+def by_name(section):
+    return [pytest.param(item, id=item["name"]) for item in VECTORS[section]]
+
+
+def test_core_is_the_shared_copy():
+    assert hashlib.sha256(CORE_PATH.read_bytes()).hexdigest() == VECTORS["core_sha256"]
+
+
+@pytest.mark.parametrize("vector", by_name("valid"))
+def test_valid(vector):
+    assert core.check(vector["document"]) == []
+    jsonschema = pytest.importorskip("jsonschema")
+    jsonschema.Draft202012Validator(SCHEMA).validate(vector["document"])
+
+
+@pytest.mark.parametrize("vector", by_name("invalid"))
+def test_invalid(vector):
+    problems = core.check(vector["document"])
+    assert any(vector["problem"] in problem for problem in problems), problems
+
+
+@pytest.mark.parametrize("vector", by_name("exit"))
+def test_status_and_exit_code(vector):
+    diagnostics = [
+        core.diagnostic("ai4ts-cli", category, "m", severity=severity) for severity, category in vector["diagnostics"]
+    ]
+    questions = [core.question("ai4ts-cli", "CLOCK_UNDECLARED", "Which clock?", "Order.")] * vector["questions"]
+    document = core.build("ai4ts-cli", "data plan", diagnostics=diagnostics, questions=questions)
+    assert (document["status"], core.exit_code(document["diagnostics"])) == (vector["status"], vector["exit_code"])
+    assert core.check(document) == []
+
+
+@pytest.mark.parametrize("vector", by_name("wrap"))
+def test_wrap(vector):
+    wrapped = core.wrap(
+        "agentictsa",
+        vector["upstream"],
+        "The child refused.",
+        fix=vector["fix"],
+        requires_approval=vector["requires_approval"],
+    )
+    expect = vector["expect"]
+    assert wrapped["category"] == expect["category"]
+    assert wrapped.get("reason") == expect["reason"]
+    assert ("fix" in wrapped) == expect["fix"]
+    if "requires_approval" in expect:
+        assert wrapped["requires_approval"] is expect["requires_approval"]
+    assert wrapped["cause"] == vector["upstream"]
+    document = core.build("agentictsa", "forecast run", diagnostics=[wrapped])
+    assert core.check(document) == []
+
+
+def render_document(vector):
+    questions = [
+        core.question(
+            "ai4ts-cli",
+            "CLOCK_UNDECLARED",
+            "Which column holds the clock of this source? " * 4,
+            "The clock decides the order of the observations.",
+            answer=core.answer(
+                "supply",
+                ["ai4ts-cli", "data", "compose", "--input", "sales.csv"],
+                option="--timestamp-column",
+                value_type="string",
+            ),
+        )
+        for _ in range(vector["questions"])
+    ]
+    data = {"stage": "prepared"}
+    if vector.get("review_items"):
+        data["review"] = [
+            {
+                "key": f"setting_{index}",
+                "value": "x" * 40,
+                "reason": "Chosen for this study.",
+                "locus": {"file": "design.md", "locus": "Settings"},
+                "attention": True,
+            }
+            for index in range(vector["review_items"])
+        ]
+    diagnostics = (
+        [core.diagnostic("ai4ts-cli", "INPUT", "x" * vector["error_bytes"])] if vector.get("error_bytes") else []
+    )
+    return core.build("ai4ts-cli", "data compose", data=data, diagnostics=diagnostics, questions=questions)
+
+
+@pytest.mark.parametrize("vector", by_name("render"))
+def test_render(vector, tmp_path):
+    document = render_document(vector)
+    output = str(tmp_path / vector["detail_output"]) if vector.get("detail_output") else None
+    text, code = core.render(
+        document, bound=vector["bound"], detail_output=output, keep=("stage",) if "review_items" not in vector else ()
+    )
+    printed = json.loads(text)
+    expect = vector["expect"]
+    assert core.check(printed) == []
+    assert printed["complete"] is expect["complete"]
+    assert printed["status"] == expect.get("status", document["status"])
+    assert code == expect.get("exit_code", core.exit_code(document["diagnostics"]))
+    for key in ("questions", "diagnostics"):
+        if key in expect:
+            assert len(printed[key]) == expect[key]
+    if "data" in expect:
+        assert printed["data"] == expect["data"]
+    if "warning" in expect:
+        assert any(item.get("reason") == expect["warning"] for item in printed["diagnostics"])
+    if expect.get("detail"):
+        assert core.load_child(text, output) == document
+    if not printed["complete"]:
+        assert len(text.encode("utf-8")) <= vector["bound"]
+        full = core.load_child(text)
+        assert full == document
+        for key in core.LISTS:
+            assert printed[key] == full[key][: len(printed[key])]
+            assert printed["detail"][key] == len(full[key])
+        assert stat.S_IMODE(Path(printed["detail"]["path"]).stat().st_mode) == 0o600
+
+
+def test_detail_files_never_overwrite(tmp_path):
+    target = tmp_path / "detail.json"
+    core.write_detail("{}", str(target))
+    with pytest.raises(FileExistsError):
+        core.write_detail("[]", str(target))
+    assert target.read_text() == "{}"
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["detail.json"]
+
+
+def test_detail_output_problems(tmp_path):
+    occupied = tmp_path / "taken.json"
+    occupied.write_text("{}")
+    assert core.detail_path_problem(str(occupied))[1] == "DETAIL_OUTPUT_OCCUPIED"
+    assert (
+        core.detail_path_problem(str(tmp_path / "out" / "d.json"), [str(tmp_path / "out")])[1]
+        == "DETAIL_OUTPUT_INSIDE_OUTPUT"
+    )
+    assert core.detail_path_problem(str(tmp_path / "d.json"), [str(tmp_path / "out")]) is None
+
+
+def test_child_responses_are_checked(tmp_path):
+    document = render_document({"questions": 20})
+    text, _ = core.render(document, bound=2000)
+    printed = json.loads(text)
+    Path(printed["detail"]["path"]).write_text("{}")
+    with pytest.raises(ValueError, match="disagrees"):
+        core.load_child(text)
+    with pytest.raises(ValueError, match="no tsa-cli/1 document"):
+        core.load_child("Traceback (most recent call last):")
+    with pytest.raises(ValueError, match="incomplete"):
+        core.load_child(json.dumps({**printed, "detail": None}))
+
+
+def test_errors_carry_their_contract():
+    class Refusal(ValueError):
+        category = "STATE"
+        reason = "PLAN_CHANGED"
+        protects = "A confirmed plan is the plan that runs."
+        fix = "Restore the plan."
+        requires_approval = True
+
+    try:
+        try:
+            raise Refusal("The plan changed.")
+        except Refusal as error:
+            raise RuntimeError("The step failed.") from error
+    except RuntimeError as error:
+        plain = core.from_error(error, "agentictsa")
+    assert plain["category"] == "INTERNAL"
+    assert plain["cause"]["reason"] == "PLAN_CHANGED"
+    assert plain["cause"]["requires_approval"] is True
+    assert core.from_error(PermissionError("denied"), "ai4ts-cli")["category"] == "ENVIRONMENT"
+    assert core.from_error(FileExistsError("out"), "ai4ts-cli")["category"] == "STATE"
+    assert core.from_error(FileNotFoundError("in"), "ai4ts-cli")["category"] == "INPUT"
+    assert core.from_error(ModuleNotFoundError("statsmodels"), "ai4ts-cli")["category"] == "ENVIRONMENT"
+
+    upstream = ValueError("x")
+    upstream.diagnostic = {"severity": "error", "origin": "pypots-cli", "category": "STATE", "message": "No receipt."}
+    upstream.diagnostic["future"] = 1
+    assert core.from_error(upstream, "agentictsa") == upstream.diagnostic

@@ -10,17 +10,18 @@ import sys
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
+from pypots.cli.tsa_cli_core import load_child
 
 
 def test_block_list_json_and_task_filter():
     runner = CliRunner()
     result = runner.invoke(cli, ["block", "list", "--json"])
     assert result.exit_code == 0, result.output
-    all_blocks = json.loads(result.stdout)["data"]["blocks"]
+    all_blocks = load_child(result.stdout)["data"]["blocks"]
     assert {"saits_embedding", "transformer_encoder", "time_linear"} <= {entry["name"] for entry in all_blocks}
     filtered = runner.invoke(cli, ["block", "list", "--task", "classification", "--json"])
     assert filtered.exit_code == 0, filtered.output
-    entries = json.loads(filtered.stdout)["data"]["blocks"]
+    entries = load_child(filtered.stdout)["data"]["blocks"]
     assert 0 < len(entries) < len(all_blocks)
     assert entries == [entry for entry in all_blocks if "classification" in entry["tasks"]]
 

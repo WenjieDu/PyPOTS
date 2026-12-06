@@ -54,7 +54,7 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
         12,
     )
     diagnostic = run(*options, "--block", 8, ok=False)
-    assert diagnostic["code"] == "PYPOTS_INPUT"
+    assert diagnostic["category"] == "INPUT"
     assert "--block" in diagnostic["fix"]
     assert ("5 complete blocks" if provenance else "Use --block 1.") in diagnostic["message"]
     bootstrap_options = ("--block", 2) if provenance else ("--independent-samples",)

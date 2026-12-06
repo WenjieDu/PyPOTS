@@ -11,6 +11,7 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
+from pypots.cli.tsa_cli_core import load_child
 
 
 @pytest.fixture
@@ -60,7 +61,7 @@ def test_compose_validate_invalid_spec_and_json(spec_path):
 def test_compose_schema_cli():
     result = CliRunner().invoke(cli, ["compose", "schema", "--json"])
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["data"]["properties"]["task"]["const"] == "forecasting"
+    assert load_child(result.stdout)["data"]["properties"]["task"]["const"] == "forecasting"
 
 
 def test_model_spec_cli_h5_train_and_predict(tmp_path, spec_path):

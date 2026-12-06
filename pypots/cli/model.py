@@ -239,9 +239,10 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
         if machine_requested():
             raise CommandError(
                 "Checkpoint compatibility or integrity check failed.",
-                code="PYPOTS_STATE",
+                category="STATE",
                 target="--path",
                 fix="Inspect the returned compatibility checks.",
+                requires_approval=False,
             )
         raise click.exceptions.Exit(1)
 

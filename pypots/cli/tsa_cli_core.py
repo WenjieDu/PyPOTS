@@ -1,0 +1,558 @@
+"""The tsa-cli/1 machine contract shared by ai4ts-cli, pypots-cli and agentictsa.
+
+This module is byte-identical in the three repositories and uses the standard library only. Each tool keeps its own
+adapter for Click, exceptions, human output and telemetry; this module owns what must be the same everywhere:
+building diagnostics, questions and steps, the status and exit code, compaction and detail files, and structural
+checks of a response.
+"""
+
+import hashlib
+import json
+import os
+import re
+import secrets
+import shlex
+import tempfile
+
+SCHEMA = "tsa-cli/1"
+SEVERITIES = ("error", "warning", "info")
+CATEGORIES = ("USAGE", "INPUT", "STATE", "ENVIRONMENT", "INTERNAL")
+STATUSES = ("ok", "needs_input", "error")
+ANSWER_FORMS = ("choose", "supply", "edit")
+REASON = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*")
+SHA256 = re.compile(r"[0-9a-f]{64}")
+MAX_REASON = 63
+MAX_TEXT_BYTES = 256
+MAX_DETAILS_BYTES = 2048
+MAX_CAUSE_DEPTH = 4
+DEFAULT_BOUND = 8192
+LISTS = ("diagnostics", "questions", "next_steps")
+_RANK = {"error": 0, "warning": 1, "info": 2}
+_CHOICE_ACTIONS = ("args", "argv", "edit")
+
+
+def encode(value):
+    """Serialize a response or a detail file: UTF-8 text, no NaN or infinity."""
+    return json.dumps(value, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+
+
+def display(argv):
+    """The quoted display string of an argv; nothing runs it through a shell."""
+    return shlex.join(str(item) for item in argv)
+
+
+def step(argv, *, requires_approval, why=None):
+    """One fully instantiated command, for `fix_commands` or (with `why`) `next_steps`."""
+    argv = [str(item) for item in argv]
+    value = {"command": display(argv), "argv": argv, "requires_approval": bool(requires_approval)}
+    if why:
+        value["why"] = why
+    return value
+
+
+def diagnostic(
+    origin,
+    category,
+    message,
+    *,
+    severity="error",
+    reason=None,
+    target=None,
+    protects=None,
+    fix=None,
+    requires_approval=None,
+    fix_commands=None,
+    details=None,
+    cause=None,
+):
+    """Build a diagnostic. A recovery without an explicit approval flag needs approval."""
+    value = {"severity": severity, "origin": origin, "category": category, "message": str(message)}
+    if reason:
+        value["reason"] = reason
+    if target:
+        value["target"] = str(target)
+    if protects:
+        value["protects"] = protects
+    if fix:
+        value["fix"] = fix
+    if fix or fix_commands:
+        value["requires_approval"] = True if requires_approval is None else bool(requires_approval)
+    if fix_commands:
+        value["fix_commands"] = [dict(item) for item in fix_commands]
+    if details:
+        value["details"] = dict(details)
+    if cause:
+        value["cause"] = cause
+    return value
+
+
+def fallback_category(error):
+    """The category of an exception that does not state one; refusals gain explicit categories over time."""
+    if isinstance(error, FileExistsError):
+        return "STATE"
+    if isinstance(error, FileNotFoundError):
+        return "INPUT"
+    if isinstance(error, (OSError, ImportError)):
+        return "ENVIRONMENT"
+    if isinstance(error, ValueError):
+        return "INPUT"
+    return "INTERNAL"
+
+
+def carries_contract(error):
+    """Whether an exception states contract fields, so that it belongs in a cause chain."""
+    return isinstance(getattr(error, "diagnostic", None), dict) or getattr(error, "category", None) in CATEGORIES
+
+
+def from_error(error, origin, *, message=None, target=None, category=None, severity=None, _depth=0):
+    """Read the contract attributes that an exception carries.
+
+    An exception holding `diagnostic` (a dict) wraps another tool's diagnostic, which is returned unchanged.
+    """
+    given = getattr(error, "diagnostic", None)
+    if isinstance(given, dict):
+        return given
+    stated = getattr(error, "category", None)
+    category = category or (stated if stated in CATEGORIES else fallback_category(error))
+    cause = error.__cause__
+    return diagnostic(
+        getattr(error, "origin", None) or origin,
+        category,
+        message or str(error) or type(error).__name__,
+        severity=severity or getattr(error, "severity", None) or "error",
+        reason=getattr(error, "reason", None),
+        target=target or getattr(error, "target", None),
+        protects=getattr(error, "protects", None),
+        fix=getattr(error, "fix", None),
+        requires_approval=getattr(error, "requires_approval", None),
+        fix_commands=getattr(error, "fix_commands", None),
+        details=getattr(error, "details", None),
+        cause=(
+            from_error(cause, origin, _depth=_depth + 1)
+            if cause is not None and carries_contract(cause) and _depth + 1 < MAX_CAUSE_DEPTH
+            else None
+        ),
+    )
+
+
+def wrap(origin, upstream, message, *, fix=None, requires_approval=None, fix_commands=None):
+    """Wrap a refusal from another tool (D§10): no reason, the cause's category except USAGE, no fix for INTERNAL."""
+    category = upstream["category"]
+    if category == "USAGE":
+        return diagnostic(
+            origin,
+            "INTERNAL",
+            message,
+            reason="CHILD_INVOCATION_INVALID",
+            severity=upstream.get("severity", "error"),
+            cause=upstream,
+        )
+    if category == "INTERNAL":
+        fix, fix_commands = None, None
+    elif fix or fix_commands:
+        requires_approval = bool(requires_approval) or upstream.get("requires_approval", True)
+    return diagnostic(
+        origin,
+        category,
+        message,
+        severity=upstream.get("severity", "error"),
+        fix=fix,
+        requires_approval=requires_approval,
+        fix_commands=fix_commands,
+        cause=upstream,
+    )
+
+
+def choice(value, *, label=None, evidence=None, args=None, argv=None, edit=None, then=None, supply=None):
+    """One choice of a choose question; at most one of `args`, `argv` and `edit` (none: the user acts)."""
+    item = {"value": value}
+    if label:
+        item["label"] = label
+    if evidence:
+        item["evidence"] = evidence
+    if args is not None:
+        item["args"] = [str(part) for part in args]
+    if argv is not None:
+        item["argv"] = [str(part) for part in argv]
+    if edit is not None:
+        item["edit"] = dict(edit)
+    if then is not None:
+        item["then"] = [str(part) for part in then]
+    if supply is not None:
+        item["supply"] = dict(supply)
+    return item
+
+
+def answer(form, argv=None, **extra):
+    """The answer of a question; `argv` runs the command that records it."""
+    value = {"form": form}
+    if argv is not None:
+        argv = [str(part) for part in argv]
+        value.update(command=display(argv), argv=argv)
+    if "then" in extra and extra["then"] is not None:
+        extra["then"] = [str(part) for part in extra["then"]]
+    value.update({key: item for key, item in extra.items() if item is not None})
+    return value
+
+
+def question(origin, reason, text, why, *, target=None, details=None, choices=None, answer=None):
+    """A user decision. Response-local ids are assigned when the response is built."""
+    value = {"origin": origin, "reason": reason, "question": text, "why": why}
+    if target:
+        value["target"] = str(target)
+    if details:
+        value["details"] = dict(details)
+    if choices:
+        value["choices"] = [dict(item) for item in choices]
+    if answer:
+        value["answer"] = dict(answer)
+    return value
+
+
+def order(diagnostics):
+    """Errors first, then warnings, then information; the producer's order within each severity."""
+    return sorted(diagnostics, key=lambda item: _RANK.get(item.get("severity"), 0))
+
+
+def status(diagnostics, questions=()):
+    if any(item.get("severity") == "error" for item in diagnostics):
+        return "error"
+    return "needs_input" if questions else "ok"
+
+
+def exit_code(diagnostics):
+    """From top-level diagnostics only: 2 if any error is USAGE, 1 for any other error, else 0."""
+    errors = [item for item in diagnostics if item.get("severity") == "error"]
+    if any(item.get("category") == "USAGE" for item in errors):
+        return 2
+    return 1 if errors else 0
+
+
+def primary_error(diagnostics):
+    return next((item for item in order(diagnostics) if item.get("severity") == "error"), None)
+
+
+def _numbered(questions):
+    result, count = [], 0
+    for index, item in enumerate(questions, 1):
+        item = {"id": f"q{index}", **{key: value for key, value in item.items() if key != "id"}}
+        if "choices" in item:
+            choices = []
+            for entry in item["choices"]:
+                count += 1
+                choices.append({"id": f"c{count}", **{key: value for key, value in entry.items() if key != "id"}})
+            item["choices"] = choices
+        result.append(item)
+    return result
+
+
+def build(tool, command, *, data=None, diagnostics=(), questions=(), next_steps=()):
+    """A full response. The status follows from its diagnostics and questions; errors carry no next steps."""
+    diagnostics = order(list(diagnostics))
+    questions = _numbered(list(questions))
+    state = status(diagnostics, questions)
+    return {
+        "schema": SCHEMA,
+        "tool": tool,
+        "command": command,
+        "status": state,
+        "complete": True,
+        "data": dict(data or {}),
+        "diagnostics": diagnostics,
+        "questions": questions,
+        "next_steps": [] if state == "error" else [dict(item) for item in next_steps],
+    }
+
+
+def _size(value):
+    return len(encode(value).encode("utf-8"))
+
+
+def _create(path, payload):
+    descriptor = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(descriptor, "wb") as stream:
+        stream.write(payload)
+
+
+def write_detail(text, path=None, *, prefix="tsa-cli-"):
+    """Write a full response to a new private file without replacing anything; return its locator."""
+    payload = text.encode("utf-8")
+    if path is None:
+        path = os.path.join(tempfile.mkdtemp(prefix=prefix), "response.json")
+        _create(path, payload)
+    else:
+        path = os.path.abspath(path)
+        temporary = f"{path}.{secrets.token_hex(6)}.tmp"
+        _create(temporary, payload)
+        try:
+            try:
+                os.link(temporary, path)
+            except FileExistsError:
+                raise
+            except OSError:
+                # File systems without hard links: exclusive creation still never overwrites.
+                _create(path, payload)
+        finally:
+            os.unlink(temporary)
+    return {"path": path, "sha256": hashlib.sha256(payload).hexdigest(), "bytes": len(payload)}
+
+
+def detail_path_problem(path, outputs=()):
+    """Check `--detail-output` before execution: (category, reason, message) or None."""
+    target = os.path.abspath(path)
+    if os.path.lexists(target):
+        return "STATE", "DETAIL_OUTPUT_OCCUPIED", f"The detail output {path} already exists."
+    for output in outputs:
+        if not output:
+            continue
+        root = os.path.abspath(output).rstrip(os.sep)
+        if target == root or target.startswith(root + os.sep):
+            return "USAGE", "DETAIL_OUTPUT_INSIDE_OUTPUT", f"The detail output {path} lies inside the output {output}."
+    return None
+
+
+def _counted(detail, document):
+    return {**detail, **{key: len(document[key]) for key in LISTS}}
+
+
+def compact(document, detail, bound=DEFAULT_BOUND, keep=()):
+    """A compact response: the full status, the detail locator, and whole items in order while they fit."""
+    result = {
+        **{key: document[key] for key in ("schema", "tool", "command", "status")},
+        "complete": False,
+        "detail": _counted(detail, document),
+        "data": {key: document["data"][key] for key in keep if key in document["data"]},
+        **{key: [] for key in LISTS},
+    }
+    if _size(result) > bound:
+        result["data"] = {}
+    for key in LISTS:
+        for item in document[key]:
+            result[key].append(item)
+            if _size(result) > bound:
+                result[key].pop()
+                return result
+    return result
+
+
+def render(document, *, bound=DEFAULT_BOUND, detail_output=None, keep=(), prefix="tsa-cli-"):
+    """Return the stdout text and the exit code of a full response (D§9)."""
+    code = exit_code(document["diagnostics"])
+    full = encode(document)
+    detail = None
+    try:
+        if detail_output:
+            detail = write_detail(full, detail_output, prefix=prefix)
+        if len(full.encode("utf-8")) <= bound:
+            return encode({**document, "detail": _counted(detail, document)} if detail else document), code
+        if detail is None:
+            detail = write_detail(full, prefix=prefix)
+    except OSError as error:
+        warning = diagnostic(
+            document["tool"],
+            "ENVIRONMENT",
+            f"The full response could not be written to a file: {error.strerror or error}.",
+            severity="warning",
+            reason="DETAIL_WRITE_FAILED",
+        )
+        return encode({**document, "diagnostics": order([*document["diagnostics"], warning])}), code
+    return encode(compact(document, detail, bound, keep)), code
+
+
+def load_child(stdout, detail_path=None):
+    """The full response of a child tool, checked against its stdout; ValueError names what is wrong."""
+    try:
+        document = json.loads(stdout)
+    except (TypeError, ValueError) as error:
+        raise ValueError("The child wrote no tsa-cli/1 document.") from error
+    if not isinstance(document, dict) or document.get("schema") != SCHEMA:
+        raise ValueError("The child wrote no tsa-cli/1 document.")
+    detail = document.get("detail")
+    if detail is None:
+        if document.get("complete") is not True:
+            raise ValueError("The child response is incomplete and names no detail file.")
+        return document
+    if detail_path and os.path.abspath(detail.get("path", "")) != os.path.abspath(detail_path):
+        raise ValueError("The child wrote its detail file somewhere else.")
+    try:
+        with open(detail["path"], "rb") as stream:
+            payload = stream.read()
+    except (OSError, KeyError, TypeError) as error:
+        raise ValueError("The child's detail file cannot be read.") from error
+    if len(payload) != detail.get("bytes") or hashlib.sha256(payload).hexdigest() != detail.get("sha256"):
+        raise ValueError("The child's detail file disagrees with its stdout.")
+    full = json.loads(payload)
+    if any(full.get(key) != document.get(key) for key in ("schema", "tool", "command", "status")) or any(
+        len(full.get(key, ())) != detail.get(key) for key in LISTS
+    ):
+        raise ValueError("The child's detail file disagrees with its stdout.")
+    return full
+
+
+def _text_problems(where, item, key, limit=None):
+    value = item.get(key)
+    if value is None:
+        return []
+    if not isinstance(value, str) or not value:
+        return [f"{where}.{key} must be non-empty text"]
+    if limit and len(value.encode("utf-8")) > limit:
+        return [f"{where}.{key} exceeds {limit} bytes"]
+    return []
+
+
+def _reason_problems(where, value):
+    if not isinstance(value, str) or not REASON.fullmatch(value) or len(value) > MAX_REASON:
+        return [f"{where}.reason is not a valid reason"]
+    return []
+
+
+def _command_problems(where, item, need_why=False, need_approval=True):
+    problems = []
+    argv = item.get("argv")
+    if not isinstance(argv, list) or not argv or not all(isinstance(part, str) for part in argv):
+        return [f"{where}.argv must be a non-empty list of text"]
+    if item.get("command") != display(argv):
+        problems.append(f"{where}.command must be the display of argv")
+    if need_approval and not isinstance(item.get("requires_approval"), bool):
+        problems.append(f"{where}.requires_approval must be a boolean")
+    if need_why:
+        problems += _text_problems(where, item, "why") or ([] if item.get("why") else [f"{where}.why is required"])
+    return problems
+
+
+def _diagnostic_problems(where, item, depth=1):
+    if not isinstance(item, dict):
+        return [f"{where} must be an object"]
+    problems = []
+    if item.get("severity") not in SEVERITIES:
+        problems.append(f"{where}.severity is invalid")
+    if not isinstance(item.get("origin"), str) or not item.get("origin"):
+        problems.append(f"{where}.origin is required")
+    if item.get("category") not in CATEGORIES:
+        problems.append(f"{where}.category is invalid")
+    if not isinstance(item.get("message"), str) or not item.get("message"):
+        problems.append(f"{where}.message is required")
+    if "reason" in item:
+        problems += _reason_problems(where, item["reason"])
+    for key in ("target",):
+        problems += _text_problems(where, item, key)
+    for key in ("protects", "fix"):
+        problems += _text_problems(where, item, key, MAX_TEXT_BYTES)
+    recovery = "fix" in item or "fix_commands" in item
+    if recovery and not isinstance(item.get("requires_approval"), bool):
+        problems.append(f"{where}.requires_approval is required with a fix")
+    if recovery and item.get("category") == "INTERNAL":
+        problems.append(f"{where}: an INTERNAL diagnostic carries no fix")
+    for index, command in enumerate(item.get("fix_commands", ())):
+        problems += _command_problems(f"{where}.fix_commands[{index}]", command)
+    if "details" in item:
+        if not isinstance(item["details"], dict):
+            problems.append(f"{where}.details must be an object")
+        elif _size(item["details"]) > MAX_DETAILS_BYTES:
+            problems.append(f"{where}.details exceeds {MAX_DETAILS_BYTES} bytes")
+    cause = item.get("cause")
+    if cause is not None:
+        if depth >= MAX_CAUSE_DEPTH:
+            problems.append(f"{where}: causes exceed {MAX_CAUSE_DEPTH} levels")
+        else:
+            problems += _diagnostic_problems(f"{where}.cause", cause, depth + 1)
+            if "reason" not in item and cause.get("origin") != item.get("origin"):
+                if item.get("category") == "USAGE":
+                    problems.append(f"{where}: a wrapper never takes USAGE from its cause")
+                elif item.get("category") != cause.get("category"):
+                    problems.append(f"{where}: a wrapper takes the category of its cause")
+    return problems
+
+
+def _edit_problems(where, edit):
+    if not isinstance(edit, dict) or not all(isinstance(edit.get(key), str) for key in ("file", "locus", "expected")):
+        return [f"{where} needs file, locus and expected"]
+    return []
+
+
+def _question_problems(where, item, ids, choice_ids):
+    if not isinstance(item, dict):
+        return [f"{where} must be an object"]
+    problems = []
+    if item.get("id") in ids:
+        problems.append(f"{where}.id is not unique")
+    ids.add(item.get("id"))
+    if not isinstance(item.get("origin"), str) or not item.get("origin"):
+        problems.append(f"{where}.origin is required")
+    problems += _reason_problems(where, item.get("reason"))
+    for key in ("question", "why"):
+        if not isinstance(item.get(key), str) or not item.get(key):
+            problems.append(f"{where}.{key} is required")
+    for index, entry in enumerate(item.get("choices", ())):
+        at = f"{where}.choices[{index}]"
+        if entry.get("id") in choice_ids:
+            problems.append(f"{at}.id is not unique")
+        choice_ids.add(entry.get("id"))
+        if "value" not in entry:
+            problems.append(f"{at}.value is required")
+        if sum(key in entry for key in _CHOICE_ACTIONS) > 1:
+            problems.append(f"{at} carries more than one action")
+        if "edit" in entry:
+            problems += _edit_problems(f"{at}.edit", entry["edit"])
+    reply = item.get("answer")
+    if reply is not None:
+        if not isinstance(reply, dict) or not isinstance(reply.get("form"), str) or not reply.get("form"):
+            return [*problems, f"{where}.answer.form is required"]
+        form = reply["form"]
+        if form in ANSWER_FORMS and form != "edit" and "argv" not in reply:
+            problems.append(f"{where}.answer.argv is required for {form}")
+        if "argv" in reply:
+            problems += _command_problems(f"{where}.answer", reply, need_approval=False)
+        if form == "choose" and not item.get("choices"):
+            problems.append(f"{where}: a choose question needs choices")
+        if form == "supply" and not all(isinstance(reply.get(key), str) for key in ("option", "value_type")):
+            problems.append(f"{where}.answer needs option and value_type")
+        if form == "edit":
+            problems += _edit_problems(f"{where}.answer.edit", reply.get("edit"))
+    return problems
+
+
+def check(document):
+    """Structural problems of a response; an empty list means it conforms."""
+    if not isinstance(document, dict):
+        return ["the response must be an object"]
+    problems = []
+    if document.get("schema") != SCHEMA:
+        problems.append("schema must be tsa-cli/1")
+    for key in ("tool", "command"):
+        if not isinstance(document.get(key), str) or not document.get(key):
+            problems.append(f"{key} is required")
+    if document.get("status") not in STATUSES:
+        problems.append("status is invalid")
+    if not isinstance(document.get("complete"), bool):
+        problems.append("complete must be a boolean")
+    if not isinstance(document.get("data"), dict):
+        problems.append("data must be an object")
+    for key in LISTS:
+        if not isinstance(document.get(key), list):
+            problems.append(f"{key} must be a list")
+    if problems:
+        return problems
+    diagnostics, questions = document["diagnostics"], document["questions"]
+    for index, item in enumerate(diagnostics):
+        problems += _diagnostic_problems(f"diagnostics[{index}]", item)
+    ids, choice_ids = set(), set()
+    for index, item in enumerate(questions):
+        problems += _question_problems(f"questions[{index}]", item, ids, choice_ids)
+    for index, item in enumerate(document["next_steps"]):
+        problems += _command_problems(f"next_steps[{index}]", item, need_why=True)
+    detail = document.get("detail")
+    if detail is not None:
+        valid = isinstance(detail, dict) and SHA256.fullmatch(str(detail.get("sha256", "")))
+        if not valid or not detail.get("path") or not all(isinstance(detail.get(k), int) for k in ("bytes", *LISTS)):
+            problems.append("detail needs path, sha256, bytes and the list counts")
+    if document["complete"]:
+        if order(diagnostics) != diagnostics:
+            problems.append("diagnostics are not ordered by severity")
+        if document["status"] != status(diagnostics, questions):
+            problems.append("status does not follow from the diagnostics and questions")
+        if document["status"] == "error" and document["next_steps"]:
+            problems.append("an error response carries no next steps")
+    elif detail is None:
+        problems.append("a compact response needs detail")
+    return problems

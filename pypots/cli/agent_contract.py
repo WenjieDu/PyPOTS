@@ -3,8 +3,7 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import json
-import re
+import shlex
 import sys
 from contextlib import redirect_stdout
 from contextvars import ContextVar
@@ -12,74 +11,82 @@ from dataclasses import dataclass, field
 
 import click
 
+from . import tsa_cli_core as core
+
 TOOL = "pypots-cli"
-CODE_PATTERN = re.compile(r"(?:AI4TS|PYPOTS|AGENTICTSA)_[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*")
 _active = ContextVar("pypots_cli_response", default=None)
 
 
 class CommandError(click.ClickException):
-    """A failure that carries its diagnostic separately from Click rendering."""
+    """A failure that states its contract fields separately from Click rendering."""
 
-    def __init__(self, message, *, code="PYPOTS_INPUT", target=None, fix=None):
+    def __init__(
+        self,
+        message,
+        *,
+        category="INPUT",
+        reason=None,
+        target=None,
+        protects=None,
+        fix=None,
+        requires_approval=None,
+        fix_commands=None,
+        details=None,
+    ):
         super().__init__(message)
-        self.code = code
+        self.category = category
+        self.reason = reason
         self.target = target
+        self.protects = protects
         self.fix = fix
+        self.requires_approval = requires_approval
+        self.fix_commands = fix_commands
+        self.details = details
+        self.exit_code = 2 if category == "USAGE" else 1
+
+
+def record_error(error, *, target, fix, requires_approval=False):
+    """A failure to read records the tools wrote: STATE, or ENVIRONMENT when a file cannot be opened."""
+    category = getattr(error, "category", None)
+    if category not in core.CATEGORIES:
+        unreadable = isinstance(error, OSError) and not isinstance(error, FileNotFoundError)
+        category = "ENVIRONMENT" if unreadable else "STATE"
+    return CommandError(str(error), category=category, target=target, fix=fix, requires_approval=requires_approval)
 
 
 @dataclass
 class Response:
     command: str = TOOL
-    status: str = "ok"
     data: dict = field(default_factory=dict)
     diagnostics: list = field(default_factory=list)
     next_steps: list = field(default_factory=list)
-
-    def render(self):
-        return json.dumps(
-            {"schema": "tsa-cli/1", "tool": TOOL, **vars(self)},
-            ensure_ascii=True,
-            allow_nan=False,
-            separators=(",", ":"),
-        )
+    detail_output: str = None
 
 
 def machine_requested():
     return _active.get() is not None
 
 
-def _owned_code(error):
-    code = getattr(error, "code", None)
-    return code if isinstance(code, str) and CODE_PATTERN.fullmatch(code) else None
-
-
-def _diagnostic(error, command):
-    if isinstance(error, click.UsageError):
-        code = "PYPOTS_USAGE"
-    else:
-        code = _owned_code(error)
-        if not code:
-            if isinstance(error, FileExistsError):
-                code = "PYPOTS_STATE"
-            elif isinstance(error, (ValueError, OSError, click.ClickException)):
-                code = "PYPOTS_INPUT"
-            else:
-                code = "PYPOTS_INTERNAL"
-    message = error.format_message() if isinstance(error, click.ClickException) else str(error)
-    diagnostic = {"severity": "error", "code": code, "message": message or type(error).__name__}
-    target = getattr(error, "target", None)
+def diagnostic(error):
+    """Convert an exception at the CLI boundary, keeping Click's message and option name."""
+    category, target, message = None, None, None
+    if isinstance(error, click.ClickException):
+        message = error.format_message()
+        if isinstance(error, click.UsageError):
+            category = "USAGE"
+        elif not isinstance(error, CommandError):
+            category = "INPUT"
     if isinstance(error, click.BadParameter):
         target = error.param_hint or (error.param.get_error_hint(error.ctx) if error.param else None)
         if isinstance(target, (tuple, list)):
             target = ", ".join(target)
-        if target:
-            target = target.strip("'")
-    if target:
-        diagnostic["target"] = target
-    diagnostic["fix"] = getattr(error, "fix", None) or f"Run {TOOL} {command} --help and check the provided inputs."
-    if _owned_code(error.__cause__):
-        diagnostic["cause"] = _diagnostic(error.__cause__, command)
-    return diagnostic
+        target = target.strip("'") if target else None
+    return core.from_error(error, TOOL, message=message, target=target, category=category)
+
+
+def _step(command, why):
+    # shortcut: steps recovered from guidance need approval until producers emit typed steps (round 7, semantics).
+    return core.step(shlex.split(command), requires_approval=True, why=why)
 
 
 def publish(data):
@@ -88,8 +95,6 @@ def publish(data):
     if response is None:
         return False
     response.data = dict(data)
-    if response.data.get("status") == "not_tested":
-        response.status = "needs_input"
     if hints := response.data.pop("next_steps", None):
         response.data["guidance"] = hints
         for key, why in (
@@ -97,13 +102,18 @@ def publish(data):
             ("add_candidates", "Add candidates to the previous selection."),
         ):
             if (command := hints.get(key)) and command.startswith(f"{TOOL} "):
-                response.next_steps.append({"command": command, "why": why})
+                response.next_steps.append(_step(command, why))
         for candidate in hints.get("inconclusive_candidates", ()):
             if candidate.get("command", "").startswith(f"{TOOL} "):
                 response.next_steps.append(
-                    {"command": candidate["command"], "why": candidate.get("message") or "Retry this candidate."}
+                    _step(candidate["command"], candidate.get("message") or "Retry this candidate.")
                 )
     return True
+
+
+def _detail_option(ctx, param, value):
+    if value and (response := _active.get()) is not None:
+        response.detail_output = value
 
 
 class ContractContext(click.Context):
@@ -112,17 +122,62 @@ class ContractContext(click.Context):
         if (response := _active.get()) is not None:
             response.command = self.command_path.removeprefix(self.find_root().command_path).strip() or TOOL
 
+    def invoke(self, callback, *args, **kwargs):
+        response = _active.get()
+        if response is not None and response.detail_output and callback is getattr(self.command, "callback", None):
+            outputs = [str(value) for name, value in self.params.items() if "output" in name and value]
+            if problem := core.detail_path_problem(response.detail_output, outputs):
+                category, reason, message = problem
+                raise CommandError(message, category=category, reason=reason, target="--detail-output")
+        return super().invoke(callback, *args, **kwargs)
+
 
 def add_json_options(command):
+    """Make the contract, with --json and --detail-output, available throughout this Click tree."""
     command.context_class = ContractContext
-    if not any("--json" in getattr(param, "opts", ()) for param in command.params):
+    names = {opt for param in command.params for opt in getattr(param, "opts", ())}
+    if "--json" not in names:
         command.params.append(
             click.Option(["--json"], is_flag=True, expose_value=False, help="Emit one JSON response.")
+        )
+    if "--detail-output" not in names:
+        command.params.append(
+            click.Option(
+                ["--detail-output"],
+                type=click.Path(dir_okay=False),
+                expose_value=False,
+                callback=_detail_option,
+                help="Also write the full JSON response to this new file.",
+            )
         )
     if isinstance(command, click.Group):
         for child in command.commands.values():
             add_json_options(child)
     return command
+
+
+def _detail_requested(options):
+    for index, arg in enumerate(options):
+        if arg == "--detail-output" and index + 1 < len(options):
+            return options[index + 1]
+        if arg.startswith("--detail-output="):
+            return arg.split("=", 1)[1]
+    return None
+
+
+def _settle(response):
+    """An error response carries no next steps: they become the primary error's recovery path, or notes."""
+    if not response.next_steps or not any(item["severity"] == "error" for item in response.diagnostics):
+        return
+    primary = core.primary_error(response.diagnostics)
+    if primary["category"] != "INTERNAL" and "fix_commands" not in primary and primary["origin"] == TOOL:
+        primary["fix_commands"] = [
+            {key: step[key] for key in ("command", "argv", "requires_approval")} for step in response.next_steps
+        ]
+        primary["requires_approval"] = True
+    else:
+        response.data.setdefault("notes", []).extend({"text": step["command"]} for step in response.next_steps)
+    response.next_steps = []
 
 
 class ContractGroup(click.Group):
@@ -131,33 +186,40 @@ class ContractGroup(click.Group):
     def main(self, args=None, prog_name=None, complete_var=None, standalone_mode=True, **extra):
         args = list(sys.argv[1:] if args is None else args)
         options = args[: args.index("--")] if "--" in args else args
-        if "--json" not in options:
+        detail_output = _detail_requested(options)
+        if "--json" not in options and detail_output is None:
             return super().main(args, prog_name, complete_var, standalone_mode, **extra)
 
-        response = Response()
+        response = Response(detail_output=detail_output)
         token = _active.set(response)
-        exit_code = 0
         try:
             with redirect_stdout(sys.stderr):
                 try:
                     result = super().main(args, prog_name, complete_var, False, **extra)
                     if type(result) is int and result:
-                        raise CommandError("The command did not complete.", code="PYPOTS_STATE")
+                        raise CommandError("The command did not complete.", category="INTERNAL")
                     if isinstance(result, dict) and not response.data:
                         publish(result)
-                    payload = response.render()
                 except (Exception, SystemExit) as error:  # noqa: BLE001 - render the single failure document
-                    response.status = "error"
-                    response.diagnostics.append(_diagnostic(error, response.command))
-                    exit_code = 2 if isinstance(error, click.UsageError) else 1
-                    try:
-                        payload = response.render()
-                    except (TypeError, ValueError):
-                        response.data.clear()
-                        payload = response.render()
+                    response.diagnostics.append(diagnostic(error))
+            _settle(response)
+            document = core.build(
+                TOOL,
+                response.command,
+                data=response.data,
+                diagnostics=response.diagnostics,
+                next_steps=response.next_steps,
+            )
+            try:
+                core.encode(document["data"])
+            except (TypeError, ValueError) as error:
+                failure = core.diagnostic(TOOL, "INTERNAL", f"The command result is not valid JSON: {error}.")
+                document = core.build(TOOL, response.command, diagnostics=[*response.diagnostics, failure])
+            payload, exit_code = core.render(document, detail_output=response.detail_output, prefix=f"{TOOL}-")
         finally:
             _active.reset(token)
-        click.echo(payload)
+        # UTF-8 bytes whatever the console encoding, so the byte bound and the digest hold.
+        click.echo(payload.encode("utf-8"))
         if standalone_mode:
             raise SystemExit(exit_code)
         return exit_code
