@@ -68,7 +68,12 @@ def select(
         raise ValueError("The task and seed must agree with the sample plan.")
     explicit_bootstrap = bootstrap is not None or block is not None or independent_samples
     if task != "classification" and explicit_bootstrap:
-        raise ValueError("Bootstrap settings apply only to classification.")
+        raise refusal(
+            ValueError("Bootstrap settings apply only to classification."),
+            "BOOTSTRAP_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "bootstrap", "check": "task", "task": task},
+        )
     validate_source(source, plan)
     external, configs = external or {}, configs or {}
     candidates = list(candidates)

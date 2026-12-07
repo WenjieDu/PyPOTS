@@ -11,6 +11,8 @@ from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, r
 from ai4ts.evaluation.scoring import block_steps, raw_forecasts, test_report
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
+from pypots.utils.refusals import refusal
+
 from .artifacts import run_lock
 from .attempts import scoring_attempt
 from .baselines import baseline_predictions
@@ -25,7 +27,12 @@ def validate_bootstrap(plan, *, replicates, block, source=None):
     This check only uses the plan and does not open the held-out split.
     """
     if isinstance(replicates, bool) or not isinstance(replicates, Integral) or replicates < 1:
-        raise ValueError("Use --bootstrap with a positive number of replicates.")
+        raise refusal(
+            ValueError("Use --bootstrap with a positive number of replicates."),
+            "BOOTSTRAP_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "replicates", "check": "positive_integer", "task": "forecasting"},
+        )
     length = block_steps(plan, block)
     if source is not None:
         _, span = forecast_bootstrap_grid(source, plan)

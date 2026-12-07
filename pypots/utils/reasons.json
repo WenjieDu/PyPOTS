@@ -927,6 +927,47 @@
         }
       },
       "protects": "The holdout generator uses the agreed natural missingness regime and reproducible seed."
+    },
+    "BOOTSTRAP_DECLARATION_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "An unbound library request has invalid bootstrap replicates or an incompatible task/bootstrap declaration.",
+      "groups": [
+        "dependence"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string"
+          },
+          "actual": {
+            "type": "integer"
+          },
+          "task": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "check"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/forecasting/backtest/heldout.py",
+      "fix_variants": {
+        "correct": {
+          "when": "unbound declaration",
+          "requires_approval": false,
+          "fix": "validate the bootstrap arguments for the same local draft. Never execute held-out scoring without approval."
+        }
+      },
+      "protects": "The requested uncertainty method uses supported positive replicates for its actual task."
     }
   }
 }

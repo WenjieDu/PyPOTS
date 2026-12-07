@@ -55,8 +55,16 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
     )
     diagnostic = run(*options, "--block", 8, ok=False)
     assert diagnostic["category"] == "INPUT"
-    assert "--block" in diagnostic["fix"]
-    assert ("5 complete blocks" if provenance else "Use --block 1.") in diagnostic["message"]
+    cause = diagnostic["cause"]
+    assert cause["origin"] == "ai4ts-cli" and cause["requires_approval"] is True
+    if provenance:
+        assert cause["reason"] == "BOOTSTRAP_SUPPORT_TOO_SHORT"
+        assert cause["details"] == {"complete_blocks": 5, "minimum": 20, "block": 8}
+        assert "5 complete blocks" in cause["message"] and "shorter block" in cause["fix"]
+    else:
+        assert cause["reason"] == "BOOTSTRAP_BLOCK_INVALID"
+        assert cause["details"] == {"check": "unit", "unit": "entity_or_sample", "minimum": 1}
+        assert "Use --block 1." in cause["message"]
     bootstrap_options = ("--block", 2) if provenance else ("--independent-samples",)
     selection = run(*options, *bootstrap_options, "--output_dir", tmp_path / "selected")
     output = tmp_path / "selected"
