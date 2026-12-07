@@ -11,6 +11,8 @@ from math import prod
 
 import click
 
+from pypots.utils.refusals import refusal
+
 from .agent_contract import CommandError, machine_requested, publish, report
 from .base import safe_print
 
@@ -194,7 +196,11 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
 
             checkpoint = load_checkpoint(path, trusted_legacy=True)
             if not isinstance(checkpoint, dict):
-                raise TypeError("Full-module legacy files must be migrated with BaseModel.load() and save().")
+                raise refusal(
+                    TypeError("Full-module legacy files must be migrated with BaseModel.load() and save()."),
+                    "ARTIFACT_FORMAT_LEGACY",
+                    variant="recover",
+                )
             found = checkpoint.get("metadata")
             if not as_json:
                 shapes = {

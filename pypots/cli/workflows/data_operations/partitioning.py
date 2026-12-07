@@ -7,6 +7,10 @@ import os
 
 import click
 
+from pypots.utils.refusals import refusal
+
+from ..recommendation import _recorded_registry
+
 
 def split_data(input_path, output_dir, train_ratio, val_ratio, test_ratio, seed):
     """Shuffle and partition aligned H5 data along the sample axis."""
@@ -27,9 +31,19 @@ def split_data(input_path, output_dir, train_ratio, val_ratio, test_ratio, seed)
     binding_attrs = {"pypots_binding", "ingestion_plan_sha256", "ingestion_execution_sha256", "input_sha256"}
     with h5py.File(input_path, "r") as handle:
         if binding_attrs.intersection(handle.attrs):
-            raise click.UsageError(
+            error = click.UsageError(
                 "Cannot randomly split a source-bound H5 file. "
                 "Use ai4ts-cli data plan on the original CSV to define the split."
+            )
+            if _recorded_registry(handle, input_path) is not None:
+                raise refusal(
+                    error, "PREDICTION_BINDING_MISMATCH", variant="preserve_split", details={"field": "split_role"}
+                )
+            raise refusal(
+                error,
+                "SPLIT_POLICY_UNSUPPORTED",
+                variant="choice",
+                details={"policy": "random", "operation": "split", "boundary": "binding_metadata"},
             )
 
     logger.info(

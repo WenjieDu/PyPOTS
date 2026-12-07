@@ -7,6 +7,8 @@ import inspect
 
 import click
 
+from pypots.utils.refusals import refusal
+
 from .composition import resolve_model_spec
 from .configuration import load_config
 from .model_registry import get_model_class, load_user_model_class
@@ -42,14 +44,26 @@ def predict_model(
     model_name = model or model_config.get("name")
     if model_class_ref is not None:
         if model_spec is not None or model_name is not None:
-            raise click.UsageError(
+            error = click.UsageError(
                 "--model-class cannot be combined with those options. "
                 "To use --model-class, drop --model and --model-spec and remove model.name from --config."
             )
-        model_class = load_user_model_class(model_class_ref, resolved_task)
+            if model_spec is not None or model is not None:
+                raise error
+            raise refusal(
+                error,
+                "CONFIGURATION_INVALID",
+                variant="correct",
+                details={"field": "model.name", "check": "exclusive_class"},
+            )
+        model_class = load_user_model_class(
+            model_class_ref, resolved_task, configured_task=config is not None and task is None
+        )
         model_kwargs = dict(model_config)
     elif model_spec is not None:
-        model_class, model_kwargs = resolve_model_spec(model_spec, resolved_task, model_name, model_config)
+        model_class, model_kwargs = resolve_model_spec(
+            model_spec, resolved_task, model_name, model_config, explicit_model=model is not None
+        )
     else:
         assert resolved_task is not None, "Task must be specified via --task or in the config file"
         assert model_name is not None, "Model name must be specified via --model or in the config file (model.name)"

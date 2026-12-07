@@ -180,3 +180,21 @@ def test_legacy_load_refuses_at_producer(tmp_path):
     with pytest.raises(ValueError) as raised:
         load_checkpoint(path)
     assert_produced(from_error(raised.value, "pypots-cli"), REGISTRY, "ARTIFACT_FORMAT_LEGACY", "recover")
+
+
+def test_trusted_full_module_inspection_refusal(tmp_path):
+    path = tmp_path / "legacy.pt"
+    torch.save(DummyModel().model, path)
+    before = path.read_bytes()
+    for mode in ([], ["--json"]):
+        reply = CliRunner().invoke(cli, ["model", "inspect", "--path", str(path), "--trusted-legacy", *mode])
+        assert reply.exit_code == 1, reply.output
+        if mode:
+            assert_produced(load_child(reply.stdout), REGISTRY, "ARTIFACT_FORMAT_LEGACY", "recover")
+    assert path.read_bytes() == before
+
+
+def test_public_invalid_restorer_factory_category():
+    with pytest.raises(TypeError) as caught:
+        pypots.register_model_restorer("imputation", DummyModel, factory=0)
+    assert from_error(caught.value, "pypots-cli")["category"] == "INPUT"

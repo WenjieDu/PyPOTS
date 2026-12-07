@@ -185,8 +185,13 @@ def data_prepare(
         except ImportError as error:
             raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages") from error
         if task is not None and task != ingestion_plan["request"]["task"]:
-            raise click.UsageError(
-                f"Plan/task override conflict. Drop --task or set --task {ingestion_plan['request']['task']}."
+            raise refusal(
+                click.UsageError(
+                    f"Plan/task override conflict. Drop --task or set --task {ingestion_plan['request']['task']}."
+                ),
+                "PLAN_OVERRIDE_MISMATCH",
+                variant="inherit",
+                details={"field": "task", "option": "--task"},
             )
         task = ingestion_plan["request"]["task"]
         preprocessing = preprocessing or "standard-v1"

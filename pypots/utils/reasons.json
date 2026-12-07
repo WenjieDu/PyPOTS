@@ -708,6 +708,11 @@
           "when": "Recorded prepared input, scaler, task state or prediction binding mismatch.",
           "fix": "Use the matching original prepared H5 or restore bound state with approval; for scoring use the original --ground_truth and --predictions, and ask before new held-out scoring.",
           "requires_approval": true
+        },
+        "preserve_split": {
+          "when": "a matching producer registry binds the H5 to its original source and split",
+          "fix": "Preserve the recorded split and ask the user before planning a new split on the original source; never strip binding metadata.",
+          "requires_approval": true
         }
       },
       "protects": "Prediction, scoring and preprocessing use the exact data and feature/target mapping used in training."
@@ -1223,11 +1228,122 @@
         },
         "matching_dataset": {
           "when": "user-supplied H5 does not satisfy the training reader contract",
-          "fix": "Pass the intended readable prepared training H5 to --data with the required split and array layout; do not edit a recorded dataset.",
+          "fix": "Pass the intended readable dataset to the original input option with the required contract; do not edit a recorded dataset.",
           "requires_approval": false
         }
       },
       "protects": "The command uses valid training arrays, split roles, dimensions and target mappings."
+    },
+    "PLAN_OVERRIDE_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "A current override conflicts with a verified plan or derived-result declaration.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "option": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/data/prepare.py",
+      "fix_variants": {
+        "inherit": {
+          "when": "conflicting current override",
+          "fix": "Use the original verified --plan and omit the conflicting --task override.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Preparation inherits the original task, roles, time/entity interpretation and evaluation boundaries."
+    },
+    "SPLIT_POLICY_UNSUPPORTED": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The requested transformation or partition policy cannot preserve the declared evaluation boundaries.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "operation": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "boundary": {
+            "type": "string",
+            "maxLength": 256
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/data_operations/partitioning.py",
+      "fix_variants": {
+        "choice": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Ask the user to choose an original unbound dataset or to plan a split on the original source with ai4ts-cli data plan; do not strip binding metadata."
+        }
+      },
+      "protects": "Transformations and sampling do not combine observations across protected role boundaries."
+    },
+    "CONFIGURATION_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "A supplied configuration or model specification conflicts with the requirements of the selected command.",
+      "groups": [
+        "reader_refusals"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "check": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "field",
+          "check"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/configuration.py",
+      "fix_variants": {
+        "correct": {
+          "when": "a configuration document conflicts with the selected operation",
+          "fix": "Ask the user to identify the intended compatible configuration or approve any change to the declaration; preserve the original file.",
+          "requires_approval": true
+        }
+      },
+      "protects": "The command uses only the intended model, task and permitted output declaration."
     }
   }
 }

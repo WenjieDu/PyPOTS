@@ -18,7 +18,7 @@ def test_split_rejects_source_bound_h5_before_writing(tmp_path, attribute):
         handle.attrs[attribute] = "bound"
     output = tmp_path / "splits"
     result = CliRunner().invoke(data, ["split", "--input", str(source), "--output_dir", str(output)])
-    assert result.exit_code == 2 and "source-bound H5" in result.stderr
+    assert result.exit_code == 1 and "source-bound H5" in result.stderr
     assert "ai4ts-cli data plan" in result.stderr
     assert not output.exists()
 

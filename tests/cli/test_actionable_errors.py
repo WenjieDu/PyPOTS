@@ -151,25 +151,28 @@ def test_data_plan_flag_and_array_copy(tmp_path, monkeypatch):
     source.touch()
     monkeypatch.setattr(ingestion, "validate_ingestion_plan", lambda *args: None)
     runner = CliRunner()
-    conflict = runner.invoke(
-        cli,
-        [
-            "data",
-            "prepare",
-            "--plan",
-            str(plan),
-            "--task",
-            "imputation",
-            "--input",
-            str(source),
-            "--output",
-            str(tmp_path / "out.h5"),
-            "--set_type",
-            "train",
-        ],
-    )
-    assert conflict.exit_code == 2
+    args = [
+        "data",
+        "prepare",
+        "--plan",
+        str(plan),
+        "--task",
+        "imputation",
+        "--input",
+        str(source),
+        "--output",
+        str(tmp_path / "out.h5"),
+        "--set_type",
+        "train",
+    ]
+    conflict = runner.invoke(cli, args)
+    assert conflict.exit_code == 1
     assert "Drop --task or set --task forecasting" in conflict.output
+    machine = runner.invoke(cli, [*args, "--json"])
+    assert machine.exit_code == 1, machine.output
+    entry = load_child(machine.stdout)["diagnostics"][0]
+    assert entry["category"] == "STATE" and entry["reason"] == "PLAN_OVERRIDE_MISMATCH"
+    assert not (tmp_path / "out.h5").exists()
 
     source = tmp_path / "array with spaces.npy"
     source.touch()

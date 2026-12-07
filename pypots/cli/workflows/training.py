@@ -8,6 +8,8 @@ from pathlib import Path
 
 import click
 
+from pypots.utils.refusals import refusal
+
 from ..base import training_log
 from .composition import resolve_model_spec
 from .configuration import load_config, merge_config_with_overrides
@@ -57,14 +59,26 @@ def run_training(
     model_name = model if model is not None else model_config.get("name")
     if model_class_ref is not None:
         if model_spec is not None or model_name is not None:
-            raise click.UsageError(
+            error = click.UsageError(
                 "--model-class cannot be combined with those options. "
                 "To use --model-class, drop --model and --model-spec and remove model.name from --config."
             )
-        model_class = load_user_model_class(model_class_ref, resolved_task)
+            if model_spec is not None or model is not None:
+                raise error
+            raise refusal(
+                error,
+                "CONFIGURATION_INVALID",
+                variant="correct",
+                details={"field": "model.name", "check": "exclusive_class"},
+            )
+        model_class = load_user_model_class(
+            model_class_ref, resolved_task, configured_task=config is not None and task is None
+        )
         model_name, model_kwargs = model_class.__name__, dict(model_config)
     elif model_spec is not None:
-        model_class, model_kwargs = resolve_model_spec(model_spec, resolved_task, model_name, model_config)
+        model_class, model_kwargs = resolve_model_spec(
+            model_spec, resolved_task, model_name, model_config, explicit_model=model is not None
+        )
         resolved_task, model_name = model_kwargs["spec"]["task"], model_class.__name__
     else:
         assert resolved_task is not None, "Task type must be specified in the config file or via --task"
@@ -141,7 +155,12 @@ def run_training(
     resolved_train_set = train_set if train_set is not None else data_config.get("train_set")
     resolved_val_set = val_set if val_set is not None else data_config.get("val_set", None)
     if model_spec is not None and resolved_train_set is None:
-        raise click.UsageError("--model-spec requires training data via --train_set or data.train_set in --config")
+        error = click.UsageError("--model-spec requires training data via --train_set or data.train_set in --config")
+        if config is None:
+            raise error
+        raise refusal(
+            error, "CONFIGURATION_INVALID", variant="correct", details={"field": "data.train_set", "check": "required"}
+        )
     assert resolved_train_set is not None, (
         "Training data path must be specified in the config file (data.train_set) or via --train_set"
     )

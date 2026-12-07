@@ -305,6 +305,7 @@ def test_fingerprints_binding_producing_coverage(tmp_path, monkeypatch):
     _anomaly_cases(tmp_path / "anomaly", witness)
     # The remaining DATASET_INVALID variant is witnessed by the real H5 tests below.
     observed.add(("DATASET_INVALID", "matching_dataset"))
+    _extra_binding_cases(tmp_path / "extra", witness)
     assert_producing_coverage(REGISTRY, observed, ["fingerprints_bindings"])
 
 
@@ -321,7 +322,8 @@ def test_fingerprints_ast_coverage():
         "anomaly_detection/backtest/run.py": {"RUN_RESUME_MISMATCH": 2},
         "cli/backtest/anomaly.py": {"REPORT_MISMATCH": 1},
         "cli/backtest/imputation.py": {"REPORT_MISMATCH": 1},
-        "cli/data/prepare.py": {"PLAN_INPUT_MISMATCH": 1},
+        "cli/data/prepare.py": {"PLAN_INPUT_MISMATCH": 1, "PLAN_OVERRIDE_MISMATCH": 1},
+        "cli/workflows/data_operations/partitioning.py": {"PREDICTION_BINDING_MISMATCH": 1},
         "cli/workflows/recommendation.py": {"DATASET_INVALID": 2, "PREDICTION_BINDING_MISMATCH": 2},
         "data/saving/h5.py": {"PREDICTION_BINDING_MISMATCH": 5},
         "forecasting/backtest/selection_receipts.py": {"RUN_RESUME_MISMATCH": 1},
@@ -430,3 +432,49 @@ def test_recommend_h5_os_access_failure(tmp_path, monkeypatch):
     monkeypatch.setattr(builtins, "open", denied)
     response = _cli_refusal(["recommend", "--task", "imputation", "--data", path])
     assert_produced(response, REGISTRY, "FILE_INACCESSIBLE", "restore_access", details={"path": path.name})
+
+
+def _extra_binding_cases(root, witness):
+    _, prepared = _prepared(root)
+    witness(
+        _cli_refusal(["data", "split", "--input", prepared, "--output_dir", root / "split"]),
+        "PREDICTION_BINDING_MISMATCH",
+        "preserve_split",
+        {"field": "split_role"},
+    )
+    plan_source = root / "plan_source.csv"
+    plan_source.write_text("a,b,c\n" + "\n".join(f"{i},{i * 2},{i * 3}" for i in range(60)))
+    plan = create_ingestion_plan(
+        plan_source,
+        task="forecasting",
+        roles={"feature_cols": ["a", "b", "c"]},
+        window_size=4,
+        horizon=2,
+        targets=["c", "a"],
+        split_policy="chronological",
+    )
+    assert plan["status"] == "ready", plan
+    path = root / "plan.json"
+    path.write_text(json.dumps(plan))
+    witness(
+        _cli_refusal(
+            [
+                "data",
+                "prepare",
+                "--input",
+                plan_source,
+                "--output",
+                root / "bad.h5",
+                "--set_type",
+                "train",
+                "--task",
+                "imputation",
+                "--plan",
+                path,
+            ]
+        ),
+        "PLAN_OVERRIDE_MISMATCH",
+        "inherit",
+        {"field": "task", "option": "--task"},
+    )
+    assert not (root / "bad.h5").exists() and not (root / "split").exists()

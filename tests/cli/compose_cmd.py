@@ -127,7 +127,7 @@ def test_train_model_spec_and_named_model_are_exclusive(spec_path):
     assert "drop --model and remove the model section from --config" in result.output
 
     result = CliRunner().invoke(cli, ["train", "--model-spec", str(spec_path), "--task", "imputation"])
-    assert result.exit_code == 2 and "Set --task forecasting" in result.output
+    assert result.exit_code == 1 and "Set --task forecasting" in result.output
 
 
 def test_train_model_spec_requires_a_log_directory_without_config(tmp_path, spec_path):

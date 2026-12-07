@@ -9,6 +9,8 @@ from pathlib import Path
 
 import click
 
+from pypots.utils.refusals import refusal
+
 from ..base import training_log
 from .configuration import load_config, merge_config_with_overrides
 from .model_registry import filter_model_kwargs, get_model_class, instantiate_candidate
@@ -110,10 +112,15 @@ def resolve_output_path(config_path: str, configured_output: str | None, cli_out
     try:
         candidate.relative_to(config_dir)
     except ValueError as exc:
-        raise click.BadParameter(
-            "output paths from a benchmark config must stay within the config directory; "
-            "use --output to explicitly write elsewhere",
-            param_hint="output",
+        raise refusal(
+            click.BadParameter(
+                "output paths from a benchmark config must stay within the config directory; "
+                "use --output to explicitly write elsewhere",
+                param_hint="output",
+            ),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "output", "check": "path_boundary"},
         ) from exc
     return str(candidate)
 

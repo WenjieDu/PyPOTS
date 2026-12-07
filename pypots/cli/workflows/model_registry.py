@@ -93,7 +93,7 @@ TASK_BASES = {  # BaseNN* classes do not inherit the plain task bases, so accept
 }
 
 
-def load_user_model_class(reference: str, task: str | None):
+def load_user_model_class(reference: str, task: str | None, *, configured_task=False):
     """Import a user-written model class named ``path/to/file.py:Class`` or ``package.module:Class``.
 
     This imports and runs the user's code, so the CLI calls it only for an explicit ``--model-class``. The class must
@@ -105,7 +105,14 @@ def load_user_model_class(reference: str, task: str | None):
     import click
 
     if task not in SUPPORTED_TASKS:
-        raise click.UsageError("--model-class requires --task or a task in --config")
+        error = click.UsageError("--model-class requires --task or a task in --config")
+        if configured_task:
+            from pypots.utils.refusals import refusal
+
+            raise refusal(
+                error, "CONFIGURATION_INVALID", variant="correct", details={"field": "task", "check": "supported"}
+            )
+        raise error
     source, separator, name = reference.rpartition(":")
     if not separator or not source or not name.isidentifier():
         raise click.BadParameter("expected FILE.py:Class or package.module:Class", param_hint="--model-class")

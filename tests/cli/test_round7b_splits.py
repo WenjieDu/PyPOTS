@@ -3,6 +3,7 @@
 import json
 from pathlib import Path
 
+import h5py
 import numpy as np
 import torch
 
@@ -105,6 +106,18 @@ def test_split_producers(tmp_path):
                 {"option": flag, "minimum": 0, "maximum": 1},
             )
             assert not output.exists()
+    bound = tmp_path / "unverified.h5"
+    with h5py.File(bound, "w") as handle:
+        handle["X"] = np.zeros((4, 2, 1))
+        handle.attrs["pypots_binding"] = "unverified"
+    output = tmp_path / "unverified-split"
+    witness(
+        _cli_refusal(["data", "split", "--input", bound, "--output_dir", output]),
+        "SPLIT_POLICY_UNSUPPORTED",
+        "choice",
+        {"policy": "random", "operation": "split", "boundary": "binding_metadata"},
+    )
+    assert not output.exists()
     assert_producing_coverage(REGISTRY, cases, ["splits_leakage"])
 
 

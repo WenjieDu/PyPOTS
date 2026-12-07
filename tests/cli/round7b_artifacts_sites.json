@@ -1,4 +1,13 @@
 {
+  "cli/model.py": [
+    [
+      "model_inspect",
+      "refusal",
+      "ARTIFACT_FORMAT_LEGACY",
+      "3c1c7761f77baf8f9938",
+      1
+    ]
+  ],
   "cli/workflows/recommendation.py": [
     [
       "_h5_read_refusal",

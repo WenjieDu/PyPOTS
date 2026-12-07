@@ -17,6 +17,15 @@
       1
     ]
   ],
+  "cli/workflows/data_operations/partitioning.py": [
+    [
+      "split_data",
+      "refusal",
+      "SPLIT_POLICY_UNSUPPORTED",
+      "4ee5ad1617675dfbb046",
+      1
+    ]
+  ],
   "cli/workflows/evaluation/classification.py": [
     [
       "evaluate_classification",
