@@ -39,6 +39,16 @@ def test_command_validation_remedies(tmp_path, args, remedy):
     result = CliRunner().invoke(cli, args)
     assert result.exit_code != 0
     assert remedy in result.output
+    if remedy == "Set --output_dir":
+        # Existing occupied benchmark destination is the approved P-1253 exit change.
+        from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced, fix_reference_problems
+
+        assert result.exit_code == 1
+        machine = CliRunner().invoke(cli, [*args, "--json"])
+        assert machine.exit_code == 1, machine.output
+        document = json.loads(machine.stdout)
+        assert_produced(document, REGISTRY, "OUTPUT_OCCUPIED", "rerun")
+        assert not fix_reference_problems(document, {"pypots-cli": cli})
 
 
 @pytest.mark.parametrize("command", ["train", "predict"])

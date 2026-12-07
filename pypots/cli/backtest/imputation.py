@@ -10,6 +10,8 @@ from pathlib import Path
 
 import click
 
+from pypots.utils.refusals import refusal
+
 from ..agent_contract import publish
 from ..workflows.configuration import load_config
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
@@ -153,7 +155,12 @@ def report(output, path, check):
     from ...imputation.backtest.views import render_report
 
     if path.resolve().is_relative_to(output.resolve()):
-        raise ValueError("Write the Markdown report outside the sealed backtest run.")
+        raise refusal(
+            ValueError("Write the Markdown report outside the sealed backtest run."),
+            "OUTPUT_PATH_UNSAFE",
+            variant="fresh",
+            message="The report destination is inside the sealed run.",
+        )
     text = render_report(output)
     if check:
         if path.read_bytes() != text.encode():

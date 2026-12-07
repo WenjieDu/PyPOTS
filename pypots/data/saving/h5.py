@@ -11,6 +11,8 @@ from datetime import datetime
 
 import h5py
 
+from pypots.utils.refusals import refusal
+
 from ...utils.file import create_dir_if_not_exist, extract_parent_dir
 from ...utils.logging import logger
 
@@ -218,7 +220,12 @@ def save_bound_predictions(predictions, output_path, input_path):
     if os.path.abspath(output_path) == os.path.abspath(input_path) or (
         os.path.exists(output_path) and os.path.samefile(output_path, input_path)
     ):
-        raise ValueError("Prediction output must not overwrite its input dataset. Set --output to a separate H5 file.")
+        raise refusal(
+            ValueError("Prediction output must not overwrite its input dataset. Set --output to a separate H5 file."),
+            "OUTPUT_PATH_UNSAFE",
+            variant="fresh",
+            message="The prediction output refers to its input dataset.",
+        )
 
     save_dict_into_h5(predictions, str(output_path))
     with h5py.File(input_path, "r") as source, h5py.File(output_path, "a") as target:

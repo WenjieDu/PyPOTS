@@ -543,6 +543,68 @@
         }
       },
       "retired": false
+    },
+    "OUTPUT_OCCUPIED": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "An output file or directory already exists at the requested destination.",
+      "groups": [
+        "lifecycle_confirmation"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 512
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/data_operations/benchmarks.py",
+      "fix_variants": {
+        "rerun": {
+          "when": "Requested destination already exists.",
+          "fix": "Set --output_dir to an unused directory for pypots-cli data load, or --output to an unused file for pypots-cli data reconstruct. Keep the same input.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Existing outputs are not overwritten by an unrelated operation."
+    },
+    "OUTPUT_PATH_UNSAFE": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "An output path would overwrite input data or write within a sealed run.",
+      "groups": [
+        "lifecycle_confirmation"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "protected_path": {
+            "type": "string",
+            "maxLength": 512
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/data/saving/h5.py",
+      "fix_variants": {
+        "fresh": {
+          "when": "this recorded condition",
+          "fix": "use a separate --output or report destination outside the existing run.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Prediction and reports cannot modify their source or sealed evaluation evidence."
     }
   }
 }

@@ -1344,6 +1344,14 @@ def test_a_plan_that_is_not_ready_is_reported_as_its_wrapper(source_plan, tmp_pa
     assert "reason" not in refusal and refusal["cause"]["origin"] == "ai4ts-cli"
     assert refusal["cause"]["reason"] == "PLAN_NOT_READY"
     assert refusal["cause"]["details"]["texts"] == ["Declare the horizon"]
+    from pathlib import Path
+
+    import ai4ts
+
+    from tests.cli.test_tsa_cli_reasons import assert_produced
+
+    registry = json.loads((Path(ai4ts.__file__).parent / "reasons.json").read_text())
+    assert_produced(json.loads(result.stdout), registry, "PLAN_NOT_READY", "bound_or_unknown", wrapped=True)
 
     unsupported = tmp_path / "unsupported.json"
     unsupported.write_text(json.dumps({**plan, "version": 99}))

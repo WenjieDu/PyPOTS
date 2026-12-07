@@ -75,10 +75,11 @@ def diagnostic(error):
     category, target, message = None, None, None
     if isinstance(error, click.ClickException):
         message = error.format_message()
-        if isinstance(error, click.UsageError):
-            category = "USAGE"
-        elif not isinstance(error, CommandError):
-            category = "INPUT"
+        if getattr(error, "category", None) not in core.CATEGORIES:
+            if isinstance(error, click.UsageError):
+                category = "USAGE"
+            elif not isinstance(error, CommandError):
+                category = "INPUT"
     if isinstance(error, click.BadParameter):
         target = error.param_hint or (error.param.get_error_hint(error.ctx) if error.param else None)
         if isinstance(target, (tuple, list)):

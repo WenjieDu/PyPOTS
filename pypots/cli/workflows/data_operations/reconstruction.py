@@ -8,6 +8,8 @@ import os
 
 import click
 
+from pypots.utils.refusals import refusal
+
 from .preparation import require_source_bridge
 
 
@@ -31,8 +33,13 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
     loaded = load_dict_from_h5(predictions)
     registry = WindowRegistry.from_json(registry_path)
     if os.path.lexists(output_path):
-        raise click.ClickException(
-            f"{output_path} already exists. Set --output to a new file to preserve existing data."
+        raise refusal(
+            click.ClickException(
+                f"{output_path} already exists. Set --output to a new file to preserve existing data."
+            ),
+            "OUTPUT_OCCUPIED",
+            variant="rerun",
+            message="The requested reconstruction output file already exists.",
         )
     if key is None:
         if registry.task_type in loaded:
