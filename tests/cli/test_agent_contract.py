@@ -93,8 +93,11 @@ def test_empty_run_has_structured_failure(tmp_path):
     path = ("backtest", "show")
     result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--json"])
     response = assert_response(result, path, "error", 1)
-    assert response["diagnostics"][0]["category"] == "STATE"
-    assert response["diagnostics"][0]["fix"]
+    refusal = response["diagnostics"][0]
+    assert refusal["category"] == "STATE"
+    assert refusal["cause"]["origin"] == "ai4ts-cli"
+    assert refusal["cause"]["reason"] == "RUN_MANIFEST_MISSING"
+    assert refusal["cause"]["fix"] and refusal["cause"]["requires_approval"] is True
 
 
 def test_models_list_success():

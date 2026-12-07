@@ -33,7 +33,7 @@ def test(ctx, output, replicates, block, retry, exploratory, reason, json_output
                 replicates,
                 block,
                 command=ctx.meta["backtest_command"],
-                mode=test_mode(retry, exploratory),
+                mode=test_mode(retry, exploratory, reason),
                 reason=reason,
             )
     except (ValueError, OSError, KeyError, RuntimeError) as error:

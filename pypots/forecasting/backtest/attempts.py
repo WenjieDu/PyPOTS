@@ -4,6 +4,8 @@ from contextlib import contextmanager
 
 from ai4ts.evaluation import receipts
 
+from pypots.utils.refusals import refusal
+
 from .artifacts import run_lock
 
 
@@ -26,7 +28,12 @@ def test_result(output):
 def require_selection_open(output):
     """Refuse selection changes once held-out metrics have been produced."""
     if (output / "manifest.json").is_file() and test_state(output)["used"]:
-        raise ValueError("Selection is frozen after test use. Start a new run directory.")
+        raise refusal(
+            ValueError("Selection is frozen after test use. Start a new run directory."),
+            "TEST_ALREADY_USED",
+            variant="choice",
+            details={"path": "manifest.json", "test_access": "used"},
+        )
 
 
 @contextmanager

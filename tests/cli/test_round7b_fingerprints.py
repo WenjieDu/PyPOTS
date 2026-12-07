@@ -315,6 +315,7 @@ def test_fingerprints_ast_coverage():
     from tests.cli.test_tsa_cli_reasons import coverage_problems
 
     expected = {
+        "anomaly_detection/backtest/heldout.py": {"TEST_RUNTIME_MISMATCH": 1},
         "anomaly_detection/backtest/run.py": {"RUN_RESUME_MISMATCH": 2},
         "cli/backtest/anomaly.py": {"REPORT_MISMATCH": 1},
         "cli/backtest/imputation.py": {"REPORT_MISMATCH": 1},

@@ -106,7 +106,9 @@ def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length
 def test(ctx, output, retry, exploratory, reason):
     from ...imputation.backtest.run import test_run
 
-    return test_run(output, mode=test_mode(retry, exploratory), reason=reason, command=ctx.meta["backtest_command"])
+    return test_run(
+        output, mode=test_mode(retry, exploratory, reason), reason=reason, command=ctx.meta["backtest_command"]
+    )
 
 
 @imputation.command()

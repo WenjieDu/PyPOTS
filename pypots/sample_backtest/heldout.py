@@ -47,7 +47,12 @@ def test_run(output, *, task, external=None, command=(), mode="first", reason=No
         validate_source(source, plan)
         bootstrap, groups = state.get("bootstrap"), None
         if bootstrap != selection.get("bootstrap"):
-            raise ValueError("Test requires the bootstrap settings recorded during selection.")
+            raise refusal(
+                ValueError("Test requires the bootstrap settings recorded during selection."),
+                "TEST_SETTINGS_MISMATCH",
+                variant="recover",
+                details={"field": "bootstrap"},
+            )
         if bootstrap is not None:
             expected, groups = plan_bootstrap(
                 source,
@@ -57,7 +62,12 @@ def test_run(output, *, task, external=None, command=(), mode="first", reason=No
                 block=bootstrap.get("block"),
             )
             if expected != bootstrap:
-                raise ValueError("Classification bootstrap settings differ from the bound plan.")
+                raise refusal(
+                    ValueError("Classification bootstrap settings differ from the bound plan."),
+                    "TEST_SETTINGS_MISMATCH",
+                    variant="recover",
+                    details={"field": "bootstrap_plan"},
+                )
         with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             train = load_split(source, plan, "train")
             heldout = load_split(source, plan, "test")

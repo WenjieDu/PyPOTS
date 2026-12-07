@@ -794,7 +794,8 @@
       "category": "ENVIRONMENT",
       "definition": "The installed runtime or external adapter versions differ from those recorded during selection.",
       "groups": [
-        "fingerprints_bindings"
+        "fingerprints_bindings",
+        "frozen_selection_test_access"
       ],
       "details": {
         "type": "object",
@@ -1006,6 +1007,154 @@
           "when": "unbound declaration",
           "requires_approval": false,
           "fix": "Validate the named training parameter and resubmit the same local fitting request within the existing resource authorization."
+        }
+      },
+      "retired": false
+    },
+    "TEST_ALREADY_USED": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "Selection is frozen because test access has already occurred.",
+      "protects": "Test evidence cannot influence validation selection.",
+      "groups": [
+        "frozen_selection_test_access"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "test_access": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "path",
+          "test_access"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/forecasting/backtest/attempts.py",
+      "fix_variants": {
+        "choice": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Preserve original selection; decide a new run in a separate --output_dir or exploratory follow-up, never new confirmatory selection on the same holdout."
+        }
+      },
+      "retired": false
+    },
+    "TEST_ATTEMPT_OPTIONS_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "USAGE",
+      "definition": "The invocation requests incompatible test attempt options or a reason incompatible with its mode.",
+      "protects": "Attempt type cannot be ambiguous.",
+      "groups": [
+        "frozen_selection_test_access"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20
+          },
+          "options_total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "options",
+          "options_total"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/cli/backtest/options.py",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain approval for the actual test attempt; specify only --retry or --exploratory with required reason on the original backtest test command."
+        }
+      },
+      "retired": false
+    },
+    "TEST_LABELS_MISSING": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The requested anomaly test lacks labels required for test accuracy.",
+      "protects": "An unlabelled run does not claim accuracy or test access.",
+      "groups": [
+        "frozen_selection_test_access"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/anomaly_detection/backtest/heldout.py",
+      "fix_variants": {
+        "choice": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain legitimate labels in a new agreed design, or report only ranking/descriptive results; do not invent labels."
+        }
+      },
+      "retired": false
+    },
+    "TEST_SETTINGS_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "The requested test candidate/settings, context/delay or bootstrap settings differ from the frozen validation settings.",
+      "protects": "Held-out evaluation is performed under the exact frozen selection and uncertainty design.",
+      "groups": [
+        "frozen_selection_test_access"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "expected": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "actual": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "field"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/imputation/backtest/heldout.py",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain approval before held-out scoring using the recorded settings; omit conflicting overrides. If settings must change, use a separately approved exploratory study."
         }
       },
       "retired": false

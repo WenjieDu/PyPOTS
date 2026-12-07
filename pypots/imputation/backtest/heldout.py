@@ -16,6 +16,8 @@ from ai4ts.evaluation.receipts import (
 )
 from ai4ts.evaluation.tables import write_tables
 
+from pypots.utils.refusals import refusal
+
 from ...forecasting.backtest.artifacts import run_lock
 from ...forecasting.backtest.attempts import scoring_attempt
 from .candidate_evaluation import _evaluated, _measure_external
@@ -34,18 +36,38 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
         identity = state["identity"]
         for setting, default in (("context", "retrospective"), ("delay", 0)):
             if state["holdout"].get(setting, default) != selection["holdout"].get(setting, default):
-                raise ValueError("Test requires the context and delay recorded during selection.")
+                raise refusal(
+                    ValueError("Test requires the context and delay recorded during selection."),
+                    "TEST_SETTINGS_MISMATCH",
+                    variant="recover",
+                    details={"field": setting},
+                )
         if identity["external"] != {name: adapter.metadata for name, adapter in external.items()}:
-            raise ValueError("Test requires the same fitted candidates and versions used in selection.")
+            raise refusal(
+                ValueError("Test requires the same fitted candidates and versions used in selection."),
+                "TEST_SETTINGS_MISMATCH",
+                variant="recover",
+                details={"field": "external"},
+            )
         bootstrap, grid = state.get("bootstrap"), None
         if bootstrap != selection.get("bootstrap"):
-            raise ValueError("Test requires the bootstrap settings recorded during selection.")
+            raise refusal(
+                ValueError("Test requires the bootstrap settings recorded during selection."),
+                "TEST_SETTINGS_MISMATCH",
+                variant="recover",
+                details={"field": "bootstrap"},
+            )
         if bootstrap is not None:
             expected, grid = plan_bootstrap(
                 source, plan, replicates=bootstrap["replicates"], block=bootstrap["block"], seed=identity["seed"]
             )
             if expected != bootstrap:
-                raise ValueError("Imputation bootstrap settings differ from the bound plan.")
+                raise refusal(
+                    ValueError("Imputation bootstrap settings differ from the bound plan."),
+                    "TEST_SETTINGS_MISMATCH",
+                    variant="recover",
+                    details={"field": "bootstrap_plan"},
+                )
         with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             train, scaler = prepare_training(source, plan)
             if state_sha256(scaler) != selection["scaler_sha256"]:

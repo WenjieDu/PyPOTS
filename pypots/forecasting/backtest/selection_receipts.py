@@ -55,7 +55,12 @@ def read_selection_run(output, state_path, resume, identity, source, baselines_o
     if previous is not None:
         tested = test_state(output)
         if tested["used"]:
-            raise ValueError("Selection is frozen after test use. Start a new run directory.")
+            raise refusal(
+                ValueError("Selection is frozen after test use. Start a new run directory."),
+                "TEST_ALREADY_USED",
+                variant="choice",
+                details={"path": "manifest.json", "test_access": "used"},
+            )
         access = tested["attempts"]
     state = (
         read_json(state_path)
