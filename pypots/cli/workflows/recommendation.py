@@ -217,92 +217,95 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
         )
     if Path(data_path).suffix.lower() not in (".h5", ".hdf5"):
         raise click.BadParameter("set --data to prepared forecasting train.h5 or train.hdf5", param_hint="--data")
-    with h5py.File(data_path) as handle:
-        if handle.attrs.get("split_role", "train") not in ("train", b"train"):
-            _dataset_refusal(
-                click.BadParameter("set --data to train.h5 from pypots-cli data prepare", param_hint="--data"),
-                "split_role",
-                bound=_recorded_role_changed(handle, data_path, handle.attrs.get("split_role", "train")),
-            )
-        data = {}
-        for key in ("X", "X_pred"):
-            dataset = handle.get(key)
+    try:
+        with h5py.File(data_path) as handle:
+            if handle.attrs.get("split_role", "train") not in ("train", b"train"):
+                _dataset_refusal(
+                    click.BadParameter("set --data to train.h5 from pypots-cli data prepare", param_hint="--data"),
+                    "split_role",
+                    bound=_recorded_role_changed(handle, data_path, handle.attrs.get("split_role", "train")),
+                )
+            data = {}
+            for key in ("X", "X_pred"):
+                dataset = handle.get(key)
+                if (
+                    not isinstance(dataset, h5py.Dataset)
+                    or dataset.ndim != 3
+                    or not dataset.size
+                    or dataset.dtype.kind not in "biuf"
+                ):
+                    _dataset_refusal(
+                        click.BadParameter(
+                            f"prepare a training H5 with nonempty numeric {key} shaped (samples, steps, features)",
+                            param_hint="--data",
+                        ),
+                        _array_check(dataset, h5py),
+                        field=key,
+                        bound=_recorded_forecast_binding(handle, data_path),
+                    )
+                data[key] = dataset[()]
+            if len(data["X"]) != len(data["X_pred"]):
+                _dataset_refusal(
+                    click.BadParameter(
+                        "X and X_pred must have the same number of windows. Regenerate train.h5 with pypots-cli data prepare.",
+                        param_hint="--data",
+                    ),
+                    "window_count",
+                    bound=_recorded_forecast_binding(handle, data_path),
+                )
+            if "X_pred_valid_mask" in handle:
+                valid = handle["X_pred_valid_mask"][()]
+                if valid.shape != data["X_pred"].shape or not np.isin(valid, (0, 1)).all():
+                    _dataset_refusal(
+                        click.BadParameter(
+                            "invalid X_pred_valid_mask. Regenerate train.h5 with pypots-cli data prepare.",
+                            param_hint="--data",
+                        ),
+                        "mask",
+                        bound=_recorded_forecast_binding(handle, data_path),
+                    )
+                data["X_pred"] = np.where(valid, data["X_pred"], np.nan)
+            task_state = json.loads(handle.attrs.get("task_state", "{}"))
             if (
-                not isinstance(dataset, h5py.Dataset)
-                or dataset.ndim != 3
-                or not dataset.size
-                or dataset.dtype.kind not in "biuf"
+                not isinstance(task_state, dict)
+                or task_state.get("n_pred_steps", data["X_pred"].shape[1]) != data["X_pred"].shape[1]
+            ):
+                error = click.BadParameter(
+                    "task state does not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
+                    param_hint="--data",
+                )
+                if _recorded_forecast_binding(handle, data_path):
+                    raise refusal(
+                        error,
+                        "PREDICTION_BINDING_MISMATCH",
+                        variant="recover",
+                        details={"field": "horizon"},
+                        message="The recorded task horizon differs from X_pred.",
+                    )
+                raise refusal(
+                    error,
+                    "DATASET_INVALID",
+                    variant="correct_input",
+                    details={"check": "horizon"},
+                    message="The supplied task state differs from the X_pred horizon.",
+                )
+            targets = task_state.get("target_features")
+            if targets is not None and (
+                not isinstance(targets, list)
+                or len(targets) != data["X_pred"].shape[-1]
+                or not all(isinstance(name, str) and name for name in targets)
+                or len(set(targets)) != len(targets)
             ):
                 _dataset_refusal(
                     click.BadParameter(
-                        f"prepare a training H5 with nonempty numeric {key} shaped (samples, steps, features)",
+                        "target_features do not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
                         param_hint="--data",
                     ),
-                    _array_check(dataset, h5py),
-                    field=key,
+                    "feature_width",
                     bound=_recorded_forecast_binding(handle, data_path),
                 )
-            data[key] = dataset[()]
-        if len(data["X"]) != len(data["X_pred"]):
-            _dataset_refusal(
-                click.BadParameter(
-                    "X and X_pred must have the same number of windows. Regenerate train.h5 with pypots-cli data prepare.",
-                    param_hint="--data",
-                ),
-                "window_count",
-                bound=_recorded_forecast_binding(handle, data_path),
-            )
-        if "X_pred_valid_mask" in handle:
-            valid = handle["X_pred_valid_mask"][()]
-            if valid.shape != data["X_pred"].shape or not np.isin(valid, (0, 1)).all():
-                _dataset_refusal(
-                    click.BadParameter(
-                        "invalid X_pred_valid_mask. Regenerate train.h5 with pypots-cli data prepare.",
-                        param_hint="--data",
-                    ),
-                    "mask",
-                    bound=_recorded_forecast_binding(handle, data_path),
-                )
-            data["X_pred"] = np.where(valid, data["X_pred"], np.nan)
-        task_state = json.loads(handle.attrs.get("task_state", "{}"))
-        if (
-            not isinstance(task_state, dict)
-            or task_state.get("n_pred_steps", data["X_pred"].shape[1]) != data["X_pred"].shape[1]
-        ):
-            error = click.BadParameter(
-                "task state does not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
-                param_hint="--data",
-            )
-            if _recorded_forecast_binding(handle, data_path):
-                raise refusal(
-                    error,
-                    "PREDICTION_BINDING_MISMATCH",
-                    variant="recover",
-                    details={"field": "horizon"},
-                    message="The recorded task horizon differs from X_pred.",
-                )
-            raise refusal(
-                error,
-                "DATASET_INVALID",
-                variant="correct_input",
-                details={"check": "horizon"},
-                message="The supplied task state differs from the X_pred horizon.",
-            )
-        targets = task_state.get("target_features")
-        if targets is not None and (
-            not isinstance(targets, list)
-            or len(targets) != data["X_pred"].shape[-1]
-            or not all(isinstance(name, str) and name for name in targets)
-            or len(set(targets)) != len(targets)
-        ):
-            _dataset_refusal(
-                click.BadParameter(
-                    "target_features do not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
-                    param_hint="--data",
-                ),
-                "feature_width",
-                bound=_recorded_forecast_binding(handle, data_path),
-            )
+    except OSError as error:
+        _h5_read_refusal(data_path, error)
 
     properties = forecast_properties(data)
     records = []

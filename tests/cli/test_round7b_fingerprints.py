@@ -425,7 +425,9 @@ def test_recommend_general_h5_content(tmp_path, fault):
     assert path.read_bytes() == before
 
 
-@pytest.mark.parametrize("fault", ["split_role", "rank", "dtype", "window_count", "mask", "feature_width", "horizon"])
+@pytest.mark.parametrize(
+    "fault", ["split_role", "rank", "dtype", "window_count", "mask", "feature_width", "horizon", "format"]
+)
 @pytest.mark.parametrize("bound", [False, True])
 def test_recommend_forecast_h5_content(tmp_path, fault, bound):
     if bound:
@@ -435,32 +437,35 @@ def test_recommend_forecast_h5_content(tmp_path, fault, bound):
         with h5py.File(path, "w") as handle:
             handle["X"] = np.zeros((2, 4, 2))
             handle["X_pred"] = np.zeros((2, 2, 1))
-    with h5py.File(path, "a") as handle:
-        shape = handle["X_pred"].shape
-        if fault == "split_role":
-            handle.attrs["split_role"] = "test"
-        elif fault in ("rank", "dtype", "window_count"):
-            del handle["X_pred"]
-            new_shape = (
-                shape[:2] if fault == "rank" else (shape[0] + 1, *shape[1:]) if fault == "window_count" else shape
-            )
-            handle["X_pred"] = np.zeros(new_shape, dtype="S1" if fault == "dtype" else "f4")
-        elif fault == "mask":
-            if "X_pred_valid_mask" in handle:
-                del handle["X_pred_valid_mask"]
-            handle["X_pred_valid_mask"] = np.zeros((1, 1, 1))
-        else:
-            state = json.loads(handle.attrs.get("task_state", "{}"))
-            state["target_features" if fault == "feature_width" else "n_pred_steps"] = (
-                ["a"] * (shape[-1] + 1) if fault == "feature_width" else shape[1] + 1
-            )
-            handle.attrs["task_state"] = json.dumps(state)
+    if fault == "format":
+        path.write_bytes(b"not HDF5")
+    else:
+        with h5py.File(path, "a") as handle:
+            shape = handle["X_pred"].shape
+            if fault == "split_role":
+                handle.attrs["split_role"] = "test"
+            elif fault in ("rank", "dtype", "window_count"):
+                del handle["X_pred"]
+                new_shape = (
+                    shape[:2] if fault == "rank" else (shape[0] + 1, *shape[1:]) if fault == "window_count" else shape
+                )
+                handle["X_pred"] = np.zeros(new_shape, dtype="S1" if fault == "dtype" else "f4")
+            elif fault == "mask":
+                if "X_pred_valid_mask" in handle:
+                    del handle["X_pred_valid_mask"]
+                handle["X_pred_valid_mask"] = np.zeros((1, 1, 1))
+            else:
+                state = json.loads(handle.attrs.get("task_state", "{}"))
+                state["target_features" if fault == "feature_width" else "n_pred_steps"] = (
+                    ["a"] * (shape[-1] + 1) if fault == "feature_width" else shape[1] + 1
+                )
+                handle.attrs["task_state"] = json.dumps(state)
     before = path.read_bytes()
     output = tmp_path / "configs"
     reply = _cli_refusal(
         ["recommend", "--task", "forecasting", "--data", path, "--models", "DLinear", "--output_dir", output]
     )
-    if bound:
+    if bound and fault != "format":
         assert_produced(reply, REGISTRY, "PREDICTION_BINDING_MISMATCH", "recover")
     else:
         entry = assert_produced(
@@ -470,7 +475,8 @@ def test_recommend_forecast_h5_content(tmp_path, fault, bound):
     assert path.read_bytes() == before and not output.exists()
 
 
-def test_recommend_h5_os_access_failure(tmp_path, monkeypatch):
+@pytest.mark.parametrize("task", ["imputation", "forecasting"])
+def test_recommend_h5_os_access_failure(tmp_path, monkeypatch, task):
     import builtins
     from pathlib import Path
 
@@ -484,8 +490,13 @@ def test_recommend_h5_os_access_failure(tmp_path, monkeypatch):
         return original_open(file, *args, **kwargs)
 
     monkeypatch.setattr(builtins, "open", denied)
-    response = _cli_refusal(["recommend", "--task", "imputation", "--data", path])
+    before = path.read_bytes()
+    output = tmp_path / "configs"
+    args = ["recommend", "--task", task, "--data", path]
+    args += ["--models", "DLinear", "--output_dir", output] if task == "forecasting" else ["--output", output]
+    response = _cli_refusal(args)
     assert_produced(response, REGISTRY, "FILE_INACCESSIBLE", "restore_access", details={"path": path.name})
+    assert path.read_bytes() == before and not output.exists()
 
 
 def _extra_binding_cases(root, witness):
