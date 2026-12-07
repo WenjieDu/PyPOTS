@@ -90,7 +90,14 @@ def select(
     if set(configs) - set(candidates) or any(not isinstance(value, dict) for value in configs.values()):
         raise ValueError("Configs must map requested neural candidate names to constructor options.")
     if type(max_epochs) is not int or max_epochs < 1 or not np.isfinite(budget_seconds) or budget_seconds <= 0:
-        raise ValueError("Set positive max_epochs and a finite positive budget_seconds.")
+        raise refusal(
+            ValueError("Set positive max_epochs and a finite positive budget_seconds."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "max_epochs", "check": "positive_integer", "minimum": 1}
+            if type(max_epochs) is not int or max_epochs < 1
+            else {"field": "budget_seconds", "check": "finite_positive", "minimum": 0},
+        )
     identity = {
         "source_sha256": plan["source_sha256"],
         "plan_sha256": file_sha256(plan_path),

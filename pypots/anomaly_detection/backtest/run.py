@@ -75,9 +75,21 @@ def select(
     if any(adapter.kind not in ("fit_free", "fitted") for adapter in external.values()):
         raise ValueError("External candidate kinds must be fit_free or fitted.")
     if type(window) is not int or window < 2 or type(max_epochs) is not int or max_epochs < 1:
-        raise ValueError("Use window >= 2 and max_epochs >= 1.")
+        raise refusal(
+            ValueError("Use window >= 2 and max_epochs >= 1."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "window", "check": "positive_integer", "minimum": 2}
+            if type(window) is not int or window < 2
+            else {"field": "max_epochs", "check": "positive_integer", "minimum": 1},
+        )
     if not np.isfinite(budget_seconds) or budget_seconds <= 0:
-        raise ValueError("Use a finite positive training budget.")
+        raise refusal(
+            ValueError("Use a finite positive training budget."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "budget_seconds", "check": "finite_positive", "minimum": 0},
+        )
     with lock_run(output, resume) as state_path:
         require_selection_open(output)
         saved = read_json(state_path) if resume else None

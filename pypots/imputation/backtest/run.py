@@ -77,7 +77,14 @@ def select(
     if any(not name or not name.replace("_", "").replace("-", "").isalnum() for name in names):
         raise ValueError("Candidate names must contain only letters, numbers, underscores or hyphens.")
     if type(max_epochs) is not int or max_epochs < 1 or not np.isfinite(budget_seconds) or budget_seconds <= 0:
-        raise ValueError("Set positive max_epochs and a finite positive budget_seconds.")
+        raise refusal(
+            ValueError("Set positive max_epochs and a finite positive budget_seconds."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "max_epochs", "check": "positive_integer", "minimum": 1}
+            if type(max_epochs) is not int or max_epochs < 1
+            else {"field": "budget_seconds", "check": "finite_positive", "minimum": 0},
+        )
     if set(configs) - set(candidates):
         raise ValueError("Model overrides must name a requested neural candidate.")
     state = {

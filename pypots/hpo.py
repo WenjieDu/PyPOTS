@@ -313,7 +313,14 @@ def optimize(
 
     if max_epochs is not None:
         if type(max_epochs) is not int or max_epochs < 1:
-            raise ValueError("max_epochs must be a positive integer")
+            from pypots.utils.refusals import refusal
+
+            raise refusal(
+                ValueError("max_epochs must be a positive integer"),
+                "TRAINING_DECLARATION_INVALID",
+                variant="correct",
+                details={"field": "max_epochs", "check": "positive_integer", "minimum": 1},
+            )
         if "epochs" not in constructor_params:
             raise ValueError(f"{model_name} does not expose an epochs parameter")
 

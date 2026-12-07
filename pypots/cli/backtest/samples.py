@@ -29,6 +29,15 @@ def _command(fn):
             with redirect_stdout(sys.stderr):
                 result = fn(*args, **kwargs)
         except (ValueError, OSError, KeyError, TypeError, RuntimeError, ImportError) as error:
+            # Preserve our own typed INPUT refusal at the existing Click boundary.
+            # A same-origin reason is not a child-tool invocation; retain the legacy
+            # category/exit of other cases until their own migration is reviewed.
+            if (
+                getattr(error, "origin", None) == "pypots-cli"
+                and getattr(error, "category", None) == "INPUT"
+                and getattr(error, "reason", None)
+            ):
+                raise click.ClickException(str(error)) from error
             if fix := getattr(error, "fix", None):
                 raise CommandError(str(error), fix=fix) from error
             raise click.ClickException(str(error)) from error

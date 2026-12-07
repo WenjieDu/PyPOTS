@@ -21,6 +21,7 @@ from ai4ts.evaluation.scoring import FORECAST_SELECTION_METRICS, forecast_select
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from ...cli.workflows.model_registry import list_available_models
+from ...utils.refusals import refusal
 from ...utils.tsa_cli_core import carries_contract
 from .artifacts import lock_run, progress, read_candidate, recorded_budget, versions
 from .baselines import baseline_predictions
@@ -96,7 +97,12 @@ def select(
     if not baselines_only and candidates is None:
         raise SelectionUsageError("Supply --candidates or use --baselines_only.")
     if not math.isfinite(budget_seconds) or budget_seconds <= 0:
-        raise ValueError("Set --budget_seconds to a finite positive duration.")
+        raise refusal(
+            ValueError("Set --budget_seconds to a finite positive duration."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "budget_seconds", "check": "finite_positive", "minimum": 0},
+        )
     if estimate_only and resume:
         raise ValueError("--estimate_only cannot be combined with --resume. Drop --resume to probe only.")
     device = forecasting_device(device)

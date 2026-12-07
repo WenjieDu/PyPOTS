@@ -968,6 +968,47 @@
         }
       },
       "protects": "The requested uncertainty method uses supported positive replicates for its actual task."
+    },
+    "TRAINING_DECLARATION_INVALID": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "An unbound Python/configuration fitting request specifies an invalid epoch, window or resource bound.",
+      "protects": "Model fitting uses a supported finite training declaration.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string"
+          },
+          "minimum": {
+            "type": "number"
+          },
+          "actual_number": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "field",
+          "check"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/forecasting/backtest/selection.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "resource_bounds"
+      ],
+      "fix_variants": {
+        "correct": {
+          "when": "unbound declaration",
+          "requires_approval": false,
+          "fix": "Validate the named training parameter and resubmit the same local fitting request within the existing resource authorization."
+        }
+      },
+      "retired": false
     }
   }
 }
