@@ -173,7 +173,7 @@ def test_child_responses_are_checked(tmp_path):
         core.load_child(text)
     with pytest.raises(ValueError, match="no tsa-cli/1 document"):
         core.load_child("Traceback (most recent call last):")
-    with pytest.raises(ValueError, match="incomplete"):
+    with pytest.raises(ValueError, match="compact response needs detail"):
         core.load_child(json.dumps({**printed, "detail": None}))
 
 
@@ -240,6 +240,11 @@ def test_a_requested_detail_file_must_exist(tmp_path):
     assert core.load_child(text)["data"] == {"x": 1}
     with pytest.raises(ValueError, match="no detail file"):
         core.load_child(text, str(tmp_path / "missing.json"))
+    # A detail file that cannot be written leaves the full response with a warning that says so (D§9): it is valid.
+    taken = tmp_path / "taken.json"
+    taken.write_text("{}")
+    fallback, _ = core.render(core.build("pypots-cli", "doctor", data={"x": 1}), detail_output=str(taken))
+    assert core.load_child(fallback, str(taken))["diagnostics"][0]["reason"] == "DETAIL_WRITE_FAILED"
 
 
 def test_a_child_detail_file_must_match_its_stdout(tmp_path):
@@ -260,3 +265,15 @@ def test_a_child_detail_file_must_match_its_stdout(tmp_path):
     shown["questions"][0]["question"] = "Something else?"
     with pytest.raises(ValueError, match="disagrees"):
         core.load_child(json.dumps(shown), str(tmp_path / "c.json"))
+    shown = json.loads(compact)
+    for key, value in (("data", {**shown["data"], "invented": None}), ("complete", "bad")):
+        with pytest.raises(ValueError):  # a key the full response lacks; a completeness that is no boolean
+            core.load_child(json.dumps({**shown, key: value}), str(tmp_path / "c.json"))
+    with pytest.raises(ValueError, match="malformed"):
+        core.load_child(json.dumps({**json.loads(text), "detail": None, "data": []}))
+    payload = json.dumps({**json.loads((tmp_path / "c.json").read_text()), "complete": False}).encode()
+    (tmp_path / "partial.json").write_bytes(payload)
+    descriptor = {"path": str(tmp_path / "partial.json"), "bytes": len(payload)}
+    descriptor["sha256"] = hashlib.sha256(payload).hexdigest()
+    with pytest.raises(ValueError, match="not a complete"):
+        core.load_child(json.dumps({**shown, "detail": {**shown["detail"], **descriptor}}))

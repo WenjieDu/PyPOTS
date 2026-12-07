@@ -407,17 +407,14 @@ def load_child(stdout, detail_path=None):
         document = json.loads(stdout)
     except (TypeError, ValueError) as error:
         raise ValueError("The child wrote no tsa-cli/1 document.") from error
-    if not isinstance(document, dict) or document.get("schema") != SCHEMA:
-        raise ValueError("The child wrote no tsa-cli/1 document.")
+    if problems := check(document):
+        raise ValueError(f"The child's response is malformed: {problems[0]}.")
     detail = document.get("detail")
     if detail is None:
-        if detail_path:
+        # A complete response without its requested file is valid only as the fallback that says why (D§9).
+        if detail_path and not any(item.get("reason") == "DETAIL_WRITE_FAILED" for item in document["diagnostics"]):
             raise ValueError("The child wrote no detail file, although one was requested.")
-        if document.get("complete") is not True:
-            raise ValueError("The child response is incomplete and names no detail file.")
         return document
-    if not isinstance(detail, dict) or not isinstance(detail.get("path"), str):
-        raise ValueError("The child's detail locator is malformed.")  # noqa: TRY004 - callers expect ValueError
     if detail_path and os.path.abspath(detail["path"]) != os.path.abspath(detail_path):
         raise ValueError("The child wrote its detail file somewhere else.")
     try:
@@ -425,39 +422,29 @@ def load_child(stdout, detail_path=None):
             payload = stream.read()
     except OSError as error:
         raise ValueError("The child's detail file cannot be read.") from error
-    if len(payload) != detail.get("bytes") or hashlib.sha256(payload).hexdigest() != detail.get("sha256"):
+    if len(payload) != detail["bytes"] or hashlib.sha256(payload).hexdigest() != detail["sha256"]:
         raise ValueError("The child's detail file disagrees with its stdout.")
     try:
         full = json.loads(payload)
     except ValueError as error:
         raise ValueError("The child's detail file is not a tsa-cli/1 document.") from error
-    if (
-        not isinstance(full, dict)
-        or full.get("schema") != SCHEMA
-        or not isinstance(full.get("data"), dict)
-        or not all(isinstance(full.get(key), list) for key in LISTS)
-    ):
-        raise ValueError("The child's detail file is not a tsa-cli/1 document.")
+    if check(full) or full["complete"] is not True or "detail" in full:
+        raise ValueError("The child's detail file is not a complete tsa-cli/1 document.")
     if not _shows(document, full):
         raise ValueError("The child's detail file disagrees with its stdout.")
     return full
 
 
 def _shows(document, full):
-    """Whether stdout is the full response (when complete) or a faithful compact view of it."""
-    counted = document["detail"]
-    if any(len(full[key]) != counted.get(key) for key in LISTS):
+    """Whether stdout (checked) is the full response (when complete) or a faithful compact view of it."""
+    if any(len(full[key]) != document["detail"][key] for key in LISTS):
         return False
-    if document.get("complete") is True:
+    if document["complete"]:
         return {key: value for key, value in document.items() if key != "detail"} == full
-    data = document.get("data")
     return (
-        all(full.get(key) == document.get(key) for key in ("schema", "tool", "command", "status"))
-        and isinstance(data, dict)
-        and all(full["data"].get(key) == value for key, value in data.items())
-        and all(
-            isinstance(document.get(key), list) and full[key][: len(document[key])] == document[key] for key in LISTS
-        )
+        all(full[key] == document[key] for key in ("schema", "tool", "command", "status"))
+        and all(key in full["data"] and full["data"][key] == value for key, value in document["data"].items())
+        and all(full[key][: len(document[key])] == document[key] for key in LISTS)
     )
 
 
@@ -585,7 +572,14 @@ def _question_problems(where, item, ids, choice_ids):
 
 
 def check(document):
-    """Structural problems of a response; an empty list means it conforms."""
+    """Structural problems of a response; an empty list means it conforms. A part it cannot walk is a problem."""
+    try:
+        return _check(document)
+    except (AttributeError, KeyError, IndexError, TypeError) as error:
+        return [f"the response has a malformed part ({type(error).__name__}: {error})"]
+
+
+def _check(document):
     if not isinstance(document, dict):
         return ["the response must be an object"]
     problems = []
@@ -616,7 +610,13 @@ def check(document):
     detail = document.get("detail")
     if detail is not None:
         valid = isinstance(detail, dict) and SHA256.fullmatch(str(detail.get("sha256", "")))
-        if not valid or not detail.get("path") or not all(isinstance(detail.get(k), int) for k in ("bytes", *LISTS)):
+        path = detail.get("path") if isinstance(detail, dict) else None
+        if (
+            not valid
+            or not isinstance(path, str)
+            or not path
+            or not all(isinstance(detail.get(k), int) for k in ("bytes", *LISTS))
+        ):
             problems.append("detail needs path, sha256, bytes and the list counts")
     if document["complete"]:
         if order(diagnostics) != diagnostics:
