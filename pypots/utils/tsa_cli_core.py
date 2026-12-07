@@ -511,6 +511,8 @@ def _diagnostic_problems(where, item, depth=1):
     recovery = "fix" in item or "fix_commands" in item
     if recovery and not isinstance(item.get("requires_approval"), bool):
         problems.append(f"{where}.requires_approval is required with a fix")
+    elif "requires_approval" in item and not isinstance(item["requires_approval"], bool):
+        problems.append(f"{where}.requires_approval must be a boolean")
     if recovery and item.get("category") == "INTERNAL":
         problems.append(f"{where}: an INTERNAL diagnostic carries no fix")
     if not isinstance(item.get("fix_commands", []), list):
@@ -608,9 +610,12 @@ def _question_problems(where, item, ids, choice_ids):
             problems += _command_problems(f"{where}.answer", reply, need_approval=False)
         if form == "choose" and not item.get("choices"):
             problems.append(f"{where}: a choose question needs choices")
-        if form == "supply" and not all(isinstance(reply.get(key), str) for key in ("option", "value_type")):
+        if form == "supply" and not all(key in reply for key in ("option", "value_type")):
             problems.append(f"{where}.answer needs option and value_type")
-        if form == "edit":
+        # A field the schema names keeps its shape in every form, known or not.
+        for key in ("command", "option", "value_type"):
+            problems += _text_problems(f"{where}.answer", reply, key)
+        if form == "edit" or "edit" in reply:
             problems += _edit_problems(f"{where}.answer.edit", reply.get("edit"))
         if "then" in reply and not _strings(reply["then"]):
             problems.append(f"{where}.answer.then must be a non-empty list of text")

@@ -1,6 +1,6 @@
 {
   "about": "tsa-cli/1 contract vectors, identical in AI4TS, PyPOTS and AgenticTSA. Every repository runs them through its copy of tsa_cli_core.py; core_sha256 pins that copy.",
-  "core_sha256": "400f31f89804b13fe935cadc8d2ad886b55d6d55b6d0f85c2b5d2006d6764561",
+  "core_sha256": "abe48dfe2afc9176e131cddfa17b186e0a423f24c07446ce78fbfa74a5b532e0",
   "valid": [
     {
       "name": "wrapped refusal: category from the cause, alternatives in prose, no fix_commands",

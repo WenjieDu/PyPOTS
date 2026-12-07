@@ -267,11 +267,34 @@ NESTED = {
     "a null fix": lambda doc: doc["diagnostics"][0].update(fix=None),
     "a null detail": lambda doc: doc.update(detail=None),
     "a next step that is no object": lambda doc: doc.update(next_steps=[None]),
+    "an answer option of null in a new form": lambda doc: doc["questions"][0]["answer"].update(form="new", option=None),
+    "a choose answer with an edit of null": lambda doc: doc["questions"][0]["answer"].update(edit=None),
+    "a value_type that is no text": lambda doc: doc["questions"][0]["answer"].update(value_type=123),
+    "a supply answer with empty texts": lambda doc: doc["questions"][0]["answer"].update(
+        form="supply", option="", value_type=""
+    ),
+    "an edit answer with a command of null": lambda doc: doc["questions"][0].update(
+        answer={"form": "edit", "edit": {"file": "plan.json", "locus": "/x", "expected": "x"}, "command": None}
+    ),
+    "requires_approval of null without a fix": lambda doc: doc["diagnostics"].__setitem__(
+        0, {**core.diagnostic("pypots-cli", "INPUT", "Odd.", severity="warning"), "requires_approval": None}
+    ),
+}
+NEW = {
+    "an unknown field": lambda doc: doc.update(future_field={"foo": None}),
+    "an unknown answer form with an unknown field": lambda doc: doc["questions"][0]["answer"].update(
+        form="future", new_option=1
+    ),
+    "a new value type": lambda doc: doc["questions"][0]["answer"].update(
+        form="supply", option="--value", value_type="future_type"
+    ),
+    "an edit with an empty locus": lambda doc: doc["questions"][0].update(
+        answer={"form": "edit", "edit": {"file": "plan.json", "locus": "", "expected": "x"}}
+    ),
 }
 
 
-@pytest.mark.parametrize("name", NESTED)
-def test_nested_shapes_are_checked(name):
+def nested_document():
     question = core.question(
         "pypots-cli", "VALUE_UNDECLARED", "Which value?", "Choose one.",
         choices=[core.choice("a", label="A", args=["--value", "a"])],
@@ -280,7 +303,19 @@ def test_nested_shapes_are_checked(name):
     warning = core.diagnostic(
         "pypots-cli", "INPUT", "Odd.", severity="warning", fix="Look.", fix_commands=[], requires_approval=False
     )
-    document = core.build("pypots-cli", "doctor", diagnostics=[warning], questions=[question])
+    return core.build("pypots-cli", "doctor", diagnostics=[warning], questions=[question])
+
+
+@pytest.mark.parametrize("name", NEW)
+def test_known_shapes_leave_room_for_new_fields_forms_and_values(name):
+    document = nested_document()
+    NEW[name](document)
+    assert core.check(document) == [], name
+
+
+@pytest.mark.parametrize("name", NESTED)
+def test_nested_shapes_are_checked(name):
+    document = nested_document()
     assert core.check(document) == []
     NESTED[name](document)
     assert core.check(document), name
