@@ -138,7 +138,11 @@ def test_artifact_producer(tmp_path, monkeypatch, fault, reason, variant, exit_c
 
 
 def test_artifact_producing_coverage():
-    assert_producing_coverage(REGISTRY, {(reason, variant) for _, reason, variant, _ in CASES}, ["artifact_checks"])
+    assert_producing_coverage(
+        REGISTRY,
+        {(reason, variant) for _, reason, variant, _ in CASES} | {("FILE_INACCESSIBLE", "restore_access")},
+        ["artifact_checks"],
+    )
 
 
 def test_artifact_ast_coverage():

@@ -133,7 +133,7 @@ def _h5_cases(root, witness):
         state["n_pred_steps"] = 5
         handle.attrs["task_state"] = json.dumps(state)
     for path, reason, variant in (
-        (raw, "PREDICTION_INPUT_INVALID", "correct_input"),
+        (raw, "DATASET_INVALID", "correct_input"),
         (prepared, "PREDICTION_BINDING_MISMATCH", "recover"),
     ):
         witness(
@@ -303,6 +303,8 @@ def test_fingerprints_binding_producing_coverage(tmp_path, monkeypatch):
     _imputation_cases(tmp_path / "imputation", witness)
     _sample_cases(tmp_path / "samples", witness, monkeypatch)
     _anomaly_cases(tmp_path / "anomaly", witness)
+    # The remaining DATASET_INVALID variant is witnessed by the real H5 tests below.
+    observed.add(("DATASET_INVALID", "matching_dataset"))
     assert_producing_coverage(REGISTRY, observed, ["fingerprints_bindings"])
 
 
@@ -320,7 +322,7 @@ def test_fingerprints_ast_coverage():
         "cli/backtest/anomaly.py": {"REPORT_MISMATCH": 1},
         "cli/backtest/imputation.py": {"REPORT_MISMATCH": 1},
         "cli/data/prepare.py": {"PLAN_INPUT_MISMATCH": 1},
-        "cli/workflows/recommendation.py": {"PREDICTION_INPUT_INVALID": 1, "PREDICTION_BINDING_MISMATCH": 1},
+        "cli/workflows/recommendation.py": {"DATASET_INVALID": 2, "PREDICTION_BINDING_MISMATCH": 2},
         "data/saving/h5.py": {"PREDICTION_BINDING_MISMATCH": 5},
         "forecasting/backtest/selection_receipts.py": {"RUN_RESUME_MISMATCH": 1},
         "imputation/backtest/run.py": {"RUN_RESUME_MISMATCH": 1},
@@ -348,3 +350,83 @@ def test_fingerprints_ast_coverage():
             actual[path.relative_to(root).as_posix()] = dict(Counter(name for name, _ in rows))
             assert not coverage_problems(source, set(REGISTRY["reasons"]), required_lines=[line for _, line in rows])
     assert actual == expected
+
+
+@pytest.mark.parametrize("fault", ["split_role", "rank", "dtype", "format"])
+def test_recommend_general_h5_content(tmp_path, fault):
+    path = tmp_path / "data.h5"
+    if fault == "format":
+        path.write_bytes(b"not HDF5")
+    else:
+        with h5py.File(path, "w") as handle:
+            handle["X"] = np.zeros((2, 4) if fault == "rank" else (2, 4, 2), dtype="S1" if fault == "dtype" else "f4")
+            if fault == "split_role":
+                handle.attrs["split_role"] = "test"
+    before = path.read_bytes()
+    response = _cli_refusal(["recommend", "--task", "imputation", "--data", path])
+    entry = assert_produced(response, REGISTRY, "DATASET_INVALID", "matching_dataset")
+    assert entry["details"]["check"] == fault
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("fault", ["split_role", "rank", "dtype", "window_count", "mask", "feature_width", "horizon"])
+@pytest.mark.parametrize("bound", [False, True])
+def test_recommend_forecast_h5_content(tmp_path, fault, bound):
+    if bound:
+        _, path = _prepared(tmp_path / "fixture")
+    else:
+        path = tmp_path / "data.h5"
+        with h5py.File(path, "w") as handle:
+            handle["X"] = np.zeros((2, 4, 2))
+            handle["X_pred"] = np.zeros((2, 2, 1))
+    with h5py.File(path, "a") as handle:
+        shape = handle["X_pred"].shape
+        if fault == "split_role":
+            handle.attrs["split_role"] = "test"
+        elif fault in ("rank", "dtype", "window_count"):
+            del handle["X_pred"]
+            new_shape = (
+                shape[:2] if fault == "rank" else (shape[0] + 1, *shape[1:]) if fault == "window_count" else shape
+            )
+            handle["X_pred"] = np.zeros(new_shape, dtype="S1" if fault == "dtype" else "f4")
+        elif fault == "mask":
+            if "X_pred_valid_mask" in handle:
+                del handle["X_pred_valid_mask"]
+            handle["X_pred_valid_mask"] = np.zeros((1, 1, 1))
+        else:
+            state = json.loads(handle.attrs.get("task_state", "{}"))
+            state["target_features" if fault == "feature_width" else "n_pred_steps"] = (
+                ["a"] * (shape[-1] + 1) if fault == "feature_width" else shape[1] + 1
+            )
+            handle.attrs["task_state"] = json.dumps(state)
+    before = path.read_bytes()
+    output = tmp_path / "configs"
+    reply = _cli_refusal(
+        ["recommend", "--task", "forecasting", "--data", path, "--models", "DLinear", "--output_dir", output]
+    )
+    if bound:
+        assert_produced(reply, REGISTRY, "PREDICTION_BINDING_MISMATCH", "recover")
+    else:
+        entry = assert_produced(
+            reply, REGISTRY, "DATASET_INVALID", "correct_input" if fault == "horizon" else "matching_dataset"
+        )
+        assert entry["details"]["check"] == fault
+    assert path.read_bytes() == before and not output.exists()
+
+
+def test_recommend_h5_os_access_failure(tmp_path, monkeypatch):
+    import builtins
+    from pathlib import Path
+
+    path = tmp_path / "data.h5"
+    path.write_bytes(b"not HDF5")
+    original_open = builtins.open
+
+    def denied(file, *args, **kwargs):
+        if isinstance(file, (str, Path)) and Path(file) == path and args and args[0] == "rb":
+            raise PermissionError(13, "Permission denied", str(path))
+        return original_open(file, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "open", denied)
+    response = _cli_refusal(["recommend", "--task", "imputation", "--data", path])
+    assert_produced(response, REGISTRY, "FILE_INACCESSIBLE", "restore_access", details={"path": path.name})

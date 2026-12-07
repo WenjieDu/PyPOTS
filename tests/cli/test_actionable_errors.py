@@ -98,7 +98,7 @@ def test_recommend_recovers_prepared_training_roles(tmp_path, damage, remedy):
             str(tmp_path / "configs"),
         ],
     )
-    assert result.exit_code == (1 if damage == "horizon" else 2)
+    assert result.exit_code == 1
     assert remedy in result.output
     assert "pypots-cli data prepare" in result.output
 
@@ -272,4 +272,4 @@ def test_recommend_invalid_file_remedy(tmp_path, task, suffix, remedy):
     source = tmp_path / f"bad.{suffix}"
     source.touch()
     result = CliRunner().invoke(cli, ["recommend", "--task", task, "--data", str(source)])
-    assert result.exit_code == 2 and remedy in result.output
+    assert result.exit_code == (1 if suffix == "h5" else 2) and remedy in result.output

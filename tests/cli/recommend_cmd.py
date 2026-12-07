@@ -133,7 +133,7 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
             handle.create_dataset("X", data=np.ones((2, 3, 4)))
 
         result = self.runner.invoke(recommend, ["--task", "imputation", "--data", h5_path])
-        assert result.exit_code == 2
+        assert result.exit_code == 1
         assert "test split" in result.output
         assert "Set --data to the prepared train.h5" in result.output
 

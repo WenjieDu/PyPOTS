@@ -12,6 +12,37 @@ import click
 from pypots.utils.refusals import refusal
 
 
+def _dataset_refusal(error, check, *, field=None, bound=False):
+    """Use the recorded binding only when ownership is established by the matching registry."""
+    if bound:
+        raise refusal(error, "PREDICTION_BINDING_MISMATCH", variant="recover", details={"field": field or check})
+    details = {"check": check}
+    if field is not None:
+        details["field"] = field
+    raise refusal(error, "DATASET_INVALID", variant="matching_dataset", details=details)
+
+
+def _array_check(dataset, h5py):
+    """Discriminate the existing disjunction without changing its acceptance predicate."""
+    return "rank" if not isinstance(dataset, h5py.Dataset) or dataset.ndim != 3 or not dataset.size else "dtype"
+
+
+def _h5_read_refusal(data_path, error):
+    """Distinguish bad format from an OS read failure without parsing h5py's message."""
+    problem = click.BadParameter(
+        f"could not open the training H5 file {data_path}: {error}. Check that the file is readable HDF5.",
+        param_hint="--data",
+    )
+    try:
+        with open(data_path, "rb") as stream:
+            stream.read(1)
+    except OSError:
+        raise refusal(
+            problem, "FILE_INACCESSIBLE", variant="restore_access", details={"path": Path(data_path).name}
+        ) from error
+    _dataset_refusal(problem, "format")
+
+
 def get_data_properties(data_path):
     """Extract dimensions and missingness from prepared training windows."""
     import h5py
@@ -25,9 +56,13 @@ def get_data_properties(data_path):
             if isinstance(split_role, bytes):
                 split_role = split_role.decode()
             if split_role != "train":
-                raise click.BadParameter(
-                    f"training H5 required, got the {split_role} split. Set --data to the prepared train.h5.",
-                    param_hint="--data",
+                _dataset_refusal(
+                    click.BadParameter(
+                        f"training H5 required, got the {split_role} split. Set --data to the prepared train.h5.",
+                        param_hint="--data",
+                    ),
+                    "split_role",
+                    bound=_recorded_role_changed(handle, data_path, split_role),
                 )
             dataset = handle.get("X")
             if (
@@ -36,9 +71,14 @@ def get_data_properties(data_path):
                 or not dataset.size
                 or dataset.dtype.kind not in "biuf"
             ):
-                raise click.BadParameter(
-                    "training H5 must contain a nonempty numeric X array shaped (samples, steps, features)",
-                    param_hint="--data",
+                _dataset_refusal(
+                    click.BadParameter(
+                        "training H5 must contain a nonempty numeric X array shaped (samples, steps, features)",
+                        param_hint="--data",
+                    ),
+                    _array_check(dataset, h5py),
+                    field="X",
+                    bound=_recorded_registry(handle, data_path) is not None,
                 )
             X = dataset[()]
             labels = handle.get("y")
@@ -48,10 +88,7 @@ def get_data_properties(data_path):
             else:
                 n_classes = None
     except OSError as error:
-        raise click.BadParameter(
-            f"could not open the training H5 file {data_path}: {error}. Check that the file is readable HDF5.",
-            param_hint="--data",
-        ) from error
+        _h5_read_refusal(data_path, error)
     n_samples, n_steps, n_features = X.shape
     return {
         "n_samples": n_samples,
@@ -135,8 +172,8 @@ def save_config(config, path):
         yaml.safe_dump(config, stream, sort_keys=False, allow_unicode=True)
 
 
-def _recorded_forecast_binding(handle, data_path):
-    """Recognize a prepared H5 by its matching producer registry, not a task-state attribute alone."""
+def _recorded_registry(handle, data_path):
+    """Establish ownership by a matching producer registry, not a file name or task-state attribute."""
     try:
         from ai4ts.data_protocols.preparation.registry import WindowRegistry
 
@@ -144,13 +181,24 @@ def _recorded_forecast_binding(handle, data_path):
         registry = WindowRegistry.from_json(
             Path(data_path).with_suffix("").with_name(Path(data_path).stem + "_registry.json")
         )
-        return bool(
-            binding.get("task_state_sha256")
-            and binding.get("task") == "forecasting"
-            and binding == registry.prediction_binding()
-        )
+        if binding.get("task_state_sha256") and binding == registry.prediction_binding():
+            return registry
     except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError):
-        return False
+        pass
+    return None
+
+
+def _recorded_forecast_binding(handle, data_path):
+    registry = _recorded_registry(handle, data_path)
+    return registry is not None and registry.task_type == "forecasting"
+
+
+def _recorded_role_changed(handle, data_path, split_role):
+    registry = _recorded_registry(handle, data_path)
+    role = registry.split_info.get("role") if registry is not None else None
+    if isinstance(split_role, bytes):
+        split_role = split_role.decode()
+    return role is not None and role != split_role
 
 
 def validate_forecasting_configs(data_path, model_name, models, output_path, output_dir, device):
@@ -186,7 +234,11 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
         raise click.BadParameter("set --data to prepared forecasting train.h5 or train.hdf5", param_hint="--data")
     with h5py.File(data_path) as handle:
         if handle.attrs.get("split_role", "train") not in ("train", b"train"):
-            raise click.BadParameter("set --data to train.h5 from pypots-cli data prepare", param_hint="--data")
+            _dataset_refusal(
+                click.BadParameter("set --data to train.h5 from pypots-cli data prepare", param_hint="--data"),
+                "split_role",
+                bound=_recorded_role_changed(handle, data_path, handle.attrs.get("split_role", "train")),
+            )
         data = {}
         for key in ("X", "X_pred"):
             dataset = handle.get(key)
@@ -196,21 +248,35 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
                 or not dataset.size
                 or dataset.dtype.kind not in "biuf"
             ):
-                raise click.BadParameter(
-                    f"prepare a training H5 with nonempty numeric {key} shaped (samples, steps, features)",
-                    param_hint="--data",
+                _dataset_refusal(
+                    click.BadParameter(
+                        f"prepare a training H5 with nonempty numeric {key} shaped (samples, steps, features)",
+                        param_hint="--data",
+                    ),
+                    _array_check(dataset, h5py),
+                    field=key,
+                    bound=_recorded_forecast_binding(handle, data_path),
                 )
             data[key] = dataset[()]
         if len(data["X"]) != len(data["X_pred"]):
-            raise click.BadParameter(
-                "X and X_pred must have the same number of windows. Regenerate train.h5 with pypots-cli data prepare.",
-                param_hint="--data",
+            _dataset_refusal(
+                click.BadParameter(
+                    "X and X_pred must have the same number of windows. Regenerate train.h5 with pypots-cli data prepare.",
+                    param_hint="--data",
+                ),
+                "window_count",
+                bound=_recorded_forecast_binding(handle, data_path),
             )
         if "X_pred_valid_mask" in handle:
             valid = handle["X_pred_valid_mask"][()]
             if valid.shape != data["X_pred"].shape or not np.isin(valid, (0, 1)).all():
-                raise click.BadParameter(
-                    "invalid X_pred_valid_mask. Regenerate train.h5 with pypots-cli data prepare.", param_hint="--data"
+                _dataset_refusal(
+                    click.BadParameter(
+                        "invalid X_pred_valid_mask. Regenerate train.h5 with pypots-cli data prepare.",
+                        param_hint="--data",
+                    ),
+                    "mask",
+                    bound=_recorded_forecast_binding(handle, data_path),
                 )
             data["X_pred"] = np.where(valid, data["X_pred"], np.nan)
         task_state = json.loads(handle.attrs.get("task_state", "{}"))
@@ -232,7 +298,7 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
                 )
             raise refusal(
                 error,
-                "PREDICTION_INPUT_INVALID",
+                "DATASET_INVALID",
                 variant="correct_input",
                 details={"check": "horizon"},
                 message="The supplied task state differs from the X_pred horizon.",
@@ -244,9 +310,13 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
             or not all(isinstance(name, str) and name for name in targets)
             or len(set(targets)) != len(targets)
         ):
-            raise click.BadParameter(
-                "target_features do not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
-                param_hint="--data",
+            _dataset_refusal(
+                click.BadParameter(
+                    "target_features do not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
+                    param_hint="--data",
+                ),
+                "feature_width",
+                bound=_recorded_forecast_binding(handle, data_path),
             )
 
     properties = forecast_properties(data)

@@ -546,6 +546,11 @@
           "when": "condition at this site",
           "requires_approval": false,
           "fix": "Inspect file accessibility and pass the intended readable original to the inspection command; do not change permissions."
+        },
+        "restore_access": {
+          "when": "OS access probe of the training H5 fails",
+          "fix": "Ask the user to restore read access or pass a readable copy they name to --data.",
+          "requires_approval": true
         }
       },
       "retired": false
@@ -706,35 +711,6 @@
         }
       },
       "protects": "Prediction, scoring and preprocessing use the exact data and feature/target mapping used in training."
-    },
-    "PREDICTION_INPUT_INVALID": {
-      "origin": "pypots-cli",
-      "form": "diagnostic",
-      "category": "INPUT",
-      "definition": "The supplied forecasting H5 declares a task-state horizon inconsistent with X_pred.",
-      "groups": [
-        "fingerprints_bindings"
-      ],
-      "details": {
-        "type": "object",
-        "properties": {
-          "check": {
-            "type": "string",
-            "maxLength": 80
-          }
-        }
-      },
-      "since": "unreleased",
-      "retired": false,
-      "module": "pypots/cli/workflows/recommendation.py",
-      "fix_variants": {
-        "correct_input": {
-          "when": "unbound H5",
-          "fix": "pass the intended existing prepared H5 to --data with a matching horizon; do not edit the H5.",
-          "requires_approval": false
-        }
-      },
-      "protects": "Recommendation uses the actual prediction horizon represented by the supplied array."
     },
     "RUN_RESUME_MISMATCH": {
       "origin": "pypots-cli",
@@ -1193,6 +1169,65 @@
         }
       },
       "protects": "Concurrent operations cannot overwrite in-flight state and evidence."
+    },
+    "DATASET_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "A supplied H5 dataset does not meet the contract of the command that reads it.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "maxLength": 80,
+            "known": [
+              "format",
+              "split_role",
+              "rank",
+              "dtype",
+              "window_count",
+              "mask",
+              "feature_width",
+              "horizon"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "expected": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "actual": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "check"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/recommendation.py",
+      "fix_variants": {
+        "correct_input": {
+          "when": "unbound H5",
+          "fix": "pass the intended existing prepared H5 to --data with a matching horizon; do not edit the H5.",
+          "requires_approval": false
+        },
+        "matching_dataset": {
+          "when": "user-supplied H5 does not satisfy the training reader contract",
+          "fix": "Pass the intended readable prepared training H5 to --data with the required split and array layout; do not edit a recorded dataset.",
+          "requires_approval": false
+        }
+      },
+      "protects": "The command uses valid training arrays, split roles, dimensions and target mappings."
     }
   }
 }
