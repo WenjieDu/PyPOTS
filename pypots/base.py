@@ -35,6 +35,7 @@ from .utils.devices import (
 from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
 from .utils.logging import logger, quiet_logging
+from .utils.refusals import classified
 from .utils.training_record import TrainingRecord, cpu_model_state, epoch_loss_values
 
 # public entry points whose logging follows the model's own ``verbose`` setting
@@ -198,9 +199,12 @@ class BaseModel(ABC):
                     elif isinstance(d, torch.device):
                         device_list.append(d)
                     else:
-                        raise TypeError(
-                            f"Devices in the list should be str or torch.device, "
-                            f"but the device with index {idx} is {type(d)}."
+                        raise classified(
+                            TypeError(
+                                f"Devices in the list should be str or torch.device, "
+                                f"but the device with index {idx} is {type(d)}."
+                            ),
+                            "INPUT",
                         )
                 # all devices in the list must be of the same type
                 device_types = {d.type for d in device_list}
@@ -218,8 +222,11 @@ class BaseModel(ABC):
                 else:
                     self.device = device_list[0]
             else:
-                raise TypeError(
-                    f"device should be str/torch.device/a list containing str or torch.device, but got {type(device)}"
+                raise classified(
+                    TypeError(
+                        f"device should be str/torch.device/a list containing str or torch.device, but got {type(device)}"
+                    ),
+                    "INPUT",
                 )
 
             logger.info(f"Using the given device: {self.device}")

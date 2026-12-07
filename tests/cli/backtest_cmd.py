@@ -1356,8 +1356,12 @@ def test_failed_backtest_remedies(source_plan, tmp_path):
         (_args(source, plan, run, "--search_space", str(space)), "Add --tune_trials 10 or drop --search_space"),
     ):
         result = runner.invoke(cli, args)
-        assert result.exit_code == 1
+        assert result.exit_code == (2 if "--estimate_only" in args and "--resume" in args else 1)
         assert remedy in result.output
+        if "--estimate_only" in args and "--resume" in args:
+            assert json.loads(result.stdout)["diagnostics"][0]["category"] == "USAGE"
+            human = runner.invoke(cli, [arg for arg in args if arg != "--json"])
+            assert human.exit_code == 2 and remedy in human.output
 
 
 def test_a_plan_that_is_not_ready_is_reported_as_its_wrapper(source_plan, tmp_path):
@@ -1385,3 +1389,71 @@ def test_a_plan_that_is_not_ready_is_reported_as_its_wrapper(source_plan, tmp_pa
     result = CliRunner().invoke(cli, _args(source, unsupported, tmp_path / "other"))
     refusal = json.loads(result.stdout)["diagnostics"][0]
     assert result.exit_code == 1 and refusal["category"] == "INPUT" and "cause" not in refusal
+
+
+def test_invalid_candidate_config_section_keeps_input_category(source_plan, tmp_path):
+    from pypots.forecasting.backtest.configuration import validate_candidates
+    from pypots.utils.tsa_cli_core import from_error
+
+    source, plan, doc = source_plan
+    configs = tmp_path / "configs"
+    configs.mkdir()
+    (configs / "MixLinear.json").write_text('{"model": []}')
+    with pytest.raises(TypeError) as raised:
+        validate_candidates(source, doc, ["MixLinear"], configs=configs)
+    assert from_error(raised.value, "pypots-cli")["category"] == "INPUT"
+    for mode in ([], ["--json"]):
+        args = _args(
+            source,
+            plan,
+            tmp_path / ("machine" if mode else "human"),
+            "--configs",
+            str(configs),
+            "--estimate_only",
+            candidates="MixLinear",
+        )
+        reply = CliRunner().invoke(cli, [*[arg for arg in args if arg != "--json"], *mode])
+        assert reply.exit_code == 0, reply.output
+        assert "Set the model section of MixLinear.json to a mapping" in reply.output
+        if mode:
+            assert json.loads(reply.stdout)["data"]["candidates"][0]["status"] == "invalid_config"
+
+
+@pytest.mark.parametrize("typed", [False, True])
+def test_selected_candidate_failure_category(source_plan, tmp_path, monkeypatch, typed):
+    from pypots.base import BaseNNModel
+    from pypots.forecasting.backtest import heldout
+    from pypots.forecasting.mixlinear import MixLinear
+    from pypots.utils.refusals import classified
+
+    def predict_trend(model, dataset):
+        x = dataset["X"][..., :1]
+        last = x[:, -1:, :]
+        return {"forecasting": last + (last - x[:, -2:-1, :]) * np.arange(1, 3)[None, :, None]}
+
+    source, plan, _ = source_plan
+    frame = pd.read_csv(source)
+    frame["y"] = frame.groupby("station").cumcount().astype(float)
+    frame.to_csv(source, index=False)
+    _plan(source, plan)
+    monkeypatch.setattr(BaseNNModel, "_training_time_is_up", lambda self, started: True)
+    monkeypatch.setattr(MixLinear, "predict", predict_trend)
+
+    def fail(*args, **kwargs):
+        if typed:
+            raise classified(ValueError("Actual candidate input failure"), "INPUT")
+        raise RuntimeError("Actual candidate internal failure")
+
+    for mode in ([], ["--json"]):
+        output = tmp_path / ("machine" if mode else "human")
+        _invoke(_args(source, plan, output, "--targets_only", "only", candidates="MixLinear"))
+        assert _read(output / "selection.json")["selected_method"] == "MixLinear/targets_only"
+        with monkeypatch.context() as patch:
+            patch.setattr(heldout, "_candidate_forecast", fail)
+            result = CliRunner().invoke(cli, ["backtest", "test", "--run", str(output), *mode])
+        assert result.exit_code == 1 and "Actual candidate" in result.output
+        assert not (output / "test.json").exists()
+        if mode:
+            item = json.loads(result.stdout)["diagnostics"][0]
+            assert item["category"] == ("INPUT" if typed else "INTERNAL")
+            assert "fix" not in item and "reason" not in item

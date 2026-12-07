@@ -58,7 +58,9 @@ def _get_entry(name):
     if isinstance(name, str) and name in _BLOCKS:
         return _BLOCKS[name]
     suggestions = get_close_matches(name, _BLOCKS) if isinstance(name, str) else []
-    raise KeyError(f"Unknown block {name!r}. Available matches: {', '.join(suggestions or sorted(_BLOCKS))}")
+    error = KeyError(f"Unknown block {name!r}. Available matches: {', '.join(suggestions or sorted(_BLOCKS))}")
+    error.category = "INPUT"
+    raise error
 
 
 def list_blocks(task: str | None = None) -> list[dict]:
@@ -98,9 +100,11 @@ def _shape(spec, scope):
     return axes
 
 
-def _resolve(entry, dims, params):
+def _resolve(entry, dims, params, *, supplied=True):
     if not isinstance(params, dict):
-        raise TypeError(f"{entry['name']}: params must be a dictionary")
+        error = TypeError(f"{entry['name']}: params must be a dictionary")
+        error.category = "INPUT" if supplied else "INTERNAL"
+        raise error
     try:
         if not isinstance(dims, dict) or any(
             not isinstance(key, str) or not key.isidentifier() or type(value) is not int or value < 1
@@ -261,4 +265,4 @@ def validate_catalog() -> None:
             select = spec["select"]
             if (select is not None or ports is not None) and (type(select) is not int or select < 0):
                 raise ValueError(f"{name}: invalid output selection")
-        _resolve(entry, entry["test_dims"], entry["test_params"])
+        _resolve(entry, entry["test_dims"], entry["test_params"], supplied=False)

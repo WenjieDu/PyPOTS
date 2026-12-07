@@ -106,3 +106,17 @@ def test_sample_plan_passes_the_embargo_through(tmp_path):
     assert json.loads((tmp_path / "plan.json").read_text())["embargo"] == 6
     refused = plan("--embargo", "2")
     assert refused.exit_code == 1 and "one window length" in json.loads(refused.stdout)["diagnostics"][0]["message"]
+
+
+@pytest.mark.parametrize("task", ["classification", "clustering"])
+def test_missing_manifest_values_is_input(tmp_path, task):
+    source = tmp_path / "source.json"
+    source.write_text("{}")
+    args = ["backtest", task, "plan", "--input", str(source), "--output", str(tmp_path / "plan.json")]
+    for mode in ([], ["--json"]):
+        result = CliRunner().invoke(cli, [*args, *mode])
+        assert result.exit_code == 1 and "values NPY file" in result.output
+        if mode:
+            item = json.loads(result.stdout)["diagnostics"][0]
+            assert item["category"] == item["cause"]["category"] == "INPUT"
+            assert item["cause"]["origin"] == "ai4ts-cli"

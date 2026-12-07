@@ -128,7 +128,7 @@ def report(output, path, check):
     content = render_report(output)
     if path is None:
         if check:
-            raise ValueError("Provide --output when checking an existing report.")
+            raise click.UsageError("Provide --output when checking an existing report.")
         return content
     if path.resolve().is_relative_to(output.resolve()):
         raise ValueError("Write the report outside the sealed run directory.")

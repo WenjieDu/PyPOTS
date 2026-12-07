@@ -26,6 +26,12 @@ def resume_variant(bound_plan, saved):
     return "invocation_mismatch" if intact else "bound_config_changed"
 
 
+def classified(error, category):
+    """State a category at a producer without inventing a reason or recovery."""
+    error.category = category
+    return error
+
+
 def refusal(error, reason, *, variant=None, details=None, message=None):
     """State a registered PyPOTS refusal at its producing condition."""
     return core.registered_error(

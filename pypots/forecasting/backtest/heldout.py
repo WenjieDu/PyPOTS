@@ -11,7 +11,8 @@ from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, r
 from ai4ts.evaluation.scoring import block_steps, raw_forecasts, test_report
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
-from pypots.utils.refusals import refusal
+from pypots.utils.refusals import classified, refusal
+from pypots.utils.tsa_cli_core import carries_contract, from_error
 
 from .artifacts import run_lock
 from .attempts import scoring_attempt
@@ -86,7 +87,15 @@ def test_run(
                         table = predict_external(candidate, raw, train_rows, positions)
                 except Exception as error:
                     if method == selected:
-                        raise RuntimeError(f"Selected model {method} failed on test: {error}") from error
+                        failure = classified(
+                            RuntimeError(f"Selected model {method} failed on test: {error}"), "INTERNAL"
+                        )
+                        if carries_contract(error):
+                            cause = from_error(error, "pypots-cli")
+                            if cause["category"] != "USAGE":
+                                failure.diagnostic = cause
+                                failure.category = cause["category"]
+                        raise failure from error
                     failures[method] = {"status": "failed", "error_type": type(error).__name__, "message": str(error)}
                 else:
                     tables[method] = table

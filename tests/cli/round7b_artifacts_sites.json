@@ -29,6 +29,29 @@
       1
     ]
   ],
+  "utils/checkpoint.py": [
+    [
+      "_read_metadata",
+      "refusal",
+      "ARTIFACT_METADATA_INVALID",
+      "a4c76707c770094994be",
+      1
+    ],
+    [
+      "inspect_checkpoint",
+      "refusal",
+      "ARTIFACT_FORMAT_LEGACY",
+      "ce9f539423ca16d9d86b",
+      1
+    ],
+    [
+      "load_checkpoint",
+      "refusal",
+      "ARTIFACT_FORMAT_LEGACY",
+      "65092b612503f962e22a",
+      1
+    ]
+  ],
   "utils/model_artifact.py": [
     [
       "_architecture",

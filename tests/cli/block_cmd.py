@@ -35,8 +35,11 @@ def test_block_describe_json_and_unknown_name():
     assert entry["inputs"] == [{"name": "x", "shape": ["B", "L", "D"]}]
     assert entry["output"] == {"shape": ["B", "L", "D"], "select": 0}
     missing = runner.invoke(cli, ["block", "describe", "transformer_encodr", "--json"])
-    assert missing.exit_code == 1
-    assert "transformer_encoder" in json.loads(missing.stdout)["diagnostics"][0]["message"]
+    assert missing.exit_code == 2
+    diagnostic = json.loads(missing.stdout)["diagnostics"][0]
+    assert diagnostic["category"] == "USAGE" and "transformer_encoder" in diagnostic["message"]
+    human = runner.invoke(cli, ["block", "describe", "transformer_encodr"])
+    assert human.exit_code == 2 and "transformer_encoder" in human.output
 
 
 def test_block_commands_print_summary_and_description():

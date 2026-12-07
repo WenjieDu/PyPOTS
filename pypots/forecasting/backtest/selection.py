@@ -104,7 +104,7 @@ def select(
             details={"field": "budget_seconds", "check": "finite_positive", "minimum": 0},
         )
     if estimate_only and resume:
-        raise ValueError("--estimate_only cannot be combined with --resume. Drop --resume to probe only.")
+        raise SelectionUsageError("--estimate_only cannot be combined with --resume. Drop --resume to probe only.")
     device = forecasting_device(device)
     if search_space and not tune_trials:
         raise ValueError("--search_space requires --tune_trials. Add --tune_trials 10 or drop --search_space.")

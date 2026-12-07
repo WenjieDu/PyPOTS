@@ -48,7 +48,7 @@ class CommandError(click.ClickException):
 
 def record_error(error, *, target, fix, requires_approval=False):
     """A failure to read records the tools wrote: STATE, or ENVIRONMENT when a file cannot be opened."""
-    if getattr(error, "reason", None):
+    if getattr(error, "reason", None) or isinstance(getattr(error, "diagnostic", None), dict):
         return click.ClickException(str(error))
     category = getattr(error, "category", None)
     if category not in core.CATEGORIES:

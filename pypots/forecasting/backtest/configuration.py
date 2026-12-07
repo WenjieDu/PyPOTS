@@ -4,6 +4,7 @@
 # License: BSD-3-Clause
 
 from ...cli.workflows.configuration import load_config
+from ...utils.refusals import classified
 from .candidates import build_candidate, forecast_config, forecast_properties
 from .data import model_data, prepare_validation
 
@@ -77,7 +78,7 @@ def _candidate_config(name, variant, properties, overrides, device):
         for section in ("model", "training"):
             options = patch.get(section, {})
             if not isinstance(options, dict):
-                raise TypeError(f"Set the {section} section of {path.name} to a mapping.")
+                raise classified(TypeError(f"Set the {section} section of {path.name} to a mapping."), "INPUT")
             options = dict(options)
             if section == "model" and options.get("name", name) != name:
                 raise ValueError(f"Set the model name in {path.name} to {name}.")

@@ -149,3 +149,30 @@ def test_artifact_ast_coverage():
     assert {row[2] for rows in actual.values() for row in rows} == {
         name for name, entry in REGISTRY["reasons"].items() if "artifact_checks" in entry["groups"]
     }
+
+
+@pytest.mark.parametrize("field", ["external_dependencies", "module_versions", "artifact_id"])
+def test_external_metadata_type_is_input(tmp_path, field):
+    path = tmp_path / "model.pypots"
+    metadata = new_metadata()
+    if field == "artifact_id":
+        metadata["identity"][field] = 17
+    else:
+        metadata["state"][field] = 17
+    save_file({}, str(path), metadata={"format": FORMAT_ID, "metadata": json.dumps(metadata)})
+    for mode in ([], ["--json"]):
+        reply = CliRunner().invoke(cli, ["model", "inspect", "--path", str(path), *mode])
+        assert reply.exit_code == 1, reply.output
+        if mode:
+            assert_produced(load_child(reply.stdout), REGISTRY, "ARTIFACT_METADATA_INVALID", None)
+    with pytest.raises(ValueError) as raised:
+        load_checkpoint(path)
+    assert_produced(from_error(raised.value, "pypots-cli"), REGISTRY, "ARTIFACT_METADATA_INVALID", None)
+
+
+def test_legacy_load_refuses_at_producer(tmp_path):
+    path = tmp_path / "legacy.pt"
+    torch.save(DummyModel().model.state_dict(), path)
+    with pytest.raises(ValueError) as raised:
+        load_checkpoint(path)
+    assert_produced(from_error(raised.value, "pypots-cli"), REGISTRY, "ARTIFACT_FORMAT_LEGACY", "recover")

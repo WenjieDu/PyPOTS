@@ -13,6 +13,7 @@ from time import monotonic
 from typing import Any
 
 from pypots.utils._model_registry import get_model_class, get_optimizer_class
+from pypots.utils.refusals import classified
 
 # Mapping from config sampler names to Optuna sampler classes
 _SAMPLER_MAPPING = {
@@ -283,9 +284,12 @@ def optimize(
     if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
         raise ValueError("timeout must be a finite, non-negative number of seconds")
     if not search_space:
-        raise AssertionError(
-            "A non-empty 'search_space' is required. "
-            "See https://docs.pypots.com/en/latest/hyperparameter_tuning.html for ranges and examples."
+        raise classified(
+            AssertionError(
+                "A non-empty 'search_space' is required. "
+                "See https://docs.pypots.com/en/latest/hyperparameter_tuning.html for ranges and examples."
+            ),
+            "INPUT",
         )
     deadline = None if timeout is None else started + timeout
     optuna = _load_optuna()
