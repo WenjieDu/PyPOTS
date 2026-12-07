@@ -16,6 +16,17 @@ errors and remedies from ``diagnostics``, and follow-up commands from
 (2) from failed operations (1). A completed operation or request for input
 exits 0.
 
+The category identifies what is wrong, not where a fix could be applied.
+For ``recommend --data``, wrong H5 format, split role or array layout is
+``DATASET_INVALID`` (``INPUT``, exit 1); a proven recorded binding mismatch
+is ``STATE`` and actual file access failure is ``ENVIRONMENT``. A verified
+``data prepare --plan`` task override reports ``PLAN_OVERRIDE_MISMATCH``
+(``STATE``, exit 1). Incompatible supplied configuration content exits 1;
+mutually exclusive explicit options still exit 2. An occupied backtest
+workflow reports ``WORKFLOW_OCCUPIED`` (``STATE``, exit 1). Inspect status
+and wait; do not kill the active command or start a competing run.
+See the shared ``docs/agent-contract.md`` for outer diagnostics, causes and approval rules.
+
 .. code-block:: bash
 
    pypots-cli info

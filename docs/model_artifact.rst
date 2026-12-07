@@ -319,7 +319,10 @@ model and migrate it to a new file.
 
 The trust flag can execute code and emits a warning. It supports the historical
 PyPOTS full-module and state-dictionary formats. The configured ``predict``
-command and descriptive legacy ``model inspect`` accept ``--trusted-legacy``.
+command and descriptive legacy ``model inspect`` accept ``--trusted-legacy``. A full-module legacy file that cannot be inspected as a state dictionary
+reports ``ARTIFACT_FORMAT_LEGACY`` (``INPUT``, exit 1); the flag never authorizes
+trusting an untrusted file. Static compatibility and integrity checks require
+new-format artifacts and cannot be combined with trusted legacy inspection.
 Use instance loading for legacy full-module files. Tools that call
 ``torch.load`` directly must switch to the PyPOTS APIs to read new files.
 
