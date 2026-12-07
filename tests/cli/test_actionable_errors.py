@@ -98,7 +98,7 @@ def test_recommend_recovers_prepared_training_roles(tmp_path, damage, remedy):
             str(tmp_path / "configs"),
         ],
     )
-    assert result.exit_code == 2
+    assert result.exit_code == (1 if damage == "horizon" else 2)
     assert remedy in result.output
     assert "pypots-cli data prepare" in result.output
 

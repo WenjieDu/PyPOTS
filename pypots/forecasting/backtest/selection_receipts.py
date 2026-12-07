@@ -10,6 +10,8 @@ from ai4ts.evaluation import FORECAST_PROTOCOL_VERSION
 from ai4ts.evaluation.receipts import check_artifacts, read_json, recover_pending, test_state
 from ai4ts.evaluation.receipts import commit_selection as commit_receipt
 
+from pypots.utils.refusals import refusal
+
 from .artifacts import run_lock
 from .configuration import _feature_names, _override_paths
 
@@ -74,7 +76,13 @@ def read_selection_run(output, state_path, resume, identity, source, baselines_o
     for name, options in paths.items():
         hashes = {variant: {path.name: file_sha256(path) for path in files} for variant, files in options.items()}
         if name in state["candidates"] and hashes != state["candidates"][name]:
-            raise ValueError(f"{name} configuration changed. Restore the original configs or use a new --output_dir.")
+            raise refusal(
+                ValueError(f"{name} configuration changed. Restore the original configs or use a new --output_dir."),
+                "RUN_RESUME_MISMATCH",
+                variant="bound_config_changed",
+                message="Candidate configuration hashes differ from the recorded run.",
+                details={"field": "candidate_config"},
+            )
         state["candidates"][name] = hashes
     if previous is not None and previous.get("selection_status") == "completed":
         check_artifacts(output, previous)

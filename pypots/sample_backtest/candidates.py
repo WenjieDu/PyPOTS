@@ -9,6 +9,8 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression
 
+from pypots.utils.refusals import refusal
+
 from ..cli.workflows.model_registry import instantiate_candidate
 from ..model_recommendation import recommend_hyperparams
 from ..model_registry import get_model_class
@@ -74,7 +76,13 @@ def model_config(cls, task, name, train, plan, overrides, max_epochs):
     locked = {key: value for key, value in dimensions.items() if key in accepted}
     reserved = {"device", "saving_path", "model_saving_strategy", "training_time_limit"}
     if reserved & overrides.keys() or any(overrides.get(key, value) != value for key, value in locked.items()):
-        raise ValueError(f"{name} overrides cannot change the plan dimensions, device, time budget or checkpoint path.")
+        raise refusal(
+            ValueError(f"{name} overrides cannot change the plan dimensions, device, time budget or checkpoint path."),
+            "CANDIDATE_OVERRIDE_INVALID",
+            variant="rerun",
+            message="Candidate overrides conflict with protected plan settings.",
+            details={"candidate": name[:128]},
+        )
     unknown = overrides.keys() - accepted.keys()
     if unknown:
         raise ValueError(f"Unknown {name} options: {', '.join(sorted(unknown))}.")

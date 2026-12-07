@@ -10,6 +10,8 @@ from ai4ts.evaluation.classification_bootstrap import paired_intervals, plan_boo
 from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
+from pypots.utils.refusals import refusal
+
 from ..forecasting.backtest.artifacts import run_lock, versions
 from ..forecasting.backtest.attempts import scoring_attempt
 from .candidate_evaluation import _description, _evaluate
@@ -27,9 +29,21 @@ def test_run(output, *, task, external=None, command=(), mode="first", reason=No
         state = read_json(output / "run.json")
         identity = state["identity"]
         if identity["external"] != _description(external):
-            raise ValueError("Test requires the same external adapters and versions used in selection.")
+            raise refusal(
+                ValueError("Test requires the same external adapters and versions used in selection."),
+                "TEST_RUNTIME_MISMATCH",
+                variant="matching",
+                message="The installed external differs from the recorded selection.",
+                details={"dependency": "external"},
+            )
         if identity["versions"] != {**versions(), "scikit-learn": version("scikit-learn")}:
-            raise ValueError("Test requires the same PyPOTS, AI4TS, Python, Torch, NumPy and scikit-learn versions.")
+            raise refusal(
+                ValueError("Test requires the same PyPOTS, AI4TS, Python, Torch, NumPy and scikit-learn versions."),
+                "TEST_RUNTIME_MISMATCH",
+                variant="matching",
+                message="The installed runtime differs from the recorded selection.",
+                details={"dependency": "runtime"},
+            )
         validate_source(source, plan)
         bootstrap, groups = state.get("bootstrap"), None
         if bootstrap != selection.get("bootstrap"):

@@ -605,6 +605,217 @@
         }
       },
       "protects": "Prediction and reports cannot modify their source or sealed evaluation evidence."
+    },
+    "CANDIDATE_OVERRIDE_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "An override attempts to alter protected model dimensions, device, budget or checkpoint destination.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "candidate": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/sample_backtest/candidates.py",
+      "fix_variants": {
+        "rerun": {
+          "when": "condition at this site",
+          "fix": "Remove the protected override; retain the plan-bound dimensions, device, budget and checkpoint path.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Candidate tuning cannot bypass plan-bound dimensions and budget."
+    },
+    "PLAN_INPUT_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "USAGE",
+      "definition": "A source-bound preparation invocation supplies batch input instead of a single original source and explicit set type.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "maxItems": 20
+          },
+          "options_total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/data/prepare.py",
+      "fix_variants": {
+        "syntax": {
+          "when": "this recorded condition",
+          "fix": "pass a single original --input and --set_type to pypots-cli data prepare with --plan.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Each prepared role is bound to one original source and one declared split."
+    },
+    "PREDICTION_BINDING_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "A producer-recorded prepared H5, state, scaler or prediction registry disagrees with the bound input or target.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/data/saving/h5.py",
+      "fix_variants": {
+        "recover": {
+          "when": "Recorded prepared input, scaler, task state or prediction binding mismatch.",
+          "fix": "Use the matching original prepared H5 or restore bound state with approval; for scoring use the original --ground_truth and --predictions, and ask before new held-out scoring.",
+          "requires_approval": true
+        }
+      },
+      "protects": "Prediction, scoring and preprocessing use the exact data and feature/target mapping used in training."
+    },
+    "PREDICTION_INPUT_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The supplied forecasting H5 declares a task-state horizon inconsistent with X_pred.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/recommendation.py",
+      "fix_variants": {
+        "correct_input": {
+          "when": "unbound H5",
+          "fix": "pass the intended existing prepared H5 to --data with a matching horizon; do not edit the H5.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Recommendation uses the actual prediction horizon represented by the supplied array."
+    },
+    "RUN_RESUME_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "Resume settings, plan, source or candidate configuration differ from the recorded run.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/anomaly_detection/backtest/run.py",
+      "fix_variants": {
+        "invocation_mismatch": {
+          "when": "recorded config intact and incoming values differ",
+          "fix": "repeat original backtest select --resume with exact recorded settings within original budget.",
+          "requires_approval": false
+        },
+        "bound_config_changed": {
+          "when": "recorded config bytes differ",
+          "fix": "restore exact originals or obtain approval for another run.",
+          "requires_approval": true
+        }
+      },
+      "protects": "Resuming continues the same selection budget, data and candidate search rather than starting another silently."
+    },
+    "REPORT_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "A supplied/generated report differs from the sealed backtest receipts.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/backtest/anomaly.py",
+      "fix_variants": {
+        "report_only": {
+          "when": "report file differs but sealed receipts verify",
+          "fix": "regenerate report from those receipts into fresh --output outside the run.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Reported conclusions agree with the frozen result."
+    },
+    "TEST_RUNTIME_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The installed runtime or external adapter versions differ from those recorded during selection.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "dependency": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/sample_backtest/heldout.py",
+      "fix_variants": {
+        "matching": {
+          "when": "this recorded condition",
+          "fix": "use the recorded environment/adapter versions; ask before installing or upgrading. No new confirmatory test if already used.",
+          "requires_approval": true
+        }
+      },
+      "protects": "Held-out inference uses the same selected implementation and runtime."
     }
   }
 }

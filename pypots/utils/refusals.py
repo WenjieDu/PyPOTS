@@ -3,9 +3,27 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import json
 from pathlib import Path
 
 from . import tsa_cli_core as core
+
+
+def resume_variant(bound_plan, saved):
+    """A retry without approval requires an intact recorded plan; unknown is conservative."""
+    from ai4ts.data_protocols.preparation.registry import file_sha256
+
+    try:
+        run = bound_plan.parent
+        manifest = json.loads((run / "manifest.json").read_text())
+        hashes = manifest["artifacts"]
+        intact = (
+            file_sha256(bound_plan) == saved["identity"]["plan_sha256"] == hashes["plan.json"]
+            and file_sha256(run / "run.json") == hashes["run.json"]
+        )
+    except (OSError, KeyError, TypeError, ValueError):
+        intact = False
+    return "invocation_mismatch" if intact else "bound_config_changed"
 
 
 def refusal(error, reason, *, variant=None, details=None, message=None):

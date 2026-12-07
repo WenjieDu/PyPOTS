@@ -169,7 +169,13 @@ def load_bound_h5(path):
             state = json.loads(handle.attrs.get("scaler_state", "null"))
             validate_scaler(state, sources)
             if state_sha256(state) != binding.get("scaler_sha256"):
-                raise ValueError("Scaler/input binding mismatch")
+                raise refusal(
+                    ValueError("Scaler/input binding mismatch"),
+                    "PREDICTION_BINDING_MISMATCH",
+                    variant="recover",
+                    message="The scaler differs from the input binding.",
+                    details={"field": "scaler"},
+                )
             data["scaler_state"] = state
         if binding.get("task_state_sha256"):
             from ai4ts.data_protocols.preparation.scaling import state_sha256
@@ -183,7 +189,13 @@ def load_bound_h5(path):
                 or state.get("input_features", state["roles"]["feature_cols"]) != inputs
                 or state.get("scaler_state") != data.get("scaler_state")
             ):
-                raise ValueError("Task state/input binding mismatch")
+                raise refusal(
+                    ValueError("Task state/input binding mismatch"),
+                    "PREDICTION_BINDING_MISMATCH",
+                    variant="recover",
+                    message="The task state differs from the input binding.",
+                    details={"field": "task_state"},
+                )
             data["task_state"] = state
             if state.get("feature_semantics") is not None:
                 from ai4ts.data_protocols.metadata.feature_semantics import prepare_feature_semantics
@@ -198,7 +210,13 @@ def load_bound_h5(path):
                 if state["target_features"] != binding.get("target_features") or state["n_pred_steps"] != binding.get(
                     "n_pred_steps"
                 ):
-                    raise ValueError("Forecast state/target binding mismatch")
+                    raise refusal(
+                        ValueError("Forecast state/target binding mismatch"),
+                        "PREDICTION_BINDING_MISMATCH",
+                        variant="recover",
+                        message="The forecast target or horizon differs from the input binding.",
+                        details={"field": "target"},
+                    )
                 data["target_features"] = state["target_features"]
     return data
 
@@ -275,12 +293,24 @@ def validate_bound_predictions(prediction_path, input_path):
 
     with h5py.File(prediction_path) as predicted, h5py.File(input_path) as inputs:
         if "input_sha256" in predicted.attrs and predicted.attrs["input_sha256"] != _file_sha256(input_path):
-            raise ValueError(
-                "Prediction input fingerprint mismatch. Set --ground_truth to the exact H5 used for prediction."
+            raise refusal(
+                ValueError(
+                    "Prediction input fingerprint mismatch. Set --ground_truth to the exact H5 used for prediction."
+                ),
+                "PREDICTION_BINDING_MISMATCH",
+                variant="recover",
+                message="The input fingerprint differs from the prediction binding.",
+                details={"field": "input_sha256"},
             )
         if "pypots_binding" in predicted.attrs and predicted.attrs["pypots_binding"] != inputs.attrs.get(
             "pypots_binding"
         ):
-            raise ValueError(
-                "Prediction/source/registry binding mismatch. Use --predictions and --ground_truth from the same prepared H5."
+            raise refusal(
+                ValueError(
+                    "Prediction/source/registry binding mismatch. Use --predictions and --ground_truth from the same prepared H5."
+                ),
+                "PREDICTION_BINDING_MISMATCH",
+                variant="recover",
+                message="The prepared inputs and predictions have different bindings.",
+                details={"field": "registry"},
             )

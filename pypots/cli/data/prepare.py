@@ -9,6 +9,8 @@ import shlex
 
 import click
 
+from pypots.utils.refusals import refusal
+
 from ..agent_contract import publish
 from ..base import safe_print
 from ..workflows.data_operations.preparation import prepare_files, require_source_bridge
@@ -167,7 +169,13 @@ def data_prepare(
 
     if ingestion_plan is not None:
         if batch_mode:
-            raise click.UsageError("A source-bound plan uses one original --input and an explicit --set_type")
+            raise refusal(
+                click.UsageError("A source-bound plan uses one original --input and an explicit --set_type"),
+                "PLAN_INPUT_MISMATCH",
+                variant="syntax",
+                message="Batch input cannot be used with a source-bound plan.",
+                details={"options": ["--plan", "--train/--val/--test"], "options_total": 2},
+            )
         with open(ingestion_plan) as stream:
             ingestion_plan = json.load(stream)
         try:

@@ -13,6 +13,8 @@ from ai4ts.evaluation.anomaly_bootstrap import plan_bootstrap as validate_bootst
 from ai4ts.evaluation.receipts import artifact_hashes, read_json, read_receipts, write_json, write_manifest
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
+from pypots.utils.refusals import refusal, resume_variant
+
 from ...forecasting.backtest.artifacts import lock_run, read_candidate, versions
 from ...forecasting.backtest.attempts import require_selection_open
 from ...forecasting.backtest.budget import soft_budget_fields
@@ -87,7 +89,13 @@ def select(
         bound_plan = output / "plan.json"
         if resume:
             if plan != read_json(bound_plan):
-                raise ValueError("Resume requires the original anomaly plan.")
+                raise refusal(
+                    ValueError("Resume requires the original anomaly plan."),
+                    "RUN_RESUME_MISMATCH",
+                    variant=resume_variant(bound_plan, saved),
+                    message="The resume request or recorded plan differs from the run binding.",
+                    details={"field": "plan"},
+                )
         else:
             write_json(bound_plan, plan)
         identity = {
@@ -113,7 +121,13 @@ def select(
             state["bootstrap"] = settings
         if resume:
             if {**saved, "commands": state["commands"]} != state:
-                raise ValueError("Resume requires the original source, candidates, runtime and settings.")
+                raise refusal(
+                    ValueError("Resume requires the original source, candidates, runtime and settings."),
+                    "RUN_RESUME_MISMATCH",
+                    variant=resume_variant(bound_plan, saved),
+                    message="The resume request or recorded plan differs from the run binding.",
+                    details={"field": "settings"},
+                )
             state = saved
             if (output / "manifest.json").is_file():
                 result, _, _ = read_receipts(output, selection=True)

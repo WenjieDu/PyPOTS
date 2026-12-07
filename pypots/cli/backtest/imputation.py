@@ -164,7 +164,12 @@ def report(output, path, check):
     text = render_report(output)
     if check:
         if path.read_bytes() != text.encode():
-            raise ValueError("The report differs from the sealed receipts.")
+            raise refusal(
+                ValueError("The report differs from the sealed receipts."),
+                "REPORT_MISMATCH",
+                variant="report_only",
+                message="The report differs from the sealed receipts.",
+            )
     else:
         write_text(path, text)
     return f"{'Checked' if check else 'Wrote'} {path}"

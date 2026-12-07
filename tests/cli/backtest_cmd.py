@@ -349,9 +349,22 @@ def test_resume_can_add_models_but_rejects_changed_overrides(source_plan, tmp_pa
         ("TEFN", "trained"),
     ]
     override.write_text("training:\n  epochs: 2\n")
-    result = CliRunner().invoke(cli, _args(source, plan, output, *options, "--resume", candidates="TEFN"))
-    assert result.exit_code != 0
+    args = _args(source, plan, output, *options, "--resume", candidates="TEFN")
+    result = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"])
+    assert result.exit_code == 1
     assert "configuration changed" in result.output
+    machine = CliRunner().invoke(cli, args)
+    assert machine.exit_code == 1
+    from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced
+
+    assert_produced(
+        json.loads(machine.stdout),
+        REGISTRY,
+        "RUN_RESUME_MISMATCH",
+        "bound_config_changed",
+        details={"field": "candidate_config"},
+    )
+    assert (output / "candidates/MixLinear/full/result.json").read_bytes() == first
 
 
 def test_resume_refuses_to_reseal_a_modified_candidate(source_plan, tmp_path):

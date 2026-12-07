@@ -1,0 +1,349 @@
+"""Qualify the producer-owned fingerprint and binding refusals."""
+
+import json
+import shutil
+from hashlib import sha256
+
+import h5py
+import numpy as np
+import pandas as pd
+import pytest
+from ai4ts.data_protocols.preparation.ingestion_plans import create_ingestion_plan
+from ai4ts.evaluation.samples import create_plan
+from click.testing import CliRunner
+
+from pypots.cli.pypots_cli import cli
+from pypots.data.saving.h5 import load_bound_h5, save_bound_predictions, validate_bound_predictions
+from pypots.sample_backtest import SampleCandidate, SamplePrediction, select, validate_candidates
+from pypots.sample_backtest import test_run as score_test
+from pypots.utils.tsa_cli_core import from_error
+from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced, assert_producing_coverage, fix_reference_problems
+
+
+def _ok(args):
+    result = CliRunner().invoke(cli, [*map(str, args), "--json"])
+    assert result.exit_code == 0, (result.output, repr(result.exception))
+    return json.loads(result.stdout)["data"]
+
+
+def _cli_refusal(args, expected=1):
+    args = list(map(str, args))
+    human = CliRunner().invoke(cli, args)
+    machine = CliRunner().invoke(cli, [*args, "--json"])
+    assert human.exit_code == machine.exit_code == expected, (human.output, machine.output, repr(machine.exception))
+    result = json.loads(machine.stdout)
+    assert not fix_reference_problems(result, {"pypots-cli": cli})
+    return result
+
+
+def _library_refusal(call):
+    with pytest.raises(ValueError) as caught:
+        call()
+    return from_error(caught.value, "pypots-cli")
+
+
+def _prepared(root):
+    root.mkdir()
+    source = root / "source.csv"
+    source.write_text("a,b,c\n" + "\n".join(f"{i},{i * 2},{i * 3}" for i in range(20)))
+    output = root / "prepared"
+    _ok(
+        [
+            "data",
+            "prepare",
+            "--train",
+            source,
+            "--output_dir",
+            output,
+            "--task",
+            "forecasting",
+            "--preprocessing",
+            "standard-v1",
+            "--window_size",
+            "4",
+            "--n_pred_steps",
+            "2",
+            "--target_features",
+            "c,a",
+            "--missing_rate",
+            "0",
+        ]
+    )
+    return source, output / "train.h5"
+
+
+def _change_binding(path, key, value):
+    with h5py.File(path, "a") as handle:
+        binding = json.loads(handle.attrs["pypots_binding"])
+        binding[key] = value
+        handle.attrs["pypots_binding"] = json.dumps(binding)
+
+
+def _h5_cases(root, witness):
+    source, prepared = _prepared(root)
+    fake_plan = root / "plan.json"
+    fake_plan.write_text("{}")
+    witness(
+        _cli_refusal(["data", "prepare", "--train", source, "--output_dir", root / "other", "--plan", fake_plan], 2),
+        "PLAN_INPUT_MISMATCH",
+        "syntax",
+    )
+    for key, value, field in (
+        ("scaler_sha256", "0" * 64, "scaler"),
+        ("task_state_sha256", "0" * 64, "task_state"),
+        ("n_pred_steps", 5, "target"),
+    ):
+        damaged = root / f"{key}.h5"
+        shutil.copyfile(prepared, damaged)
+        _change_binding(damaged, key, value)
+        witness(
+            _library_refusal(lambda damaged=damaged: load_bound_h5(damaged)),
+            "PREDICTION_BINDING_MISMATCH",
+            "recover",
+            {"field": field},
+        )
+    prediction = root / "prediction.h5"
+    save_bound_predictions({"forecasting": np.zeros((15, 2, 2))}, prediction, prepared)
+    another = root / "another.h5"
+    shutil.copyfile(prepared, another)
+    with h5py.File(another, "a") as handle:
+        handle["X"][0, 0, 0] = 100
+    witness(
+        _library_refusal(lambda: validate_bound_predictions(prediction, another)),
+        "PREDICTION_BINDING_MISMATCH",
+        "recover",
+        {"field": "input_sha256"},
+    )
+    with h5py.File(prediction, "a") as handle:
+        del handle.attrs["input_sha256"]
+    _change_binding(prediction, "registry_sha256", "0" * 64)
+    witness(
+        _library_refusal(lambda: validate_bound_predictions(prediction, prepared)),
+        "PREDICTION_BINDING_MISMATCH",
+        "recover",
+        {"field": "registry"},
+    )
+    raw = root / "raw.h5"
+    with h5py.File(raw, "w") as handle:
+        handle["X"] = np.zeros((2, 4, 2))
+        handle["X_pred"] = np.zeros((2, 2, 1))
+        handle.attrs["task_state"] = json.dumps({"n_pred_steps": 5})
+    with h5py.File(prepared, "a") as handle:
+        state = json.loads(handle.attrs["task_state"])
+        state["n_pred_steps"] = 5
+        handle.attrs["task_state"] = json.dumps(state)
+    for path, reason, variant in (
+        (raw, "PREDICTION_INPUT_INVALID", "correct_input"),
+        (prepared, "PREDICTION_BINDING_MISMATCH", "recover"),
+    ):
+        witness(
+            _cli_refusal(
+                [
+                    "recommend",
+                    "--task",
+                    "forecasting",
+                    "--data",
+                    path,
+                    "--models",
+                    "DLinear",
+                    "--output_dir",
+                    root / "configs",
+                ]
+            ),
+            reason,
+            variant,
+        )
+        assert not (root / "configs").exists()
+
+
+def _imputation_cases(root, witness):
+    root.mkdir()
+    source, plan, run = root / "raw.csv", root / "plan.json", root / "run"
+    pd.DataFrame({"x": np.sin(np.arange(160)), "y": np.arange(160, dtype=float)}).to_csv(source, index=False)
+    plan.write_text(
+        json.dumps(
+            create_ingestion_plan(
+                source,
+                "imputation",
+                roles={"sample_id_col": None, "timestamp_col": None, "label_col": None, "feature_cols": ["x", "y"]},
+                split_policy="row_order",
+                window_size=24,
+                missing_rate=0.5,
+            )
+        )
+    )
+    args = ["backtest", "imputation", "select", "--input", source, "--plan", plan, "--output_dir", run]
+    _ok(args)
+    target = root / "report.md"
+    target.write_text("wrong report")
+    witness(
+        _cli_refusal(["backtest", "imputation", "report", "--run", run, "--output", target, "--check"]),
+        "REPORT_MISMATCH",
+        "report_only",
+    )
+    assert target.read_text() == "wrong report"
+    before = (run / "run.json").read_bytes()
+    witness(_cli_refusal([*args, "--resume", "--max_epochs", "1"]), "RUN_RESUME_MISMATCH", "invocation_mismatch")
+    assert (run / "run.json").read_bytes() == before
+    bound = run / "plan.json"
+    bound.write_bytes(bound.read_bytes() + b"\n")
+    witness(_cli_refusal([*args, "--resume"]), "RUN_RESUME_MISMATCH", "bound_config_changed")
+
+
+def _sample_cases(root, witness, monkeypatch):
+    root.mkdir()
+    source = root / "source.json"
+    np.save(root / "values.npy", np.arange(48 * 4, dtype=float).reshape(48, 4, 1))
+    source.write_text(
+        json.dumps({"values": "values.npy", "labels": [0, 1] * 24, "split": ["train"] * 40 + ["test"] * 8})
+    )
+    plan_path = root / "plan.json"
+    plan = create_plan(source, "classification")
+    plan_path.write_text(json.dumps(plan))
+    witness(
+        _library_refusal(
+            lambda: validate_candidates(source, plan, ["TS2Vec-LR"], configs={"TS2Vec-LR": {"device": "cpu"}})
+        ),
+        "CANDIDATE_OVERRIDE_INVALID",
+        "rerun",
+    )
+
+    def predict(train, values):
+        return SamplePrediction(np.zeros(len(values), dtype=int), probabilities=np.tile([0.8, 0.2], (len(values), 1)))
+
+    external = {"fixed": SampleCandidate(predict, {"version": "1"}, kind="fit_free")}
+    run = root / "run"
+    select(source, plan_path, run, task="classification", external=external)
+    before = (run / "manifest.json").read_bytes()
+    witness(
+        _library_refusal(
+            lambda: select(source, plan_path, run, task="classification", external=external, resume=True, max_epochs=1)
+        ),
+        "RUN_RESUME_MISMATCH",
+        "invocation_mismatch",
+    )
+    witness(
+        _library_refusal(lambda: score_test(run, task="classification")),
+        "TEST_RUNTIME_MISMATCH",
+        "matching",
+        {"dependency": "external"},
+    )
+    from pypots.sample_backtest import heldout
+
+    original = heldout.versions
+    monkeypatch.setattr(heldout, "versions", lambda: {**original(), "pypots": "different"})
+    witness(
+        _library_refusal(lambda: score_test(run, task="classification", external=external)),
+        "TEST_RUNTIME_MISMATCH",
+        "matching",
+        {"dependency": "runtime"},
+    )
+    assert (run / "manifest.json").read_bytes() == before
+
+
+def _anomaly_cases(root, witness):
+    from ai4ts.evaluation.anomaly import build_plan
+
+    root.mkdir()
+
+    def write(name, array):
+        path = root / f"{name}.npy"
+        np.save(path, array)
+        return {"path": path.name, "rows": len(array), "sha256": sha256(path.read_bytes()).hexdigest()}
+
+    source, plan, output = root / "source.json", root / "plan.json", root / "run"
+    values = np.sin(np.arange(24)[:, None] / 3)
+    truth = (np.arange(24) == 7).astype(int)
+    files = {
+        "train": write("train", values),
+        "val": write("val", values + truth[:, None]),
+        "test": write("test", values),
+    }
+    files.update(val_truth=write("val-truth", truth), test_truth=write("test-truth", truth))
+    source.write_text(json.dumps({"mode": "point", "entities": {"series": files}}))
+    plan.write_text(json.dumps(build_plan(source)))
+    args = [
+        "backtest",
+        "anomaly",
+        "select",
+        "--input",
+        source,
+        "--plan",
+        plan,
+        "--output_dir",
+        output,
+        "--max_epochs",
+        "1",
+        "--window",
+        "8",
+    ]
+    _ok(args)
+    target = root / "report.md"
+    target.write_text("wrong report")
+    witness(
+        _cli_refusal(["backtest", "anomaly", "report", "--run", output, "--output", target, "--check"]),
+        "REPORT_MISMATCH",
+        "report_only",
+    )
+    witness(_cli_refusal([*args, "--resume", "--window", "9"]), "RUN_RESUME_MISMATCH", "invocation_mismatch")
+    changed = json.loads(plan.read_text())
+    changed["seed"] += 1
+    plan.write_text(json.dumps(changed))
+    witness(_cli_refusal([*args, "--resume"]), "RUN_RESUME_MISMATCH", "invocation_mismatch")
+
+
+def test_fingerprints_binding_producing_coverage(tmp_path, monkeypatch):
+    observed = set()
+
+    def witness(result, reason, variant, details=None):
+        assert_produced(result, REGISTRY, reason, variant, details=details)
+        observed.add((reason, variant))
+
+    _h5_cases(tmp_path / "h5", witness)
+    _imputation_cases(tmp_path / "imputation", witness)
+    _sample_cases(tmp_path / "samples", witness, monkeypatch)
+    _anomaly_cases(tmp_path / "anomaly", witness)
+    assert_producing_coverage(REGISTRY, observed, ["fingerprints_bindings"])
+
+
+def test_fingerprints_ast_coverage():
+    """All reviewed producer raises remain reason-bearing, without line-number coupling."""
+    import ast
+    from collections import Counter
+    from pathlib import Path
+
+    from tests.cli.test_tsa_cli_reasons import coverage_problems
+
+    expected = {
+        "anomaly_detection/backtest/run.py": {"RUN_RESUME_MISMATCH": 2},
+        "cli/backtest/anomaly.py": {"REPORT_MISMATCH": 1},
+        "cli/backtest/imputation.py": {"REPORT_MISMATCH": 1},
+        "cli/data/prepare.py": {"PLAN_INPUT_MISMATCH": 1},
+        "cli/workflows/recommendation.py": {"PREDICTION_INPUT_INVALID": 1, "PREDICTION_BINDING_MISMATCH": 1},
+        "data/saving/h5.py": {"PREDICTION_BINDING_MISMATCH": 5},
+        "forecasting/backtest/selection_receipts.py": {"RUN_RESUME_MISMATCH": 1},
+        "imputation/backtest/run.py": {"RUN_RESUME_MISMATCH": 1},
+        "sample_backtest/candidates.py": {"CANDIDATE_OVERRIDE_INVALID": 1},
+        "sample_backtest/heldout.py": {"TEST_RUNTIME_MISMATCH": 2},
+        "sample_backtest/run.py": {"RUN_RESUME_MISMATCH": 1},
+    }
+    root = Path(__file__).resolve().parents[2] / "pypots"
+    names = {name for name, reason in REGISTRY["reasons"].items() if "fingerprints_bindings" in reason["groups"]}
+    actual = {}
+    for path in root.rglob("*.py"):
+        source = path.read_text()
+        rows = [
+            (node.exc.args[1].value, node.lineno)
+            for node in ast.walk(ast.parse(source))
+            if isinstance(node, ast.Raise)
+            and isinstance(node.exc, ast.Call)
+            and isinstance(node.exc.func, ast.Name)
+            and node.exc.func.id == "refusal"
+            and len(node.exc.args) > 1
+            and isinstance(node.exc.args[1], ast.Constant)
+            and node.exc.args[1].value in names
+        ]
+        if rows:
+            actual[path.relative_to(root).as_posix()] = dict(Counter(name for name, _ in rows))
+            assert not coverage_problems(source, set(REGISTRY["reasons"]), required_lines=[line for _, line in rows])
+    assert actual == expected

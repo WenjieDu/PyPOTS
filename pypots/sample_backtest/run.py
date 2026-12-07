@@ -14,6 +14,8 @@ from ai4ts.evaluation.classification_bootstrap import plan_bootstrap
 from ai4ts.evaluation.receipts import check_artifacts, read_json, read_receipts, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
+from pypots.utils.refusals import refusal, resume_variant
+
 from ..forecasting.backtest.artifacts import lock_run, progress, versions
 from ..forecasting.backtest.attempts import require_selection_open
 from ..forecasting.backtest.budget import soft_budget_fields
@@ -107,7 +109,13 @@ def select(
             )
         if resume:
             if state != {key: saved.get(key) for key in state} or file_sha256(bound_plan) != identity["plan_sha256"]:
-                raise ValueError("Resume requires the original source, plan and candidate settings.")
+                raise refusal(
+                    ValueError("Resume requires the original source, plan and candidate settings."),
+                    "RUN_RESUME_MISMATCH",
+                    variant=resume_variant(bound_plan, saved),
+                    message="The resume request or recorded plan differs from the run binding.",
+                    details={"field": "settings"},
+                )
             if (output / "manifest.json").exists():
                 check_artifacts(output, read_json(output / "manifest.json"))
                 return read_receipts(output, selection=True)[0]

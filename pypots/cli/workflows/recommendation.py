@@ -9,6 +9,8 @@ from pathlib import Path
 
 import click
 
+from pypots.utils.refusals import refusal
+
 
 def get_data_properties(data_path):
     """Extract dimensions and missingness from prepared training windows."""
@@ -133,6 +135,24 @@ def save_config(config, path):
         yaml.safe_dump(config, stream, sort_keys=False, allow_unicode=True)
 
 
+def _recorded_forecast_binding(handle, data_path):
+    """Recognize a prepared H5 by its matching producer registry, not a task-state attribute alone."""
+    try:
+        from ai4ts.data_protocols.preparation.registry import WindowRegistry
+
+        binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
+        registry = WindowRegistry.from_json(
+            Path(data_path).with_suffix("").with_name(Path(data_path).stem + "_registry.json")
+        )
+        return bool(
+            binding.get("task_state_sha256")
+            and binding.get("task") == "forecasting"
+            and binding == registry.prediction_binding()
+        )
+    except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError):
+        return False
+
+
 def validate_forecasting_configs(data_path, model_name, models, output_path, output_dir, device):
     import h5py
     import numpy as np
@@ -198,9 +218,24 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
             not isinstance(task_state, dict)
             or task_state.get("n_pred_steps", data["X_pred"].shape[1]) != data["X_pred"].shape[1]
         ):
-            raise click.BadParameter(
+            error = click.BadParameter(
                 "task state does not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
                 param_hint="--data",
+            )
+            if _recorded_forecast_binding(handle, data_path):
+                raise refusal(
+                    error,
+                    "PREDICTION_BINDING_MISMATCH",
+                    variant="recover",
+                    details={"field": "horizon"},
+                    message="The recorded task horizon differs from X_pred.",
+                )
+            raise refusal(
+                error,
+                "PREDICTION_INPUT_INVALID",
+                variant="correct_input",
+                details={"check": "horizon"},
+                message="The supplied task state differs from the X_pred horizon.",
             )
         targets = task_state.get("target_features")
         if targets is not None and (
