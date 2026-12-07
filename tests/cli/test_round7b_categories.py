@@ -98,3 +98,35 @@ def test_public_block_parameters_and_internal_catalogue():
     with pytest.raises(TypeError) as raised:
         _resolve(_get_entry("transformer_encoder"), {}, [], supplied=False)
     assert from_error(raised.value, "pypots-cli")["category"] == "INTERNAL"
+
+
+def test_forecasting_device_unavailable_is_environment(tmp_path, monkeypatch):
+    import h5py
+    import numpy as np
+
+    from pypots.forecasting.backtest import candidates
+
+    data = tmp_path / "train.h5"
+    with h5py.File(data, "w") as f:
+        f["X"] = np.zeros((2, 4, 1))
+        f["X_pred"] = np.zeros((2, 2, 1))
+
+    def unavailable(device_type):
+        raise AssertionError("CUDA unavailable in this environment")
+
+    monkeypatch.setattr(candidates, "check_device_availability", unavailable)
+    args = [
+        "recommend",
+        "--task",
+        "forecasting",
+        "--data",
+        str(data),
+        "--models",
+        "DLinear",
+        "--output_dir",
+        str(tmp_path / "output"),
+        "--device",
+        "cuda",
+    ]
+    failure(args, "ENVIRONMENT", "CUDA unavailable")
+    assert not (tmp_path / "output").exists()

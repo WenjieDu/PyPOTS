@@ -77,3 +77,28 @@ def test_config_document_conflicts(tmp_path, case, field, check):
                 details={"field": field, "check": check},
             )
     assert config.read_bytes() == original
+
+
+def test_config_reader_coverage():
+    from pathlib import Path
+
+    from tests.cli.round7b_artifacts_coverage import sites
+    from tests.cli.test_tsa_cli_reasons import assert_producing_coverage, coverage_problems
+
+    expected = {
+        "cli/workflows/benchmarking.py": 1,
+        "cli/workflows/composition.py": 2,
+        "cli/workflows/model_registry.py": 1,
+        "cli/workflows/prediction.py": 1,
+        "cli/workflows/training.py": 2,
+    }
+    package = Path(__file__).resolve().parents[2] / "pypots"
+    actual = {}
+    for file in package.rglob("*.py"):
+        source = file.read_text(encoding="utf-8")
+        rows, raises = sites(source, {"CONFIGURATION_INVALID"})
+        if rows:
+            actual[file.relative_to(package).as_posix()] = sum(rows.values())
+            assert not coverage_problems(source, set(REGISTRY["reasons"]), required_lines=raises)
+    assert actual == expected
+    assert_producing_coverage(REGISTRY, {("CONFIGURATION_INVALID", "correct")}, ["reader_refusals"])

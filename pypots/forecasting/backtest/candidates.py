@@ -21,6 +21,7 @@ from ...cli.workflows.model_registry import (
 from ...model_recommendation import recommend_hyperparams
 from ...utils.devices import check_device_availability, device_module, parse_device_string, supports_device
 from ...utils.random import set_random_seed
+from ...utils.refusals import classified
 from ..base import BaseNNForecaster
 
 PROBE_BATCHES = 3
@@ -36,12 +37,18 @@ def forecasting_device(value):
         device = parse_device_string(value)
         if not supports_device(device.type):
             raise ValueError(f"Unsupported device {device}")
-        check_device_availability(device.type)
-        module = device_module(device.type)
+        try:
+            check_device_availability(device.type)
+            module = device_module(device.type)
+        except (AssertionError, RuntimeError) as error:
+            raise classified(error, "ENVIRONMENT")
         if module is not None and device.index is not None and device.index >= module.device_count():
-            raise ValueError(f"No such device {device}")
+            raise classified(ValueError(f"No such device {device}"), "ENVIRONMENT")
     except (AssertionError, RuntimeError, ValueError) as error:
-        raise ValueError(f"{error} Use --device cpu or an available PyPOTS accelerator.") from error
+        raise classified(
+            ValueError(f"{error} Use --device cpu or an available PyPOTS accelerator."),
+            getattr(error, "category", "INPUT"),
+        ) from error
     return str(device)
 
 
