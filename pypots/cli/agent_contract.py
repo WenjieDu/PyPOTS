@@ -149,7 +149,12 @@ class ContractContext(click.Context):
             outputs = [str(value) for name, value in self.params.items() if "output" in name and value]
             if problem := core.detail_path_problem(response.detail_output, outputs):
                 category, reason, message = problem
-                raise CommandError(message, category=category, reason=reason, target="--detail-output")
+                raise core.registered_error(
+                    CommandError(message, category=category, target="--detail-output"),
+                    {"origin": TOOL, "reasons": {}},
+                    reason,
+                    variant="fresh",
+                )
         return super().invoke(callback, *args, **kwargs)
 
 

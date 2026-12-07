@@ -244,7 +244,12 @@ def test_a_requested_detail_file_must_exist(tmp_path):
     taken = tmp_path / "taken.json"
     taken.write_text("{}")
     fallback, _ = core.render(core.build("pypots-cli", "doctor", data={"x": 1}), detail_output=str(taken))
-    assert core.load_child(fallback, str(taken))["diagnostics"][0]["reason"] == "DETAIL_WRITE_FAILED"
+    warning = core.load_child(fallback, str(taken))["diagnostics"][0]
+    assert warning["reason"] == "DETAIL_WRITE_FAILED"
+    assert warning["protects"] == core.CORE_REASONS["DETAIL_WRITE_FAILED"]["protects"]
+    assert warning["severity"] == "warning" and warning["category"] == "ENVIRONMENT"
+    assert "fix" not in warning and "fix_commands" not in warning
+    assert taken.read_text() == "{}"
     # Only that warning, in that form, from the child itself, excuses the missing file.
     shown = json.loads(fallback)
     for change in ({"severity": "info"}, {"category": "INPUT"}, {"origin": "ai4ts-cli"}):

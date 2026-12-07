@@ -163,3 +163,33 @@ def test_command_uses_registered_name_with_module_launcher():
     path = ("block", "list")
     result = CliRunner().invoke(cli, [*path, "--json"], prog_name="python -m pypots.cli.pypots_cli")
     assert_response(result, path, "ok", 0)
+
+
+@pytest.mark.parametrize(
+    "fault,reason,code",
+    [
+        ("occupied", "DETAIL_OUTPUT_OCCUPIED", 1),
+        ("inside", "DETAIL_OUTPUT_INVALID", 2),
+    ],
+)
+def test_detail_destination_refusal(tmp_path, monkeypatch, fault, reason, code):
+    from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced
+
+    source = tmp_path / "source.csv"
+    source.write_text("x\n1\n")
+    output = tmp_path / "output"
+
+    if fault == "occupied":
+        detail = tmp_path / "detail.json"
+        detail.write_text("original")
+        args = ["data", "convert", "--input", str(source), "--output", str(output)]
+    else:
+        detail = output / "detail.json"
+        args = ["data", "convert", "--input", str(source), "--output", str(output)]
+    result = CliRunner().invoke(cli, [*args, "--detail-output", str(detail)])
+    assert result.exit_code == code, (result.output, result.exception)
+    response = json.loads(result.stdout)
+    assert_produced(response, REGISTRY, reason, "fresh")
+    if fault == "occupied":
+        assert detail.read_text() == "original"
+    assert not output.exists()

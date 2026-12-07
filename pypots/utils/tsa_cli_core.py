@@ -531,11 +531,9 @@ def render(document, *, bound=DEFAULT_BOUND, detail_output=None, keep=(), prefix
             detail = write_detail(full, prefix=prefix)
     except OSError as error:
         warning = diagnostic(
-            document["tool"],
-            "ENVIRONMENT",
-            f"The full response could not be written to a file: {error.strerror or error}.",
+            message=f"The full response could not be written to a file: {error.strerror or error}.",
             severity="warning",
-            reason="DETAIL_WRITE_FAILED",
+            **reason_fields({"origin": document["tool"], "reasons": {}}, "DETAIL_WRITE_FAILED"),
         )
         return encode({**document, "diagnostics": order([*document["diagnostics"], warning])}), code
     return encode(compact(document, detail, bound, keep)), code
