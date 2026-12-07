@@ -208,16 +208,27 @@ def bounded_refusal_details(registry, reason, details):
                 raise RuntimeError(f"Required detail {key} exceeds the registry bound for {reason}.")
             del values[key]
 
-    # A sample of optional source names may fit its item limits but not the
-    # UTF-8 budget. Omit whole optional echoes, never truncate a member.
+    # Optional scalar echoes (including arbitrary-size user integers) and
+    # name lists can fit their type/character limits but exceed the UTF-8 budget.
     optional = [
         key
         for key, value in values.items()
         if key in properties
         and key not in required
-        and (isinstance(value, str) or isinstance(value, list) and all(isinstance(item, str) for item in value))
+        and (
+            isinstance(value, (str, int, float))
+            or isinstance(value, list)
+            and all(isinstance(item, str) for item in value)
+        )
     ]
-    for key in sorted(optional, key=lambda name: len(encode(values[name]).encode("utf-8")), reverse=True):
+    sizes = {}
+    for key in optional:
+        try:
+            sizes[key] = len(encode(values[key]).encode("utf-8"))
+        except (ValueError, UnicodeError):
+            # An unrepresentable optional echo must not replace the refusal.
+            del values[key]
+    for key in sorted(sizes, key=sizes.get, reverse=True):
         if len(encode(values).encode("utf-8")) <= MAX_DETAILS_BYTES:
             break
         del values[key]
