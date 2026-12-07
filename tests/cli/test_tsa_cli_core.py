@@ -174,7 +174,7 @@ def test_child_responses_are_checked(tmp_path):
     with pytest.raises(ValueError, match="no tsa-cli/1 document"):
         core.load_child("Traceback (most recent call last):")
     with pytest.raises(ValueError, match="compact response needs detail"):
-        core.load_child(json.dumps({**printed, "detail": None}))
+        core.load_child(json.dumps({key: value for key, value in printed.items() if key != "detail"}))
 
 
 def test_errors_carry_their_contract():
@@ -245,6 +245,47 @@ def test_a_requested_detail_file_must_exist(tmp_path):
     taken.write_text("{}")
     fallback, _ = core.render(core.build("pypots-cli", "doctor", data={"x": 1}), detail_output=str(taken))
     assert core.load_child(fallback, str(taken))["diagnostics"][0]["reason"] == "DETAIL_WRITE_FAILED"
+    # Only that warning, in that form, from the child itself, excuses the missing file.
+    shown = json.loads(fallback)
+    for change in ({"severity": "info"}, {"category": "INPUT"}, {"origin": "ai4ts-cli"}):
+        diagnostic = {**shown["diagnostics"][0], **change}
+        with pytest.raises(ValueError, match="no detail file"):
+            core.load_child(json.dumps({**shown, "diagnostics": [diagnostic]}), str(taken))
+
+
+NESTED = {
+    "a question without an id": lambda doc: doc["questions"][0].pop("id"),
+    "a choice without an id": lambda doc: doc["questions"][0]["choices"][0].pop("id"),
+    "choice args as one string": lambda doc: doc["questions"][0]["choices"][0].update(args="--x a"),
+    "a choice supply without its fields": lambda doc: doc["questions"][0]["choices"][0].update(supply=[]),
+    "question details as a list": lambda doc: doc["questions"][0].update(details=[]),
+    "question choices as an object": lambda doc: doc["questions"][0].update(choices={}),
+    "a null choice": lambda doc: doc["questions"][0].update(choices=[None]),
+    "fix_commands as an object": lambda doc: doc["diagnostics"][0].update(fix_commands={}),
+    "a null cause": lambda doc: doc["diagnostics"][0].update(cause=None),
+    "a cause as a list": lambda doc: doc["diagnostics"][0].update(cause=[]),
+    "a null fix": lambda doc: doc["diagnostics"][0].update(fix=None),
+    "a null detail": lambda doc: doc.update(detail=None),
+    "a next step that is no object": lambda doc: doc.update(next_steps=[None]),
+}
+
+
+@pytest.mark.parametrize("name", NESTED)
+def test_nested_shapes_are_checked(name):
+    question = core.question(
+        "pypots-cli", "VALUE_UNDECLARED", "Which value?", "Choose one.",
+        choices=[core.choice("a", label="A", args=["--value", "a"])],
+        answer=core.answer("choose", ["pypots-cli", "doctor", "--json"]),
+    )  # fmt: skip
+    warning = core.diagnostic(
+        "pypots-cli", "INPUT", "Odd.", severity="warning", fix="Look.", fix_commands=[], requires_approval=False
+    )
+    document = core.build("pypots-cli", "doctor", diagnostics=[warning], questions=[question])
+    assert core.check(document) == []
+    NESTED[name](document)
+    assert core.check(document), name
+    with pytest.raises(ValueError):
+        core.load_child(json.dumps(document))
 
 
 def test_a_child_detail_file_must_match_its_stdout(tmp_path):

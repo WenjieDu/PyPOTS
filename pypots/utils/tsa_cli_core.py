@@ -412,7 +412,12 @@ def load_child(stdout, detail_path=None):
     detail = document.get("detail")
     if detail is None:
         # A complete response without its requested file is valid only as the fallback that says why (D§9).
-        if detail_path and not any(item.get("reason") == "DETAIL_WRITE_FAILED" for item in document["diagnostics"]):
+        fallback = {"severity": "warning", "origin": document["tool"], "category": "ENVIRONMENT"}
+        if detail_path and not any(
+            item.get("reason") == "DETAIL_WRITE_FAILED"
+            and all(item.get(key) == value for key, value in fallback.items())
+            for item in document["diagnostics"]
+        ):
             raise ValueError("The child wrote no detail file, although one was requested.")
         return document
     if detail_path and os.path.abspath(detail["path"]) != os.path.abspath(detail_path):
@@ -449,9 +454,9 @@ def _shows(document, full):
 
 
 def _text_problems(where, item, key, limit=None):
-    value = item.get(key)
-    if value is None:
+    if key not in item:
         return []
+    value = item[key]
     if not isinstance(value, str) or not value:
         return [f"{where}.{key} must be non-empty text"]
     if limit and len(value.encode("utf-8")) > limit:
@@ -465,12 +470,18 @@ def _reason_problems(where, value):
     return []
 
 
+def _strings(value, nonempty=True):
+    """Whether VALUE is a list of text (an argv when NONEMPTY)."""
+    return isinstance(value, list) and bool(value or not nonempty) and all(isinstance(part, str) for part in value)
+
+
 def _command_problems(where, item, need_why=False, need_approval=True):
+    if not isinstance(item, dict):
+        return [f"{where} must be an object"]
     problems = []
-    argv = item.get("argv")
-    if not isinstance(argv, list) or not argv or not all(isinstance(part, str) for part in argv):
+    if not _strings(item.get("argv")):
         return [f"{where}.argv must be a non-empty list of text"]
-    if item.get("command") != display(argv):
+    if item.get("command") != display(item["argv"]):
         problems.append(f"{where}.command must be the display of argv")
     if need_approval and not isinstance(item.get("requires_approval"), bool):
         problems.append(f"{where}.requires_approval must be a boolean")
@@ -502,7 +513,9 @@ def _diagnostic_problems(where, item, depth=1):
         problems.append(f"{where}.requires_approval is required with a fix")
     if recovery and item.get("category") == "INTERNAL":
         problems.append(f"{where}: an INTERNAL diagnostic carries no fix")
-    for index, command in enumerate(item.get("fix_commands", ())):
+    if not isinstance(item.get("fix_commands", []), list):
+        problems.append(f"{where}.fix_commands must be a list")
+    for index, command in enumerate(item.get("fix_commands") or ()):
         problems += _command_problems(f"{where}.fix_commands[{index}]", command)
     if "details" in item:
         if not isinstance(item["details"], dict):
@@ -510,12 +523,12 @@ def _diagnostic_problems(where, item, depth=1):
         elif _size(item["details"]) > MAX_DETAILS_BYTES:
             problems.append(f"{where}.details exceeds {MAX_DETAILS_BYTES} bytes")
     cause = item.get("cause")
-    if cause is not None:
+    if "cause" in item:
         if depth >= MAX_CAUSE_DEPTH:
             problems.append(f"{where}: causes exceed {MAX_CAUSE_DEPTH} levels")
         else:
             problems += _diagnostic_problems(f"{where}.cause", cause, depth + 1)
-            if "reason" not in item and cause.get("origin") != item.get("origin"):
+            if isinstance(cause, dict) and "reason" not in item and cause.get("origin") != item.get("origin"):
                 if item.get("category") == "USAGE":
                     problems.append(f"{where}: a wrapper never takes USAGE from its cause")
                 elif item.get("category") != cause.get("category"):
@@ -526,35 +539,66 @@ def _diagnostic_problems(where, item, depth=1):
 def _edit_problems(where, edit):
     if not isinstance(edit, dict) or not all(isinstance(edit.get(key), str) for key in ("file", "locus", "expected")):
         return [f"{where} needs file, locus and expected"]
-    return []
+    return [] if edit["file"] and edit["expected"] else [f"{where} needs file, locus and expected"]
+
+
+def _choice_problems(at, entry, choice_ids):
+    if not isinstance(entry, dict):
+        return [f"{at} must be an object"]
+    problems = []
+    if not isinstance(entry.get("id"), str) or not entry["id"]:
+        problems.append(f"{at}.id is required")
+    elif entry["id"] in choice_ids:
+        problems.append(f"{at}.id is not unique")
+    else:
+        choice_ids.add(entry["id"])
+    if "value" not in entry:
+        problems.append(f"{at}.value is required")
+    for key in ("label", "evidence"):
+        problems += _text_problems(at, entry, key)
+    if sum(key in entry for key in _CHOICE_ACTIONS) > 1:
+        problems.append(f"{at} carries more than one action")
+    if "args" in entry and not _strings(entry["args"], nonempty=False):
+        problems.append(f"{at}.args must be a list of text")
+    for key in ("argv", "then"):
+        if key in entry and not _strings(entry[key]):
+            problems.append(f"{at}.{key} must be a non-empty list of text")
+    if "supply" in entry:
+        supply = entry["supply"]
+        if not isinstance(supply, dict) or not all(
+            isinstance(supply.get(key), str) and supply[key] for key in ("option", "value_type")
+        ):
+            problems.append(f"{at}.supply needs option and value_type")
+    if "edit" in entry:
+        problems += _edit_problems(f"{at}.edit", entry["edit"])
+    return problems
 
 
 def _question_problems(where, item, ids, choice_ids):
     if not isinstance(item, dict):
         return [f"{where} must be an object"]
     problems = []
-    if item.get("id") in ids:
+    if not isinstance(item.get("id"), str) or not item["id"]:
+        problems.append(f"{where}.id is required")
+    elif item["id"] in ids:
         problems.append(f"{where}.id is not unique")
-    ids.add(item.get("id"))
+    else:
+        ids.add(item["id"])
     if not isinstance(item.get("origin"), str) or not item.get("origin"):
         problems.append(f"{where}.origin is required")
     problems += _reason_problems(where, item.get("reason"))
     for key in ("question", "why"):
         if not isinstance(item.get(key), str) or not item.get(key):
             problems.append(f"{where}.{key} is required")
+    problems += _text_problems(where, item, "target")
+    if "details" in item and not isinstance(item["details"], dict):
+        problems.append(f"{where}.details must be an object")
+    if not isinstance(item.get("choices", []), list):
+        return [*problems, f"{where}.choices must be a list"]
     for index, entry in enumerate(item.get("choices", ())):
-        at = f"{where}.choices[{index}]"
-        if entry.get("id") in choice_ids:
-            problems.append(f"{at}.id is not unique")
-        choice_ids.add(entry.get("id"))
-        if "value" not in entry:
-            problems.append(f"{at}.value is required")
-        if sum(key in entry for key in _CHOICE_ACTIONS) > 1:
-            problems.append(f"{at} carries more than one action")
-        if "edit" in entry:
-            problems += _edit_problems(f"{at}.edit", entry["edit"])
-    reply = item.get("answer")
-    if reply is not None:
+        problems += _choice_problems(f"{where}.choices[{index}]", entry, choice_ids)
+    if "answer" in item:
+        reply = item["answer"]
         if not isinstance(reply, dict) or not isinstance(reply.get("form"), str) or not reply.get("form"):
             return [*problems, f"{where}.answer.form is required"]
         form = reply["form"]
@@ -568,6 +612,8 @@ def _question_problems(where, item, ids, choice_ids):
             problems.append(f"{where}.answer needs option and value_type")
         if form == "edit":
             problems += _edit_problems(f"{where}.answer.edit", reply.get("edit"))
+        if "then" in reply and not _strings(reply["then"]):
+            problems.append(f"{where}.answer.then must be a non-empty list of text")
     return problems
 
 
@@ -577,6 +623,10 @@ def check(document):
         return _check(document)
     except (AttributeError, KeyError, IndexError, TypeError) as error:
         return [f"the response has a malformed part ({type(error).__name__}: {error})"]
+
+
+def _count(value):
+    return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
 def _check(document):
@@ -608,16 +658,17 @@ def _check(document):
     for index, item in enumerate(document["next_steps"]):
         problems += _command_problems(f"next_steps[{index}]", item, need_why=True)
     detail = document.get("detail")
-    if detail is not None:
-        valid = isinstance(detail, dict) and SHA256.fullmatch(str(detail.get("sha256", "")))
-        path = detail.get("path") if isinstance(detail, dict) else None
-        if (
-            not valid
-            or not isinstance(path, str)
-            or not path
-            or not all(isinstance(detail.get(k), int) for k in ("bytes", *LISTS))
-        ):
-            problems.append("detail needs path, sha256, bytes and the list counts")
+    if "detail" in document and not (
+        isinstance(detail, dict)
+        and isinstance(detail.get("path"), str)
+        and detail["path"]
+        and isinstance(detail.get("sha256"), str)
+        and SHA256.fullmatch(detail["sha256"])
+        and all(_count(detail.get(key)) for key in ("bytes", *LISTS))
+    ):
+        problems.append("detail needs path, sha256, bytes and the list counts")
+    if problems:
+        return problems
     if document["complete"]:
         if order(diagnostics) != diagnostics:
             problems.append("diagnostics are not ordered by severity")
