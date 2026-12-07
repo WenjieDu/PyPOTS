@@ -69,6 +69,8 @@ identical in the three projects.
 | `INTERNAL` | A defect in the tool, or a failure whose cause is unknown. Never carries a fix. | 1 |
 
 - Branch on `origin`, `category`, `reason`, `requires_approval` and typed `details`, never on display text.
+- No detail value is ever cut. An optional value echoing user input may be absent if it exceeds its bound;
+  consumers must not assume it is present. Lists contain at most 20 items, with `<key>_total` reporting the full count.
 - A diagnostic without a reason is handled by its category. A missing named input caught by option parsing is
   `USAGE`; an existing file with invalid content is `INPUT`, a proven changed tool-written record is `STATE`, and
   actual read/access failure is `ENVIRONMENT`. Do not infer recorded ownership merely from a path or a metadata key.

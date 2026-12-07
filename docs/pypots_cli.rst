@@ -18,8 +18,12 @@ exits 0.
 
 The category identifies what is wrong, not where a fix could be applied.
 For ``recommend --data``, wrong H5 format, split role or array layout is
-``DATASET_INVALID`` (``INPUT``, exit 1); a proven recorded binding mismatch
-is ``STATE`` and actual file access failure is ``ENVIRONMENT``. A verified
+``DATASET_INVALID`` (``INPUT``, exit 1). For ``evaluate``, prediction and every
+prepared H5 reader, a binding mismatch proven by a matching registry is
+``PREDICTION_BINDING_MISMATCH`` (``STATE``); without that evidence it is
+``DATASET_INVALID`` with ``check=binding`` (``INPUT``). A supplied registry or
+manifest without evidence of tool authorship is ``INPUT``. Actual file access
+failure is ``ENVIRONMENT``. A verified
 ``data prepare --plan`` task override reports ``PLAN_OVERRIDE_MISMATCH``
 (``STATE``, exit 1). Incompatible supplied configuration content exits 1;
 mutually exclusive explicit options still exit 2. An occupied backtest
