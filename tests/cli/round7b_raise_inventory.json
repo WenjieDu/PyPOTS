@@ -1,0 +1,265 @@
+{
+  "anomaly_detection/backtest/heldout.py": [
+    ["test_run", "ValueError", "TEST_LABELS_MISSING", 1],
+    ["test_run", "ValueError", "TEST_RUNTIME_MISMATCH", 1],
+    ["test_run", "ValueError", "TEST_SETTINGS_MISMATCH", 2],
+    ["test_run", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/backtest/run.py": [
+    ["select", "ValueError", "RUN_RESUME_MISMATCH", 2],
+    ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 2],
+    ["select", "ValueError", "none", 4]
+  ],
+  "cli/agent_contract.py": [
+    ["ContractContext.invoke", "CommandError", "<dynamic>", 1],
+    ["ContractGroup.main", "CommandError", "none", 1],
+    ["ContractGroup.main", "SystemExit", "none", 1],
+    ["verification_failure.invoke", "verifier_error", "none", 1]
+  ],
+  "cli/backtest/anomaly.py": [
+    ["report", "ValueError", "REPORT_MISMATCH", 1],
+    ["report", "ValueError", "none", 1],
+    ["report", "click.UsageError", "none", 1],
+    ["select", "ValueError", "none", 1]
+  ],
+  "cli/backtest/imputation.py": [
+    ["imputation_command.invoke", "click.ClickException", "none", 1],
+    ["report", "ValueError", "OUTPUT_PATH_UNSAFE", 1],
+    ["report", "ValueError", "REPORT_MISMATCH", 1]
+  ],
+  "cli/backtest/options.py": [
+    ["_standalone_output", "click.BadParameter", "none", 1],
+    ["test_mode", "click.UsageError", "TEST_ATTEMPT_OPTIONS_INVALID", 2]
+  ],
+  "cli/backtest/samples.py": [
+    ["_command.invoke", "CommandError", "none", 1],
+    ["_command.invoke", "click.ClickException", "none", 2],
+    ["sample_backtest.plan", "ValueError", "none", 1],
+    ["sample_backtest.plan", "click.UsageError", "SPLIT_OPTIONS_INVALID", 1],
+    ["sample_backtest.report", "ValueError", "none", 1],
+    ["sample_backtest.show", "ValueError", "none", 1]
+  ],
+  "cli/data/prepare.py": [
+    ["data_prepare", "click.ClickException", "none", 1],
+    ["data_prepare", "click.UsageError", "PLAN_INPUT_MISMATCH", 1],
+    ["data_prepare", "click.UsageError", "PLAN_OVERRIDE_MISMATCH", 1],
+    ["data_prepare", "click.UsageError", "SPLIT_OPTIONS_INVALID", 1],
+    ["data_prepare", "click.UsageError", "none", 7]
+  ],
+  "cli/model.py": [
+    ["model_config", "ValueError", "none", 1],
+    ["model_describe", "CommandError", "none", 1],
+    ["model_inspect", "<bare>", "none", 2],
+    ["model_inspect", "CommandError", "<dynamic>", 1],
+    ["model_inspect", "TypeError", "ARTIFACT_FORMAT_LEGACY", 1],
+    ["model_inspect", "click.ClickException", "none", 1],
+    ["model_inspect", "click.UsageError", "none", 1],
+    ["model_inspect", "click.exceptions.Exit", "none", 1],
+    ["model_profile", "CommandError", "none", 1],
+    ["save_yaml", "ImportError", "none", 1]
+  ],
+  "cli/workflows/benchmarking.py": [
+    ["resolve_output_path", "click.BadParameter", "CONFIGURATION_INVALID", 1],
+    ["run_benchmark", "<bare>", "none", 1],
+    ["run_benchmark", "RuntimeError", "none", 1],
+    ["run_benchmark", "ValueError", "none", 1]
+  ],
+  "cli/workflows/composition.py": [
+    ["resolve_model_spec", "<value error>", "<dynamic>", 1],
+    ["resolve_model_spec", "<value error>", "CONFIGURATION_INVALID", 1],
+    ["resolve_model_spec", "click.ClickException", "none", 1],
+    ["resolve_model_spec", "click.UsageError", "CONFIGURATION_INVALID", 1]
+  ],
+  "cli/workflows/configuration.py": [
+    ["build_training_config", "ValueError", "none", 1],
+    ["load_config", "ImportError", "none", 1],
+    ["load_config", "ValueError", "none", 1]
+  ],
+  "cli/workflows/data_operations/benchmarks.py": [
+    ["load_benchmark_dataset", "ImportError", "none", 1],
+    ["load_benchmark_dataset", "click.UsageError", "OUTPUT_OCCUPIED", 1],
+    ["load_benchmark_dataset", "click.UsageError", "none", 2]
+  ],
+  "cli/workflows/data_operations/partitioning.py": [
+    ["split_data", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
+    ["split_data", "<value error>", "SPLIT_POLICY_UNSUPPORTED", 1],
+    ["split_data", "ValueError", "none", 1],
+    ["split_data", "click.BadParameter", "none", 1]
+  ],
+  "cli/workflows/data_operations/reconstruction.py": [
+    ["reconstruct_data", "click.ClickException", "OUTPUT_OCCUPIED", 1],
+    ["reconstruct_data", "click.ClickException", "none", 4]
+  ],
+  "cli/workflows/evaluation/classification.py": [
+    ["evaluate_classification", "ValueError", "EVALUATION_TRUTH_MISSING", 1],
+    ["evaluate_classification", "ValueError", "none", 7]
+  ],
+  "cli/workflows/evaluation/regression.py": [
+    ["evaluate_forecasting", "ValueError", "none", 4],
+    ["evaluate_forecasting.errors", "ValueError", "none", 1],
+    ["evaluate_imputation_forecasting", "ValueError", "none", 4],
+    ["evaluate_imputation_forecasting.errors", "ValueError", "none", 1],
+    ["imputation_scoring_mask", "ValueError", "EVALUATION_TRUTH_MISSING", 1],
+    ["imputation_scoring_mask", "ValueError", "none", 4]
+  ],
+  "cli/workflows/model_registry.py": [
+    ["filter_model_kwargs", "ValueError", "none", 1],
+    ["load_user_model_class", "<value error>", "<dynamic>", 1],
+    ["load_user_model_class", "<value error>", "CONFIGURATION_INVALID", 1],
+    ["load_user_model_class", "ImportError", "none", 1],
+    ["load_user_model_class", "click.BadParameter", "none", 1],
+    ["load_user_model_class", "click.ClickException", "none", 2],
+    ["resolve_criterion_params", "ValueError", "none", 1]
+  ],
+  "cli/workflows/prediction.py": [
+    ["predict_model", "<bare>", "none", 2],
+    ["predict_model", "<value error>", "<dynamic>", 1],
+    ["predict_model", "<value error>", "CONFIGURATION_INVALID", 1],
+    ["predict_model", "click.ClickException", "none", 4]
+  ],
+  "cli/workflows/recommendation.py": [
+    ["_dataset_refusal", "<value error>", "DATASET_INVALID", 1],
+    ["_dataset_refusal", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
+    ["_h5_read_refusal", "<value problem>", "FILE_INACCESSIBLE", 1],
+    ["get_data_properties", "click.BadParameter", "none", 1],
+    ["recommend_configuration", "click.BadParameter", "none", 1],
+    ["recommend_configuration", "click.UsageError", "none", 1],
+    ["validate_forecasting_configs", "<value error>", "DATASET_INVALID", 1],
+    ["validate_forecasting_configs", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
+    ["validate_forecasting_configs", "click.BadParameter", "none", 1],
+    ["validate_forecasting_configs", "click.UsageError", "none", 1]
+  ],
+  "cli/workflows/training.py": [
+    ["run_training", "<bare>", "none", 2],
+    ["run_training", "<value error>", "<dynamic>", 2],
+    ["run_training", "<value error>", "CONFIGURATION_INVALID", 2],
+    ["run_training", "click.ClickException", "none", 2],
+    ["run_training", "click.UsageError", "none", 2]
+  ],
+  "data/saving/h5.py": [
+    ["_binding_refusal", "<value error>", "DATASET_INVALID", 1],
+    ["_binding_refusal", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
+    ["load_bound_h5", "ValueError", "none", 2],
+    ["save_bound_predictions", "ValueError", "OUTPUT_PATH_UNSAFE", 1]
+  ],
+  "forecasting/backtest/artifacts.py": [
+    ["lock_run", "ValueError", "none", 2],
+    ["read_candidate", "ValueError", "none", 1],
+    ["run_lock", "ValueError", "WORKFLOW_OCCUPIED", 1]
+  ],
+  "forecasting/backtest/attempts.py": [
+    ["require_selection_open", "ValueError", "TEST_ALREADY_USED", 1],
+    ["scoring_attempt", "<bare>", "none", 1]
+  ],
+  "forecasting/backtest/heldout.py": [
+    ["test_run", "<value failure>", "<dynamic>", 1],
+    ["test_run", "ValueError", "none", 1],
+    ["validate_bootstrap", "ValueError", "BOOTSTRAP_DECLARATION_INVALID", 1]
+  ],
+  "forecasting/backtest/selection.py": [
+    ["select", "<bare>", "none", 1],
+    ["select", "SelectionUsageError", "none", 6],
+    ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
+    ["select", "ValueError", "none", 5]
+  ],
+  "forecasting/backtest/selection_receipts.py": [
+    ["read_selection_run", "ValueError", "RUN_RESUME_MISMATCH", 1],
+    ["read_selection_run", "ValueError", "TEST_ALREADY_USED", 1],
+    ["read_selection_run", "ValueError", "none", 2]
+  ],
+  "forecasting/backtest/tuning.py": [
+    ["replay_trial", "ValueError", "none", 1],
+    ["search_options", "ValueError", "none", 3],
+    ["trial_config", "ValueError", "none", 1]
+  ],
+  "hpo.py": [
+    ["_create_sampler", "ValueError", "none", 1],
+    ["_expire_budget", "<value _BudgetExpired>", "<dynamic>", 1],
+    ["_load_optuna", "ImportError", "none", 1],
+    ["_suggest_param", "ValueError", "none", 1],
+    ["_within_budget", "<value _BudgetExpired>", "<dynamic>", 2],
+    ["optimize", "AssertionError", "none", 1],
+    ["optimize", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
+    ["optimize", "ValueError", "none", 3],
+    ["optimize.objective", "optuna.TrialPruned", "none", 1]
+  ],
+  "imputation/backtest/heldout.py": [
+    ["score_heldout", "<bare>", "none", 1],
+    ["score_heldout", "ValueError", "TEST_SETTINGS_MISMATCH", 4],
+    ["score_heldout", "ValueError", "none", 1]
+  ],
+  "imputation/backtest/holdout.py": [
+    ["_training_patterns", "ValueError", "none", 1],
+    ["build_positions", "ValueError", "HOLDOUT_DECLARATION_INVALID", 1],
+    ["build_positions", "ValueError", "none", 2]
+  ],
+  "imputation/backtest/run.py": [
+    ["select", "ValueError", "RUN_RESUME_MISMATCH", 1],
+    ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
+    ["select", "ValueError", "none", 5]
+  ],
+  "imputation/lifts/core.py": [
+    ["_LIFTS.forward", "ValueError", "EVALUATION_TRUTH_MISSING", 1],
+    ["_LIFTS.forward", "ValueError", "none", 1]
+  ],
+  "sample_backtest/candidates.py": [
+    ["model_config", "IneligibleSampleCandidate", "none", 2],
+    ["model_config", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
+    ["model_config", "ValueError", "none", 2],
+    ["neural_class", "IneligibleSampleCandidate", "none", 2],
+    ["validate_candidates", "ValueError", "none", 1]
+  ],
+  "sample_backtest/heldout.py": [
+    ["test_run", "ValueError", "TEST_RUNTIME_MISMATCH", 2],
+    ["test_run", "ValueError", "TEST_SETTINGS_MISMATCH", 2],
+    ["test_run", "ValueError", "none", 1]
+  ],
+  "sample_backtest/run.py": [
+    ["select", "ValueError", "BOOTSTRAP_DECLARATION_INVALID", 1],
+    ["select", "ValueError", "RUN_RESUME_MISMATCH", 1],
+    ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
+    ["select", "ValueError", "none", 4]
+  ],
+  "utils/artifact_registry.py": [
+    ["_component", "ValueError", "none", 4],
+    ["register_model_restorer", "TypeError", "none", 1],
+    ["register_model_restorer", "ValueError", "none", 3]
+  ],
+  "utils/checkpoint.py": [
+    ["_payload_header", "ValueError", "none", 3],
+    ["_read_metadata", "<bare>", "none", 1],
+    ["_read_metadata", "ArtifactFormatError", "none", 1],
+    ["_read_metadata", "ArtifactFormatUnsupported", "none", 1],
+    ["_read_metadata", "CheckpointMetadataError", "ARTIFACT_METADATA_INVALID", 1],
+    ["_read_metadata", "CheckpointMetadataError", "none", 3],
+    ["_seal_payload", "ValueError", "none", 1],
+    ["inspect_checkpoint", "FileNotFoundError", "none", 1],
+    ["inspect_checkpoint", "LegacyCheckpointError", "ARTIFACT_FORMAT_LEGACY", 1],
+    ["load_checkpoint", "FileNotFoundError", "none", 1],
+    ["load_checkpoint", "LegacyCheckpointError", "ARTIFACT_FORMAT_LEGACY", 1],
+    ["load_checkpoint", "ValueError", "none", 2],
+    ["save_checkpoint", "<bare>", "none", 2],
+    ["save_checkpoint", "ValueError", "none", 4],
+    ["verify_checkpoint_integrity", "ValueError", "none", 2]
+  ],
+  "utils/model_artifact.py": [
+    ["inspect_model", "<bare>", "none", 1],
+    ["inspect_model", "<value error>", "<dynamic>", 1],
+    ["inspect_model", "_inaccessible", "none", 2],
+    ["load_model", "<bare>", "none", 1],
+    ["load_model", "<value error>", "<dynamic>", 1],
+    ["load_model", "<value error>", "ARTIFACT_PAYLOAD_INVALID", 1],
+    ["load_model", "TypeError", "none", 1],
+    ["load_model", "ValueError", "<dynamic>", 2],
+    ["load_model", "_inaccessible", "none", 1]
+  ],
+  "utils/refusals.py": [],
+  "utils/tsa_cli_core.py": [
+    ["_instantiate", "ValueError", "none", 1],
+    ["_template_fields", "ValueError", "none", 1],
+    ["bounded_refusal_details", "RuntimeError", "none", 2],
+    ["load_child", "ValueError", "none", 9],
+    ["reason_fields", "ValueError", "none", 5],
+    ["write_detail", "<bare>", "none", 1]
+  ]
+}
