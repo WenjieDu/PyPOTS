@@ -3,6 +3,8 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+from pypots.utils.refusals import refusal
+
 
 def imputation_scoring_mask(gt_data):
     """Validate and return artificial holdout positions, including legacy masks.
@@ -40,8 +42,14 @@ def imputation_scoring_mask(gt_data):
     else:
         mask = eligible
     if not mask.any():
-        raise ValueError(
-            "No valid artificially masked positions to evaluate. Use the prepared held-out imputation H5 as --ground_truth."
+        raise refusal(
+            ValueError(
+                "No valid artificially masked positions to evaluate. Use the prepared held-out imputation H5 as --ground_truth."
+            ),
+            "EVALUATION_TRUTH_MISSING",
+            variant="recover",
+            message="No valid artificially masked positions to evaluate.",
+            details={"field": "X_ori", "task": "imputation"},
         )
     return mask
 

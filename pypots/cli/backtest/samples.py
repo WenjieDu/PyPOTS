@@ -11,6 +11,8 @@ from pathlib import Path
 
 import click
 
+from pypots.utils.refusals import refusal
+
 from ..agent_contract import CommandError, publish
 from ..workflows.configuration import load_config
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
@@ -78,9 +80,17 @@ def sample_backtest(task):
     @_command
     def plan(source, output, **options):
         """Create an AI4TS sample split plan."""
+        from ai4ts.data_protocols.preparation.source_splits import fraction_problem
         from ai4ts.evaluation.receipts import write_json
         from ai4ts.evaluation.samples import create_plan
 
+        if field := fraction_problem(options["validation_fraction"], options["test_fraction"]):
+            raise refusal(
+                click.UsageError("Split fractions must be between zero and one."),
+                "SPLIT_OPTIONS_INVALID",
+                variant="rerun",
+                details={"option": f"--{field}", "minimum": 0, "maximum": 1},
+            )
         bound = create_plan(source, task, **options)
         if output.resolve() == source.resolve():
             raise ValueError("Use a different output file for the plan.")

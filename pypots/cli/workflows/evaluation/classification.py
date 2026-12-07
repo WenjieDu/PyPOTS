@@ -3,6 +3,8 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+from pypots.utils.refusals import refusal
+
 
 def evaluate_classification(pred_data, gt_data, metrics_to_compute):
     """Score trained class indices; retain legacy class-1 positive metrics."""
@@ -55,9 +57,15 @@ def evaluate_classification(pred_data, gt_data, metrics_to_compute):
             raise ValueError("Hard classes disagree with probability columns")
     else:
         if {"roc_auc", "pr_auc"}.intersection(metrics_to_compute):
-            raise ValueError(
-                "Probability metrics require classification_proba; hard classes are not probabilities. "
-                "Set --predictions to an H5 with classification_proba from the same held-out set."
+            raise refusal(
+                ValueError(
+                    "Probability metrics require classification_proba; hard classes are not probabilities. "
+                    "Set --predictions to an H5 with classification_proba from the same held-out set."
+                ),
+                "EVALUATION_TRUTH_MISSING",
+                variant="recover",
+                message="Probability metrics require classification_proba; hard classes are not probabilities.",
+                details={"field": "classification_proba", "task": "classification"},
             )
         predicted = np.asarray(pred_data["classification"])
         if (

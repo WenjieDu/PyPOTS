@@ -816,6 +816,117 @@
         }
       },
       "protects": "Held-out inference uses the same selected implementation and runtime."
+    },
+    "SPLIT_OPTIONS_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "USAGE",
+      "definition": "An explicit split role, fraction or artificial missing rate is outside its supported range.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "option": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "allowed": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "minimum": {
+            "type": "number"
+          },
+          "maximum": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "option"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/data/prepare.py",
+      "fix_variants": {
+        "rerun": {
+          "when": "condition at this site",
+          "requires_approval": false,
+          "fix": "Rerun the draft with a valid split role/fraction or mask rate."
+        }
+      },
+      "protects": "Partition declarations and mask rates are meaningful before preparation."
+    },
+    "EVALUATION_TRUTH_MISSING": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The supplied evaluation data lack the required probability predictions or observed held-out truth at scored positions.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "task"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/evaluation/classification.py",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain approval before evaluating held-out data with matching prepared --ground_truth and --predictions; do not use hard classes in place of probabilities or invent truth."
+        }
+      },
+      "protects": "Metrics compare predictions with the correct held-out target representation, not hard classes or missing truth."
+    },
+    "HOLDOUT_DECLARATION_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "A natural-mask declaration supplies an invalid rate, seed or explicit block length.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/imputation/backtest/holdout.py",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain approval to repair or amend the natural-holdout rate, seed or block declaration; rerun the originating select with the approved design."
+        }
+      },
+      "protects": "The holdout generator uses the agreed natural missingness regime and reproducible seed."
     }
   }
 }

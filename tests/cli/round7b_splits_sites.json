@@ -1,0 +1,56 @@
+{
+  "cli/backtest/samples.py": [
+    [
+      "plan",
+      "refusal",
+      "SPLIT_OPTIONS_INVALID",
+      "18b9e2ee5cd1bf31e866",
+      1
+    ]
+  ],
+  "cli/data/prepare.py": [
+    [
+      "data_prepare",
+      "refusal",
+      "SPLIT_OPTIONS_INVALID",
+      "623462167aae1e4bee54",
+      1
+    ]
+  ],
+  "cli/workflows/evaluation/classification.py": [
+    [
+      "evaluate_classification",
+      "refusal",
+      "EVALUATION_TRUTH_MISSING",
+      "71037b49c6cb220e5c72",
+      1
+    ]
+  ],
+  "cli/workflows/evaluation/regression.py": [
+    [
+      "imputation_scoring_mask",
+      "refusal",
+      "EVALUATION_TRUTH_MISSING",
+      "8bdd67cd1806b60b6ecb",
+      1
+    ]
+  ],
+  "imputation/backtest/holdout.py": [
+    [
+      "build_positions",
+      "refusal",
+      "HOLDOUT_DECLARATION_INVALID",
+      "bc78e0acc6e4abe974db",
+      1
+    ]
+  ],
+  "imputation/lifts/core.py": [
+    [
+      "forward",
+      "refusal",
+      "EVALUATION_TRUTH_MISSING",
+      "f4ec8b4b5aa6f40004c1",
+      1
+    ]
+  ]
+}

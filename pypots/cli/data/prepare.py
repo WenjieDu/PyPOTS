@@ -193,6 +193,17 @@ def data_prepare(
     if task is None:
         raise click.UsageError("Provide --task or a ready --plan")
 
+    if click.get_current_context().get_parameter_source("missing_rate") == click.core.ParameterSource.COMMANDLINE:
+        from ai4ts.data_protocols.preparation.source_splits import split_option_problem
+
+        if split_option_problem(set_type or "train", missing_rate):
+            raise refusal(
+                click.UsageError("Invalid split role or artificial missing rate"),
+                "SPLIT_OPTIONS_INVALID",
+                variant="rerun",
+                details={"option": "--missing_rate", "minimum": 0, "maximum": 1},
+            )
+
     all_summaries = prepare_files(
         input_path,
         output_path,
