@@ -187,6 +187,45 @@ def _instantiate(template, values):
     return template.format_map(values)
 
 
+def bounded_refusal_details(registry, reason, details):
+    """Keep complete detail values or omit an oversized optional echo; never cut a value."""
+    entry = registry["reasons"].get(reason, CORE_REASONS.get(reason))
+    schema = entry.get("details", {}) if entry else {}
+    properties = schema.get("properties", {})
+    required = set(schema.get("required", ()))
+    values = dict(details or {})
+
+    def exceeds(value, prop):
+        if isinstance(value, str):
+            return "maxLength" in prop and len(value) > prop["maxLength"]
+        if isinstance(value, list) and "items" in prop:
+            return any(exceeds(item, prop["items"]) for item in value)
+        return False
+
+    for key, value in list(values.items()):
+        if exceeds(value, properties.get(key, {})):
+            if key in required:
+                raise RuntimeError(f"Required detail {key} exceeds the registry bound for {reason}.")
+            del values[key]
+
+    # A sample of optional source names may fit its item limits but not the
+    # UTF-8 budget. Omit whole optional echoes, never truncate a member.
+    optional = [
+        key
+        for key, value in values.items()
+        if key in properties
+        and key not in required
+        and (isinstance(value, str) or isinstance(value, list) and all(isinstance(item, str) for item in value))
+    ]
+    for key in sorted(optional, key=lambda name: len(encode(values[name]).encode("utf-8")), reverse=True):
+        if len(encode(values).encode("utf-8")) <= MAX_DETAILS_BYTES:
+            break
+        del values[key]
+    if len(encode(values).encode("utf-8")) > MAX_DETAILS_BYTES:
+        raise RuntimeError(f"Required or non-echo details exceed the byte bound for {reason}.")
+    return values
+
+
 def reason_fields(registry, reason, *, variant=None, details=None):
     """Materialize metadata from the explicitly selected producer variant.
 

@@ -81,7 +81,7 @@ def model_config(cls, task, name, train, plan, overrides, max_epochs):
             "CANDIDATE_OVERRIDE_INVALID",
             variant="rerun",
             message="Candidate overrides conflict with protected plan settings.",
-            details={"candidate": name[:128]},
+            details={"candidate": name},
         )
     unknown = overrides.keys() - accepted.keys()
     if unknown:
