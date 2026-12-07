@@ -702,7 +702,12 @@ def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     table = pd.read_csv(forecasts)
     table.loc[0, "persistence"] += 100
     table.to_csv(forecasts, index=False)
-    assert "val_forecasts.csv" in CliRunner().invoke(cli, args).output
+    mismatch = CliRunner().invoke(cli, args)
+    assert mismatch.exit_code == 1
+    cause = json.loads(mismatch.stdout)["diagnostics"][0]["cause"]
+    assert cause["reason"] == "ARTIFACT_DIGEST_MISMATCH"
+    assert cause["details"]["path"] == "val_forecasts.csv"
+    assert "val_forecasts.csv" in CliRunner().invoke(cli, args[:-1]).output
     manifest_path = output / "manifest.json"
     manifest = _read(manifest_path)
     original_manifest = manifest_path.read_bytes()
@@ -710,7 +715,13 @@ def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     manifest_path.write_text(json.dumps(manifest))
     mismatch = CliRunner().invoke(cli, args)
     assert mismatch.exit_code != 0
-    assert "Baseline forecast mismatch in val_forecasts.csv column persistence" in mismatch.output
+    cause = json.loads(mismatch.stdout)["diagnostics"][0]["cause"]
+    assert cause["reason"] == "ANALYSIS_BINDING_MISMATCH"
+    assert cause["details"] == {"check": "baseline_forecast", "path": "val_forecasts.csv", "column": "persistence"}
+    assert (
+        "Baseline forecast mismatch in val_forecasts.csv column persistence"
+        in CliRunner().invoke(cli, args[:-1]).output
+    )
     forecasts.write_bytes(clean)
     manifest_path.write_bytes(original_manifest)
     path = output / "test.json"
@@ -724,7 +735,10 @@ def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     manifest_path.write_text(json.dumps(manifest))
     result = CliRunner().invoke(cli, args)
     assert result.exit_code != 0
-    assert "selected.metrics.macro_mae" in result.output
+    cause = json.loads(result.stdout)["diagnostics"][0]["cause"]
+    assert cause["reason"] == "ANALYSIS_BINDING_MISMATCH"
+    assert cause["details"]["field"] == "test.selected.metrics.macro_mae"
+    assert "selected.metrics.macro_mae" in CliRunner().invoke(cli, args[:-1]).output
 
 
 def test_tune_trials_use_validation_and_are_verified(source_plan, tmp_path, monkeypatch):

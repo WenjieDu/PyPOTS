@@ -8,6 +8,7 @@ import sys
 from contextlib import redirect_stdout
 from contextvars import ContextVar
 from dataclasses import dataclass, field
+from functools import wraps
 
 import click
 
@@ -56,6 +57,31 @@ def record_error(error, *, target, fix, requires_approval=False):
     return CommandError(str(error), category=category, target=target, fix=fix, requires_approval=requires_approval)
 
 
+def verifier_error(error):
+    """Decision 13: only the actual typed first failure; no generic recovery guess."""
+    if core.carries_contract(error):
+        detail = core.from_error(error, TOOL)
+        if "cause" in detail:
+            detail["message"] = detail["cause"]["message"]
+        failure = click.ClickException(str(error))
+        failure.diagnostic = detail
+        return failure
+    return CommandError(str(error) or type(error).__name__, category="INTERNAL")
+
+
+def verification_failure(fn):
+    """Preserve the non-checker refusal across task-specific CLI adapters."""
+
+    @wraps(fn)
+    def invoke(*args, **kwargs):
+        try:
+            return fn(*args, **kwargs)
+        except (ValueError, OSError, KeyError, TypeError, RuntimeError, ImportError) as error:
+            raise verifier_error(error) from error
+
+    return invoke
+
+
 @dataclass
 class Response:
     command: str = TOOL
@@ -71,6 +97,8 @@ def machine_requested():
 
 def diagnostic(error):
     """Convert an exception at the CLI boundary, keeping Click's message and option name."""
+    if isinstance(getattr(error, "diagnostic", None), dict):
+        return error.diagnostic
     if type(error) is click.ClickException and core.carries_contract(error.__cause__):
         # A command re-raised a stated refusal as Click text: report the refusal, a wrapper if another tool's.
         return core.from_error(error.__cause__, TOOL)

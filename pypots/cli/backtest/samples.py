@@ -13,7 +13,7 @@ import click
 
 from pypots.utils.refusals import refusal
 
-from ..agent_contract import CommandError, publish
+from ..agent_contract import CommandError, publish, verification_failure
 from ..workflows.configuration import load_config
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
 
@@ -151,6 +151,7 @@ def sample_backtest(task):
     @_RUN
     @_JSON
     @_command
+    @verification_failure
     def verify(output):
         """Verify run hashes and reproduce recorded scores."""
         from ai4ts.evaluation.samples import verify_run

@@ -9,6 +9,7 @@ import click
 
 from pypots.utils.refusals import refusal
 
+from ..agent_contract import verification_failure
 from ..workflows.configuration import load_config
 from .imputation import JSON_OPTION, RUN_OPTION, imputation_command
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
@@ -86,6 +87,7 @@ def test(ctx, output, retry, exploratory, reason):
 @RUN_OPTION
 @JSON_OPTION
 @imputation_command
+@verification_failure
 def verify(output):
     from ai4ts.evaluation.anomaly import verify_run
 

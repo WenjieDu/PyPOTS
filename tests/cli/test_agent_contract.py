@@ -193,3 +193,43 @@ def test_detail_destination_refusal(tmp_path, monkeypatch, fault, reason, code):
     if fault == "occupied":
         assert detail.read_text() == "original"
     assert not output.exists()
+
+
+@pytest.mark.parametrize("group", [(), ("imputation",), ("anomaly",), ("classification",), ("clustering",)])
+@pytest.mark.parametrize("typed", [True, False])
+def test_nonchecker_first_failure(tmp_path, monkeypatch, group, typed):
+    from ai4ts.evaluation import anomaly, samples
+    from ai4ts.refusals import refusal
+
+    from pypots.forecasting.backtest import verification as forecast
+    from pypots.imputation.backtest import verification as imputation
+
+    def fail(*args, **kwargs):
+        if typed:
+            raise refusal(
+                ValueError("legacy display"),
+                "ANALYSIS_BINDING_MISMATCH",
+                variant="restore",
+                details={"check": "shape"},
+                message="Verified record shape differs.",
+            )
+        raise ValueError("Unexpected verifier failure.")
+
+    for module in (forecast, imputation, anomaly, samples):
+        monkeypatch.setattr(module, "verify_run", fail)
+    args = ["backtest", *group, "verify", "--run", str(tmp_path)]
+    human = CliRunner().invoke(cli, args)
+    machine = CliRunner().invoke(cli, [*args, "--json"])
+    assert human.exit_code == machine.exit_code == 1
+    value = json.loads(machine.stdout)
+    assert len(value["diagnostics"]) == 1 and "checks" not in value["data"]
+    diagnostic = value["diagnostics"][0]
+    if typed:
+        assert diagnostic["category"] == "STATE"
+        assert diagnostic["message"] == diagnostic["cause"]["message"] == "Verified record shape differs."
+        assert diagnostic["cause"]["reason"] == "ANALYSIS_BINDING_MISMATCH"
+        assert diagnostic["cause"]["requires_approval"] is True
+    else:
+        assert diagnostic["category"] == "INTERNAL"
+        assert diagnostic["message"] == "Unexpected verifier failure."
+        assert not {"reason", "fix", "fix_commands"} & diagnostic.keys()

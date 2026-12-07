@@ -12,7 +12,7 @@ import click
 
 from pypots.utils.refusals import refusal
 
-from ..agent_contract import publish
+from ..agent_contract import publish, verification_failure
 from ..workflows.configuration import load_config
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
 
@@ -115,6 +115,7 @@ def test(ctx, output, retry, exploratory, reason):
 @RUN_OPTION
 @JSON_OPTION
 @imputation_command
+@verification_failure
 def verify(output):
     from ...forecasting.backtest.artifacts import run_lock
     from ...imputation.backtest.verification import verify_run
