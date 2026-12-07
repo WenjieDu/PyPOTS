@@ -11,7 +11,14 @@
         "properties": {}
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "The artifact metadata identifies its actual tensor payload and construction provenance.",
+      "fix_variants": {},
+      "retired": false
     },
     "ARTIFACT_PAYLOAD_INVALID": {
       "form": "diagnostic",
@@ -22,7 +29,14 @@
         "properties": {}
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Tensor payload is a valid supported tensor container and shape.",
+      "fix_variants": {},
+      "retired": false
     },
     "ARTIFACT_FORMAT_UNSUPPORTED": {
       "form": "diagnostic",
@@ -33,7 +47,20 @@
         "properties": {}
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Restoration does not interpret a newer format under older semantics.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user chooses a supported installation that reads the recorded format; do not downgrade by editing metadata."
+        }
+      },
+      "retired": false
     },
     "ARTIFACT_FORMAT_LEGACY": {
       "form": "diagnostic",
@@ -44,7 +71,20 @@
         "properties": {}
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Static inspection never executes legacy pickle deserialization.",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Use an original new-format artifact, or obtain explicit approval for controlled migration only from trusted provenance using BaseModel.load(trusted_legacy=True) and save to a new file. Never load untrusted legacy."
+        }
+      },
+      "retired": false
     },
     "MODEL_IDENTITY_MISSING": {
       "form": "diagnostic",
@@ -55,7 +95,14 @@
         "properties": {}
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Model task and name must identify the actual saved architecture.",
+      "fix_variants": {},
+      "retired": false
     },
     "MODEL_NOT_REGISTERED": {
       "form": "diagnostic",
@@ -73,7 +120,20 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Restoration uses an installed model implementation with the recorded identity.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user approves the matching supported model version or supplies the original implementation; no substitution."
+        }
+      },
+      "retired": false
     },
     "MODEL_NAME_CHANGED": {
       "form": "diagnostic",
@@ -91,7 +151,14 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "A renamed registered model preserves the explicit identity mapping.",
+      "fix_variants": {},
+      "retired": false
     },
     "MODEL_PARAMETER_MISSING": {
       "form": "diagnostic",
@@ -127,7 +194,20 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Constructor parameters are complete for the installed implementation.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "use the recorded compatible implementation or obtain trusted missing constructor settings from producer; no guessed parameter."
+        }
+      },
+      "retired": false
     },
     "MODEL_PARAMETER_UNKNOWN": {
       "form": "diagnostic",
@@ -163,7 +243,20 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Restoration does not silently discard saved constructor parameters.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "use compatible version that accepts recorded parameters; user approves installation."
+        }
+      },
+      "retired": false
     },
     "MODEL_PARAMETER_INVALID": {
       "form": "diagnostic",
@@ -199,7 +292,20 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Constructor parameters pass the installed model contract.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "use recorded compatible installation or obtain verified original artifact; do not mutate stored parameters."
+        }
+      },
+      "retired": false
     },
     "MODEL_PARAMETER_UNSAFE": {
       "form": "diagnostic",
@@ -235,7 +341,14 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Runtime-only parameters cannot be supplied through untrusted artifact metadata.",
+      "fix_variants": {},
+      "retired": false
     },
     "MODEL_RESTORATION_UNSUPPORTED": {
       "form": "diagnostic",
@@ -259,7 +372,20 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "An unsupported automatic restorer never guesses a constructor.",
+      "fix_variants": {
+        "choice": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user supplies trusted matching constructor/settings and loads safe weights via documented model.load; no automatic reconstruction."
+        }
+      },
+      "retired": false
     },
     "DEPENDENCY_VERSION_CHANGED": {
       "form": "diagnostic",
@@ -280,7 +406,20 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Runtime differences from the saved environment remain visible.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "if exact reproducibility is required, user approves matching dependency versions; warning alone needs no repair."
+        }
+      },
+      "retired": false
     },
     "DEPENDENCY_MISSING": {
       "form": "diagnostic",
@@ -298,7 +437,20 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Missing optional dependency is disclosed before restoration.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user approves installing the named compatible dependency or using existing matching environment."
+        }
+      },
+      "retired": false
     },
     "EXTERNAL_WEIGHTS_REQUIRED": {
       "form": "diagnostic",
@@ -313,7 +465,20 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "External pretrained sources are verified before model construction.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user authorizes retrieving the exact trusted external weights or uses a verified local copy; no remote access by default."
+        }
+      },
+      "retired": false
     },
     "ARTIFACT_DIGEST_MISMATCH": {
       "form": "diagnostic",
@@ -324,7 +489,14 @@
         "properties": {}
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Artifact payload agrees with its recorded SHA-256 digest.",
+      "fix_variants": {},
+      "retired": false
     },
     "ARTIFACT_DIGEST_MISSING": {
       "form": "diagnostic",
@@ -335,7 +507,14 @@
         "properties": {}
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Integrity is not claimed without an original recorded digest.",
+      "fix_variants": {},
+      "retired": false
     },
     "FILE_INACCESSIBLE": {
       "form": "diagnostic",
@@ -350,7 +529,20 @@
         }
       },
       "since": "unreleased",
-      "module": "pypots/utils/model_artifact.py"
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Inspection and loading use readable actual artifact bytes.",
+      "fix_variants": {
+        "rerun": {
+          "when": "condition at this site",
+          "requires_approval": false,
+          "fix": "Inspect file accessibility and pass the intended readable original to the inspection command; do not change permissions."
+        }
+      },
+      "retired": false
     }
   }
 }

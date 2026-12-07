@@ -13,6 +13,9 @@ import re
 import secrets
 import shlex
 import tempfile
+from functools import cache
+from pathlib import Path
+from string import Formatter
 
 SCHEMA = "tsa-cli/1"
 SEVERITIES = ("error", "warning", "info")
@@ -34,11 +37,72 @@ CONDITIONS = (
 )  # fmt: skip
 # Reasons that the core itself reports for every tool.
 CORE_REASONS = {
-    "DETAIL_OUTPUT_OCCUPIED": {"form": "diagnostic", "category": "STATE"},
-    "DETAIL_OUTPUT_INVALID": {"form": "diagnostic", "category": "USAGE"},
-    "DETAIL_WRITE_FAILED": {"form": "diagnostic", "category": "ENVIRONMENT"},
-    "CHILD_INVOCATION_INVALID": {"form": "diagnostic", "category": "INTERNAL"},
+    "DETAIL_OUTPUT_OCCUPIED": {
+        "form": "diagnostic",
+        "category": "STATE",
+        "definition": "An explicit detail destination already exists.",
+        "groups": ["branched_conditions"],
+        "details": {"type": "object", "properties": {}},
+        "fix_variants": {
+            "fresh": {
+                "when": "unused destination",
+                "requires_approval": False,
+                "fix": "pass an unused --detail-output.",
+            }
+        },
+        "protects": "An existing response detail file is never overwritten.",
+    },
+    "DETAIL_OUTPUT_INVALID": {
+        "form": "diagnostic",
+        "category": "USAGE",
+        "definition": "The detail path lies inside the operation output.",
+        "groups": ["branched_conditions"],
+        "details": {"type": "object", "properties": {}},
+        "fix_variants": {
+            "fresh": {
+                "when": "output not inside operation output",
+                "requires_approval": False,
+                "fix": "pass --detail-output outside the operation output.",
+            }
+        },
+        "protects": "The detail file cannot interfere with command-owned evidence.",
+    },
+    "DETAIL_WRITE_FAILED": {
+        "form": "diagnostic",
+        "category": "ENVIRONMENT",
+        "definition": "Shared core detail write failed.",
+        "groups": ["branched_conditions"],
+        "details": {"type": "object", "properties": {}},
+        "fix_variants": {},
+        "protects": "A failed detail write remains explicit; full stdout is still complete.",
+    },
+    "CHILD_INVOCATION_INVALID": {
+        "form": "diagnostic",
+        "category": "INTERNAL",
+        "definition": "Shared core child invocation failed.",
+        "groups": ["branched_conditions"],
+        "details": {"type": "object", "properties": {}},
+        "fix_variants": {},
+    },
 }
+VALIDITY_GROUPS = frozenset(
+    (
+        "lifecycle_confirmation",
+        "fingerprints_bindings",
+        "splits_leakage",
+        "dependence",
+        "resource_bounds",
+        "frozen_selection_test_access",
+    )
+)
+REASON_GROUPS = VALIDITY_GROUPS | {
+    "reader_refusals",
+    "questions",
+    "verification_findings",
+    "artifact_checks",
+    "branched_conditions",
+}
+VARIANT_ID = re.compile(r"[a-z][a-z0-9_]*")
 _RANK = {"error": 0, "warning": 1, "info": 2}
 _CHOICE_ACTIONS = ("args", "argv", "edit")
 
@@ -98,6 +162,82 @@ def diagnostic(
     return value
 
 
+@cache
+def load_registry(path):
+    """Load the installed package's trusted registry, not an artifact supplied by a user."""
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def _template_fields(template):
+    """Templates use only named fields, without conversions, attribute access or format expressions."""
+    fields = set()
+    for _, name, spec, conversion in Formatter().parse(template):
+        if name is None:
+            continue
+        if not re.fullmatch(r"[a-z][a-z0-9_]*", name) or spec or conversion:
+            raise ValueError("A reason template has an unsupported field.")
+        fields.add(name)
+    return fields
+
+
+def _instantiate(template, values):
+    fields = _template_fields(template)
+    if fields - values.keys():
+        raise ValueError("A reason template is missing a typed value.")
+    return template.format_map(values)
+
+
+def reason_fields(registry, reason, *, variant=None, details=None):
+    """Materialize metadata from the explicitly selected producer variant.
+
+    Variant IDs are local metadata. Nothing from this function adds a field to tsa-cli/1.
+    """
+    entry = registry["reasons"].get(reason, CORE_REASONS.get(reason))
+    if entry is None or entry["form"] != "diagnostic":
+        raise ValueError(f"No registered diagnostic reason {reason}.")
+    values = dict(details or {})
+    if set(values) - entry.get("details", {}).get("properties", {}).keys():
+        raise ValueError(f"Undeclared details for {reason}.")
+    if set(entry.get("details", {}).get("required", ())) - values.keys():
+        raise ValueError(f"Missing required details for {reason}.")
+    if len(encode(values).encode("utf-8")) > MAX_DETAILS_BYTES:
+        raise ValueError(f"Details exceed the bound for {reason}.")
+    fields = {"origin": registry["origin"], "reason": reason, "category": entry["category"]}
+    if entry.get("protects"):
+        fields["protects"] = entry["protects"]
+    if values:
+        fields["details"] = values
+    if variant is not None:
+        selected = entry["fix_variants"][variant]
+        fix = _instantiate(selected["fix"], values)
+        if len(fix.encode("utf-8")) > MAX_TEXT_BYTES:
+            raise ValueError(f"Instantiated fix exceeds the bound for {reason}.")
+        fields.update(fix=fix, requires_approval=selected["requires_approval"])
+        if selected.get("steps"):
+            fields["fix_commands"] = [
+                step(
+                    [_instantiate(arg, values) for arg in item["argv"]],
+                    requires_approval=item["requires_approval"],
+                    why=_instantiate(item["why"], values) if item.get("why") else None,
+                )
+                for item in selected["steps"]
+            ]
+    return fields
+
+
+def registered_error(error, registry, reason, *, variant=None, details=None, message=None):
+    """Attach producer-owned fields without changing the exception type or its saved string."""
+    fields = reason_fields(registry, reason, variant=variant, details=details)
+    for key in ("origin", "reason", "category", "protects", "fix", "requires_approval", "fix_commands", "details"):
+        setattr(error, key, fields.get(key))
+    if message is not None:
+        error.diagnostic_message = message
+    # Click uses this attribute for its native human-mode error.
+    if hasattr(error, "exit_code"):
+        error.exit_code = 2 if fields["category"] == "USAGE" else 1
+    return error
+
+
 def fallback_category(error):
     """The category of an exception that does not state one; refusals gain explicit categories over time."""
     if isinstance(error, FileExistsError):
@@ -136,7 +276,7 @@ def from_error(error, origin, *, message=None, target=None, category=None, sever
     return diagnostic(
         getattr(error, "origin", None) or origin,
         category,
-        message or str(error) or type(error).__name__,
+        getattr(error, "diagnostic_message", None) or message or str(error) or type(error).__name__,
         severity=severity or getattr(error, "severity", None) or "error",
         reason=getattr(error, "reason", None),
         target=target or getattr(error, "target", None),
@@ -703,9 +843,10 @@ def reason_form_problem(name, exceptions=()):
 
 
 def registry_problems(registry):
-    """Problems of one package's reason registry: forms, categories, names and details schemas."""
+    """Problems of one package's registry, including producer recovery metadata."""
     problems = []
     exceptions = registry.get("exceptions", {})
+    origin = registry.get("origin")
     for name, entry in registry.get("reasons", {}).items():
         if problem := reason_form_problem(name, exceptions):
             problems.append(problem)
@@ -715,7 +856,7 @@ def registry_problems(registry):
             problems.append(f"{name}: a diagnostic reason needs a category")
         if entry.get("form") == "question" and "category" in entry:
             problems.append(f"{name}: a question reason has no category")
-        if not isinstance(entry.get("definition"), str) or not entry["definition"]:
+        if not isinstance(entry.get("definition"), str) or not entry["definition"].strip():
             problems.append(f"{name}: definition is required")
         if not isinstance(entry.get("details", {}), dict):
             problems.append(f"{name}: details must be a JSON Schema object")
@@ -723,6 +864,77 @@ def registry_problems(registry):
             problems += _dialect_problems(f"{name}.details", entry.get("details", {}))
         if name in CORE_REASONS:
             problems.append(f"{name}: the core owns this reason")
+        if not origin or entry.get("origin") != origin:
+            problems.append(f"{name}: origin must match the owning registry")
+        problems += _recovery_problems(name, entry)
+    return problems
+
+
+def _bounded_text(value, limit=None):
+    return isinstance(value, str) and bool(value.strip()) and (limit is None or len(value.encode("utf-8")) <= limit)
+
+
+def _template_problems(where, template, known, limit=None):
+    if not _bounded_text(template, limit):
+        return [f"{where}: nonempty bounded template required"]
+    try:
+        unknown = _template_fields(template) - known
+    except ValueError:
+        return [f"{where}: invalid template"]
+    return [f"{where}: undeclared template field {field}" for field in sorted(unknown)]
+
+
+def _recovery_problems(name, entry):
+    problems = []
+    groups = entry.get("groups")
+    if (
+        not isinstance(groups, list)
+        or not groups
+        or any(not isinstance(group, str) or group not in REASON_GROUPS for group in groups)
+        or len(set(groups)) != len(groups)
+    ):
+        problems.append(f"{name}: groups must be distinct known coverage groups")
+        groups = []
+    required = entry.get("category") == "STATE" or bool(VALIDITY_GROUPS.intersection(groups))
+    if (required or "protects" in entry) and not _bounded_text(entry.get("protects"), MAX_TEXT_BYTES):
+        problems.append(f"{name}: protects must be nonempty and at most {MAX_TEXT_BYTES} bytes")
+    variants = entry.get("fix_variants")
+    if not isinstance(variants, dict):
+        return [*problems, f"{name}: fix_variants must be an object keyed by local variant ID"]
+    if variants and (entry.get("category") == "INTERNAL" or entry.get("form") == "question"):
+        problems.append(f"{name}: INTERNAL reasons and questions have no fix variants")
+    schema = entry.get("details")
+    known = set(schema.get("properties", {})) if isinstance(schema, dict) else set()
+    for variant, value in variants.items():
+        where = f"{name}.fix_variants.{variant}"
+        if not isinstance(variant, str) or not VARIANT_ID.fullmatch(variant) or not isinstance(value, dict):
+            problems.append(f"{where}: invalid variant")
+            continue
+        if not _bounded_text(value.get("when")):
+            problems.append(f"{where}: selecting context is required")
+        if type(value.get("requires_approval")) is not bool:
+            problems.append(f"{where}: requires_approval must be boolean")
+        problems += _template_problems(f"{where}.fix", value.get("fix"), known, MAX_TEXT_BYTES)
+        steps = value.get("steps", [])
+        if not isinstance(steps, list):
+            problems.append(f"{where}.steps: must be a list")
+            continue
+        for index, item in enumerate(steps):
+            at = f"{where}.steps[{index}]"
+            if not isinstance(item, dict) or not _strings(item.get("argv")):
+                problems.append(f"{at}: argv must be a nonempty list of text")
+                continue
+            if type(item.get("requires_approval")) is not bool:
+                problems.append(f"{at}: requires_approval must be boolean")
+            if item.get("requires_approval") is True and value.get("requires_approval") is False:
+                problems.append(f"{at}: step approval exceeds recovery approval")
+            for part in item["argv"]:
+                problems += _template_problems(f"{at}.argv", part, known)
+            if "why" in item:
+                problems += _template_problems(f"{at}.why", item["why"], known)
+    if entry.get("form") == "question":
+        for field in ("question", "why"):
+            problems += _template_problems(f"{name}.{field}", entry.get(field), known)
     return problems
 
 
