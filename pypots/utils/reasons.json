@@ -368,6 +368,9 @@
             "items": {
               "type": "string"
             }
+          },
+          "unavailable_parameters_total": {
+            "type": "integer"
           }
         }
       },
@@ -461,6 +464,9 @@
         "properties": {
           "sources": {
             "type": "array"
+          },
+          "sources_total": {
+            "type": "integer"
           }
         }
       },

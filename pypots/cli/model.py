@@ -245,6 +245,10 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
                 reason=reason,
                 target="--path",
                 details=getattr(e, "details", None),
+                protects=getattr(e, "protects", None),
+                fix=getattr(e, "fix", None),
+                requires_approval=getattr(e, "requires_approval", None),
+                fix_commands=getattr(e, "fix_commands", None),
             ) from e
         if not trusted_legacy and not isinstance(e, (OSError, ValueError)):
             raise  # a defect, not an unreadable file: reported as INTERNAL

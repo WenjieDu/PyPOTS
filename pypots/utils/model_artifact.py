@@ -3,8 +3,11 @@
 # License: BSD-3-Clause
 
 from inspect import Parameter, signature
+from pathlib import Path
 
 from .artifact import ArtifactFormatError, ArtifactFormatUnsupported, software_versions
+from .refusals import refusal
+from .tsa_cli_core import MAX_DETAILS_BYTES, encode, load_registry, reason_fields
 
 # The identity of these reasons is (origin, reason), registered in reasons.json under this origin.
 ORIGIN = "pypots-cli"
@@ -29,17 +32,20 @@ CHECK_OF = {
     "ARTIFACT_DIGEST_MISMATCH": "integrity",
     "ARTIFACT_DIGEST_MISSING": "integrity",
 }
-# Parameter checks compare the artifact with this installation and claim no cause (either side may differ).
-_CATEGORY = {
-    "ARTIFACT_FORMAT_UNSUPPORTED": "ENVIRONMENT",
-    "MODEL_NOT_REGISTERED": "ENVIRONMENT",
-    "MODEL_NAME_CHANGED": "ENVIRONMENT",
-    "MODEL_PARAMETER_MISSING": "ENVIRONMENT",
-    "MODEL_PARAMETER_UNKNOWN": "ENVIRONMENT",
-    "MODEL_PARAMETER_INVALID": "ENVIRONMENT",
-    "DEPENDENCY_VERSION_CHANGED": "ENVIRONMENT",
-    "DEPENDENCY_MISSING": "ENVIRONMENT",
-    "EXTERNAL_WEIGHTS_REQUIRED": "ENVIRONMENT",
+# Each existing artifact reason has a single context-approved recovery or none.
+# Format and constructor producers select the reason by the observed failure.
+_ARTIFACT_VARIANT = {
+    "ARTIFACT_FORMAT_UNSUPPORTED": "environment",
+    "ARTIFACT_FORMAT_LEGACY": "recover",
+    "MODEL_NOT_REGISTERED": "environment",
+    "MODEL_PARAMETER_MISSING": "environment",
+    "MODEL_PARAMETER_UNKNOWN": "environment",
+    "MODEL_PARAMETER_INVALID": "environment",
+    "MODEL_RESTORATION_UNSUPPORTED": "choice",
+    "DEPENDENCY_VERSION_CHANGED": "environment",
+    "DEPENDENCY_MISSING": "environment",
+    "EXTERNAL_WEIGHTS_REQUIRED": "environment",
+    "FILE_INACCESSIBLE": "rerun",
 }
 _PARAMETER_CHECK = {
     "MODEL_PARAMETER_MISSING": "required",
@@ -66,25 +72,43 @@ def _report(metadata, checks, diagnostics):
     return {"metadata": metadata, "compatibility": {"status": status, "checks": checks, "diagnostics": diagnostics}}
 
 
+def _bounded_details(details):
+    """Artifact metadata is available in the report; omit optional oversized values, never cut them."""
+    values = {}
+    for key, value in details.items():
+        if value is None and key == "sources":
+            continue
+        if isinstance(value, list):
+            # The whole declaration remains in the artifact's metadata, not in a truncated detail.
+            values[key + "_total"] = len(value)
+            if len(value) > 20 or any(isinstance(item, dict) and len(item.get("files", [])) > 20 for item in value):
+                continue
+            value = [
+                {**item, "files_total": len(item["files"])} if isinstance(item, dict) and "files" in item else item
+                for item in value
+            ]
+        candidate = {**values, key: value}
+        try:
+            fits = len(encode(candidate).encode("utf-8")) <= MAX_DETAILS_BYTES
+        except (ValueError, UnicodeError):
+            fits = False
+        if fits:
+            values = candidate
+    return values
+
+
 def _diagnostic(reason, message, severity="error", **details):
-    entry = {
+    registry = load_registry(Path(__file__).with_name("reasons.json"))
+    return {
         "severity": severity,
-        "origin": ORIGIN,
-        "category": _CATEGORY.get(reason, "INPUT"),
-        "reason": reason,
         "message": message,
+        **reason_fields(registry, reason, variant=_ARTIFACT_VARIANT.get(reason), details=_bounded_details(details)),
     }
-    if details:
-        entry["details"] = details
-    return entry
 
 
 def _refusal(error, reason, details=None):
     """Give an exception the contract attributes of its reason, keeping its type."""
-    error.origin, error.reason = ORIGIN, reason
-    error.category = _CATEGORY.get(reason, "INPUT")
-    error.details = details
-    return error
+    return refusal(error, reason, variant=_ARTIFACT_VARIANT.get(reason), details=details)
 
 
 def _format_reason(error):
@@ -106,9 +130,7 @@ def _format_reason(error):
 
 def _inaccessible(error, path):
     """A file that exists but cannot be opened or read."""
-    error.origin, error.reason, error.category = ORIGIN, "FILE_INACCESSIBLE", "ENVIRONMENT"
-    error.details = {"path": str(path)}
-    return error
+    return _refusal(error, "FILE_INACCESSIBLE", _bounded_details({"path": str(path)}))
 
 
 def _architecture(metadata):
