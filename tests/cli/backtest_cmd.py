@@ -24,7 +24,7 @@ def _plan(source, path, split_policy="entity_chronological"):
         source,
         task="forecasting",
         roles={
-            "sample_id_col": "station",
+            "sample_id_col": "sensor",
             "timestamp_col": "time",
             "label_col": None,
             "feature_cols": ["aux", "y"],
@@ -47,7 +47,7 @@ def source_plan(tmp_path):
     times = pd.date_range("2024-01-01", periods=100, freq="6h")
     frame = pd.concat(
         [
-            pd.DataFrame({"station": name, "time": times, "aux": -100 - np.arange(100), "y": base + np.arange(100) % 4})
+            pd.DataFrame({"sensor": name, "time": times, "aux": -100 - np.arange(100), "y": base + np.arange(100) % 4})
             for name, base in (("b", 20), ("a", 2))
         ],
         ignore_index=True,
@@ -285,7 +285,7 @@ def test_baselines_use_last_finite_entity_history_and_count_fallbacks():
 
     raw = pd.DataFrame(
         {
-            "station": ["a"] * 6 + ["b"] * 6,
+            "sensor": ["a"] * 6 + ["b"] * 6,
             "y": [8, np.nan, np.nan, 11, 13, 18, np.nan, np.nan, np.nan, 22, np.nan, 30],
         }
     )
@@ -295,7 +295,7 @@ def test_baselines_use_last_finite_entity_history_and_count_fallbacks():
     ]
     registry = WindowRegistry(
         entries=entries,
-        column_roles={"sample_id_col": "station", "timestamp_col": None},
+        column_roles={"sample_id_col": "sensor", "timestamp_col": None},
         target_features=["y"],
         n_pred_steps=2,
     )
@@ -446,7 +446,7 @@ def test_candidate_epochs_count_early_stopping(source_plan, tmp_path):
 def test_entity_holdout_uses_global_training_mean_for_cold_start(source_plan, tmp_path):
     source, plan_path, _ = source_plan
     frame = pd.read_csv(source)
-    third = frame.loc[frame.station == "a"].assign(station="c")
+    third = frame.loc[frame.sensor == "a"].assign(sensor="c")
     frame = pd.concat([frame, third], ignore_index=True)
     frame.to_csv(source, index=False)
     plan = _plan(source, plan_path, split_policy="entity")
@@ -1057,7 +1057,7 @@ def test_budget_stop_metadata_and_exact_variant_retry(source_plan, tmp_path, mon
 
     source, plan, _ = source_plan
     frame = pd.read_csv(source)
-    frame["y"] = frame.groupby("station").cumcount().astype(float)
+    frame["y"] = frame.groupby("sensor").cumcount().astype(float)
     frame.to_csv(source, index=False)
     _plan(source, plan)
     monkeypatch.setattr(BaseNNModel, "_training_time_is_up", lambda self, started: True)
@@ -1433,7 +1433,7 @@ def test_selected_candidate_failure_category(source_plan, tmp_path, monkeypatch,
 
     source, plan, _ = source_plan
     frame = pd.read_csv(source)
-    frame["y"] = frame.groupby("station").cumcount().astype(float)
+    frame["y"] = frame.groupby("sensor").cumcount().astype(float)
     frame.to_csv(source, index=False)
     _plan(source, plan)
     monkeypatch.setattr(BaseNNModel, "_training_time_is_up", lambda self, started: True)

@@ -1,4 +1,4 @@
-"""Split/holdout producers and the Addendum 4 CLI-owned usage boundaries."""
+"""Split and holdout refusals at library and direct CLI option boundaries."""
 
 import json
 from pathlib import Path

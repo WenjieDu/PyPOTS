@@ -1,4 +1,4 @@
-"""Actual CLI file-content refusals under class rule 8."""
+"""Reject invalid configuration file contents at the command reader boundary."""
 
 import json
 
