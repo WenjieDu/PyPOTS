@@ -687,7 +687,7 @@
       "origin": "pypots-cli",
       "form": "diagnostic",
       "category": "STATE",
-      "definition": "A producer-recorded prepared H5, state, scaler or prediction registry disagrees with the bound input or target.",
+      "definition": "A producer-recorded prepared H5, state, scaler or prediction registry disagrees with the bound input or target. The evidence is a matching tool-written registry, not authorship of the H5 file.",
       "groups": [
         "fingerprints_bindings"
       ],
