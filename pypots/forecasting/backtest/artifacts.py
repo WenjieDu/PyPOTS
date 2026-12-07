@@ -16,6 +16,7 @@ from ai4ts.evaluation.receipts import artifact_hashes, read_json, write_json, wr
 from filelock import FileLock, Timeout
 
 from ... import __version__
+from ...utils.refusals import refusal
 
 __all__ = ["write_json"]
 
@@ -28,8 +29,12 @@ def run_lock(output):
             yield
     except Timeout as error:
         inspect = shlex.join(["pypots-cli", "backtest", "status", "--run", str(output)])
-        raise ValueError(
-            f"Another backtest command is using this run. Check {inspect} and retry after it finishes."
+        raise refusal(
+            ValueError(f"Another backtest command is using this run. Check {inspect} and retry after it finishes."),
+            "WORKFLOW_OCCUPIED",
+            variant="wait",
+            message="Another command holds the backtest workflow lock.",
+            details={"workflow": "backtest"},
         ) from error
 
 

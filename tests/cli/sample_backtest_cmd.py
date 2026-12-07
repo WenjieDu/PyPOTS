@@ -85,6 +85,15 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
         assert test["bootstrap"]["scheme"] == "independent_sample_bootstrap"
         assert test["bootstrap"]["independent_samples"] is True
     assert run("verify", "--run", output)["test_accesses"] == 1
+    before = (output / "manifest.json").read_bytes()
+    for mode in ([], ["--json"]):
+        wrong = runner.invoke(cli, ["backtest", "clustering", "verify", "--run", str(output), *mode])
+        assert wrong.exit_code == 1 and "Expected a clustering run" in wrong.output
+        if mode:
+            diagnostic = json.loads(wrong.stdout)["diagnostics"][0]
+            assert diagnostic["category"] == "INPUT" and diagnostic["cause"]["origin"] == "ai4ts-cli"
+            assert diagnostic["cause"]["reason"] == "PLAN_KIND_MISMATCH"
+    assert (output / "manifest.json").read_bytes() == before
     repeat = runner.invoke(backtest, ["classification", "test", "--run", str(output)])
     assert "--exploratory" in repeat.output
 

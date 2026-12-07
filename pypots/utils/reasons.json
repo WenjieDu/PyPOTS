@@ -1164,6 +1164,35 @@
         }
       },
       "retired": false
+    },
+    "WORKFLOW_OCCUPIED": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "Another command of this workflow is active.",
+      "groups": [
+        "lifecycle_confirmation"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "workflow": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/forecasting/backtest/artifacts.py",
+      "fix_variants": {
+        "wait": {
+          "when": "this recorded condition",
+          "fix": "Inspect the corresponding pypots-cli backtest status --run; wait for the active command to finish. Retry only a previously authorized action; do not kill processes.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Concurrent operations cannot overwrite in-flight state and evidence."
     }
   }
 }
