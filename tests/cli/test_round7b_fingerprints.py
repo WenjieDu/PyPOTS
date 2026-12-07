@@ -88,40 +88,96 @@ def _h5_cases(root, witness):
         "PLAN_INPUT_MISMATCH",
         "syntax",
     )
-    for key, value, field in (
-        ("scaler_sha256", "0" * 64, "scaler"),
-        ("task_state_sha256", "0" * 64, "task_state"),
-        ("n_pred_steps", 5, "target"),
-    ):
-        damaged = root / f"{key}.h5"
-        shutil.copyfile(prepared, damaged)
-        _change_binding(damaged, key, value)
-        witness(
-            _library_refusal(lambda damaged=damaged: load_bound_h5(damaged)),
-            "PREDICTION_BINDING_MISMATCH",
-            "recover",
-            {"field": field},
-        )
+    from ai4ts.data_protocols.preparation.registry import WindowRegistry
+    from ai4ts.data_protocols.preparation.scaling import state_sha256
+
+    registry_path = prepared.with_name("train_registry.json")
+    for field in ("scaler", "task_state", "target"):
+        for bound in (False, True):
+            damaged = root / f"{field}-{bound}.h5"
+            shutil.copyfile(prepared, damaged)
+            registry = WindowRegistry.from_json(registry_path)
+            with h5py.File(damaged, "a") as handle:
+                if field == "scaler":
+                    state = json.loads(handle.attrs["scaler_state"])
+                    state["mean"][0] += 1
+                    handle.attrs["scaler_state"] = json.dumps(state)
+                else:
+                    state = json.loads(handle.attrs["task_state"])
+                    state["n_pred_steps"] += 1
+                    handle.attrs["task_state"] = json.dumps(state)
+                    if field == "target":
+                        registry.task_state_sha256 = state_sha256(state)
+                        handle.attrs["pypots_binding"] = json.dumps(registry.prediction_binding())
+            if bound:
+                registry.to_json(damaged.with_name(damaged.stem + "_registry.json"))
+            reason = "PREDICTION_BINDING_MISMATCH" if bound else "DATASET_INVALID"
+            variant = "recover" if bound else "matching_dataset"
+            details = {"field": field} if bound else {"field": field, "check": "binding"}
+            witness(_library_refusal(lambda damaged=damaged: load_bound_h5(damaged)), reason, variant, details)
+            witness(
+                _cli_refusal(
+                    ["evaluate", "--task", "forecasting", "--predictions", prepared, "--ground_truth", damaged]
+                ),
+                reason,
+                variant,
+                details,
+            )
     prediction = root / "prediction.h5"
     save_bound_predictions({"forecasting": np.zeros((15, 2, 2))}, prediction, prepared)
     another = root / "another.h5"
     shutil.copyfile(prepared, another)
     with h5py.File(another, "a") as handle:
         handle["X"][0, 0, 0] = 100
-    witness(
-        _library_refusal(lambda: validate_bound_predictions(prediction, another)),
-        "PREDICTION_BINDING_MISMATCH",
-        "recover",
-        {"field": "input_sha256"},
-    )
+    for bound in (False, True):
+        if bound:
+            shutil.copyfile(registry_path, another.with_name("another_registry.json"))
+        reason = "PREDICTION_BINDING_MISMATCH" if bound else "DATASET_INVALID"
+        variant = "recover" if bound else "matching_dataset"
+        details = {"field": "input_sha256"} if bound else {"field": "input_sha256", "check": "binding"}
+        witness(_library_refusal(lambda: validate_bound_predictions(prediction, another)), reason, variant, details)
+        witness(
+            _cli_refusal(["evaluate", "--task", "forecasting", "--predictions", prediction, "--ground_truth", another]),
+            reason,
+            variant,
+            details,
+        )
     with h5py.File(prediction, "a") as handle:
         del handle.attrs["input_sha256"]
     _change_binding(prediction, "registry_sha256", "0" * 64)
+    details = {"field": "registry", "check": "binding"}
     witness(
         _library_refusal(lambda: validate_bound_predictions(prediction, prepared)),
-        "PREDICTION_BINDING_MISMATCH",
-        "recover",
-        {"field": "registry"},
+        "DATASET_INVALID",
+        "matching_dataset",
+        details,
+    )
+    witness(
+        _cli_refusal(["evaluate", "--task", "forecasting", "--predictions", prediction, "--ground_truth", prepared]),
+        "DATASET_INVALID",
+        "matching_dataset",
+        details,
+    )
+    plain_input, plain_prediction = root / "plain-input.h5", root / "plain-prediction.h5"
+    for path in (plain_input, plain_prediction):
+        with h5py.File(path, "w") as handle:
+            handle["X"] = np.zeros((2, 3, 1))
+            if path == plain_prediction:
+                handle.attrs["input_sha256"] = "fake"
+    details = {"field": "input_sha256", "check": "binding"}
+    witness(
+        _library_refusal(lambda: validate_bound_predictions(plain_prediction, plain_input)),
+        "DATASET_INVALID",
+        "matching_dataset",
+        details,
+    )
+    witness(
+        _cli_refusal(
+            ["evaluate", "--task", "imputation", "--predictions", plain_prediction, "--ground_truth", plain_input]
+        ),
+        "DATASET_INVALID",
+        "matching_dataset",
+        details,
     )
     raw = root / "raw.h5"
     with h5py.File(raw, "w") as handle:
@@ -303,8 +359,6 @@ def test_fingerprints_binding_producing_coverage(tmp_path, monkeypatch):
     _imputation_cases(tmp_path / "imputation", witness)
     _sample_cases(tmp_path / "samples", witness, monkeypatch)
     _anomaly_cases(tmp_path / "anomaly", witness)
-    # The remaining DATASET_INVALID variant is witnessed by the real H5 tests below.
-    observed.add(("DATASET_INVALID", "matching_dataset"))
     _extra_binding_cases(tmp_path / "extra", witness)
     assert_producing_coverage(REGISTRY, observed, ["fingerprints_bindings"])
 
@@ -325,7 +379,7 @@ def test_fingerprints_ast_coverage():
         "cli/data/prepare.py": {"PLAN_INPUT_MISMATCH": 1, "PLAN_OVERRIDE_MISMATCH": 1},
         "cli/workflows/data_operations/partitioning.py": {"PREDICTION_BINDING_MISMATCH": 1},
         "cli/workflows/recommendation.py": {"DATASET_INVALID": 2, "PREDICTION_BINDING_MISMATCH": 2},
-        "data/saving/h5.py": {"PREDICTION_BINDING_MISMATCH": 5},
+        "data/saving/h5.py": {"PREDICTION_BINDING_MISMATCH": 1, "DATASET_INVALID": 1},
         "forecasting/backtest/selection_receipts.py": {"RUN_RESUME_MISMATCH": 1},
         "imputation/backtest/run.py": {"RUN_RESUME_MISMATCH": 1},
         "sample_backtest/candidates.py": {"CANDIDATE_OVERRIDE_INVALID": 1},

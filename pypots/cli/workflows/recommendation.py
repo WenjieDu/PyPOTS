@@ -9,6 +9,7 @@ from pathlib import Path
 
 import click
 
+from pypots.data.saving.h5 import _recorded_registry
 from pypots.utils.refusals import refusal
 
 
@@ -170,22 +171,6 @@ def save_config(config, path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as stream:
         yaml.safe_dump(config, stream, sort_keys=False, allow_unicode=True)
-
-
-def _recorded_registry(handle, data_path):
-    """Establish ownership by a matching producer registry, not a file name or task-state attribute."""
-    try:
-        from ai4ts.data_protocols.preparation.registry import WindowRegistry
-
-        binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
-        registry = WindowRegistry.from_json(
-            Path(data_path).with_suffix("").with_name(Path(data_path).stem + "_registry.json")
-        )
-        if binding.get("task_state_sha256") and binding == registry.prediction_binding():
-            return registry
-    except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError):
-        pass
-    return None
 
 
 def _recorded_forecast_binding(handle, data_path):

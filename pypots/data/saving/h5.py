@@ -8,6 +8,7 @@ Data saving utilities with HDF5.
 import json
 import os
 from datetime import datetime
+from pathlib import Path
 
 import h5py
 
@@ -129,6 +130,45 @@ def load_dict_from_h5(
     return data
 
 
+def _recorded_registry(handle, data_path):
+    """Establish ownership by a matching producer registry, not a file name or task-state attribute."""
+    try:
+        from ai4ts.data_protocols.preparation.registry import WindowRegistry
+
+        binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
+        registry = WindowRegistry.from_json(
+            Path(data_path).with_suffix("").with_name(Path(data_path).stem + "_registry.json")
+        )
+        if binding.get("task_state_sha256") and binding == registry.prediction_binding():
+            return registry
+    except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass
+    return None
+
+
+def _binding_refusal(error, message, field, registry):
+    """Reject inconsistent binding metadata without guessing who produced the file."""
+    if registry is not None:
+        raise refusal(
+            error, "PREDICTION_BINDING_MISMATCH", variant="recover", message=message, details={"field": field}
+        )
+    raise refusal(
+        error,
+        "DATASET_INVALID",
+        variant="matching_dataset",
+        message=message,
+        details={"check": "binding", "field": field},
+    )
+
+
+def _prediction_registry(predicted, inputs, input_path):
+    """A prediction is recorded only if it carries the proven input binding."""
+    registry = _recorded_registry(inputs, input_path)
+    if registry is not None and predicted.attrs.get("pypots_binding") == inputs.attrs.get("pypots_binding"):
+        return registry
+    return None
+
+
 def load_bound_h5(path):
     """Load HDF5 arrays and validate recorded semantic and preprocessing metadata.
 
@@ -169,12 +209,11 @@ def load_bound_h5(path):
             state = json.loads(handle.attrs.get("scaler_state", "null"))
             validate_scaler(state, sources)
             if state_sha256(state) != binding.get("scaler_sha256"):
-                raise refusal(
+                _binding_refusal(
                     ValueError("Scaler/input binding mismatch"),
-                    "PREDICTION_BINDING_MISMATCH",
-                    variant="recover",
-                    message="The scaler differs from the input binding.",
-                    details={"field": "scaler"},
+                    "The scaler differs from the input binding.",
+                    "scaler",
+                    _recorded_registry(handle, path),
                 )
             data["scaler_state"] = state
         if binding.get("task_state_sha256"):
@@ -189,12 +228,11 @@ def load_bound_h5(path):
                 or state.get("input_features", state["roles"]["feature_cols"]) != inputs
                 or state.get("scaler_state") != data.get("scaler_state")
             ):
-                raise refusal(
+                _binding_refusal(
                     ValueError("Task state/input binding mismatch"),
-                    "PREDICTION_BINDING_MISMATCH",
-                    variant="recover",
-                    message="The task state differs from the input binding.",
-                    details={"field": "task_state"},
+                    "The task state differs from the input binding.",
+                    "task_state",
+                    _recorded_registry(handle, path),
                 )
             data["task_state"] = state
             if state.get("feature_semantics") is not None:
@@ -210,12 +248,11 @@ def load_bound_h5(path):
                 if state["target_features"] != binding.get("target_features") or state["n_pred_steps"] != binding.get(
                     "n_pred_steps"
                 ):
-                    raise refusal(
+                    _binding_refusal(
                         ValueError("Forecast state/target binding mismatch"),
-                        "PREDICTION_BINDING_MISMATCH",
-                        variant="recover",
-                        message="The forecast target or horizon differs from the input binding.",
-                        details={"field": "target"},
+                        "The forecast target or horizon differs from the input binding.",
+                        "target",
+                        _recorded_registry(handle, path),
                     )
                 data["target_features"] = state["target_features"]
     return data
@@ -293,24 +330,22 @@ def validate_bound_predictions(prediction_path, input_path):
 
     with h5py.File(prediction_path) as predicted, h5py.File(input_path) as inputs:
         if "input_sha256" in predicted.attrs and predicted.attrs["input_sha256"] != _file_sha256(input_path):
-            raise refusal(
+            _binding_refusal(
                 ValueError(
                     "Prediction input fingerprint mismatch. Set --ground_truth to the exact H5 used for prediction."
                 ),
-                "PREDICTION_BINDING_MISMATCH",
-                variant="recover",
-                message="The input fingerprint differs from the prediction binding.",
-                details={"field": "input_sha256"},
+                "The input fingerprint differs from the prediction binding.",
+                "input_sha256",
+                _prediction_registry(predicted, inputs, input_path),
             )
         if "pypots_binding" in predicted.attrs and predicted.attrs["pypots_binding"] != inputs.attrs.get(
             "pypots_binding"
         ):
-            raise refusal(
+            _binding_refusal(
                 ValueError(
                     "Prediction/source/registry binding mismatch. Use --predictions and --ground_truth from the same prepared H5."
                 ),
-                "PREDICTION_BINDING_MISMATCH",
-                variant="recover",
-                message="The prepared inputs and predictions have different bindings.",
-                details={"field": "registry"},
+                "The prepared inputs and predictions have different bindings.",
+                "registry",
+                None,
             )
