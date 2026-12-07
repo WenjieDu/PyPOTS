@@ -1,5 +1,7 @@
 """Score cluster assignments against labels."""
 
+from pypots.utils.refusals import refusal
+
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
@@ -19,7 +21,12 @@ def evaluate_clustering(pred_data, gt_data, metrics_to_compute):
         or not np.equal(labels, np.floor(labels)).all()
         or (labels < 0).any()
     ):
-        raise ValueError("Clustering requires nonempty sample-level integer predictions")
+        raise refusal(
+            ValueError("Clustering requires nonempty sample-level integer predictions"),
+            "DATASET_INVALID",
+            variant="matching_dataset",
+            details={"check": "sample_predictions", "field": "clustering"},
+        )
     labels = labels.astype(int)
     external = {"rand_index", "adjusted_rand_index", "nmi", "cluster_purity"}
     internal = {
@@ -45,11 +52,21 @@ def evaluate_clustering(pred_data, gt_data, metrics_to_compute):
             if truth.ndim == 2 and truth.shape[1] == 1:
                 truth = truth[:, 0]
             if truth.shape != labels.shape or (truth.dtype.kind in "fc" and not np.isfinite(truth).all()):
-                raise ValueError("Cluster reference labels must match sample predictions")
+                raise refusal(
+                    ValueError("Cluster reference labels must match sample predictions"),
+                    "DATASET_INVALID",
+                    variant="matching_dataset",
+                    details={"check": "label_alignment", "field": "clustering"},
+                )
             if truth.dtype.kind == "S":
                 truth = np.char.decode(truth, "utf-8")
             if truth.dtype.kind in "UO" and any(not str(v).strip() for v in truth):
-                raise ValueError("Cluster reference labels cannot be missing")
+                raise refusal(
+                    ValueError("Cluster reference labels cannot be missing"),
+                    "DATASET_INVALID",
+                    variant="matching_dataset",
+                    details={"check": "missing_labels", "field": "clustering"},
+                )
             values = calc_external_cluster_validation_metrics(labels, truth)
             result.update({k: float(values[k]) for k in requested_external})
             result["external_status"] = "evaluated"
@@ -63,9 +80,14 @@ def evaluate_clustering(pred_data, gt_data, metrics_to_compute):
             or geometry.shape[1] < 1
             or not np.isfinite(geometry).all()
         ):
-            raise ValueError(
-                "Internal clustering metrics require explicit finite 2D z geometry. "
-                "Set --predictions to an H5 with one finite z vector per prediction."
+            raise refusal(
+                ValueError(
+                    "Internal clustering metrics require explicit finite 2D z geometry. "
+                    "Set --predictions to an H5 with one finite z vector per prediction."
+                ),
+                "DATASET_INVALID",
+                variant="matching_dataset",
+                details={"check": "embedding_geometry", "field": "clustering"},
             )
         result["internal_geometry"] = geometry_key
         for name in requested_internal:

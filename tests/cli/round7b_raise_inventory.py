@@ -1,4 +1,4 @@
-"""Review all raises in registered-producer modules, including untyped and dynamic ones."""
+"""Review every package module, including untyped and dynamic raises."""
 
 import argparse
 import ast
@@ -7,7 +7,7 @@ from collections import Counter
 from pathlib import Path
 
 # Positional reason arguments in the producer helpers. The keyword form is
-# handled separately. Scope also includes the owning modules and reviewed gates.
+# handled separately. Scope is every Python module, without exclusions.
 REASON_ARGS = {
     "refusal": 1,
     "_refusal": 1,
@@ -19,22 +19,6 @@ REASON_ARGS = {
     "finding": 1,
     "find": 2,
     "_diagnostic": 0,
-}
-PRODUCER_HELPERS = {
-    "refusal",
-    "_refusal",
-    "registered_error",
-    "reason_fields",
-    "composition_problem",
-    "composition_refusal",
-    "enforce_limit",
-    "_resource_bound",
-    "require_binding",
-    "finding",
-    "_diagnostic",
-    "question",
-    "ask",
-    "require",
 }
 ERROR_WRAPPERS = {"refusal", "_refusal", "registered_error", "classified", "stated", "composition_problem"}
 DYNAMIC_WRAPPERS = {"composition_refusal", "forward_failure"}
@@ -50,37 +34,6 @@ def reason_expression(call):
             return item.value
     index = REASON_ARGS.get(name(call.func))
     return call.args[index] if index is not None and len(call.args) > index else None
-
-
-def registered_literal(value, reasons):
-    if isinstance(value, ast.Constant):
-        return isinstance(value.value, str) and value.value in reasons
-    if isinstance(value, ast.IfExp):
-        return registered_literal(value.body, reasons) or registered_literal(value.orelse, reasons)
-    return False
-
-
-def has_producer(tree, reasons):
-    """Find literal and dynamic producer shapes, not only recognized typed raises."""
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Call):
-            if name(node.func) in PRODUCER_HELPERS or registered_literal(reason_expression(node), reasons):
-                return True
-        elif isinstance(node, ast.Dict):
-            if any(
-                isinstance(key, ast.Constant) and key.value == "reason" and registered_literal(value, reasons)
-                for key, value in zip(node.keys, node.values)
-            ):
-                return True
-        elif (
-            isinstance(node, ast.Return)
-            and registered_literal(node.value, reasons)
-            or isinstance(node, ast.Tuple)
-            and node.elts
-            and registered_literal(node.elts[0], reasons)
-        ):
-            return True
-    return False
 
 
 def raised(exc):
@@ -135,35 +88,16 @@ def paths():
     return here, package, json.loads(registry_path.read_text(encoding="utf-8"))
 
 
-def owner_modules(package, registry):
-    """Resolve each registry owner in the package, including a declared module family."""
-    result = set()
-    for entry in registry["reasons"].values():
-        owner = Path(entry["module"])
-        parts = owner.parts
-        if package.name in parts:
-            owner = Path(*parts[parts.index(package.name) + 1 :])
-        path = package / owner
-        if path.is_file():
-            result.add(path.relative_to(package).as_posix())
-    result.update(p.relative_to(package).as_posix() for p in package.rglob("tsa_cli_core.py"))
-    return result
-
-
 def snapshot(package, registry, *, source_overrides=None):
-    """Inventory production sources; overrides are for in-memory regression mutations only."""
+    """Inventory all package modules, including those with no registered producer."""
     source_overrides = source_overrides or {}
-    names = set(registry["reasons"])
-    owners = owner_modules(package, registry)
     result = {}
     for file in sorted(package.rglob("*.py")):
         rel = file.relative_to(package).as_posix()
         source = source_overrides.get(rel)
         if source is None:
             source = file.read_text(encoding="utf-8")
-        tree = ast.parse(source, filename=rel)
-        if rel in owners or has_producer(tree, names):
-            result[rel] = raises(tree)
+        result[rel] = raises(ast.parse(source, filename=rel))
     return result
 
 

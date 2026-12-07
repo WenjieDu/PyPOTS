@@ -86,11 +86,17 @@ def test_config_reader_coverage():
     from tests.cli.test_tsa_cli_reasons import assert_producing_coverage, coverage_problems
 
     expected = {
+        "anomaly_detection/backtest/candidates.py": 1,
         "cli/workflows/benchmarking.py": 1,
         "cli/workflows/composition.py": 2,
         "cli/workflows/model_registry.py": 1,
         "cli/workflows/prediction.py": 1,
         "cli/workflows/training.py": 2,
+        "compose/checkpoint.py": 2,
+        "compose/model.py": 2,
+        "forecasting/backtest/candidates.py": 1,
+        "imputation/backtest/candidates.py": 1,
+        "utils/probe.py": 3,
     }
     package = Path(__file__).resolve().parents[2] / "pypots"
     actual = {}

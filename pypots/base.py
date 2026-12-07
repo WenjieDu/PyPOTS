@@ -35,7 +35,7 @@ from .utils.devices import (
 from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
 from .utils.logging import logger, quiet_logging
-from .utils.refusals import classified
+from .utils.refusals import classified, refusal
 from .utils.training_record import TrainingRecord, cpu_model_state, epoch_loss_values
 
 # public entry points whose logging follows the model's own ``verbose`` setting
@@ -594,7 +594,9 @@ class BaseModel(ABC):
             logger.warning("Legacy full-module checkpoint loaded. Re-save it in the new PyPOTS format.")
         else:
             if not isinstance(loaded_file, dict) or not isinstance(loaded_file.get("model_state_dict"), dict):
-                raise TypeError("Invalid PyPOTS checkpoint: expected model_state_dict.")
+                raise refusal(
+                    TypeError("Invalid PyPOTS checkpoint: expected model_state_dict."), "ARTIFACT_PAYLOAD_INVALID"
+                )
             loaded_model_dict = loaded_file["model_state_dict"]
             current_model_dict = model.state_dict()
             metadata = loaded_file.get("metadata")
@@ -602,11 +604,19 @@ class BaseModel(ABC):
                 missing = set(current_model_dict) - set(loaded_model_dict)
                 declared = metadata["state"]
                 if declared["type"] == "full" and missing:
-                    raise ValueError("Full checkpoint is missing model state keys.")
+                    raise refusal(
+                        ValueError("Full checkpoint is missing model state keys."), "ARTIFACT_PAYLOAD_INVALID"
+                    )
                 if declared["type"] == "partial" and missing != set(declared["omitted_keys"]):
-                    raise ValueError("Partial checkpoint omissions do not match the model state.")
+                    raise refusal(
+                        ValueError("Partial checkpoint omissions do not match the model state."),
+                        "ARTIFACT_PAYLOAD_INVALID",
+                    )
                 if declared["type"] == "unknown" and missing:
-                    raise ValueError("Checkpoint with unknown state completeness is missing model state keys.")
+                    raise refusal(
+                        ValueError("Checkpoint with unknown state completeness is missing model state keys."),
+                        "ARTIFACT_PAYLOAD_INVALID",
+                    )
                 if missing:
                     from .utils.artifact_registry import pretrained_sources
 
@@ -616,15 +626,19 @@ class BaseModel(ABC):
                             all(source.get(key) == value for key, value in required.items() if value is not None)
                             for source in current_sources
                         ):
-                            raise ValueError(f"Partial checkpoint requires external weights from {required}.")
+                            raise refusal(
+                                ValueError(f"Partial checkpoint requires external weights from {required}."),
+                                "EXTERNAL_WEIGHTS_REQUIRED",
+                                variant="environment",
+                            )
                     logger.warning("Partial checkpoint: omitted weights remain in the supplied model instance.")
             # Keep support for intentionally partial LLM checkpoints, but validate all supplied
             # keys and shapes before modifying model parameters.
             for key, tensor in loaded_model_dict.items():
                 if key not in current_model_dict or not isinstance(tensor, torch.Tensor):
-                    raise ValueError(f"Invalid checkpoint state entry: {key}.")
+                    raise refusal(ValueError(f"Invalid checkpoint state entry: {key}."), "ARTIFACT_PAYLOAD_INVALID")
                 if tensor.shape != current_model_dict[key].shape:
-                    raise ValueError(f"Checkpoint shape mismatch for {key}.")
+                    raise refusal(ValueError(f"Checkpoint shape mismatch for {key}."), "ARTIFACT_PAYLOAD_INVALID")
             current_model_dict.update(loaded_model_dict)
             if hasattr(loaded_model_dict, "_metadata"):
                 current_model_dict._metadata.update(loaded_model_dict._metadata)
@@ -897,8 +911,13 @@ class BaseNNModel(BaseModel):
         self.validation_metric_name = validation_metric_name
         self.original_patience = patience
         if training_time_limit is not None and (type(training_time_limit) is not int or training_time_limit <= 0):
-            raise ValueError(
-                f"training_time_limit must be a positive int (seconds) or None, got {training_time_limit!r}"
+            raise refusal(
+                ValueError(
+                    f"training_time_limit must be a positive int (seconds) or None, got {training_time_limit!r}"
+                ),
+                "TRAINING_DECLARATION_INVALID",
+                variant="correct",
+                details={"field": "training_time_limit", "check": "positive_integer", "minimum": 1},
             )
         self.training_time_limit = training_time_limit
         self.training_time_exceeded = False

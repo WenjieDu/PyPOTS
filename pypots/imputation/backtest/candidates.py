@@ -6,6 +6,8 @@ import numpy as np
 from ai4ts.data_protocols.preparation.scaling import transform_values
 from ai4ts.evaluation.tables import prediction_table
 
+from pypots.utils.refusals import refusal
+
 from ...cli.workflows.model_registry import (
     filter_model_kwargs,
     get_model_class,
@@ -74,7 +76,12 @@ def candidate_config(name, cls, train, overrides, max_epochs):
         raise ValueError(f"Provide {name} constructor options in --configs: {', '.join(missing)}.")
     for key, size in (("n_steps", n_steps), ("n_features", n_features)):
         if key in accepted and params.get(key, size) != size:
-            raise ValueError(f"{name} {key} differs from the plan dimension {size}.")
+            raise refusal(
+                ValueError(f"{name} {key} differs from the plan dimension {size}."),
+                "CANDIDATE_OVERRIDE_INVALID",
+                variant="rerun",
+                details={"field": "dimensions"},
+            )
     epochs = min(overrides.get("epochs", max_epochs), max_epochs)
     params.update(epochs=epochs, patience=overrides.get("patience", epochs))
     if "validation_metric" in accepted:
@@ -106,7 +113,12 @@ def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=20
 
     configs = configs or {}
     if set(configs) - set(candidates):
-        raise ValueError("Model overrides must name a requested neural candidate.")
+        raise refusal(
+            ValueError("Model overrides must name a requested neural candidate."),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "candidate", "check": "requested"},
+        )
     if candidates:
         train, scaler = prepare_training(source, plan)
         values = transform_values(train.values, scaler)

@@ -1,0 +1,194 @@
+"""Real Q2 producer witnesses for supplied files, evaluation boundaries and metadata."""
+
+import json
+from pathlib import Path
+
+import h5py
+import numpy as np
+import pandas as pd
+import pytest
+from ai4ts.data_protocols.preparation.registry import WindowEntry, WindowRegistry
+from ai4ts.evaluation.positions import build_registry_positions
+from click.testing import CliRunner
+from safetensors.torch import save_file
+
+from pypots.cli.pypots_cli import cli
+from pypots.forecasting.backtest.baselines import baseline_predictions
+from pypots.utils.artifact import FORMAT_ID, new_metadata, validate_metadata
+from pypots.utils.probe import fit_linear_probe
+from pypots.utils.tsa_cli_core import from_error
+from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced
+
+
+def witness(call, reason, variant, details=None, exception=ValueError):
+    with pytest.raises(exception) as caught:
+        call()
+    return assert_produced(from_error(caught.value, "pypots-cli"), REGISTRY, reason, variant, details=details)
+
+
+def test_registry_decoder_cross_tool(tmp_path):
+    import ai4ts.refusals
+    from ai4ts.data_protocols.preparation.pipeline import prepare_for_pypots
+    from ai4ts.tsa_cli_core import load_registry
+
+    source = tmp_path / "source.csv"
+    source.write_text("entity,x\na,1\na,2\na,3\na,4\n")
+    prepared = prepare_for_pypots(
+        source, task="imputation", window_size=2, schema_mapping={"sample_id_col": "entity", "feature_cols": ["x"]}
+    )
+    registry = prepared["registry"]
+    path = tmp_path / "recorded.json"
+    registry.to_json(path)
+    document = json.loads(path.read_text())
+    document["format_version"] = 999
+    path.write_text(json.dumps(document))
+    supplied = tmp_path / "supplied.json"
+    supplied.write_bytes(path.read_bytes())
+    prediction = tmp_path / "prediction.h5"
+    with h5py.File(prediction, "w") as handle:
+        handle["X"] = prepared["X"]
+    before = {p: p.read_bytes() for p in (path, supplied, prediction, source)}
+    ai_registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    for p in (path, supplied):
+        output = tmp_path / "out.csv"
+        args = ["data", "reconstruct", "--predictions", str(prediction), "--registry", str(p), "--output", str(output)]
+        for machine in (False, True):
+            result = CliRunner().invoke(cli, [*args, *(["--json"] if machine else [])])
+            assert result.exit_code == 1, (result.output, result.exception)
+            if machine:
+                assert_produced(
+                    json.loads(result.stdout),
+                    ai_registry,
+                    "DECLARATION_INVALID",
+                    "recover",
+                    details={"field": "registry", "check": "format_version"},
+                    wrapped=True,
+                )
+        assert not output.exists()
+    assert before == {p: p.read_bytes() for p in before}
+
+
+def baseline_refusal(fault):
+    raw = pd.DataFrame({"entity": ["a"] * 5, "x": [np.nan, np.nan, np.nan, 1.0, 2.0]})
+    entry = WindowEntry(0, "a", 1, 3, row_indices=[1, 2], target_row_indices=[3, 4], forecast_origin=2)
+    reg = WindowRegistry(
+        entries=[entry],
+        column_roles={"sample_id_col": "entity", "timestamp_col": None},
+        target_features=["x"],
+        n_pred_steps=2,
+    )
+    pos = build_registry_positions(raw, reg)
+    if fault == "isolation":
+        entry.forecast_origin = 1
+        return witness(
+            lambda: baseline_predictions(raw, pos, [0, 1], 2),
+            "SPLIT_POLICY_UNSUPPORTED",
+            "choice",
+            {"operation": "forecast_baselines", "boundary": "history_origin"},
+        )
+    return witness(
+        lambda: baseline_predictions(raw, pos, [0, 1], 2), "SPLIT_SUPPORT_TOO_SHORT", "choice", {"unit": "observations"}
+    )
+
+
+def test_baseline_isolation_and_support():
+    for fault in ("isolation", "support"):
+        entry = baseline_refusal(fault)
+        assert entry["category"] == "INPUT" and entry["requires_approval"] is True
+
+
+def test_linear_probe_pair_refusals():
+    X = np.arange(16, dtype=float).reshape(8, 2)
+    y = np.tile([0, 1], 4)
+    witness(
+        lambda: fit_linear_probe(X, y),
+        "CONFIGURATION_INVALID",
+        "correct",
+        {"field": "validation", "check": "selection_pair"},
+    )
+    witness(
+        lambda: fit_linear_probe(X, y, cv=2, X_test=X),
+        "EVALUATION_TRUTH_MISSING",
+        "recover",
+        {"field": "test_pair", "task": "representation"},
+    )
+    witness(
+        lambda: fit_linear_probe(X, y, cv=2, C_grid=[0]),
+        "CONFIGURATION_INVALID",
+        "correct",
+        {"field": "C_grid", "check": "positive_grid"},
+    )
+    witness(
+        lambda: fit_linear_probe(X, y, cv=2, metric="invalid"),
+        "CONFIGURATION_INVALID",
+        "correct",
+        {"field": "metric", "check": "selection_metric"},
+    )
+
+
+@pytest.mark.parametrize("fault", ["digest", "revision", "type", "integrity"])
+def test_artifact_declaration_faults(tmp_path, fault):
+    metadata = new_metadata()
+    metadata["state"]["external_dependencies"] = [
+        {"source": "local", "identifier": "weights", "files": [{"filename": "weights", "sha256": "a" * 64}]}
+    ]
+    if fault == "digest":
+        metadata["state"]["external_dependencies"][0]["files"][0]["sha256"] = "invalid"
+    elif fault == "revision":
+        metadata["state"]["external_dependencies"][0]["revision"] = "invalid"
+    elif fault == "type":
+        metadata["state"]["external_dependencies"] = {}
+    else:
+        metadata["state"]["integrity"] = {"algorithm": "sha256", "scope": "tensor_payload", "digest": "bad"}
+    witness(
+        lambda: validate_metadata(metadata),
+        "ARTIFACT_METADATA_INVALID",
+        None,
+        exception=TypeError if fault == "type" else ValueError,
+    )
+    path = tmp_path / "model.pypots"
+    save_file({}, str(path), metadata={"format": FORMAT_ID, "metadata": json.dumps(metadata)})
+    before = path.read_bytes()
+    args = ["model", "inspect", "--path", str(path)]
+    for machine in (False, True):
+        result = CliRunner().invoke(cli, [*args, *(["--json"] if machine else [])])
+        assert result.exit_code == 1, (result.output, result.exception)
+        if machine:
+            assert_produced(json.loads(result.stdout), REGISTRY, "ARTIFACT_METADATA_INVALID", None)
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("bound", [False, True])
+@pytest.mark.parametrize("fault", ["incomplete", "missing"])
+def test_h5_units_proof(tmp_path, bound, fault):
+    from ai4ts.data_protocols.metadata.feature_semantics import prepare_feature_semantics
+    from ai4ts.data_protocols.preparation.registry import WindowRegistry
+    from ai4ts.data_protocols.preparation.scaling import state_sha256
+
+    from pypots.data.saving.h5 import load_bound_h5
+    from tests.cli.test_round7b_fingerprints import _cli_refusal, _prepared
+
+    _, prepared = _prepared(tmp_path / "prepared")
+    registry = WindowRegistry.from_json(prepared.with_name("train_registry.json"))
+    path = prepared.with_name("units.h5")
+    path.write_bytes(prepared.read_bytes())
+    with h5py.File(path, "a") as handle:
+        if fault == "incomplete":
+            handle.attrs["feature_semantics"] = "null"
+        else:
+            state = json.loads(handle.attrs["task_state"])
+            state["feature_semantics"] = prepare_feature_semantics(
+                {"a": "m"}, state["roles"]["feature_cols"], state["training_source_sha256"]
+            )
+            state["feature_semantics_sha256"] = state_sha256(state["feature_semantics"])
+            registry.task_state_sha256 = state_sha256(state)
+            handle.attrs["task_state"] = json.dumps(state)
+            handle.attrs["pypots_binding"] = json.dumps(registry.prediction_binding())
+    if bound:
+        registry.to_json(path.with_name("units_registry.json"))
+    reason = "PREDICTION_BINDING_MISMATCH" if bound else "DATASET_INVALID"
+    variant = "recover" if bound else "matching_dataset"
+    details = {"field": "feature_semantics"} if bound else {"field": "feature_semantics", "check": "binding"}
+    witness(lambda: load_bound_h5(path), reason, variant, details)
+    result = _cli_refusal(["evaluate", "--task", "forecasting", "--predictions", prepared, "--ground_truth", path])
+    assert_produced(result, REGISTRY, reason, variant, details=details)

@@ -1,4 +1,13 @@
 {
+  "anomaly_detection/backtest/candidates.py": [
+    [
+      "_candidate_settings",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "d07bb11e1242df591622",
+      1
+    ]
+  ],
   "anomaly_detection/backtest/run.py": [
     [
       "select",
@@ -12,6 +21,31 @@
       "refusal",
       "TRAINING_DECLARATION_INVALID",
       "807d0f6a59297aad01a0",
+      1
+    ]
+  ],
+  "base.py": [
+    [
+      "__init__",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "e2e8960564456d1a0aa0",
+      1
+    ]
+  ],
+  "forecasting/backtest/candidates.py": [
+    [
+      "build_candidate",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "0003a7c69112ee095726",
+      1
+    ],
+    [
+      "build_candidate",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "c5f4191dda30cc0810fe",
       1
     ]
   ],

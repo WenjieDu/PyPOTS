@@ -2,7 +2,6 @@
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
-
 from copy import deepcopy
 from typing import TYPE_CHECKING
 
@@ -11,6 +10,8 @@ import numpy as np
 import torch
 from torch import nn
 from torch.nn.parallel import DistributedDataParallel
+
+from pypots.utils.refusals import refusal
 
 from ..data.checking import key_in_data_set
 from ..forecasting.base import BaseNNForecaster
@@ -405,12 +406,22 @@ def _read_checkpoint(path, *, expected_spec=None):
     checkpoint, state = read_weights(path)
     metadata = checkpoint.get("hyperparameters")
     if not isinstance(metadata, dict) or "spec" not in metadata:
-        raise ValueError("checkpoint does not contain a composed forecaster spec")
+        raise refusal(
+            ValueError("checkpoint does not contain a composed forecaster spec"),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "model_spec", "check": "missing"},
+        )
     spec = metadata["spec"]
     validate_spec(spec)
     if expected_spec is not None and spec != expected_spec:
-        raise ValueError(
-            "checkpoint spec does not match the requested spec. Set --model-spec to the spec used to train it."
+        raise refusal(
+            ValueError(
+                "checkpoint spec does not match the requested spec. Set --model-spec to the spec used to train it."
+            ),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "model_spec", "check": "binding"},
         )
     return spec, state
 

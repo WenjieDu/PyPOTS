@@ -1,5 +1,7 @@
 """Score point-level anomaly decisions and continuous scores."""
 
+from pypots.utils.refusals import refusal
+
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
@@ -15,23 +17,53 @@ def evaluate_anomaly(pred_data, gt_data, metrics_to_compute):
         x = np.asarray(gt_data["X"], dtype=float)
         valid = np.asarray(gt_data.get("valid_mask", np.ones_like(x, dtype=bool)), dtype=bool)
         if x.ndim != 3 or valid.shape != x.shape:
-            raise ValueError("Anomaly input validity must match [sample,time,feature]")
+            raise refusal(
+                ValueError("Anomaly input validity must match [sample,time,feature]"),
+                "DATASET_INVALID",
+                variant="matching_dataset",
+                details={"check": "validity_shape", "field": "anomaly"},
+            )
         eligible = (np.isfinite(x) & valid).any(axis=-1)
     else:
         eligible = np.asarray(pred_data.get("anomaly_valid_mask", np.ones_like(binary, dtype=bool)), dtype=bool)
     shape = eligible.shape
     if eligible.ndim != 2:
-        raise ValueError("Anomaly evaluation requires point-level [sample,time] positions")
+        raise refusal(
+            ValueError("Anomaly evaluation requires point-level [sample,time] positions"),
+            "DATASET_INVALID",
+            variant="matching_dataset",
+            details={"check": "point_positions", "field": "anomaly"},
+        )
     if binary.size != eligible.size or (binary.ndim != 1 and binary.shape != shape):
-        raise ValueError("Anomaly decisions must match point positions")
+        raise refusal(
+            ValueError("Anomaly decisions must match point positions"),
+            "DATASET_INVALID",
+            variant="matching_dataset",
+            details={"check": "decision_shape", "field": "anomaly"},
+        )
     binary = binary.reshape(shape)
     if "anomaly_valid_mask" in pred_data and not np.array_equal(pred_data["anomaly_valid_mask"], eligible):
-        raise ValueError("Anomaly predicted validity differs from observed input")
+        raise refusal(
+            ValueError("Anomaly predicted validity differs from observed input"),
+            "DATASET_INVALID",
+            variant="matching_dataset",
+            details={"check": "validity_binding", "field": "anomaly"},
+        )
     if not np.isin(binary[eligible], [0, 1]).all():
-        raise ValueError("Anomaly decisions must be binary at scorable points")
+        raise refusal(
+            ValueError("Anomaly decisions must be binary at scorable points"),
+            "DATASET_INVALID",
+            variant="matching_dataset",
+            details={"check": "binary_decisions", "field": "anomaly"},
+        )
     if scores.size:
         if scores.shape != shape or not np.isfinite(scores[eligible]).all():
-            raise ValueError("Continuous anomaly scores must match scorable points")
+            raise refusal(
+                ValueError("Continuous anomaly scores must match scorable points"),
+                "DATASET_INVALID",
+                variant="matching_dataset",
+                details={"check": "score_shape", "field": "anomaly"},
+            )
         if "threshold" in pred_data:
             threshold = float(pred_data["threshold"])
             if (
@@ -39,7 +71,12 @@ def evaluate_anomaly(pred_data, gt_data, metrics_to_compute):
                 or threshold < 0
                 or not np.array_equal(binary[eligible], scores[eligible] > threshold)
             ):
-                raise ValueError("Anomaly decisions differ from the fixed threshold")
+                raise refusal(
+                    ValueError("Anomaly decisions differ from the fixed threshold"),
+                    "DATASET_INVALID",
+                    variant="matching_dataset",
+                    details={"check": "threshold_binding", "field": "anomaly"},
+                )
     result = {"scorable_positions": int(eligible.sum()), "scored_positions": 0, "status": "not_evaluated"}
     if "anomaly_y" not in gt_data:
         result["reason"] = "No genuine point-level anomaly_y truth"
@@ -48,7 +85,12 @@ def evaluate_anomaly(pred_data, gt_data, metrics_to_compute):
     if truth.shape == (*shape, 1):
         truth = truth[..., 0]
     if truth.shape != shape or not np.isin(truth[np.isfinite(truth)], [0, 1]).all():
-        raise ValueError("Anomaly truth requires matching point-level 0/1 labels")
+        raise refusal(
+            ValueError("Anomaly truth requires matching point-level 0/1 labels"),
+            "EVALUATION_TRUTH_MISSING",
+            variant="recover",
+            details={"field": "labels", "task": "anomaly_detection"},
+        )
     mask = eligible & np.isfinite(truth)
     if not mask.any():
         result["reason"] = "No scorable points with known anomaly truth"

@@ -26,6 +26,15 @@
       1
     ]
   ],
+  "cli/workflows/evaluation/anomaly.py": [
+    [
+      "evaluate_anomaly",
+      "refusal",
+      "EVALUATION_TRUTH_MISSING",
+      "343a6d7f1993366806e4",
+      1
+    ]
+  ],
   "cli/workflows/evaluation/classification.py": [
     [
       "evaluate_classification",
@@ -44,6 +53,22 @@
       1
     ]
   ],
+  "forecasting/backtest/baselines.py": [
+    [
+      "baseline_predictions",
+      "refusal",
+      "SPLIT_POLICY_UNSUPPORTED",
+      "33c1553887e9fb3c51ea",
+      1
+    ],
+    [
+      "baseline_predictions",
+      "refusal",
+      "SPLIT_SUPPORT_TOO_SHORT",
+      "2fe60847281d7555f5e0",
+      1
+    ]
+  ],
   "imputation/backtest/holdout.py": [
     [
       "build_positions",
@@ -59,6 +84,22 @@
       "refusal",
       "EVALUATION_TRUTH_MISSING",
       "f4ec8b4b5aa6f40004c1",
+      1
+    ]
+  ],
+  "utils/probe.py": [
+    [
+      "fit_linear_probe",
+      "refusal",
+      "EVALUATION_TRUTH_MISSING",
+      "276fe1329ca8b2e08af5",
+      1
+    ],
+    [
+      "fit_linear_probe",
+      "refusal",
+      "EVALUATION_TRUTH_MISSING",
+      "2f5f5202790b40c5f719",
       1
     ]
   ]

@@ -1,4 +1,4 @@
-"""Independently pin every raise in registered-producer modules."""
+"""Independently pin every raise in every package module."""
 
 import ast
 import json
@@ -19,6 +19,7 @@ def current():
 def test_reviewed_raise_inventory(current):
     expected = json.loads((HERE / "round7b_raise_inventory.json").read_text(encoding="utf-8"))
     assert current == expected
+    assert set(current) == {p.relative_to(PACKAGE).as_posix() for p in PACKAGE.rglob("*.py")}
     # Every module covered by the earlier per-reason gates must also be in scope.
     for path in HERE.glob("round7b_*sites.json"):
         gated = json.loads(path.read_text(encoding="utf-8"))

@@ -71,7 +71,12 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
         with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             train, scaler = prepare_training(source, plan)
             if state_sha256(scaler) != selection["scaler_sha256"]:
-                raise ValueError("Training scaler differs from the selected run.")
+                raise refusal(
+                    ValueError("Training scaler differs from the selected run."),
+                    "PREDICTION_BINDING_MISMATCH",
+                    variant="recover",
+                    details={"field": "scaler"},
+                )
             positions, masked, causal_check = evaluation_inputs(source, plan, "test", train, state["holdout"])
             inputs = transform_values(masked.values, scaler)
             tables = baseline_tables(inputs, positions, scaler)

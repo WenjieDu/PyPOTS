@@ -1,4 +1,23 @@
 {
+  "__init__.py": [
+    ["__getattr__", "AttributeError", "none", 1]
+  ],
+  "anomaly_detection/__init__.py": [],
+  "anomaly_detection/autoformer/__init__.py": [],
+  "anomaly_detection/autoformer/model.py": [
+    ["Autoformer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/backtest/__init__.py": [
+    ["__getattr__", "AttributeError", "none", 1]
+  ],
+  "anomaly_detection/backtest/candidates.py": [
+    ["_candidate_settings", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
+    ["_candidate_settings", "ValueError", "none", 1],
+    ["_run_one", "<bare>", "none", 1],
+    ["_run_one", "ValueError", "none", 1],
+    ["neural_scores", "ValueError", "none", 1],
+    ["validate_candidates", "ValueError", "CONFIGURATION_INVALID", 1]
+  ],
   "anomaly_detection/backtest/heldout.py": [
     ["test_run", "ValueError", "TEST_LABELS_MISSING", 1],
     ["test_run", "ValueError", "TEST_RUNTIME_MISMATCH", 1],
@@ -10,12 +29,182 @@
     ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 2],
     ["select", "ValueError", "none", 4]
   ],
+  "anomaly_detection/backtest/views.py": [],
+  "anomaly_detection/base.py": [
+    ["BaseDetector.fit", "NotImplementedError", "none", 1],
+    ["BaseDetector.predict", "NotImplementedError", "none", 1],
+    ["BaseNNDetector._predict_observed_scores", "ValueError", "none", 4],
+    ["BaseNNDetector.fit", "NotImplementedError", "none", 1]
+  ],
+  "anomaly_detection/crossformer/__init__.py": [],
+  "anomaly_detection/crossformer/model.py": [
+    ["Crossformer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/dlinear/__init__.py": [],
+  "anomaly_detection/dlinear/model.py": [
+    ["DLinear.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/etsformer/__init__.py": [],
+  "anomaly_detection/etsformer/model.py": [
+    ["ETSformer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/fedformer/__init__.py": [],
+  "anomaly_detection/fedformer/model.py": [
+    ["FEDformer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/film/__init__.py": [],
+  "anomaly_detection/film/model.py": [
+    ["FiLM.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/imputeformer/__init__.py": [],
+  "anomaly_detection/imputeformer/model.py": [
+    ["ImputeFormer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/informer/__init__.py": [],
+  "anomaly_detection/informer/model.py": [
+    ["Informer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/itransformer/__init__.py": [],
+  "anomaly_detection/itransformer/model.py": [
+    ["iTransformer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/nonstationary_transformer/__init__.py": [],
+  "anomaly_detection/nonstationary_transformer/model.py": [
+    ["NonstationaryTransformer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/patchtst/__init__.py": [],
+  "anomaly_detection/patchtst/model.py": [
+    ["PatchTST.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/pyraformer/__init__.py": [],
+  "anomaly_detection/pyraformer/model.py": [
+    ["Pyraformer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/reformer/__init__.py": [],
+  "anomaly_detection/reformer/model.py": [
+    ["Reformer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/saits/__init__.py": [],
+  "anomaly_detection/saits/model.py": [
+    ["SAITS.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/scinet/__init__.py": [],
+  "anomaly_detection/scinet/model.py": [
+    ["SCINet.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/segrnn/__init__.py": [],
+  "anomaly_detection/segrnn/model.py": [
+    ["SegRNN.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/tefn/__init__.py": [],
+  "anomaly_detection/tefn/model.py": [
+    ["TEFN.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/timemixer/__init__.py": [],
+  "anomaly_detection/timemixer/model.py": [
+    ["TimeMixer.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/timemixerpp/__init__.py": [],
+  "anomaly_detection/timemixerpp/model.py": [
+    ["TimeMixerPP.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/timesnet/__init__.py": [],
+  "anomaly_detection/timesnet/model.py": [
+    ["TimesNet.fit", "ValueError", "none", 1]
+  ],
+  "anomaly_detection/transformer/__init__.py": [],
+  "anomaly_detection/transformer/model.py": [
+    ["Transformer.fit", "ValueError", "none", 1]
+  ],
+  "base.py": [
+    ["BaseModel._apply_checkpoint", "TypeError", "ARTIFACT_PAYLOAD_INVALID", 1],
+    ["BaseModel._apply_checkpoint", "ValueError", "ARTIFACT_PAYLOAD_INVALID", 5],
+    ["BaseModel._apply_checkpoint", "ValueError", "EXTERNAL_WEIGHTS_REQUIRED", 1],
+    ["BaseModel._setup_device", "TypeError", "none", 2],
+    ["BaseModel._setup_device", "ValueError", "none", 1],
+    ["BaseModel.fit", "NotImplementedError", "none", 1],
+    ["BaseModel.load", "FileNotFoundError", "none", 1],
+    ["BaseModel.predict", "NotImplementedError", "none", 1],
+    ["BaseModel.save", "RuntimeError", "none", 1],
+    ["BaseNNModel.__init__", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
+    ["BaseNNModel._assemble_input_for_testing", "NotImplementedError", "none", 1],
+    ["BaseNNModel._assemble_input_for_training", "NotImplementedError", "none", 1],
+    ["BaseNNModel._assemble_input_for_validating", "NotImplementedError", "none", 1],
+    ["BaseNNModel._finish_training_epoch", "ValueError", "none", 1],
+    ["BaseNNModel._report_training_epoch", "optuna.TrialPruned", "none", 1],
+    ["BaseNNModel._train_model", "<bare>", "none", 2],
+    ["BaseNNModel._train_model", "<value error>", "<dynamic>", 1],
+    ["BaseNNModel._train_model", "RuntimeError", "none", 1],
+    ["BaseNNModel.fit", "NotImplementedError", "none", 1],
+    ["BaseNNModel.predict", "NotImplementedError", "none", 1]
+  ],
+  "classification/__init__.py": [],
+  "classification/autoformer/__init__.py": [],
+  "classification/autoformer/core.py": [],
+  "classification/autoformer/model.py": [],
+  "classification/base.py": [
+    ["BaseClassifier.fit", "NotImplementedError", "none", 1],
+    ["BaseClassifier.predict", "NotImplementedError", "none", 1]
+  ],
+  "classification/brits/__init__.py": [],
+  "classification/brits/core.py": [],
+  "classification/brits/model.py": [],
+  "classification/csai/__init__.py": [],
+  "classification/csai/core.py": [],
+  "classification/csai/model.py": [],
+  "classification/grud/__init__.py": [],
+  "classification/grud/core.py": [],
+  "classification/grud/data.py": [],
+  "classification/grud/model.py": [],
+  "classification/itransformer/__init__.py": [],
+  "classification/itransformer/core.py": [],
+  "classification/itransformer/model.py": [],
+  "classification/patchtst/__init__.py": [],
+  "classification/patchtst/core.py": [],
+  "classification/patchtst/model.py": [],
+  "classification/raindrop/__init__.py": [],
+  "classification/raindrop/core.py": [
+    ["_Raindrop.forward", "RuntimeError", "none", 1]
+  ],
+  "classification/raindrop/model.py": [],
+  "classification/saits/__init__.py": [],
+  "classification/saits/core.py": [],
+  "classification/saits/model.py": [],
+  "classification/seft/__init__.py": [],
+  "classification/seft/core.py": [],
+  "classification/seft/model.py": [],
+  "classification/tefn/__init__.py": [],
+  "classification/tefn/core.py": [],
+  "classification/tefn/model.py": [],
+  "classification/template/__init__.py": [],
+  "classification/template/core.py": [],
+  "classification/template/data.py": [
+    ["DatasetForYourNewModel._fetch_data_from_array", "NotImplementedError", "none", 1],
+    ["DatasetForYourNewModel._fetch_data_from_file", "NotImplementedError", "none", 1]
+  ],
+  "classification/template/model.py": [
+    ["YourNewModel._assemble_input_for_testing", "NotImplementedError", "none", 1],
+    ["YourNewModel._assemble_input_for_training", "NotImplementedError", "none", 1],
+    ["YourNewModel._assemble_input_for_validating", "NotImplementedError", "none", 1],
+    ["YourNewModel.classify", "NotImplementedError", "none", 1],
+    ["YourNewModel.fit", "NotImplementedError", "none", 1],
+    ["YourNewModel.predict", "NotImplementedError", "none", 1]
+  ],
+  "classification/timesnet/__init__.py": [],
+  "classification/timesnet/core.py": [],
+  "classification/timesnet/model.py": [],
+  "classification/ts2vec/__init__.py": [],
+  "classification/ts2vec/model.py": [
+    ["TS2Vec.predict", "ValueError", "none", 1]
+  ],
+  "cli/__init__.py": [],
   "cli/agent_contract.py": [
     ["ContractContext.invoke", "CommandError", "<dynamic>", 1],
     ["ContractGroup.main", "CommandError", "none", 1],
     ["ContractGroup.main", "SystemExit", "none", 1],
     ["verification_failure.invoke", "verifier_error", "none", 1]
   ],
+  "cli/backtest/__init__.py": [],
   "cli/backtest/anomaly.py": [
     ["report", "ValueError", "REPORT_MISMATCH", 1],
     ["report", "ValueError", "none", 1],
@@ -31,6 +220,11 @@
     ["_standalone_output", "click.BadParameter", "none", 1],
     ["test_mode", "click.UsageError", "TEST_ATTEMPT_OPTIONS_INVALID", 2]
   ],
+  "cli/backtest/report.py": [
+    ["report", "ValueError", "OUTPUT_PATH_UNSAFE", 1],
+    ["report", "ValueError", "REPORT_MISMATCH", 1],
+    ["report", "record_error", "none", 1]
+  ],
   "cli/backtest/samples.py": [
     ["_command.invoke", "CommandError", "none", 1],
     ["_command.invoke", "click.ClickException", "none", 2],
@@ -39,6 +233,44 @@
     ["sample_backtest.report", "ValueError", "none", 1],
     ["sample_backtest.show", "ValueError", "none", 1]
   ],
+  "cli/backtest/select.py": [
+    ["select", "click.ClickException", "none", 2],
+    ["select", "click.UsageError", "none", 1]
+  ],
+  "cli/backtest/show.py": [
+    ["show", "record_error", "none", 1]
+  ],
+  "cli/backtest/status.py": [
+    ["status", "record_error", "none", 1]
+  ],
+  "cli/backtest/test.py": [
+    ["test", "record_error", "none", 1]
+  ],
+  "cli/backtest/verify.py": [
+    ["verify", "verifier_error", "none", 1]
+  ],
+  "cli/base.py": [
+    ["check_if_under_root_dir", "<value error>", "<dynamic>", 1],
+    ["execute_command", "<value error>", "<dynamic>", 1]
+  ],
+  "cli/benchmark.py": [],
+  "cli/block.py": [
+    ["block_describe", "CommandError", "none", 1],
+    ["block_describe", "click.UsageError", "none", 1]
+  ],
+  "cli/compose.py": [
+    ["compose_profile", "CommandError", "none", 1],
+    ["compose_profile", "click.ClickException", "none", 1],
+    ["compose_validate", "CommandError", "none", 1],
+    ["compose_validate", "click.ClickException", "none", 1]
+  ],
+  "cli/data/__init__.py": [],
+  "cli/data/convert.py": [],
+  "cli/data/describe.py": [
+    ["data_describe", "click.BadParameter", "none", 2]
+  ],
+  "cli/data/list.py": [],
+  "cli/data/load.py": [],
   "cli/data/prepare.py": [
     ["data_prepare", "click.ClickException", "none", 1],
     ["data_prepare", "click.UsageError", "PLAN_INPUT_MISMATCH", 1],
@@ -46,6 +278,24 @@
     ["data_prepare", "click.UsageError", "SPLIT_OPTIONS_INVALID", 1],
     ["data_prepare", "click.UsageError", "none", 7]
   ],
+  "cli/data/reconstruct.py": [],
+  "cli/data/split.py": [],
+  "cli/dev.py": [
+    ["dev", "<bare>", "none", 1],
+    ["dev", "ImportError", "none", 1]
+  ],
+  "cli/doc.py": [
+    ["doc", "ImportError", "none", 1],
+    ["doc", "RuntimeError", "none", 1]
+  ],
+  "cli/env.py": [],
+  "cli/evaluate.py": [
+    ["evaluate", "click.ClickException", "none", 1]
+  ],
+  "cli/hpo.py": [
+    ["_print_results", "ValueError", "none", 1]
+  ],
+  "cli/info.py": [],
   "cli/model.py": [
     ["model_config", "ValueError", "none", 1],
     ["model_describe", "CommandError", "none", 1],
@@ -58,6 +308,17 @@
     ["model_profile", "CommandError", "none", 1],
     ["save_yaml", "ImportError", "none", 1]
   ],
+  "cli/predict.py": [],
+  "cli/pypots_cli.py": [],
+  "cli/recommend.py": [
+    ["recommend", "click.ClickException", "none", 1],
+    ["recommend", "click.UsageError", "none", 2]
+  ],
+  "cli/train.py": [],
+  "cli/tune.py": [],
+  "cli/utils.py": [],
+  "cli/workflows/__init__.py": [],
+  "cli/workflows/backtest_presentation.py": [],
   "cli/workflows/benchmarking.py": [
     ["resolve_output_path", "click.BadParameter", "CONFIGURATION_INVALID", 1],
     ["run_benchmark", "<bare>", "none", 1],
@@ -75,25 +336,45 @@
     ["load_config", "ImportError", "none", 1],
     ["load_config", "ValueError", "none", 1]
   ],
+  "cli/workflows/data_operations/__init__.py": [],
   "cli/workflows/data_operations/benchmarks.py": [
     ["load_benchmark_dataset", "ImportError", "none", 1],
     ["load_benchmark_dataset", "click.UsageError", "OUTPUT_OCCUPIED", 1],
     ["load_benchmark_dataset", "click.UsageError", "none", 2]
   ],
+  "cli/workflows/data_operations/conversion.py": [
+    ["convert_data", "ValueError", "none", 2],
+    ["convert_data", "click.UsageError", "none", 3]
+  ],
+  "cli/workflows/data_operations/description.py": [],
   "cli/workflows/data_operations/partitioning.py": [
     ["split_data", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
     ["split_data", "<value error>", "SPLIT_POLICY_UNSUPPORTED", 1],
     ["split_data", "ValueError", "none", 1],
     ["split_data", "click.BadParameter", "none", 1]
   ],
+  "cli/workflows/data_operations/preparation.py": [
+    ["prepare_with_pipeline", "click.ClickException", "none", 5],
+    ["require_source_bridge", "ImportError", "none", 1],
+    ["require_source_bridge", "click.ClickException", "none", 1]
+  ],
   "cli/workflows/data_operations/reconstruction.py": [
     ["reconstruct_data", "click.ClickException", "OUTPUT_OCCUPIED", 1],
     ["reconstruct_data", "click.ClickException", "none", 4]
+  ],
+  "cli/workflows/evaluation/__init__.py": [],
+  "cli/workflows/evaluation/anomaly.py": [
+    ["evaluate_anomaly", "ValueError", "DATASET_INVALID", 7],
+    ["evaluate_anomaly", "ValueError", "EVALUATION_TRUTH_MISSING", 1]
   ],
   "cli/workflows/evaluation/classification.py": [
     ["evaluate_classification", "ValueError", "EVALUATION_TRUTH_MISSING", 1],
     ["evaluate_classification", "ValueError", "none", 7]
   ],
+  "cli/workflows/evaluation/clustering.py": [
+    ["evaluate_clustering", "ValueError", "DATASET_INVALID", 4]
+  ],
+  "cli/workflows/evaluation/ground_truth.py": [],
   "cli/workflows/evaluation/regression.py": [
     ["evaluate_forecasting", "ValueError", "none", 4],
     ["evaluate_forecasting.errors", "ValueError", "none", 1],
@@ -101,6 +382,9 @@
     ["evaluate_imputation_forecasting.errors", "ValueError", "none", 1],
     ["imputation_scoring_mask", "ValueError", "EVALUATION_TRUTH_MISSING", 1],
     ["imputation_scoring_mask", "ValueError", "none", 4]
+  ],
+  "cli/workflows/evaluation/workflow.py": [
+    ["score_predictions", "ValueError", "none", 1]
   ],
   "cli/workflows/model_registry.py": [
     ["filter_model_kwargs", "ValueError", "none", 1],
@@ -136,26 +420,145 @@
     ["run_training", "click.ClickException", "none", 2],
     ["run_training", "click.UsageError", "none", 2]
   ],
+  "clustering/__init__.py": [],
+  "clustering/base.py": [
+    ["BaseClusterer.fit", "NotImplementedError", "none", 1],
+    ["BaseClusterer.predict", "NotImplementedError", "none", 1],
+    ["BaseNNClusterer.fit", "NotImplementedError", "none", 1],
+    ["BaseNNClusterer.predict", "NotImplementedError", "none", 1]
+  ],
+  "clustering/crli/__init__.py": [],
+  "clustering/crli/core.py": [],
+  "clustering/crli/data.py": [],
+  "clustering/crli/model.py": [
+    ["CRLI._train_model", "<bare>", "none", 1],
+    ["CRLI._train_model", "RuntimeError", "none", 1],
+    ["CRLI._train_model", "ValueError", "none", 1],
+    ["CRLI.predict", "ValueError", "none", 2]
+  ],
+  "clustering/template/__init__.py": [],
+  "clustering/template/core.py": [],
+  "clustering/template/data.py": [
+    ["DatasetForYourNewModel._fetch_data_from_array", "NotImplementedError", "none", 1],
+    ["DatasetForYourNewModel._fetch_data_from_file", "NotImplementedError", "none", 1]
+  ],
+  "clustering/template/model.py": [
+    ["YourNewModel._assemble_input_for_testing", "NotImplementedError", "none", 1],
+    ["YourNewModel._assemble_input_for_training", "NotImplementedError", "none", 1],
+    ["YourNewModel._assemble_input_for_validating", "NotImplementedError", "none", 1],
+    ["YourNewModel.fit", "NotImplementedError", "none", 1],
+    ["YourNewModel.predict", "NotImplementedError", "none", 1]
+  ],
+  "clustering/vader/__init__.py": [],
+  "clustering/vader/core.py": [],
+  "clustering/vader/data.py": [],
+  "clustering/vader/model.py": [
+    ["VaDER._pretrain_for_gmm", "RuntimeError", "none", 1],
+    ["VaDER._pretrain_for_gmm", "ValueError", "none", 1],
+    ["VaDER._train_model", "<bare>", "none", 2],
+    ["VaDER._train_model", "RuntimeError", "none", 1],
+    ["VaDER._train_model", "ValueError", "none", 1]
+  ],
+  "compose/__init__.py": [
+    ["__getattr__", "AttributeError", "none", 1]
+  ],
+  "compose/checkpoint.py": [
+    ["initialize_ts2vec", "ValueError", "CONFIGURATION_INVALID", 2],
+    ["initialize_ts2vec", "ValueError", "none", 1]
+  ],
+  "compose/classification.py": [
+    ["ComposedClassifier.__init__", "ValueError", "none", 1]
+  ],
+  "compose/model.py": [
+    ["ComposedForecaster.__init__", "ValueError", "none", 1],
+    ["ComposedForecaster._check_data", "ValueError", "none", 1],
+    ["ComposedForecaster._check_data.check_shapes", "ValueError", "none", 4],
+    ["ComposedImputer.__init__", "ValueError", "none", 1],
+    ["ComposedImputer._check_data", "ValueError", "none", 1],
+    ["ComposedImputer._check_data.check", "ValueError", "none", 2],
+    ["ComposedImputer.fit", "ValueError", "none", 1],
+    ["_Graph.__init__", "ValueError", "none", 1],
+    ["_read_checkpoint", "ValueError", "CONFIGURATION_INVALID", 2]
+  ],
+  "compose/profile.py": [],
+  "compose/spec.py": [
+    ["_bind_input", "_mismatch", "none", 6],
+    ["_check_keys", "ValueError", "none", 3],
+    ["_compile", "ValueError", "none", 19],
+    ["_compile", "_mismatch", "none", 1],
+    ["_expression", "ValueError", "none", 1],
+    ["_positive_int", "ValueError", "none", 1],
+    ["_stage_refs", "ValueError", "none", 4],
+    ["spec_json_schema", "ValueError", "none", 1]
+  ],
+  "data/__init__.py": [],
+  "data/checking.py": [
+    ["key_in_data_set", "TypeError", "none", 1]
+  ],
+  "data/dataset/__init__.py": [],
+  "data/dataset/base.py": [
+    ["BaseDataset._check_array_input", "ValueError", "none", 1],
+    ["BaseDataset._get_data_sizes", "ValueError", "none", 2],
+    ["BaseDataset._open_file_handle", "FileNotFoundError", "none", 1],
+    ["BaseDataset._open_file_handle", "ImportError", "none", 1],
+    ["BaseDataset._open_file_handle", "RuntimeError", "none", 1],
+    ["BaseDataset._open_file_handle", "TypeError", "none", 1]
+  ],
+  "data/dataset/config.py": [],
+  "data/saving/__init__.py": [],
   "data/saving/h5.py": [
     ["_binding_refusal", "<value error>", "DATASET_INVALID", 1],
     ["_binding_refusal", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
-    ["load_bound_h5", "ValueError", "none", 2],
     ["save_bound_predictions", "ValueError", "OUTPUT_PATH_UNSAFE", 1]
+  ],
+  "data/saving/pickle.py": [],
+  "data/utils.py": [
+    ["parse_delta", "RuntimeError", "none", 1],
+    ["turn_data_into_specified_dtype", "TypeError", "none", 1]
+  ],
+  "forecasting/__init__.py": [],
+  "forecasting/backtest/__init__.py": [
+    ["__getattr__", "AttributeError", "none", 1]
   ],
   "forecasting/backtest/artifacts.py": [
     ["lock_run", "ValueError", "none", 2],
-    ["read_candidate", "ValueError", "none", 1],
+    ["read_candidate", "ValueError", "RUN_RESUME_MISMATCH", 1],
     ["run_lock", "ValueError", "WORKFLOW_OCCUPIED", 1]
   ],
   "forecasting/backtest/attempts.py": [
     ["require_selection_open", "ValueError", "TEST_ALREADY_USED", 1],
     ["scoring_attempt", "<bare>", "none", 1]
   ],
+  "forecasting/backtest/baselines.py": [
+    ["baseline_predictions", "ValueError", "SPLIT_POLICY_UNSUPPORTED", 1],
+    ["baseline_predictions", "ValueError", "SPLIT_SUPPORT_TOO_SHORT", 1]
+  ],
+  "forecasting/backtest/budget.py": [],
+  "forecasting/backtest/candidate_training.py": [],
+  "forecasting/backtest/candidates.py": [
+    ["_candidate_model_class", "IneligibleCandidate", "none", 2],
+    ["_check_probe_shape", "IneligibleCandidate", "none", 1],
+    ["_check_probe_shape", "ValueError", "none", 1],
+    ["_probe_epoch", "ValueError", "none", 1],
+    ["_probe_forward", "<bare>", "none", 1],
+    ["build_candidate", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
+    ["build_candidate", "ValueError", "CONFIGURATION_INVALID", 1],
+    ["build_candidate", "ValueError", "TRAINING_DECLARATION_INVALID", 2],
+    ["forecasting_device", "<value error>", "<dynamic>", 1],
+    ["forecasting_device", "ValueError", "none", 3]
+  ],
+  "forecasting/backtest/configuration.py": [
+    ["_candidate_config", "TypeError", "none", 1],
+    ["_candidate_config", "ValueError", "none", 3]
+  ],
+  "forecasting/backtest/data.py": [],
   "forecasting/backtest/heldout.py": [
     ["test_run", "<value failure>", "<dynamic>", 1],
     ["test_run", "ValueError", "none", 1],
     ["validate_bootstrap", "ValueError", "BOOTSTRAP_DECLARATION_INVALID", 1]
   ],
+  "forecasting/backtest/metrics.py": [],
+  "forecasting/backtest/recommendations.py": [],
   "forecasting/backtest/selection.py": [
     ["select", "<bare>", "none", 1],
     ["select", "SelectionUsageError", "none", 6],
@@ -163,15 +566,102 @@
     ["select", "ValueError", "none", 5]
   ],
   "forecasting/backtest/selection_receipts.py": [
-    ["read_selection_run", "ValueError", "RUN_RESUME_MISMATCH", 1],
-    ["read_selection_run", "ValueError", "TEST_ALREADY_USED", 1],
-    ["read_selection_run", "ValueError", "none", 2]
+    ["read_selection_run", "ValueError", "RUN_RESUME_MISMATCH", 3],
+    ["read_selection_run", "ValueError", "TEST_ALREADY_USED", 1]
   ],
+  "forecasting/backtest/status.py": [],
   "forecasting/backtest/tuning.py": [
     ["replay_trial", "ValueError", "none", 1],
     ["search_options", "ValueError", "none", 3],
     ["trial_config", "ValueError", "none", 1]
   ],
+  "forecasting/backtest/verification.py": [],
+  "forecasting/base.py": [
+    ["BaseForecaster.fit", "NotImplementedError", "none", 1],
+    ["BaseForecaster.predict", "NotImplementedError", "none", 1],
+    ["BaseNNForecaster.fit", "ValueError", "none", 1]
+  ],
+  "forecasting/bttf/__init__.py": [],
+  "forecasting/bttf/core.py": [],
+  "forecasting/bttf/model.py": [],
+  "forecasting/bttf/submodules.py": [],
+  "forecasting/csdi/__init__.py": [],
+  "forecasting/csdi/core.py": [],
+  "forecasting/csdi/data.py": [],
+  "forecasting/csdi/model.py": [
+    ["CSDI.fit", "ValueError", "none", 1]
+  ],
+  "forecasting/dlinear/__init__.py": [],
+  "forecasting/dlinear/core.py": [],
+  "forecasting/dlinear/model.py": [],
+  "forecasting/film/__init__.py": [],
+  "forecasting/film/core.py": [],
+  "forecasting/film/model.py": [],
+  "forecasting/fits/__init__.py": [],
+  "forecasting/fits/core.py": [],
+  "forecasting/fits/model.py": [],
+  "forecasting/gpt4ts/__init__.py": [],
+  "forecasting/gpt4ts/core.py": [],
+  "forecasting/gpt4ts/model.py": [],
+  "forecasting/lifts/__init__.py": [],
+  "forecasting/lifts/core.py": [
+    ["_LIFTS.forward", "ValueError", "none", 2]
+  ],
+  "forecasting/lifts/model.py": [
+    ["LIFTS._make_dataset", "ValueError", "none", 2],
+    ["LIFTS.fit", "ValueError", "none", 1]
+  ],
+  "forecasting/micn/__init__.py": [],
+  "forecasting/micn/core.py": [],
+  "forecasting/micn/model.py": [],
+  "forecasting/mixlinear/__init__.py": [],
+  "forecasting/mixlinear/core.py": [],
+  "forecasting/mixlinear/model.py": [],
+  "forecasting/moderntcn/__init__.py": [],
+  "forecasting/moderntcn/core.py": [],
+  "forecasting/moderntcn/model.py": [],
+  "forecasting/moment/__init__.py": [],
+  "forecasting/moment/core.py": [
+    ["_MOMENT.__init__", "ValueError", "none", 1]
+  ],
+  "forecasting/moment/model.py": [],
+  "forecasting/segrnn/__init__.py": [],
+  "forecasting/segrnn/core.py": [],
+  "forecasting/segrnn/model.py": [],
+  "forecasting/tefn/__init__.py": [],
+  "forecasting/tefn/core.py": [],
+  "forecasting/tefn/model.py": [],
+  "forecasting/template/__init__.py": [],
+  "forecasting/template/core.py": [],
+  "forecasting/template/data.py": [
+    ["DatasetForYourNewModel._fetch_data_from_array", "NotImplementedError", "none", 1],
+    ["DatasetForYourNewModel._fetch_data_from_file", "NotImplementedError", "none", 1]
+  ],
+  "forecasting/template/model.py": [
+    ["YourNewModel._assemble_input_for_testing", "NotImplementedError", "none", 1],
+    ["YourNewModel._assemble_input_for_training", "NotImplementedError", "none", 1],
+    ["YourNewModel._assemble_input_for_validating", "NotImplementedError", "none", 1],
+    ["YourNewModel.fit", "NotImplementedError", "none", 1],
+    ["YourNewModel.predict", "NotImplementedError", "none", 1]
+  ],
+  "forecasting/timellm/__init__.py": [],
+  "forecasting/timellm/core.py": [],
+  "forecasting/timellm/model.py": [],
+  "forecasting/timemixer/__init__.py": [],
+  "forecasting/timemixer/core.py": [],
+  "forecasting/timemixer/model.py": [],
+  "forecasting/timemixerpp/__init__.py": [],
+  "forecasting/timemixerpp/core.py": [],
+  "forecasting/timemixerpp/model.py": [],
+  "forecasting/timesnet/__init__.py": [],
+  "forecasting/timesnet/core.py": [],
+  "forecasting/timesnet/model.py": [],
+  "forecasting/transformer/__init__.py": [],
+  "forecasting/transformer/core.py": [],
+  "forecasting/transformer/model.py": [],
+  "forecasting/tsicl/__init__.py": [],
+  "forecasting/tsicl/core.py": [],
+  "forecasting/tsicl/model.py": [],
   "hpo.py": [
     ["_create_sampler", "ValueError", "none", 1],
     ["_expire_budget", "<value _BudgetExpired>", "<dynamic>", 1],
@@ -183,10 +673,27 @@
     ["optimize", "ValueError", "none", 3],
     ["optimize.objective", "optuna.TrialPruned", "none", 1]
   ],
+  "imputation/__init__.py": [],
+  "imputation/autoformer/__init__.py": [],
+  "imputation/autoformer/core.py": [],
+  "imputation/autoformer/model.py": [
+    ["Autoformer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/backtest/__init__.py": [
+    ["__getattr__", "AttributeError", "none", 1]
+  ],
+  "imputation/backtest/candidate_evaluation.py": [],
+  "imputation/backtest/candidates.py": [
+    ["candidate_config", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
+    ["candidate_config", "ValueError", "none", 1],
+    ["causal_baseline_predictions", "ValueError", "none", 1],
+    ["model_class", "IneligibleImputer", "none", 2],
+    ["validate_candidates", "ValueError", "CONFIGURATION_INVALID", 1]
+  ],
   "imputation/backtest/heldout.py": [
     ["score_heldout", "<bare>", "none", 1],
-    ["score_heldout", "ValueError", "TEST_SETTINGS_MISMATCH", 4],
-    ["score_heldout", "ValueError", "none", 1]
+    ["score_heldout", "ValueError", "PREDICTION_BINDING_MISMATCH", 1],
+    ["score_heldout", "ValueError", "TEST_SETTINGS_MISMATCH", 4]
   ],
   "imputation/backtest/holdout.py": [
     ["_training_patterns", "ValueError", "none", 1],
@@ -198,10 +705,631 @@
     ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
     ["select", "ValueError", "none", 5]
   ],
+  "imputation/backtest/verification.py": [],
+  "imputation/backtest/views.py": [],
+  "imputation/base.py": [
+    ["BaseImputer.fit", "NotImplementedError", "none", 1],
+    ["BaseImputer.predict", "NotImplementedError", "none", 1],
+    ["BaseNNImputer.fit", "NotImplementedError", "none", 1]
+  ],
+  "imputation/brits/__init__.py": [],
+  "imputation/brits/core.py": [],
+  "imputation/brits/data.py": [],
+  "imputation/brits/model.py": [
+    ["BRITS.fit", "ValueError", "none", 1]
+  ],
+  "imputation/crossformer/__init__.py": [],
+  "imputation/crossformer/core.py": [],
+  "imputation/crossformer/model.py": [
+    ["Crossformer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/csai/__init__.py": [],
+  "imputation/csai/core.py": [],
+  "imputation/csai/data.py": [
+    ["DatasetForCSAI._fetch_data_from_file", "NotImplementedError", "none", 1]
+  ],
+  "imputation/csai/model.py": [
+    ["CSAI.fit", "ValueError", "none", 1]
+  ],
+  "imputation/csdi/__init__.py": [],
+  "imputation/csdi/core.py": [],
+  "imputation/csdi/data.py": [],
+  "imputation/csdi/model.py": [
+    ["CSDI.fit", "ValueError", "none", 1]
+  ],
+  "imputation/dlinear/__init__.py": [],
+  "imputation/dlinear/core.py": [],
+  "imputation/dlinear/model.py": [
+    ["DLinear.fit", "ValueError", "none", 1]
+  ],
+  "imputation/etsformer/__init__.py": [],
+  "imputation/etsformer/core.py": [],
+  "imputation/etsformer/model.py": [
+    ["ETSformer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/fedformer/__init__.py": [],
+  "imputation/fedformer/core.py": [],
+  "imputation/fedformer/model.py": [
+    ["FEDformer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/film/__init__.py": [],
+  "imputation/film/core.py": [],
+  "imputation/film/model.py": [
+    ["FiLM.fit", "ValueError", "none", 1]
+  ],
+  "imputation/fits/__init__.py": [],
+  "imputation/fits/core.py": [],
+  "imputation/fits/model.py": [
+    ["FITS.fit", "ValueError", "none", 1]
+  ],
+  "imputation/frets/__init__.py": [],
+  "imputation/frets/core.py": [],
+  "imputation/frets/model.py": [
+    ["FreTS.fit", "ValueError", "none", 1]
+  ],
+  "imputation/gpt4ts/__init__.py": [],
+  "imputation/gpt4ts/core.py": [],
+  "imputation/gpt4ts/model.py": [
+    ["GPT4TS.fit", "ValueError", "none", 1]
+  ],
+  "imputation/gpvae/__init__.py": [],
+  "imputation/gpvae/core.py": [],
+  "imputation/gpvae/model.py": [
+    ["GPVAE.fit", "ValueError", "none", 1]
+  ],
+  "imputation/grud/__init__.py": [],
+  "imputation/grud/core.py": [],
+  "imputation/grud/data.py": [],
+  "imputation/grud/model.py": [],
+  "imputation/helix/__init__.py": [],
+  "imputation/helix/core.py": [],
+  "imputation/helix/model.py": [
+    ["HELIX.fit", "ValueError", "none", 1]
+  ],
+  "imputation/imputeformer/__init__.py": [],
+  "imputation/imputeformer/core.py": [],
+  "imputation/imputeformer/model.py": [
+    ["ImputeFormer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/informer/__init__.py": [],
+  "imputation/informer/core.py": [],
+  "imputation/informer/model.py": [
+    ["Informer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/itransformer/__init__.py": [],
+  "imputation/itransformer/core.py": [],
+  "imputation/itransformer/model.py": [
+    ["iTransformer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/koopa/__init__.py": [],
+  "imputation/koopa/core.py": [],
+  "imputation/koopa/model.py": [
+    ["Koopa.fit", "ValueError", "none", 1]
+  ],
+  "imputation/lerp/__init__.py": [],
+  "imputation/lerp/model.py": [
+    ["Lerp.predict", "ValueError", "none", 1]
+  ],
+  "imputation/lifts/__init__.py": [],
   "imputation/lifts/core.py": [
     ["_LIFTS.forward", "ValueError", "EVALUATION_TRUTH_MISSING", 1],
     ["_LIFTS.forward", "ValueError", "none", 1]
   ],
+  "imputation/lifts/model.py": [
+    ["LIFTS._make_dataset", "ValueError", "none", 1],
+    ["LIFTS.fit", "ValueError", "none", 1]
+  ],
+  "imputation/locf/__init__.py": [],
+  "imputation/locf/core.py": [],
+  "imputation/locf/model.py": [
+    ["LOCF.predict", "TypeError", "none", 1]
+  ],
+  "imputation/mean/__init__.py": [],
+  "imputation/mean/model.py": [
+    ["Mean.predict", "ValueError", "none", 1]
+  ],
+  "imputation/median/__init__.py": [],
+  "imputation/median/model.py": [
+    ["Median.predict", "ValueError", "none", 1]
+  ],
+  "imputation/micn/__init__.py": [],
+  "imputation/micn/core.py": [],
+  "imputation/micn/model.py": [
+    ["MICN.fit", "ValueError", "none", 1]
+  ],
+  "imputation/moderntcn/__init__.py": [],
+  "imputation/moderntcn/core.py": [],
+  "imputation/moderntcn/model.py": [
+    ["ModernTCN.fit", "ValueError", "none", 1]
+  ],
+  "imputation/moment/__init__.py": [],
+  "imputation/moment/core.py": [],
+  "imputation/moment/model.py": [
+    ["MOMENT.fit", "ValueError", "none", 3]
+  ],
+  "imputation/mrnn/__init__.py": [],
+  "imputation/mrnn/core.py": [],
+  "imputation/mrnn/data.py": [],
+  "imputation/mrnn/model.py": [
+    ["MRNN.fit", "ValueError", "none", 1]
+  ],
+  "imputation/nonstationary_transformer/__init__.py": [],
+  "imputation/nonstationary_transformer/core.py": [],
+  "imputation/nonstationary_transformer/model.py": [
+    ["NonstationaryTransformer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/patchtst/__init__.py": [],
+  "imputation/patchtst/core.py": [],
+  "imputation/patchtst/model.py": [
+    ["PatchTST.fit", "ValueError", "none", 1]
+  ],
+  "imputation/pyraformer/__init__.py": [],
+  "imputation/pyraformer/core.py": [],
+  "imputation/pyraformer/model.py": [
+    ["Pyraformer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/reformer/__init__.py": [],
+  "imputation/reformer/core.py": [],
+  "imputation/reformer/model.py": [
+    ["Reformer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/revinscinet/__init__.py": [],
+  "imputation/revinscinet/core.py": [],
+  "imputation/revinscinet/model.py": [
+    ["RevIN_SCINet.fit", "ValueError", "none", 1]
+  ],
+  "imputation/saits/__init__.py": [],
+  "imputation/saits/core.py": [],
+  "imputation/saits/data.py": [],
+  "imputation/saits/model.py": [
+    ["SAITS.fit", "ValueError", "none", 1]
+  ],
+  "imputation/scinet/__init__.py": [],
+  "imputation/scinet/core.py": [],
+  "imputation/scinet/model.py": [
+    ["SCINet.fit", "ValueError", "none", 1]
+  ],
+  "imputation/segrnn/__init__.py": [],
+  "imputation/segrnn/core.py": [],
+  "imputation/segrnn/model.py": [
+    ["SegRNN.fit", "ValueError", "none", 1]
+  ],
+  "imputation/stemgnn/__init__.py": [],
+  "imputation/stemgnn/core.py": [],
+  "imputation/stemgnn/model.py": [
+    ["StemGNN.fit", "ValueError", "none", 1]
+  ],
+  "imputation/tcn/__init__.py": [],
+  "imputation/tcn/core.py": [],
+  "imputation/tcn/model.py": [
+    ["TCN.fit", "ValueError", "none", 1]
+  ],
+  "imputation/tefn/__init__.py": [],
+  "imputation/tefn/core.py": [],
+  "imputation/tefn/model.py": [
+    ["TEFN.fit", "ValueError", "none", 1]
+  ],
+  "imputation/template/__init__.py": [],
+  "imputation/template/core.py": [],
+  "imputation/template/data.py": [
+    ["DatasetForYourNewModel._fetch_data_from_array", "NotImplementedError", "none", 1],
+    ["DatasetForYourNewModel._fetch_data_from_file", "NotImplementedError", "none", 1]
+  ],
+  "imputation/template/model.py": [
+    ["YourNewModel._assemble_input_for_testing", "NotImplementedError", "none", 1],
+    ["YourNewModel._assemble_input_for_training", "NotImplementedError", "none", 1],
+    ["YourNewModel._assemble_input_for_validating", "NotImplementedError", "none", 1],
+    ["YourNewModel.fit", "NotImplementedError", "none", 1],
+    ["YourNewModel.impute", "NotImplementedError", "none", 1],
+    ["YourNewModel.predict", "NotImplementedError", "none", 1]
+  ],
+  "imputation/tide/__init__.py": [],
+  "imputation/tide/core.py": [],
+  "imputation/tide/model.py": [
+    ["TiDE.fit", "ValueError", "none", 1]
+  ],
+  "imputation/timellm/__init__.py": [],
+  "imputation/timellm/core.py": [],
+  "imputation/timellm/model.py": [
+    ["TimeLLM.fit", "ValueError", "none", 1]
+  ],
+  "imputation/timemixer/__init__.py": [],
+  "imputation/timemixer/core.py": [],
+  "imputation/timemixer/model.py": [
+    ["TimeMixer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/timemixerpp/__init__.py": [],
+  "imputation/timemixerpp/core.py": [],
+  "imputation/timemixerpp/model.py": [
+    ["TimeMixerPP.fit", "ValueError", "none", 1]
+  ],
+  "imputation/timesnet/__init__.py": [],
+  "imputation/timesnet/core.py": [],
+  "imputation/timesnet/model.py": [
+    ["TimesNet.fit", "ValueError", "none", 1]
+  ],
+  "imputation/tkan/__init__.py": [],
+  "imputation/tkan/core.py": [],
+  "imputation/tkan/model.py": [
+    ["TKAN.fit", "ValueError", "none", 1]
+  ],
+  "imputation/totem/__init__.py": [],
+  "imputation/totem/core.py": [],
+  "imputation/totem/model.py": [
+    ["TOTEM.fit", "ValueError", "none", 1]
+  ],
+  "imputation/transformer/__init__.py": [],
+  "imputation/transformer/core.py": [],
+  "imputation/transformer/model.py": [
+    ["Transformer.fit", "ValueError", "none", 1]
+  ],
+  "imputation/trmf/__init__.py": [],
+  "imputation/trmf/core.py": [],
+  "imputation/trmf/data.py": [],
+  "imputation/trmf/model.py": [],
+  "imputation/tsicl/__init__.py": [],
+  "imputation/tsicl/core.py": [],
+  "imputation/tsicl/model.py": [
+    ["TSICL._check_len", "ValueError", "none", 1]
+  ],
+  "imputation/tslanet/__init__.py": [],
+  "imputation/tslanet/core.py": [],
+  "imputation/tslanet/model.py": [
+    ["TSLANet.fit", "ValueError", "none", 1]
+  ],
+  "imputation/usgan/__init__.py": [],
+  "imputation/usgan/core.py": [],
+  "imputation/usgan/model.py": [
+    ["USGAN._train_model", "<bare>", "none", 1],
+    ["USGAN._train_model", "RuntimeError", "none", 1],
+    ["USGAN._train_model", "ValueError", "none", 1],
+    ["USGAN.fit", "ValueError", "none", 1]
+  ],
+  "model_docs.py": [
+    ["describe_model", "ValueError", "none", 1]
+  ],
+  "model_recommendation.py": [],
+  "model_registry.py": [],
+  "nn/__init__.py": [],
+  "nn/blocks/__init__.py": [
+    ["_get_entry", "<value error>", "<dynamic>", 1],
+    ["_parameter_value", "ValueError", "none", 5],
+    ["_resolve", "<value error>", "<dynamic>", 1],
+    ["_resolve", "ValueError", "none", 7],
+    ["_shape", "ValueError", "none", 2],
+    ["validate_catalog", "ValueError", "none", 25]
+  ],
+  "nn/blocks/catalog.py": [],
+  "nn/blocks/inventory.py": [],
+  "nn/blocks/ops.py": [
+    ["_BlockAdapter.forward", "TypeError", "none", 1]
+  ],
+  "nn/blocks/shapes.py": [
+    ["_integer", "ValueError", "none", 3],
+    ["evaluate", "TypeError", "none", 1],
+    ["evaluate", "ValueError", "none", 2]
+  ],
+  "nn/functional/__init__.py": [],
+  "nn/functional/classification.py": [
+    ["calc_binary_classification_metrics", "ValueError", "none", 2]
+  ],
+  "nn/functional/clustering.py": [],
+  "nn/functional/cuda.py": [
+    ["autocast", "RuntimeError", "none", 1]
+  ],
+  "nn/functional/error.py": [],
+  "nn/functional/gathering.py": [
+    ["gather_listed_dicts", "ValueError", "none", 1]
+  ],
+  "nn/functional/normalization.py": [
+    ["nonstationary_norm", "ValueError", "none", 1]
+  ],
+  "nn/modules/__init__.py": [],
+  "nn/modules/autoformer/__init__.py": [],
+  "nn/modules/autoformer/autoencoder.py": [],
+  "nn/modules/autoformer/layers.py": [],
+  "nn/modules/base_model_core.py": [
+    ["ModelCore.forward", "NotImplementedError", "none", 1]
+  ],
+  "nn/modules/brits/__init__.py": [],
+  "nn/modules/brits/backbone.py": [],
+  "nn/modules/brits/layers.py": [],
+  "nn/modules/crli/__init__.py": [],
+  "nn/modules/crli/backbone.py": [],
+  "nn/modules/crli/layers.py": [],
+  "nn/modules/crossformer/__init__.py": [],
+  "nn/modules/crossformer/autoencoder.py": [],
+  "nn/modules/crossformer/layers.py": [],
+  "nn/modules/csai/__init__.py": [],
+  "nn/modules/csai/backbone.py": [],
+  "nn/modules/csai/layers.py": [],
+  "nn/modules/csdi/__init__.py": [],
+  "nn/modules/csdi/backbone.py": [
+    ["BackboneCSDI.__init__", "ValueError", "none", 1]
+  ],
+  "nn/modules/csdi/layers.py": [],
+  "nn/modules/dlinear/__init__.py": [],
+  "nn/modules/dlinear/backbone.py": [],
+  "nn/modules/etsformer/__init__.py": [],
+  "nn/modules/etsformer/autoencoder.py": [],
+  "nn/modules/etsformer/layers.py": [],
+  "nn/modules/fedformer/__init__.py": [],
+  "nn/modules/fedformer/autoencoder.py": [
+    ["FEDformerDecoder.__init__", "ValueError", "none", 1],
+    ["FEDformerEncoder.__init__", "ValueError", "none", 1]
+  ],
+  "nn/modules/fedformer/layers.py": [
+    ["FourierBlock.__init__", "ValueError", "none", 1],
+    ["FourierCrossAttention.forward", "NotImplementedError", "none", 1],
+    ["FourierCrossAttentionW.forward", "NotImplementedError", "none", 1],
+    ["get_filter", "ValueError", "none", 1]
+  ],
+  "nn/modules/film/__init__.py": [],
+  "nn/modules/film/backbone.py": [],
+  "nn/modules/film/layers.py": [],
+  "nn/modules/fits/__init__.py": [],
+  "nn/modules/fits/backbone.py": [],
+  "nn/modules/frets/__init__.py": [],
+  "nn/modules/frets/backbone.py": [],
+  "nn/modules/gpt4ts/__init__.py": [],
+  "nn/modules/gpt4ts/backbone.py": [
+    ["BackboneGPT4TS.__init__", "ValueError", "none", 1]
+  ],
+  "nn/modules/gpvae/__init__.py": [],
+  "nn/modules/gpvae/backbone.py": [],
+  "nn/modules/gpvae/layers.py": [],
+  "nn/modules/grud/__init__.py": [],
+  "nn/modules/grud/backbone.py": [],
+  "nn/modules/grud/layers.py": [],
+  "nn/modules/helix/__init__.py": [],
+  "nn/modules/helix/backbone.py": [
+    ["DimensionalAttention.forward", "ValueError", "none", 1]
+  ],
+  "nn/modules/imputeformer/__init__.py": [],
+  "nn/modules/imputeformer/attention.py": [],
+  "nn/modules/imputeformer/mlp.py": [],
+  "nn/modules/inception/__init__.py": [],
+  "nn/modules/inception/layers.py": [],
+  "nn/modules/informer/__init__.py": [],
+  "nn/modules/informer/autoencoder.py": [],
+  "nn/modules/informer/layers.py": [],
+  "nn/modules/koopa/__init__.py": [],
+  "nn/modules/koopa/backbone.py": [],
+  "nn/modules/koopa/layers.py": [
+    ["MLP.__init__", "NotImplementedError", "none", 1]
+  ],
+  "nn/modules/lifts/__init__.py": [],
+  "nn/modules/lifts/backbone.py": [],
+  "nn/modules/lifts/initialization.py": [
+    ["initialize_lifts", "TypeError", "none", 1],
+    ["initialize_lifts", "ValueError", "none", 5]
+  ],
+  "nn/modules/lifts/layers.py": [],
+  "nn/modules/lifts/training.py": [
+    ["ReferenceTrainingMixin._train_model", "ValueError", "none", 1]
+  ],
+  "nn/modules/loss.py": [
+    ["Criterion.forward", "NotImplementedError", "none", 1]
+  ],
+  "nn/modules/metric.py": [],
+  "nn/modules/micn/__init__.py": [],
+  "nn/modules/micn/backbone.py": [],
+  "nn/modules/micn/layers.py": [],
+  "nn/modules/mixlinear/__init__.py": [],
+  "nn/modules/mixlinear/backbone.py": [],
+  "nn/modules/moderntcn/__init__.py": [],
+  "nn/modules/moderntcn/backbone.py": [
+    ["BackboneModernTCN.__init__", "NotImplementedError", "none", 1]
+  ],
+  "nn/modules/moderntcn/layers.py": [],
+  "nn/modules/moment/__init__.py": [],
+  "nn/modules/moment/backbone.py": [
+    ["BackboneMOMENT._get_head", "NotImplementedError", "none", 1],
+    ["BackboneMOMENT._validate_inputs", "NotImplementedError", "none", 1],
+    ["BackboneMOMENT._validate_inputs", "ValueError", "none", 2],
+    ["BackboneMOMENT.embed", "NotImplementedError", "none", 1],
+    ["BackboneMOMENT.forward", "NotImplementedError", "none", 1]
+  ],
+  "nn/modules/moment/checkpoint.py": [
+    ["CheckpointMOMENT.__init__", "ValueError", "none", 1],
+    ["CheckpointMOMENT.forward", "ValueError", "none", 1],
+    ["CheckpointMOMENT.from_pretrained", "ValueError", "none", 3],
+    ["CheckpointMOMENT.mask_observations", "ValueError", "none", 1]
+  ],
+  "nn/modules/moment/masking.py": [],
+  "nn/modules/moment/modules.py": [
+    ["RevIN.forward", "NotImplementedError", "none", 1],
+    ["get_anomaly_criterion", "ValueError", "none", 1]
+  ],
+  "nn/modules/mrnn/__init__.py": [],
+  "nn/modules/mrnn/backbone.py": [],
+  "nn/modules/mrnn/layers.py": [],
+  "nn/modules/nonstationary_transformer/__init__.py": [],
+  "nn/modules/nonstationary_transformer/autoencoder.py": [],
+  "nn/modules/nonstationary_transformer/layers.py": [],
+  "nn/modules/patchtst/__init__.py": [],
+  "nn/modules/patchtst/autoencoder.py": [],
+  "nn/modules/patchtst/layers.py": [],
+  "nn/modules/pyraformer/__init__.py": [],
+  "nn/modules/pyraformer/autoencoder.py": [],
+  "nn/modules/pyraformer/layers.py": [],
+  "nn/modules/raindrop/__init__.py": [],
+  "nn/modules/raindrop/backbone.py": [
+    ["BackboneRaindrop.__init__", "ImportError", "none", 1]
+  ],
+  "nn/modules/raindrop/layers.py": [],
+  "nn/modules/reformer/__init__.py": [],
+  "nn/modules/reformer/autoencoder.py": [],
+  "nn/modules/reformer/layers.py": [],
+  "nn/modules/reformer/local_attention.py": [],
+  "nn/modules/reformer/lsh_attention.py": [
+    ["LSHAttention.__init__", "ValueError", "none", 1]
+  ],
+  "nn/modules/revin/__init__.py": [],
+  "nn/modules/revin/layers.py": [
+    ["RevIN.forward", "NotImplementedError", "none", 1]
+  ],
+  "nn/modules/rnn_fallback.py": [],
+  "nn/modules/saits/__init__.py": [],
+  "nn/modules/saits/backbone.py": [],
+  "nn/modules/saits/embedding.py": [],
+  "nn/modules/saits/loss.py": [],
+  "nn/modules/scinet/__init__.py": [],
+  "nn/modules/scinet/backbone.py": [],
+  "nn/modules/scinet/layers.py": [],
+  "nn/modules/seft/__init__.py": [],
+  "nn/modules/seft/backbone.py": [],
+  "nn/modules/segrnn/__init__.py": [],
+  "nn/modules/segrnn/backbone.py": [
+    ["BackboneSegRNN.__init__", "ValueError", "none", 2]
+  ],
+  "nn/modules/stemgnn/__init__.py": [],
+  "nn/modules/stemgnn/backbone.py": [],
+  "nn/modules/stemgnn/layers.py": [],
+  "nn/modules/tcn/__init__.py": [],
+  "nn/modules/tcn/backbone.py": [],
+  "nn/modules/tcn/layers.py": [],
+  "nn/modules/tefn/__init__.py": [],
+  "nn/modules/tefn/backbone.py": [],
+  "nn/modules/tefn/layers.py": [],
+  "nn/modules/tide/__init__.py": [],
+  "nn/modules/tide/autoencoder.py": [],
+  "nn/modules/tide/layers.py": [],
+  "nn/modules/timellm/__init__.py": [],
+  "nn/modules/timellm/backbone.py": [
+    ["BackboneTimeLLM.__init__", "NotImplementedError", "none", 1],
+    ["BackboneTimeLLM.__init__", "ValueError", "none", 1],
+    ["BackboneTimeLLM.forward", "NotImplementedError", "none", 2]
+  ],
+  "nn/modules/timellm/layers.py": [],
+  "nn/modules/timemixer/__init__.py": [],
+  "nn/modules/timemixer/backbone.py": [
+    ["BackboneTimeMixer.__init__", "NotImplementedError", "none", 1]
+  ],
+  "nn/modules/timemixer/layers.py": [
+    ["PastDecomposableMixing.__init__", "ValueError", "none", 1]
+  ],
+  "nn/modules/timemixerpp/__init__.py": [],
+  "nn/modules/timemixerpp/backbone.py": [
+    ["BackboneTimeMixerPP.__init__", "NotImplementedError", "none", 1],
+    ["BackboneTimeMixerPP.__init__", "ValueError", "none", 1]
+  ],
+  "nn/modules/timemixerpp/layers.py": [],
+  "nn/modules/timesnet/__init__.py": [],
+  "nn/modules/timesnet/backbone.py": [],
+  "nn/modules/timesnet/layers.py": [],
+  "nn/modules/tkan/__init__.py": [],
+  "nn/modules/tkan/backbone.py": [],
+  "nn/modules/tkan/layers.py": [
+    ["TKANCell._build_sub_layer", "ValueError", "none", 2]
+  ],
+  "nn/modules/totem/__init__.py": [],
+  "nn/modules/totem/autoencoder.py": [],
+  "nn/modules/totem/layers.py": [],
+  "nn/modules/transformer/__init__.py": [],
+  "nn/modules/transformer/attention.py": [
+    ["AttentionOperator.forward", "NotImplementedError", "none", 1]
+  ],
+  "nn/modules/transformer/autoencoder.py": [],
+  "nn/modules/transformer/embedding.py": [],
+  "nn/modules/transformer/layers.py": [],
+  "nn/modules/trmf/__init__.py": [],
+  "nn/modules/trmf/backbone.py": [],
+  "nn/modules/ts2vec/__init__.py": [],
+  "nn/modules/ts2vec/backbone.py": [],
+  "nn/modules/ts2vec/layers.py": [],
+  "nn/modules/ts2vec/losses.py": [],
+  "nn/modules/ts2vec/utils.py": [],
+  "nn/modules/tsicl/__init__.py": [],
+  "nn/modules/tsicl/encoder/__init__.py": [],
+  "nn/modules/tsicl/encoder/blocks/__init__.py": [],
+  "nn/modules/tsicl/encoder/blocks/attention.py": [],
+  "nn/modules/tsicl/encoder/blocks/utils.py": [],
+  "nn/modules/tsicl/encoder/perceiver.py": [],
+  "nn/modules/tsicl/encoder/utils/__init__.py": [],
+  "nn/modules/tsicl/encoder/utils/utils.py": [],
+  "nn/modules/tsicl/icl_learning/__init__.py": [],
+  "nn/modules/tsicl/icl_learning/attention.py": [
+    ["multi_head_attention_forward", "ValueError", "none", 4]
+  ],
+  "nn/modules/tsicl/icl_learning/encoders.py": [
+    ["Encoder.__init__", "ValueError", "none", 1]
+  ],
+  "nn/modules/tsicl/icl_learning/icl_learning.py": [],
+  "nn/modules/tsicl/icl_learning/layers.py": [
+    ["MLP.get_activation", "ValueError", "none", 1]
+  ],
+  "nn/modules/tsicl/icl_learning/rope.py": [],
+  "nn/modules/tsicl/inference_utils.py": [
+    ["_instantiate", "TypeError", "none", 1],
+    ["_instantiate", "ValueError", "none", 1],
+    ["build_tsicl_network", "TypeError", "none", 1],
+    ["build_tsicl_network", "ValueError", "none", 1],
+    ["get_quantile_indices", "ValueError", "none", 1],
+    ["load_tsicl_checkpoint", "FileNotFoundError", "none", 1],
+    ["load_tsicl_checkpoint", "TypeError", "none", 1],
+    ["load_tsicl_checkpoint", "ValueError", "ARTIFACT_DIGEST_MISMATCH", 1],
+    ["load_tsicl_checkpoint", "ValueError", "none", 4]
+  ],
+  "nn/modules/tsicl/inr/__init__.py": [],
+  "nn/modules/tsicl/inr/freq_embedding/__init__.py": [],
+  "nn/modules/tsicl/inr/freq_embedding/fourier_features.py": [],
+  "nn/modules/tsicl/inr/freq_embedding/nerf.py": [],
+  "nn/modules/tsicl/network/__init__.py": [],
+  "nn/modules/tsicl/network/ts_icl.py": [],
+  "nn/modules/tslanet/__init__.py": [],
+  "nn/modules/tslanet/backbone.py": [],
+  "nn/modules/tslanet/layers.py": [],
+  "nn/modules/usgan/__init__.py": [],
+  "nn/modules/usgan/backbone.py": [],
+  "nn/modules/usgan/layers.py": [],
+  "nn/modules/vader/__init__.py": [],
+  "nn/modules/vader/backbone.py": [],
+  "nn/modules/vader/layers.py": [],
+  "optim/__init__.py": [],
+  "optim/adadelta.py": [],
+  "optim/adagrad.py": [],
+  "optim/adam.py": [],
+  "optim/adamw.py": [],
+  "optim/base.py": [
+    ["Optimizer.init_optimizer", "NotImplementedError", "none", 1]
+  ],
+  "optim/lr_scheduler/__init__.py": [],
+  "optim/lr_scheduler/base.py": [
+    ["LRScheduler.get_lr", "NotImplementedError", "none", 1],
+    ["LRScheduler.init_scheduler", "KeyError", "none", 1],
+    ["LRScheduler.init_scheduler", "TypeError", "none", 1]
+  ],
+  "optim/lr_scheduler/constant_lrs.py": [
+    ["ConstantLR.__init__", "ValueError", "none", 1]
+  ],
+  "optim/lr_scheduler/exponential_lrs.py": [],
+  "optim/lr_scheduler/lambda_lrs.py": [
+    ["LambdaLR.init_scheduler", "ValueError", "none", 1]
+  ],
+  "optim/lr_scheduler/linear_lrs.py": [
+    ["LinearLR.__init__", "ValueError", "none", 2]
+  ],
+  "optim/lr_scheduler/multiplicative_lrs.py": [
+    ["MultiplicativeLR.init_scheduler", "ValueError", "none", 1]
+  ],
+  "optim/lr_scheduler/multistep_lrs.py": [],
+  "optim/lr_scheduler/step_lrs.py": [],
+  "optim/rmsprop.py": [],
+  "optim/sgd.py": [],
+  "representation/__init__.py": [],
+  "representation/base.py": [
+    ["BaseRepresentor.fit", "NotImplementedError", "none", 1],
+    ["BaseRepresentor.predict", "NotImplementedError", "none", 1],
+    ["BaseRepresentor.represent", "NotImplementedError", "none", 1]
+  ],
+  "representation/ts2vec/__init__.py": [],
+  "representation/ts2vec/core.py": [],
+  "representation/ts2vec/model.py": [],
+  "sample_backtest/__init__.py": [
+    ["__getattr__", "AttributeError", "none", 1]
+  ],
+  "sample_backtest/candidate_evaluation.py": [],
   "sample_backtest/candidates.py": [
     ["model_config", "IneligibleSampleCandidate", "none", 2],
     ["model_config", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
@@ -219,6 +1347,29 @@
     ["select", "ValueError", "RUN_RESUME_MISMATCH", 1],
     ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
     ["select", "ValueError", "none", 4]
+  ],
+  "sample_backtest/views.py": [],
+  "timeseries_ai/__init__.py": [],
+  "timeseries_ai/client.py": [],
+  "utils/__init__.py": [],
+  "utils/_model_registry.py": [
+    ["get_model_class", "ImportError", "none", 1],
+    ["get_model_class", "ValueError", "none", 1]
+  ],
+  "utils/artifact.py": [
+    ["_unique_object", "ValueError", "ARTIFACT_METADATA_INVALID", 1],
+    ["_validate_weight_sources", "TypeError", "ARTIFACT_METADATA_INVALID", 1],
+    ["_validate_weight_sources", "ValueError", "ARTIFACT_METADATA_INVALID", 5],
+    ["decode_metadata", "ValueError", "ARTIFACT_METADATA_INVALID", 1],
+    ["encode_metadata", "ValueError", "ARTIFACT_METADATA_INVALID", 1],
+    ["normalize_metadata", "ValueError", "ARTIFACT_METADATA_INVALID", 1],
+    ["validate_metadata", "ArtifactFormatError", "ARTIFACT_METADATA_INVALID", 1],
+    ["validate_metadata", "ArtifactFormatUnsupported", "ARTIFACT_FORMAT_UNSUPPORTED", 1],
+    ["validate_metadata", "TypeError", "ARTIFACT_METADATA_INVALID", 2],
+    ["validate_metadata", "ValueError", "ARTIFACT_METADATA_INVALID", 21]
+  ],
+  "utils/artifact_capture.py": [
+    ["constructor_value", "ValueError", "none", 1]
   ],
   "utils/artifact_registry.py": [
     ["_component", "ValueError", "none", 4],
@@ -242,6 +1393,27 @@
     ["save_checkpoint", "ValueError", "none", 4],
     ["verify_checkpoint_integrity", "ValueError", "none", 2]
   ],
+  "utils/devices.py": [
+    ["device_module", "RuntimeError", "none", 1],
+    ["device_module", "ValueError", "none", 1],
+    ["parse_device_string", "<bare>", "none", 1],
+    ["resolve_device_type", "<bare>", "none", 1],
+    ["resolve_device_type", "TypeError", "none", 1],
+    ["resolve_device_type", "ValueError", "none", 1]
+  ],
+  "utils/distributed.py": [
+    ["init_distributed", "<bare>", "none", 1]
+  ],
+  "utils/file.py": [],
+  "utils/hf_offline.py": [
+    ["load_pretrained_backbone", "OSError", "none", 1]
+  ],
+  "utils/interval_report.py": [],
+  "utils/logging.py": [],
+  "utils/metrics/__init__.py": [],
+  "utils/metrics/classification.py": [],
+  "utils/metrics/clustering.py": [],
+  "utils/metrics/error.py": [],
   "utils/model_artifact.py": [
     ["inspect_model", "<bare>", "none", 1],
     ["inspect_model", "<value error>", "<dynamic>", 1],
@@ -253,7 +1425,14 @@
     ["load_model", "ValueError", "<dynamic>", 2],
     ["load_model", "_inaccessible", "none", 1]
   ],
+  "utils/probe.py": [
+    ["fit_linear_probe", "ImportError", "none", 1],
+    ["fit_linear_probe", "ValueError", "CONFIGURATION_INVALID", 3],
+    ["fit_linear_probe", "ValueError", "EVALUATION_TRUTH_MISSING", 2]
+  ],
+  "utils/random.py": [],
   "utils/refusals.py": [],
+  "utils/training_record.py": [],
   "utils/tsa_cli_core.py": [
     ["_instantiate", "ValueError", "none", 1],
     ["_template_fields", "ValueError", "none", 1],
@@ -261,5 +1440,40 @@
     ["load_child", "ValueError", "none", 9],
     ["reason_fields", "ValueError", "none", 5],
     ["write_detail", "<bare>", "none", 1]
-  ]
+  ],
+  "utils/visual/__init__.py": [],
+  "utils/visual/_axes.py": [
+    ["_panel_axes", "ValueError", "none", 2]
+  ],
+  "utils/visual/_series.py": [
+    ["_interval_levels", "ValueError", "none", 1],
+    ["_sample_draws", "ValueError", "none", 1],
+    ["_series_batch", "ValueError", "none", 1]
+  ],
+  "utils/visual/_style.py": [
+    ["_plot_style", "ValueError", "none", 1]
+  ],
+  "utils/visual/anomaly_detection.py": [
+    ["_time_vector", "ValueError", "none", 1],
+    ["plot_anomalies", "ValueError", "none", 3]
+  ],
+  "utils/visual/attention_map.py": [],
+  "utils/visual/clustering.py": [
+    ["plot_cluster_means", "ValueError", "none", 1],
+    ["plot_clusters", "ValueError", "none", 1]
+  ],
+  "utils/visual/data.py": [
+    ["plot_missingness", "ValueError", "none", 4]
+  ],
+  "utils/visual/forecasting.py": [
+    ["plot_forecast", "ValueError", "none", 9]
+  ],
+  "utils/visual/imputation.py": [
+    ["_matching_series", "ValueError", "none", 1],
+    ["plot_imputation_error_by_gap", "ValueError", "none", 2],
+    ["plot_imputation_uncertainty", "ValueError", "none", 1],
+    ["plot_imputer_comparison", "ValueError", "none", 1]
+  ],
+  "utils/visual/missingness.py": [],
+  "version.py": []
 }

@@ -489,7 +489,7 @@
     "ARTIFACT_DIGEST_MISMATCH": {
       "form": "diagnostic",
       "category": "INPUT",
-      "definition": "The tensor payload does not match the recorded SHA-256 digest.",
+      "definition": "The supplied artifact bytes or tensor payload do not match an expected SHA-256 digest.",
       "details": {
         "type": "object",
         "properties": {}
@@ -628,6 +628,10 @@
       "details": {
         "type": "object",
         "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 80
+          },
           "candidate": {
             "type": "string",
             "maxLength": 128
@@ -851,7 +855,7 @@
       "origin": "pypots-cli",
       "form": "diagnostic",
       "category": "INPUT",
-      "definition": "The supplied evaluation data lack the required probability predictions or observed held-out truth at scored positions.",
+      "definition": "The supplied evaluation data lack required predictions, matching labels or class/observation support at scored positions.",
       "groups": [
         "splits_leakage"
       ],
@@ -877,7 +881,7 @@
         "recover": {
           "when": "condition at this site",
           "requires_approval": true,
-          "fix": "Obtain approval before evaluating held-out data with matching prepared --ground_truth and --predictions; do not use hard classes in place of probabilities or invent truth."
+          "fix": "Obtain approval before scoring held-out data with matching original predictions and truth/labels; report unsupported scores rather than invent truth or probabilities."
         }
       },
       "protects": "Metrics compare predictions with the correct held-out target representation, not hard classes or missing truth."
@@ -1179,7 +1183,7 @@
       "origin": "pypots-cli",
       "form": "diagnostic",
       "category": "INPUT",
-      "definition": "A supplied H5 dataset does not meet the contract of the command that reads it.",
+      "definition": "A supplied dataset or array does not meet the data contract of the operation that reads it.",
       "groups": [
         "fingerprints_bindings"
       ],
@@ -1228,7 +1232,7 @@
           "requires_approval": false
         },
         "matching_dataset": {
-          "when": "user-supplied H5 does not satisfy the reader contract",
+          "when": "user-supplied dataset does not satisfy the operation contract",
           "fix": "Pass the intended readable dataset to the original input option with the required contract; do not edit a recorded dataset.",
           "requires_approval": false
         }
@@ -1276,7 +1280,7 @@
       "origin": "pypots-cli",
       "form": "diagnostic",
       "category": "INPUT",
-      "definition": "The requested transformation or partition policy cannot preserve the declared evaluation boundaries.",
+      "definition": "The supplied partition, transformation or history mapping cannot preserve the declared evaluation boundaries.",
       "groups": [
         "splits_leakage"
       ],
@@ -1345,6 +1349,35 @@
         }
       },
       "protects": "The command uses only the intended model, task and permitted output declaration."
+    },
+    "SPLIT_SUPPORT_TOO_SHORT": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The supplied split and history cannot provide enough observed values to support evaluation.",
+      "protects": "Evaluation uses genuine observed training history and held-out positions.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/forecasting/backtest/baselines.py",
+      "retired": false,
+      "fix_variants": {
+        "choice": {
+          "when": "evaluation history has insufficient observed support",
+          "requires_approval": true,
+          "fix": "Ask whether to supply more observations or approve a new split on the original source; otherwise report the planned comparison unsupported."
+        }
+      }
     }
   }
 }

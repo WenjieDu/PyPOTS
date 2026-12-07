@@ -196,7 +196,12 @@ def load_bound_h5(path):
 
             semantics = json.loads(handle.attrs.get("feature_semantics", "null"))
             if semantics is None or not binding.get("feature_semantics_sha256"):
-                raise ValueError("Incomplete feature semantics/input binding")
+                _binding_refusal(
+                    ValueError("Incomplete feature semantics/input binding"),
+                    "Incomplete feature semantics/input binding",
+                    "feature_semantics",
+                    _recorded_registry(handle, path),
+                )
             data["feature_semantics"] = validate_semantic_binding(
                 semantics,
                 binding["feature_semantics_sha256"],
@@ -240,7 +245,12 @@ def load_bound_h5(path):
 
                 semantics = data.get("feature_semantics")
                 if semantics is None:
-                    raise ValueError("Missing input units declared by training state")
+                    _binding_refusal(
+                        ValueError("Missing input units declared by training state"),
+                        "Missing input units declared by training state",
+                        "feature_semantics",
+                        _recorded_registry(handle, path),
+                    )
                 prepare_feature_semantics(
                     semantics["units"], sources, binding["source_sha256"], state["feature_semantics"]
                 )

@@ -118,6 +118,10 @@ def test_split_producers(tmp_path):
         {"policy": "random", "operation": "split", "boundary": "binding_metadata"},
     )
     assert not output.exists()
+    from tests.cli.test_q2_validity import baseline_refusal
+
+    baseline_refusal("support")
+    cases.add(("SPLIT_SUPPORT_TOO_SHORT", "choice"))
     assert_producing_coverage(REGISTRY, cases, ["splits_leakage"])
 
 

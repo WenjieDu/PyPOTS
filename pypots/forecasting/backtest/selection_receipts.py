@@ -10,7 +10,7 @@ from ai4ts.evaluation import FORECAST_PROTOCOL_VERSION
 from ai4ts.evaluation.receipts import check_artifacts, read_json, recover_pending, test_state
 from ai4ts.evaluation.receipts import commit_selection as commit_receipt
 
-from pypots.utils.refusals import refusal
+from pypots.utils.refusals import refusal, resume_variant
 
 from .artifacts import run_lock
 from .configuration import _feature_names, _override_paths
@@ -73,9 +73,19 @@ def read_selection_run(output, state_path, resume, identity, source, baselines_o
         }
     )
     if state["identity"] != identity:
-        raise ValueError("Run inputs or execution settings changed. Use the original settings or a new --output_dir.")
+        raise refusal(
+            ValueError("Run inputs or execution settings changed. Use the original settings or a new --output_dir."),
+            "RUN_RESUME_MISMATCH",
+            variant=resume_variant(output / "plan.json", state),
+            details={"field": "identity"},
+        )
     if baselines_only and state["candidates"]:
-        raise ValueError("This run already has candidates. Use a new --output_dir for --baselines_only.")
+        raise refusal(
+            ValueError("This run already has candidates. Use a new --output_dir for --baselines_only."),
+            "RUN_RESUME_MISMATCH",
+            variant="bound_config_changed",
+            details={"field": "baselines_only"},
+        )
     names = list(dict.fromkeys([*state["candidates"], *names]))
     paths = {name: _override_paths(configs, name, variants) for name in names}
     for name, options in paths.items():

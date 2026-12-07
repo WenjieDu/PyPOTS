@@ -72,7 +72,12 @@ def recorded_budget(output):
 def read_candidate(directory):
     record = read_json(directory / "result.json")
     if record.pop("artifact_hashes", None) != artifact_hashes(directory, ("result.json",)):
-        raise ValueError(f"Candidate artifacts changed in {directory}. Restore them or choose a new --output_dir.")
+        raise refusal(
+            ValueError(f"Candidate artifacts changed in {directory}. Restore them or choose a new --output_dir."),
+            "RUN_RESUME_MISMATCH",
+            variant="bound_config_changed",
+            details={"field": "candidate_artifacts"},
+        )
     return record
 
 
