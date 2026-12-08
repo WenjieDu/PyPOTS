@@ -139,11 +139,14 @@ def test_prepare_without_a_plan_refuses_a_saved_result(tmp_path):
     cause = json.loads(result.stdout)["diagnostics"][0]["cause"]
     assert (cause["origin"], cause["reason"], cause["category"]) == ("ai4ts-cli", "RESULT_INPUT_UNSUPPORTED", "INPUT")
     assert cause["details"]["path"] == str(root) and "data plan --result" in cause["fix"]
+    assert "pypots-cli data prepare --plan" in cause["fix"]
+    assert cause["fix"] not in json.loads(result.stdout)["diagnostics"][0]["message"]  # the fix stays out of messages
     assert not output.exists()
     human = runner.invoke(
         cli, ["data", "prepare", "--input", str(root / "data.csv"), "--task", "imputation", "--output", str(output)]
     )
     assert human.exit_code == 1 and isinstance(human.exception, SystemExit) and "Error:" in human.output
+    assert "pypots-cli data prepare --plan" in " ".join(human.output.split())  # human mode shows the fix
 
 
 @pytest.mark.parametrize("position", ["train", "val", "test"])
@@ -171,6 +174,8 @@ def test_batch_preparation_refuses_a_saved_result_before_writing(tmp_path, posit
     else:
         assert isinstance(result.exception, SystemExit) and "Traceback" not in result.output
         assert "Error:" in result.output
+        shown = " ".join(result.output.split())
+        assert ("data plan --result" if receipt == "valid" else "Restore the result's original result.json") in shown
 
 
 def test_reshape_reference_reaches_ingestion_prepare_analysis_and_time(tmp_path):
