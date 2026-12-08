@@ -192,3 +192,41 @@ def test_h5_units_proof(tmp_path, bound, fault):
     witness(lambda: load_bound_h5(path), reason, variant, details)
     result = _cli_refusal(["evaluate", "--task", "forecasting", "--predictions", prepared, "--ground_truth", path])
     assert_produced(result, REGISTRY, reason, variant, details=details)
+
+
+@pytest.mark.parametrize(
+    "contents,check",
+    [
+        (b"{", "decode"),
+        (b"\xff", "decode"),
+        (b"{}", "structure"),
+        (b"[]", "structure"),
+        (b'{"window_size": 2, "n_features": 1, "entries": [{"unknown": 1}]}', "structure"),
+    ],
+)
+def test_malformed_registry_cross_tool(tmp_path, contents, check):
+    import ai4ts.refusals
+    from ai4ts.tsa_cli_core import load_registry
+
+    path = tmp_path / "registry.json"
+    path.write_bytes(contents)
+    prediction = tmp_path / "prediction.h5"
+    with h5py.File(prediction, "w") as handle:
+        handle["X"] = np.ones((1, 2, 1))
+    output = tmp_path / "out.csv"
+    registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    args = ["data", "reconstruct", "--predictions", str(prediction), "--registry", str(path), "--output", str(output)]
+    for machine in (False, True):
+        result = CliRunner().invoke(cli, [*args, *(["--json"] if machine else [])])
+        assert result.exit_code == 1, (result.output, result.exception)
+        if machine:
+            entry = assert_produced(
+                json.loads(result.stdout),
+                registry,
+                "DECLARATION_INVALID",
+                "recover",
+                details={"field": "registry", "check": check},
+                wrapped=True,
+            )
+            assert entry["category"] == "INPUT"
+    assert path.read_bytes() == contents and not output.exists()
