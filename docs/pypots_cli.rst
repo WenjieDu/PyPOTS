@@ -385,6 +385,12 @@ and chronological. Leave existing missing measurements empty. Create
 ``data prepare`` writes H5 model inputs and window registries. The
 ``--missing_rate`` option controls artificial holdouts used in the example.
 Keep the feature order and window length learned from the training split.
+A ``--task_state`` that you pass is input. A malformed state, or one that
+disagrees with the requested preprocessing, scaler, units, roles, window,
+covariates, targets or training rows, gives the AI4TS ``DECLARATION_INVALID``
+(``INPUT``, exit 1). Pass the original state with matching options. A held-out
+label class that is missing from the training classes gives
+``TRAINING_CLASS_MISSING`` (``INPUT``, exit 1).
 
 You can also pass a ready AI4TS ingestion plan. Use the exact CSV that the plan
 describes and select its split explicitly. PyPOTS validates the ingestion
@@ -578,6 +584,11 @@ diagnostics to ``--output_dir/.training.log``. The log is separate from the
 sealed receipts. Use ``backtest status --run run`` for live epoch progress and
 ``backtest show --run run --section validation`` for candidate diagnostics.
 The text summary from ``backtest test`` links to the full test view.
+Before it records test access, ``backtest test`` checks the run's recorded
+artifacts and its task state. A changed artifact gives
+``ARTIFACT_DIGEST_MISMATCH``, and an invalid recorded task state gives
+``ANALYSIS_RECORD_INVALID`` (both AI4TS ``STATE``, exit 1). Restore the run's
+original files. Neither refusal records a test attempt.
 
 The ``train``, ``tune``, and ``benchmark`` commands write epoch diagnostics to
 ``training.log`` and print its path. The log follows the training save
