@@ -1496,3 +1496,42 @@ def test_verify_resealed_registry_keeps_recorded_state(source_plan, tmp_path):
                 json.loads(reply.stdout), registry, "ANALYSIS_RECORD_INVALID", "restore", details=details, wrapped=True
             )
     assert before == (path.read_bytes(), manifest.read_bytes())
+
+
+def test_test_rejects_resealed_invalid_task_state_before_access(source_plan, tmp_path):
+    """A recorded task state is checked as a run record before test access is recorded."""
+    from pathlib import Path
+
+    import ai4ts.refusals
+    from ai4ts.tsa_cli_core import load_registry
+
+    from tests.cli.test_tsa_cli_reasons import assert_produced
+
+    source, plan, _ = source_plan
+    registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    for mode, sealed in (([], True), (["--json"], True), (["--json"], False)):
+        run = tmp_path / f"run-{bool(mode)}-{sealed}"
+        _invoke(_args(source, plan, run, "--baselines_only", candidates=None))
+        path, manifest = run / "task_state.json", run / "manifest.json"
+        state = _read(path)
+        state["categorical_encoding"] = {"invalid": {}}
+        path.write_text(json.dumps(state))
+        if sealed:
+            saved = _read(manifest)
+            saved["artifacts"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            manifest.write_text(json.dumps(saved))
+        reply = CliRunner().invoke(
+            cli, ["backtest", "test", "--run", str(run), "--bootstrap", "30", "--block", "2", *mode]
+        )
+        assert reply.exit_code == 1, (reply.output, reply.exception)
+        assert not _read(manifest)["test_access"]
+        if mode and sealed:
+            details = {"path": path.name, "field": "task_state", "check": "encoding_targets"}
+            assert_produced(
+                json.loads(reply.stdout), registry, "ANALYSIS_RECORD_INVALID", "restore", details=details, wrapped=True
+            )
+        elif mode:
+            details = {"check": "run_artifact", "path": path.name}
+            assert_produced(
+                json.loads(reply.stdout), registry, "ARTIFACT_DIGEST_MISMATCH", "recover", details=details, wrapped=True
+            )

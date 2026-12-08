@@ -7,7 +7,14 @@ from numbers import Integral
 
 from ai4ts.evaluation.bootstrap import bootstrap_settings
 from ai4ts.evaluation.positions import forecast_bootstrap_grid, positions_from_registry
-from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
+from ai4ts.evaluation.receipts import (
+    check_artifacts,
+    complete_test,
+    read_receipts,
+    read_recorded_task_state,
+    read_run,
+    write_json,
+)
 from ai4ts.evaluation.scoring import block_steps, raw_forecasts, test_report
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
@@ -51,7 +58,9 @@ def test_run(
         candidates = [row for row in selection["candidates"] if row["status"] in ("trained", "evaluated")]
         if predict_external is None and any(row["status"] == "evaluated" for row in candidates):
             raise ValueError("This run has external candidates. Use its originating workflow to evaluate test.")
-        state = read_json(output / "task_state.json")
+        # The frozen state is a digest-checked run record: check it before test access is recorded.
+        check_artifacts(output, manifest)
+        state = read_recorded_task_state(output / "task_state.json", "forecasting")
         bootstrap = {
             "replicates": replicates,
             "block": block,
