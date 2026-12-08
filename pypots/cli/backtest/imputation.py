@@ -10,7 +10,9 @@ from pathlib import Path
 
 import click
 
-from ..agent_contract import publish
+from pypots.utils.refusals import refusal
+
+from ..agent_contract import publish, verification_failure
 from ..workflows.configuration import load_config
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
 
@@ -104,13 +106,16 @@ def select(ctx, candidates, configs, holdout_rate, holdout_pattern, block_length
 def test(ctx, output, retry, exploratory, reason):
     from ...imputation.backtest.run import test_run
 
-    return test_run(output, mode=test_mode(retry, exploratory), reason=reason, command=ctx.meta["backtest_command"])
+    return test_run(
+        output, mode=test_mode(retry, exploratory, reason), reason=reason, command=ctx.meta["backtest_command"]
+    )
 
 
 @imputation.command()
 @RUN_OPTION
 @JSON_OPTION
 @imputation_command
+@verification_failure
 def verify(output):
     from ...forecasting.backtest.artifacts import run_lock
     from ...imputation.backtest.verification import verify_run
@@ -153,11 +158,21 @@ def report(output, path, check):
     from ...imputation.backtest.views import render_report
 
     if path.resolve().is_relative_to(output.resolve()):
-        raise ValueError("Write the Markdown report outside the sealed backtest run.")
+        raise refusal(
+            ValueError("Write the Markdown report outside the sealed backtest run."),
+            "OUTPUT_PATH_UNSAFE",
+            variant="fresh",
+            message="The report destination is inside the sealed run.",
+        )
     text = render_report(output)
     if check:
         if path.read_bytes() != text.encode():
-            raise ValueError("The report differs from the sealed receipts.")
+            raise refusal(
+                ValueError("The report differs from the sealed receipts."),
+                "REPORT_MISMATCH",
+                variant="report_only",
+                message="The report differs from the sealed receipts.",
+            )
     else:
         write_text(path, text)
     return f"{'Checked' if check else 'Wrote'} {path}"

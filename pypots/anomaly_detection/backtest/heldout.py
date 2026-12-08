@@ -9,6 +9,8 @@ from ai4ts.evaluation.anomaly_bootstrap import interval_evidence
 from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
 from ai4ts.evaluation.tables import write_tables
 
+from pypots.utils.refusals import refusal
+
 from ...forecasting.backtest.artifacts import run_lock, versions
 from ...forecasting.backtest.attempts import scoring_attempt
 from .candidates import _identity, _run_one
@@ -24,12 +26,34 @@ def test_run(output, *, external=None, command=(), mode="first", reason=None):
         state = read_json(output / "run.json")
         identity = state["identity"]
         if state["mode"] == "unlabelled":
-            raise ValueError("There is no test access or accuracy without labels.")
-        if identity["external"] != _identity(external) or identity["versions"] != versions():
-            raise ValueError("Test requires the same candidate versions and settings as validation.")
+            raise refusal(
+                ValueError("There is no test access or accuracy without labels."),
+                "TEST_LABELS_MISSING",
+                variant="choice",
+                details={"mode": "unlabelled"},
+            )
+        if identity["external"] != _identity(external):
+            raise refusal(
+                ValueError("Test requires the same candidate versions and settings as validation."),
+                "TEST_SETTINGS_MISMATCH",
+                variant="recover",
+                details={"field": "external"},
+            )
+        if identity["versions"] != versions():
+            raise refusal(
+                ValueError("Test requires the same candidate versions and settings as validation."),
+                "TEST_RUNTIME_MISMATCH",
+                variant="matching",
+                details={"dependency": "runtime"},
+            )
         bootstrap = state.get("bootstrap")
         if bootstrap != selection.get("bootstrap"):
-            raise ValueError("Test requires the bootstrap settings recorded during selection.")
+            raise refusal(
+                ValueError("Test requires the bootstrap settings recorded during selection."),
+                "TEST_SETTINGS_MISMATCH",
+                variant="recover",
+                details={"field": "bootstrap"},
+            )
         with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             positions, inputs = build_positions(source, plan, "test")
             rows, tables = [], {}

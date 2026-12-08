@@ -5,7 +5,7 @@
 
 import click
 
-from ..agent_contract import CommandError, machine_requested
+from ..agent_contract import machine_requested, record_error
 from ..workflows.backtest_presentation import echo_json
 from .options import JSON_OPTION, RUN_OPTION
 
@@ -20,9 +20,7 @@ def status(output, json_output):
 
         result = run_status(output)
     except (ValueError, OSError, KeyError) as error:
-        raise CommandError(
-            str(error), code="PYPOTS_STATE", target="--run", fix="Inspect the saved run and its receipts."
-        ) from error
+        raise record_error(error, target="--run", fix="Inspect the saved run and its receipts.") from error
     if json_output:
         echo_json(result)
         return

@@ -71,6 +71,11 @@ def test_anomaly_cli(tmp_path, version):
     assert json.loads(call("verify", "--run", output, "--json").stdout)["data"]["test_accesses"] == 1
     report = call("report", "--run", output).output
     assert "Point PR-AUC" in report and "Legacy event F1" in report
+    for flags in ([], ["--json"]):
+        bad = call("report", "--run", output, "--check", *flags, ok=False)
+        assert bad.exit_code == 2 and "Provide --output" in bad.output
+        if flags:
+            assert json.loads(bad.stdout)["diagnostics"][0]["category"] == "USAGE"
     assert ("Composite F1" in report) == (version == 2)
     assert ("composite_f1" in val_row["metrics"]) == (version == 2)
     assert ("event_f1" in val_row["metrics"]) == (version == 1)

@@ -69,6 +69,9 @@ exclude = [
     "requirements*",
 ]
 
+[tool.setuptools.package-data]
+"pypots.utils" = ["reasons.json", "reasons.lock.json"]
+
 [tool.setuptools.dynamic]
 version = { attr = "pypots.version.__version__" }
 readme = { file = "README.md", content-type = "text/markdown" }

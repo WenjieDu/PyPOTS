@@ -14,6 +14,8 @@ from ai4ts.evaluation.imputation_bootstrap import plan_bootstrap
 from ai4ts.evaluation.receipts import read_json, read_receipts, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.tables import write_tables
 
+from pypots.utils.refusals import refusal, resume_variant
+
 from ...forecasting.backtest.artifacts import lock_run, recorded_budget, versions
 from ...forecasting.backtest.attempts import require_selection_open
 from ...forecasting.backtest.budget import soft_budget_fields
@@ -75,7 +77,14 @@ def select(
     if any(not name or not name.replace("_", "").replace("-", "").isalnum() for name in names):
         raise ValueError("Candidate names must contain only letters, numbers, underscores or hyphens.")
     if type(max_epochs) is not int or max_epochs < 1 or not np.isfinite(budget_seconds) or budget_seconds <= 0:
-        raise ValueError("Set positive max_epochs and a finite positive budget_seconds.")
+        raise refusal(
+            ValueError("Set positive max_epochs and a finite positive budget_seconds."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "max_epochs", "check": "positive_integer", "minimum": 1}
+            if type(max_epochs) is not int or max_epochs < 1
+            else {"field": "budget_seconds", "check": "finite_positive", "minimum": 0},
+        )
     if set(configs) - set(candidates):
         raise ValueError("Model overrides must name a requested neural candidate.")
     state = {
@@ -105,7 +114,13 @@ def select(
                 state != {key: saved[key] for key in state}
                 or file_sha256(bound_plan) != state["identity"]["plan_sha256"]
             ):
-                raise ValueError("Resume requires the original source, plan and candidate settings.")
+                raise refusal(
+                    ValueError("Resume requires the original source, plan and candidate settings."),
+                    "RUN_RESUME_MISMATCH",
+                    variant=resume_variant(bound_plan, saved),
+                    message="The resume request or recorded plan differs from the run binding.",
+                    details={"field": "settings"},
+                )
             if (output / "manifest.json").exists():
                 selected, _, _ = read_receipts(output, selection=True)
                 return selected

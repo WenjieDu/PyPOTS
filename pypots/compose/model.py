@@ -2,7 +2,6 @@
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
-
 from copy import deepcopy
 from typing import TYPE_CHECKING
 
@@ -12,7 +11,10 @@ import torch
 from torch import nn
 from torch.nn.parallel import DistributedDataParallel
 
+from pypots.utils.refusals import refusal
+
 from ..data.checking import key_in_data_set
+from ..data.saving.h5 import h5_read_refusal
 from ..forecasting.base import BaseNNForecaster
 from ..imputation.base import BaseNNImputer
 from ..imputation.saits.data import DatasetForSAITS
@@ -187,7 +189,11 @@ class ComposedForecaster(BaseNNForecaster):
         if isinstance(data, str):
             if file_type != "hdf5":
                 raise ValueError(f"{name} supports only hdf5 files, got {file_type!r}")
-            with h5py.File(data, "r") as dataset:
+            try:
+                dataset = h5py.File(data, "r")
+            except OSError as error:
+                raise h5_read_refusal(error, data, error)
+            with dataset:
                 check_shapes(dataset)
         else:
             check_shapes(data)
@@ -344,7 +350,11 @@ class ComposedImputer(BaseNNImputer):
         if isinstance(data, str):
             if file_type != "hdf5":
                 raise ValueError(f"{name} supports only hdf5 files, got {file_type!r}")
-            with h5py.File(data, "r") as dataset:
+            try:
+                dataset = h5py.File(data, "r")
+            except OSError as error:
+                raise h5_read_refusal(error, data, error)
+            with dataset:
                 check(dataset)
         else:
             check(data)
@@ -405,12 +415,22 @@ def _read_checkpoint(path, *, expected_spec=None):
     checkpoint, state = read_weights(path)
     metadata = checkpoint.get("hyperparameters")
     if not isinstance(metadata, dict) or "spec" not in metadata:
-        raise ValueError("checkpoint does not contain a composed forecaster spec")
+        raise refusal(
+            ValueError("checkpoint does not contain a composed forecaster spec"),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "model_spec", "check": "missing"},
+        )
     spec = metadata["spec"]
     validate_spec(spec)
     if expected_spec is not None and spec != expected_spec:
-        raise ValueError(
-            "checkpoint spec does not match the requested spec. Set --model-spec to the spec used to train it."
+        raise refusal(
+            ValueError(
+                "checkpoint spec does not match the requested spec. Set --model-spec to the spec used to train it."
+            ),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "model_spec", "check": "binding"},
         )
     return spec, state
 

@@ -21,6 +21,7 @@ from ...cli.workflows.model_registry import (
 from ...model_recommendation import recommend_hyperparams
 from ...utils.devices import check_device_availability, device_module, parse_device_string, supports_device
 from ...utils.random import set_random_seed
+from ...utils.refusals import classified, refusal
 from ..base import BaseNNForecaster
 
 PROBE_BATCHES = 3
@@ -36,12 +37,18 @@ def forecasting_device(value):
         device = parse_device_string(value)
         if not supports_device(device.type):
             raise ValueError(f"Unsupported device {device}")
-        check_device_availability(device.type)
-        module = device_module(device.type)
+        try:
+            check_device_availability(device.type)
+            module = device_module(device.type)
+        except (AssertionError, RuntimeError) as error:
+            raise classified(error, "ENVIRONMENT")
         if module is not None and device.index is not None and device.index >= module.device_count():
-            raise ValueError(f"No such device {device}")
+            raise classified(ValueError(f"No such device {device}"), "ENVIRONMENT")
     except (AssertionError, RuntimeError, ValueError) as error:
-        raise ValueError(f"{error} Use --device cpu or an available PyPOTS accelerator.") from error
+        raise classified(
+            ValueError(f"{error} Use --device cpu or an available PyPOTS accelerator."),
+            getattr(error, "category", "INPUT"),
+        ) from error
     return str(device)
 
 
@@ -99,15 +106,30 @@ def build_candidate(name, config, data, device, seed, max_epochs=None):
         "n_pred_features": targets,
     }.items():
         if key in params and params[key] != actual:
-            raise ValueError(
-                f"{key}={params[key]} conflicts with the prepared tensor size. Remove the override or set {key} to {actual}."
+            raise refusal(
+                ValueError(
+                    f"{key}={params[key]} conflicts with the prepared tensor size. Remove the override or set {key} to {actual}."
+                ),
+                "CANDIDATE_OVERRIDE_INVALID",
+                variant="rerun",
+                details={"field": "dimensions"},
             )
     for key in ("epochs", "batch_size"):
         if key in params and (type(params[key]) is not int or params[key] < 1):
-            raise ValueError(f"{key} must be a positive integer. Fix the override.")
+            raise refusal(
+                ValueError(f"{key} must be a positive integer. Fix the override."),
+                "TRAINING_DECLARATION_INVALID",
+                variant="correct",
+                details={"field": "training_parameter", "check": "positive_integer", "minimum": 1},
+            )
     patience = params.get("patience")
     if patience is not None and (type(patience) is not int or patience < 1):
-        raise ValueError("patience must be a positive integer or null. Fix the override.")
+        raise refusal(
+            ValueError("patience must be a positive integer or null. Fix the override."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "patience", "check": "positive_integer", "minimum": 1},
+        )
     if max_epochs is not None:
         configured = params.get("epochs", max_epochs)
         params["epochs"] = min(max_epochs, configured)
@@ -116,7 +138,12 @@ def build_candidate(name, config, data, device, seed, max_epochs=None):
     optimizer = params.pop("optimizer", None)
     if optimizer is not None:
         if not isinstance(optimizer, dict):
-            raise ValueError("Set optimizer to a mapping with a name and constructor parameters.")
+            raise refusal(
+                ValueError("Set optimizer to a mapping with a name and constructor parameters."),
+                "CONFIGURATION_INVALID",
+                variant="correct",
+                details={"field": "optimizer", "check": "mapping"},
+            )
         optimizer = dict(optimizer)
         params["optimizer"] = get_optimizer_class(optimizer.pop("name", "Adam"))(**optimizer)
     params.update(device=device, saving_path=None, model_saving_strategy=None)

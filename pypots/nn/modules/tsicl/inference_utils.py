@@ -47,7 +47,6 @@ Official pretrained weights hosted on Hugging Face are subject to the TS-ICL mod
 # CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
 # OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
-
 import hashlib
 import io
 import warnings
@@ -58,6 +57,8 @@ import h5py
 import numpy as np
 import torch
 from torch import nn
+
+from pypots.utils.refusals import refusal
 
 from ....utils.hf_offline import snapshot_revision
 from ....utils.logging import logger
@@ -180,7 +181,10 @@ def load_tsicl_checkpoint(
     digest = hashlib.sha256(data).hexdigest()
     if digest != _OFFICIAL_CHECKPOINTS.get(filename):
         if trusted_checkpoint is not True:
-            raise ValueError("TS-ICL checkpoint digest is not recognized; refusing PyTorch deserialization.")
+            raise refusal(
+                ValueError("TS-ICL checkpoint digest is not recognized; refusing PyTorch deserialization."),
+                "ARTIFACT_DIGEST_MISMATCH",
+            )
         logger.warning("Loading an explicitly trusted custom TS-ICL checkpoint. Verify its provenance.")
     checkpoint = torch.load(io.BytesIO(data), map_location="cpu", weights_only=True)
     if not isinstance(checkpoint, dict) or not isinstance(checkpoint.get("config"), dict):

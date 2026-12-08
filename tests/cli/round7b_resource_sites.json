@@ -1,0 +1,88 @@
+{
+  "anomaly_detection/backtest/candidates.py": [
+    [
+      "_candidate_settings",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "d07bb11e1242df591622",
+      1
+    ]
+  ],
+  "anomaly_detection/backtest/run.py": [
+    [
+      "select",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "02b62b642185c4e44b3a",
+      1
+    ],
+    [
+      "select",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "807d0f6a59297aad01a0",
+      1
+    ]
+  ],
+  "base.py": [
+    [
+      "__init__",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "e2e8960564456d1a0aa0",
+      1
+    ]
+  ],
+  "forecasting/backtest/candidates.py": [
+    [
+      "build_candidate",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "0003a7c69112ee095726",
+      1
+    ],
+    [
+      "build_candidate",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "c5f4191dda30cc0810fe",
+      1
+    ]
+  ],
+  "forecasting/backtest/selection.py": [
+    [
+      "select",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "ba0da6218b01cc157b26",
+      1
+    ]
+  ],
+  "hpo.py": [
+    [
+      "optimize",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "9a675f848f00e7a97674",
+      1
+    ]
+  ],
+  "imputation/backtest/run.py": [
+    [
+      "select",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "15c1fad0e5a418d3bd92",
+      1
+    ]
+  ],
+  "sample_backtest/run.py": [
+    [
+      "select",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "15c1fad0e5a418d3bd92",
+      1
+    ]
+  ]
+}

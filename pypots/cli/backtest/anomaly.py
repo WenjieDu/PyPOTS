@@ -7,6 +7,9 @@ from pathlib import Path
 
 import click
 
+from pypots.utils.refusals import refusal
+
+from ..agent_contract import verification_failure
 from ..workflows.configuration import load_config
 from .imputation import JSON_OPTION, RUN_OPTION, imputation_command
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
@@ -75,13 +78,16 @@ def select(ctx, source, plan_path, candidates, configs, seed, quantile, anomaly_
 def test(ctx, output, retry, exploratory, reason):
     from ...anomaly_detection.backtest.run import test_run
 
-    return test_run(output, mode=test_mode(retry, exploratory), reason=reason, command=ctx.meta["backtest_command"])
+    return test_run(
+        output, mode=test_mode(retry, exploratory, reason), reason=reason, command=ctx.meta["backtest_command"]
+    )
 
 
 @anomaly.command()
 @RUN_OPTION
 @JSON_OPTION
 @imputation_command
+@verification_failure
 def verify(output):
     from ai4ts.evaluation.anomaly import verify_run
 
@@ -122,13 +128,18 @@ def report(output, path, check):
     content = render_report(output)
     if path is None:
         if check:
-            raise ValueError("Provide --output when checking an existing report.")
+            raise click.UsageError("Provide --output when checking an existing report.")
         return content
     if path.resolve().is_relative_to(output.resolve()):
         raise ValueError("Write the report outside the sealed run directory.")
     if check:
         if path.read_bytes() != content.encode():
-            raise ValueError("The report differs from the sealed receipts.")
+            raise refusal(
+                ValueError("The report differs from the sealed receipts."),
+                "REPORT_MISMATCH",
+                variant="report_only",
+                message="The report differs from the sealed receipts.",
+            )
     else:
         write_text(path, content)
     return {"status": "checked" if check else "written", "path": str(path)}

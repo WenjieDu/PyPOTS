@@ -1,7 +1,6 @@
 """Fit-free forecasting baselines for backtest selection and test."""
 
 # License: BSD-3-Clause
-
 from time import monotonic
 
 import numpy as np
@@ -11,6 +10,8 @@ from ai4ts.evaluation.tables import (
     FALLBACK_REFERENCE,
     prediction_table,
 )
+
+from pypots.utils.refusals import refusal
 
 _PERSISTENCE = "persistence"
 _SEASONAL_NAIVE = "seasonal_naive"
@@ -59,15 +60,25 @@ def baseline_predictions(raw, positions, train_rows, period, *, timings=None):
         origin_row = entry.row_indices[-1]
         origin = rows[entity][origin_row]
         if origin != entry.forecast_origin:
-            raise ValueError("Forecast history includes excluded rows. Regenerate a chronological AI4TS split.")
+            raise refusal(
+                ValueError("Forecast history includes excluded rows. Regenerate a chronological AI4TS split."),
+                "SPLIT_POLICY_UNSUPPORTED",
+                variant="choice",
+                details={"operation": "forecast_baselines", "boundary": "history_origin"},
+            )
         latest = last_valid[entity][origin]
         persistence[index] = np.where(latest >= 0, values[entity][latest, columns], means[entity])
         mean_code = FALLBACK_GLOBAL_MEAN if entity in cold_entities else FALLBACK_ENTITY_MEAN
         persistence_fallback[index] = np.where(latest < 0, mean_code, 0)
     if not np.isfinite(persistence[positions.mask]).all():
-        raise ValueError(
-            "Persistence has no observed history or finite entity training mean at a scorable position. "
-            "Use a split and target with observed training history for every validation entity."
+        raise refusal(
+            ValueError(
+                "Persistence has no observed history or finite entity training mean at a scorable position. "
+                "Use a split and target with observed training history for every validation entity."
+            ),
+            "SPLIT_SUPPORT_TOO_SHORT",
+            variant="choice",
+            details={"unit": "observations"},
         )
     persistence_table = prediction_table(positions, persistence, fallback=persistence_fallback)
     if timings is not None:

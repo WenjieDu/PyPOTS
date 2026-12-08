@@ -1,0 +1,1383 @@
+{
+  "origin": "pypots-cli",
+  "exceptions": {},
+  "reasons": {
+    "ARTIFACT_METADATA_INVALID": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact's PyPOTS header or metadata is malformed.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "The artifact metadata identifies its actual tensor payload and construction provenance.",
+      "fix_variants": {},
+      "retired": false
+    },
+    "ARTIFACT_PAYLOAD_INVALID": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact's tensor container or stored tensors are malformed.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Tensor payload is a valid supported tensor container and shape.",
+      "fix_variants": {},
+      "retired": false
+    },
+    "ARTIFACT_FORMAT_UNSUPPORTED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The artifact uses a newer PyPOTS format than this installation reads.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Restoration does not interpret a newer format under older semantics.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user chooses a supported installation that reads the recorded format; do not downgrade by editing metadata."
+        }
+      },
+      "retired": false
+    },
+    "ARTIFACT_FORMAT_LEGACY": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The file uses the legacy pickle format, which can execute code when loaded.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Static inspection never executes legacy pickle deserialization.",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Use an original new-format artifact, or obtain explicit approval for controlled migration only from trusted provenance using BaseModel.load(trusted_legacy=True) and save to a new file. Never load untrusted legacy."
+        }
+      },
+      "retired": false
+    },
+    "MODEL_IDENTITY_MISSING": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact records no model task or name.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Model task and name must identify the actual saved architecture.",
+      "fix_variants": {},
+      "retired": false
+    },
+    "MODEL_NOT_REGISTERED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The recorded model is not registered in this installation.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "task": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Restoration uses an installed model implementation with the recorded identity.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user approves the matching supported model version or supplies the original implementation; no substitution."
+        }
+      },
+      "retired": false
+    },
+    "MODEL_NAME_CHANGED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The recorded model name now resolves to a renamed class.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "recorded": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "A renamed registered model preserves the explicit identity mapping.",
+      "fix_variants": {},
+      "retired": false
+    },
+    "MODEL_PARAMETER_MISSING": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The installed model requires a constructor argument the artifact does not record.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ]
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Constructor parameters are complete for the installed implementation.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "use the recorded compatible implementation or obtain trusted missing constructor settings from producer; no guessed parameter."
+        }
+      },
+      "retired": false
+    },
+    "MODEL_PARAMETER_UNKNOWN": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The artifact records a constructor argument the installed model does not accept.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ]
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Restoration does not silently discard saved constructor parameters.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "use compatible version that accepts recorded parameters; user approves installation."
+        }
+      },
+      "retired": false
+    },
+    "MODEL_PARAMETER_INVALID": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "A recorded constructor argument is not valid for the installed model.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ]
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Constructor parameters pass the installed model contract.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "use recorded compatible installation or obtain verified original artifact; do not mutate stored parameters."
+        }
+      },
+      "retired": false
+    },
+    "MODEL_PARAMETER_UNSAFE": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact sets an argument that only the local runtime may set.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ]
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Runtime-only parameters cannot be supplied through untrusted artifact metadata.",
+      "fix_variants": {},
+      "retired": false
+    },
+    "MODEL_RESTORATION_UNSUPPORTED": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The model cannot be rebuilt from the artifact alone.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unavailable_parameters": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "unavailable_parameters_total": {
+            "type": "integer"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "An unsupported automatic restorer never guesses a constructor.",
+      "fix_variants": {
+        "choice": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user supplies trusted matching constructor/settings and loads safe weights via documented model.load; no automatic reconstruction."
+        }
+      },
+      "retired": false
+    },
+    "DEPENDENCY_VERSION_CHANGED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "A dependency's installed version differs from the version recorded in the artifact.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "dependency": {
+            "type": "string"
+          },
+          "saved_version": {
+            "type": "string"
+          },
+          "current_version": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Runtime differences from the saved environment remain visible.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "if exact reproducibility is required, user approves matching dependency versions; warning alone needs no repair."
+        }
+      },
+      "retired": false
+    },
+    "DEPENDENCY_MISSING": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "A dependency recorded in the artifact is not installed.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "dependency": {
+            "type": "string"
+          },
+          "saved_version": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Missing optional dependency is disclosed before restoration.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user approves installing the named compatible dependency or using existing matching environment."
+        }
+      },
+      "retired": false
+    },
+    "EXTERNAL_WEIGHTS_REQUIRED": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The model needs pretrained weights from outside the artifact; the check is inconclusive here.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "sources": {
+            "type": "array"
+          },
+          "sources_total": {
+            "type": "integer"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "External pretrained sources are verified before model construction.",
+      "fix_variants": {
+        "environment": {
+          "when": "this recorded condition",
+          "requires_approval": true,
+          "fix": "user authorizes retrieving the exact trusted external weights or uses a verified local copy; no remote access by default."
+        }
+      },
+      "retired": false
+    },
+    "ARTIFACT_DIGEST_MISMATCH": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The supplied artifact bytes or tensor payload do not match an expected SHA-256 digest.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Artifact payload agrees with its recorded SHA-256 digest.",
+      "fix_variants": {},
+      "retired": false
+    },
+    "ARTIFACT_DIGEST_MISSING": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The artifact records no payload digest, so integrity cannot be verified.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Integrity is not claimed without an original recorded digest.",
+      "fix_variants": {},
+      "retired": false
+    },
+    "FILE_INACCESSIBLE": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "A file exists but cannot be opened or read.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/model_artifact.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Inspection and loading use readable actual artifact bytes.",
+      "fix_variants": {
+        "rerun": {
+          "when": "condition at this site",
+          "requires_approval": false,
+          "fix": "Inspect file accessibility and pass the intended readable original to the inspection command; do not change permissions."
+        },
+        "restore_access": {
+          "when": "HDF5 open or read reports an OS error",
+          "fix": "Ask the user to restore read access or pass a readable original they name to the input option.",
+          "requires_approval": true
+        }
+      },
+      "retired": false
+    },
+    "OUTPUT_OCCUPIED": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "An output file or directory already exists at the requested destination.",
+      "groups": [
+        "lifecycle_confirmation"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 512
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/data_operations/benchmarks.py",
+      "fix_variants": {
+        "rerun": {
+          "when": "Requested destination already exists.",
+          "fix": "Set --output_dir to an unused directory for pypots-cli data load, or --output to an unused file for pypots-cli data reconstruct. Keep the same input.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Existing outputs are not overwritten by an unrelated operation."
+    },
+    "OUTPUT_PATH_UNSAFE": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "An output path would overwrite input data or write within a sealed run.",
+      "groups": [
+        "lifecycle_confirmation"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 512
+          },
+          "protected_path": {
+            "type": "string",
+            "maxLength": 512
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/data/saving/h5.py",
+      "fix_variants": {
+        "fresh": {
+          "when": "this recorded condition",
+          "fix": "use a separate --output or report destination outside the existing run.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Prediction and reports cannot modify their source or sealed evaluation evidence."
+    },
+    "CANDIDATE_OVERRIDE_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "An override attempts to alter protected model dimensions, device, budget or checkpoint destination.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "candidate": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/sample_backtest/candidates.py",
+      "fix_variants": {
+        "rerun": {
+          "when": "condition at this site",
+          "fix": "Remove the protected override; retain the plan-bound dimensions, device, budget and checkpoint path.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Candidate tuning cannot bypass plan-bound dimensions and budget."
+    },
+    "PLAN_INPUT_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "USAGE",
+      "definition": "A source-bound preparation invocation supplies batch input instead of a single original source and explicit set type.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "maxItems": 20
+          },
+          "options_total": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/data/prepare.py",
+      "fix_variants": {
+        "syntax": {
+          "when": "this recorded condition",
+          "fix": "pass a single original --input and --set_type to pypots-cli data prepare with --plan.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Each prepared role is bound to one original source and one declared split."
+    },
+    "PREDICTION_BINDING_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "A producer-recorded prepared H5, state, scaler or prediction registry disagrees with the bound input or target, or a bound component fails validation while a matching tool-written registry proves the binding. The evidence is a matching tool-written registry, not authorship of the H5 file.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/data/saving/h5.py",
+      "fix_variants": {
+        "recover": {
+          "when": "Recorded prepared input, scaler, task state or prediction binding mismatch.",
+          "fix": "Use the matching original prepared H5 or restore bound state with approval; for scoring use the original --ground_truth and --predictions, and ask before new held-out scoring.",
+          "requires_approval": true
+        },
+        "preserve_split": {
+          "when": "a matching producer registry binds the H5 to its original source and split",
+          "fix": "Preserve the recorded split and ask the user before planning a new split on the original source; never strip binding metadata.",
+          "requires_approval": true
+        }
+      },
+      "protects": "Prediction, scoring and preprocessing use the exact data and feature/target mapping used in training."
+    },
+    "RUN_RESUME_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "Resume settings, plan, source or candidate configuration differ from the recorded run.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/anomaly_detection/backtest/run.py",
+      "fix_variants": {
+        "invocation_mismatch": {
+          "when": "recorded config intact and incoming values differ",
+          "fix": "repeat original backtest select --resume with exact recorded settings within original budget.",
+          "requires_approval": false
+        },
+        "bound_config_changed": {
+          "when": "recorded config bytes differ",
+          "fix": "restore exact originals or obtain approval for another run.",
+          "requires_approval": true
+        }
+      },
+      "protects": "Resuming continues the same selection budget, data and candidate search rather than starting another silently."
+    },
+    "REPORT_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "A supplied/generated report differs from the sealed backtest receipts.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/backtest/anomaly.py",
+      "fix_variants": {
+        "report_only": {
+          "when": "report file differs but sealed receipts verify",
+          "fix": "regenerate report from those receipts into fresh --output outside the run.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Reported conclusions agree with the frozen result."
+    },
+    "TEST_RUNTIME_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "The installed runtime or external adapter versions differ from those recorded during selection.",
+      "groups": [
+        "fingerprints_bindings",
+        "frozen_selection_test_access"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "dependency": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/sample_backtest/heldout.py",
+      "fix_variants": {
+        "matching": {
+          "when": "this recorded condition",
+          "fix": "use the recorded environment/adapter versions; ask before installing or upgrading. No new confirmatory test if already used.",
+          "requires_approval": true
+        }
+      },
+      "protects": "Held-out inference uses the same selected implementation and runtime."
+    },
+    "SPLIT_OPTIONS_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "USAGE",
+      "definition": "An explicit split role, fraction or artificial missing rate is outside its supported range.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "option": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "allowed": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "minimum": {
+            "type": "number"
+          },
+          "maximum": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "option"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/data/prepare.py",
+      "fix_variants": {
+        "rerun": {
+          "when": "condition at this site",
+          "requires_approval": false,
+          "fix": "Rerun the draft with a valid split role/fraction or mask rate."
+        }
+      },
+      "protects": "Partition declarations and mask rates are meaningful before preparation."
+    },
+    "EVALUATION_TRUTH_MISSING": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The supplied evaluation data lack required predictions, matching labels or class/observation support at scored positions.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "task"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/evaluation/classification.py",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain approval before scoring held-out data with matching original predictions and truth/labels; report unsupported scores rather than invent truth or probabilities."
+        }
+      },
+      "protects": "Metrics compare predictions with the correct held-out target representation, not hard classes or missing truth."
+    },
+    "HOLDOUT_DECLARATION_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "A natural-mask declaration supplies an invalid rate, seed or explicit block length.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "allowed": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/imputation/backtest/holdout.py",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain approval to repair or amend the natural-holdout rate, seed or block declaration; rerun the originating select with the approved design."
+        }
+      },
+      "protects": "The holdout generator uses the agreed natural missingness regime and reproducible seed."
+    },
+    "BOOTSTRAP_DECLARATION_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "An unbound library request has invalid bootstrap replicates or an incompatible task/bootstrap declaration.",
+      "groups": [
+        "dependence"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string"
+          },
+          "actual": {
+            "type": "integer"
+          },
+          "task": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "check"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/forecasting/backtest/heldout.py",
+      "fix_variants": {
+        "correct": {
+          "when": "unbound declaration",
+          "requires_approval": false,
+          "fix": "validate the bootstrap arguments for the same local draft. Never execute held-out scoring without approval."
+        }
+      },
+      "protects": "The requested uncertainty method uses supported positive replicates for its actual task."
+    },
+    "TRAINING_DECLARATION_INVALID": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "An unbound Python/configuration fitting request specifies an invalid epoch, window or resource bound.",
+      "protects": "Model fitting uses a supported finite training declaration.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "check": {
+            "type": "string"
+          },
+          "minimum": {
+            "type": "number"
+          },
+          "actual_number": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "field",
+          "check"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/forecasting/backtest/selection.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "resource_bounds"
+      ],
+      "fix_variants": {
+        "correct": {
+          "when": "unbound declaration",
+          "requires_approval": false,
+          "fix": "Validate the named training parameter and resubmit the same local fitting request within the existing resource authorization."
+        }
+      },
+      "retired": false
+    },
+    "TEST_ALREADY_USED": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "Selection is frozen because test access has already occurred.",
+      "protects": "Test evidence cannot influence validation selection.",
+      "groups": [
+        "frozen_selection_test_access"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "test_access": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "path",
+          "test_access"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/forecasting/backtest/attempts.py",
+      "fix_variants": {
+        "choice": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Preserve original selection; decide a new run in a separate --output_dir or exploratory follow-up, never new confirmatory selection on the same holdout."
+        }
+      },
+      "retired": false
+    },
+    "TEST_ATTEMPT_OPTIONS_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "USAGE",
+      "definition": "The invocation requests incompatible test attempt options or a reason incompatible with its mode.",
+      "protects": "Attempt type cannot be ambiguous.",
+      "groups": [
+        "frozen_selection_test_access"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20
+          },
+          "options_total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "options",
+          "options_total"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/cli/backtest/options.py",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain approval for the actual test attempt; specify only --retry or --exploratory with required reason on the original backtest test command."
+        }
+      },
+      "retired": false
+    },
+    "TEST_LABELS_MISSING": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The requested anomaly test lacks labels required for test accuracy.",
+      "protects": "An unlabelled run does not claim accuracy or test access.",
+      "groups": [
+        "frozen_selection_test_access"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "mode"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/anomaly_detection/backtest/heldout.py",
+      "fix_variants": {
+        "choice": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain legitimate labels in a new agreed design, or report only ranking/descriptive results; do not invent labels."
+        }
+      },
+      "retired": false
+    },
+    "TEST_SETTINGS_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "The requested test candidate/settings, context/delay or bootstrap settings differ from the frozen validation settings.",
+      "protects": "Held-out evaluation is performed under the exact frozen selection and uncertainty design.",
+      "groups": [
+        "frozen_selection_test_access"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "expected": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "actual": {
+            "type": "string",
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "field"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/imputation/backtest/heldout.py",
+      "fix_variants": {
+        "recover": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Obtain approval before held-out scoring using the recorded settings; omit conflicting overrides. If settings must change, use a separately approved exploratory study."
+        }
+      },
+      "retired": false
+    },
+    "WORKFLOW_OCCUPIED": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "Another command of this workflow is active.",
+      "groups": [
+        "lifecycle_confirmation"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "workflow": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/forecasting/backtest/artifacts.py",
+      "fix_variants": {
+        "wait": {
+          "when": "this recorded condition",
+          "fix": "Inspect the corresponding pypots-cli backtest status --run; wait for the active command to finish. Retry only a previously authorized action; do not kill processes.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Concurrent operations cannot overwrite in-flight state and evidence."
+    },
+    "DATASET_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "A supplied dataset or array does not meet the data contract of the operation that reads it.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "maxLength": 80,
+            "known": [
+              "format",
+              "split_role",
+              "rank",
+              "dtype",
+              "window_count",
+              "mask",
+              "feature_width",
+              "horizon",
+              "binding"
+            ]
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "expected": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "actual": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "check"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/recommendation.py",
+      "fix_variants": {
+        "correct_input": {
+          "when": "unbound H5",
+          "fix": "pass the intended existing prepared H5 to --data with a matching horizon; do not edit the H5.",
+          "requires_approval": false
+        },
+        "matching_dataset": {
+          "when": "user-supplied dataset does not satisfy the operation contract",
+          "fix": "Pass the intended readable dataset to the original input option with the required contract; do not edit a recorded dataset.",
+          "requires_approval": false
+        }
+      },
+      "protects": "The command uses valid arrays, split roles, dimensions, target mappings and input bindings."
+    },
+    "PLAN_OVERRIDE_MISMATCH": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "A current override conflicts with a verified plan or derived-result declaration.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "check": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "field": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "option": {
+            "type": "string",
+            "maxLength": 128
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/data/prepare.py",
+      "fix_variants": {
+        "inherit": {
+          "when": "conflicting current override",
+          "fix": "Use the original verified --plan and omit the conflicting --task override.",
+          "requires_approval": false
+        }
+      },
+      "protects": "Preparation inherits the original task, roles, time/entity interpretation and evaluation boundaries."
+    },
+    "SPLIT_POLICY_UNSUPPORTED": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The supplied partition, transformation or history mapping cannot preserve the declared evaluation boundaries.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "policy": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "operation": {
+            "type": "string",
+            "maxLength": 256
+          },
+          "boundary": {
+            "type": "string",
+            "maxLength": 256
+          }
+        }
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/data_operations/partitioning.py",
+      "fix_variants": {
+        "choice": {
+          "when": "condition at this site",
+          "requires_approval": true,
+          "fix": "Ask the user to choose an original unbound dataset or to plan a split on the original source with ai4ts-cli data plan; do not strip binding metadata."
+        }
+      },
+      "protects": "Transformations and sampling do not combine observations across protected role boundaries."
+    },
+    "CONFIGURATION_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "A supplied configuration or model specification conflicts with the requirements of the selected command.",
+      "groups": [
+        "reader_refusals"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "check": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "field",
+          "check"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/configuration.py",
+      "fix_variants": {
+        "correct": {
+          "when": "a configuration document conflicts with the selected operation",
+          "fix": "Ask the user to identify the intended compatible configuration or approve any change to the declaration; preserve the original file.",
+          "requires_approval": true
+        }
+      },
+      "protects": "The command uses only the intended model, task and permitted output declaration."
+    },
+    "SPLIT_SUPPORT_TOO_SHORT": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The supplied split and history cannot provide enough observed values to support evaluation.",
+      "protects": "Evaluation uses genuine observed training history and held-out positions.",
+      "groups": [
+        "splits_leakage"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "unit": {
+            "type": "string",
+            "maxLength": 80
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/forecasting/backtest/baselines.py",
+      "retired": false,
+      "fix_variants": {
+        "choice": {
+          "when": "evaluation history has insufficient observed support",
+          "requires_approval": true,
+          "fix": "Ask whether to supply more observations or approve a new split on the original source; otherwise report the planned comparison unsupported."
+        }
+      }
+    }
+  }
+}

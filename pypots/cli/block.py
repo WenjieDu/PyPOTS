@@ -46,11 +46,13 @@ def block_describe(ctx, name, json_output):
     except KeyError as error:
         if machine_requested():
             publish({"error": error.args[0]})
-            raise CommandError(error.args[0], target="NAME", fix="Run pypots-cli block list --json.") from error
+            raise CommandError(
+                error.args[0], category="USAGE", target="NAME", fix="Run pypots-cli block list --json."
+            ) from error
         if not json_output:
-            raise click.ClickException(error.args[0]) from error
+            raise click.UsageError(error.args[0]) from error
         click.echo(json.dumps({"error": error.args[0]}))
-        ctx.exit(1)
+        ctx.exit(2)
     if not publish(entry):
         click.echo(json.dumps(entry, indent=None if json_output else 2, allow_nan=False))
 

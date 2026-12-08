@@ -2,13 +2,14 @@
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
-
 import shlex
 from pathlib import Path
 
 import click
 
-from ..agent_contract import CommandError, publish
+from pypots.utils.refusals import refusal
+
+from ..agent_contract import publish, record_error
 from ..workflows.backtest_presentation import render_report
 from .options import RUN_OPTION
 
@@ -28,7 +29,11 @@ def report(output, path, check, validation_only):
     run, path = output.resolve(), path.resolve()
     try:
         if path.is_relative_to(run):
-            raise ValueError("Set --output to a Markdown path outside --run to preserve the seal.")
+            raise refusal(
+                ValueError("Set --output to a Markdown path outside --run to preserve the seal."),
+                "OUTPUT_PATH_UNSAFE",
+                variant="fresh",
+            )
         contents = render_report(run, validation_only=validation_only)
         if check:
             if not path.is_file() or path.read_bytes() != contents.encode("utf-8"):
@@ -36,15 +41,17 @@ def report(output, path, check, validation_only):
                 if validation_only:
                     args.append("--validation-only")
                 command = shlex.join(args)
-                raise ValueError(
-                    f"Report differs from the run artifacts or is missing: {path}. Regenerate with {command}"
+                raise refusal(
+                    ValueError(
+                        f"Report differs from the run artifacts or is missing: {path}. Regenerate with {command}"
+                    ),
+                    "REPORT_MISMATCH",
+                    variant="report_only",
                 )
         else:
             with click.open_file(path, mode="wb", atomic=True) as stream:
                 stream.write(contents.encode("utf-8"))
     except (ValueError, OSError, KeyError) as error:
-        raise CommandError(
-            str(error), code="PYPOTS_STATE", target="--run", fix="Inspect the saved run and its receipts."
-        ) from error
+        raise record_error(error, target="--run", fix="Inspect the saved run and its receipts.") from error
     if not publish({"status": "checked" if check else "written", "path": str(path)}):
         click.echo(f"{'Checked' if check else 'Wrote'} {path}")

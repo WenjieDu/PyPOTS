@@ -10,6 +10,8 @@ from ai4ts.evaluation import FORECAST_PROTOCOL_VERSION
 from ai4ts.evaluation.receipts import check_artifacts, read_json, recover_pending, test_state
 from ai4ts.evaluation.receipts import commit_selection as commit_receipt
 
+from pypots.utils.refusals import refusal, resume_variant
+
 from .artifacts import run_lock
 from .configuration import _feature_names, _override_paths
 
@@ -53,7 +55,12 @@ def read_selection_run(output, state_path, resume, identity, source, baselines_o
     if previous is not None:
         tested = test_state(output)
         if tested["used"]:
-            raise ValueError("Selection is frozen after test use. Start a new run directory.")
+            raise refusal(
+                ValueError("Selection is frozen after test use. Start a new run directory."),
+                "TEST_ALREADY_USED",
+                variant="choice",
+                details={"path": "manifest.json", "test_access": "used"},
+            )
         access = tested["attempts"]
     state = (
         read_json(state_path)
@@ -66,15 +73,31 @@ def read_selection_run(output, state_path, resume, identity, source, baselines_o
         }
     )
     if state["identity"] != identity:
-        raise ValueError("Run inputs or execution settings changed. Use the original settings or a new --output_dir.")
+        raise refusal(
+            ValueError("Run inputs or execution settings changed. Use the original settings or a new --output_dir."),
+            "RUN_RESUME_MISMATCH",
+            variant=resume_variant(output / "plan.json", state),
+            details={"field": "identity"},
+        )
     if baselines_only and state["candidates"]:
-        raise ValueError("This run already has candidates. Use a new --output_dir for --baselines_only.")
+        raise refusal(
+            ValueError("This run already has candidates. Use a new --output_dir for --baselines_only."),
+            "RUN_RESUME_MISMATCH",
+            variant="bound_config_changed",
+            details={"field": "baselines_only"},
+        )
     names = list(dict.fromkeys([*state["candidates"], *names]))
     paths = {name: _override_paths(configs, name, variants) for name in names}
     for name, options in paths.items():
         hashes = {variant: {path.name: file_sha256(path) for path in files} for variant, files in options.items()}
         if name in state["candidates"] and hashes != state["candidates"][name]:
-            raise ValueError(f"{name} configuration changed. Restore the original configs or use a new --output_dir.")
+            raise refusal(
+                ValueError(f"{name} configuration changed. Restore the original configs or use a new --output_dir."),
+                "RUN_RESUME_MISMATCH",
+                variant="bound_config_changed",
+                message="Candidate configuration hashes differ from the recorded run.",
+                details={"field": "candidate_config"},
+            )
         state["candidates"][name] = hashes
     if previous is not None and previous.get("selection_status") == "completed":
         check_artifacts(output, previous)

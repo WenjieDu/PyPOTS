@@ -11,6 +11,8 @@ from ai4ts.evaluation.imputation import (
 )
 from ai4ts.evaluation.imputation import build_positions as fixed_positions
 
+from pypots.utils.refusals import refusal
+
 
 def _training_patterns(train):
     events = Counter()
@@ -139,7 +141,18 @@ def build_positions(
     rate = plan["parameters"]["missing_rate"] if rate is None else rate
     seed = plan["parameters"]["seed"] if seed is None else seed
     if not 0 < rate < 1 or type(seed) is not int or not 0 <= seed <= 2**32 - 1 or block_length is not None:
-        raise ValueError("Natural holdout requires a rate in (0, 1), a uint32 seed, and no block length.")
+        raise refusal(
+            ValueError("Natural holdout requires a rate in (0, 1), a uint32 seed, and no block length."),
+            "HOLDOUT_DECLARATION_INVALID",
+            variant="recover",
+            details={
+                "field": "rate"
+                if not 0 < rate < 1
+                else "seed"
+                if type(seed) is not int or not 0 <= seed <= 2**32 - 1
+                else "block_length"
+            },
+        )
     train = prepare_imputation(source, plan, "train") if train is None else train
     events, summary = _training_patterns(train)
     split = prepare_imputation(source, plan, role)

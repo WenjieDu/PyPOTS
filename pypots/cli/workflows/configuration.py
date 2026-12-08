@@ -6,6 +6,7 @@
 import json
 import os
 
+from ...utils.refusals import refusal
 from .model_registry import get_model_init_params
 
 
@@ -31,11 +32,28 @@ def load_config(path: str) -> dict:
                 import yaml
             except ImportError:
                 raise ImportError("PyYAML is required to load YAML config files. Install it with: pip install pyyaml")
-            config = yaml.safe_load(f)
+            try:
+                config = yaml.safe_load(f)
+            except (yaml.YAMLError, UnicodeDecodeError) as error:
+                raise refusal(
+                    error, "CONFIGURATION_INVALID", variant="correct", details={"field": "config", "check": "decode"}
+                )
         elif ext == ".json":
-            config = json.load(f)
+            try:
+                config = json.load(f)
+            except ValueError as error:  # also UnicodeDecodeError
+                raise refusal(
+                    error, "CONFIGURATION_INVALID", variant="correct", details={"field": "config", "check": "decode"}
+                )
         else:
             raise ValueError(f"Unsupported config file format '{ext}'. Use .yaml, .yml, or .json.")
+    if not isinstance(config, dict):
+        raise refusal(
+            ValueError(f"The configuration file {os.path.basename(path)} must hold a mapping of sections."),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "config", "check": "mapping"},
+        )
     return config
 
 

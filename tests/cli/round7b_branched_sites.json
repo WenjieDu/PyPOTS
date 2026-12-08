@@ -1,0 +1,22 @@
+{
+  "cli/agent_contract.py": [
+    [
+      "invoke",
+      "010ea63e8022f0262e30464ebc9887ebb88cda93f97e5202718fe44d216e36bc"
+    ]
+  ],
+  "utils/tsa_cli_core.py": [
+    [
+      "wrap",
+      "21f06dd726dbf079f1cc4d01d97f6434c4a9874271ad8422892b5c366ece5a63"
+    ],
+    [
+      "detail_path_problem",
+      "631362fe1fdfc46b3300602c68d6a869560b78106499b52d9d2df27e3bea25c9"
+    ],
+    [
+      "render",
+      "24a0da3dee3eae91e86d336de6125d1224fde044397e3c9a317c3c4be3b00523"
+    ]
+  ]
+}

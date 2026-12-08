@@ -8,6 +8,8 @@ from ai4ts.data_protocols.preparation.scaling import fit_scaler, transform_value
 from ai4ts.evaluation.anomaly import score
 from ai4ts.evaluation.tables import prediction_table
 
+from pypots.utils.refusals import refusal
+
 from ...cli.workflows.model_registry import filter_model_kwargs, get_model_class
 from ...imputation.backtest.candidates import build_model
 from ...model_recommendation import recommend_hyperparams
@@ -51,7 +53,12 @@ def _candidate_settings(name, overrides):
     overrides = overrides.copy()
     cap = overrides.pop("train_windows", None)
     if cap is not None and (type(cap) is not int or cap < 1):
-        raise ValueError("train_windows must be a positive integer.")
+        raise refusal(
+            ValueError("train_windows must be a positive integer."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "train_windows", "check": "positive_integer", "minimum": 1},
+        )
     return cls, overrides, cap
 
 
@@ -70,7 +77,12 @@ def validate_candidates(source, plan, candidates, *, configs=None, window=32, ma
 
     configs = configs or {}
     if set(configs) - set(candidates):
-        raise ValueError("Only requested neural candidates accept constructor overrides.")
+        raise refusal(
+            ValueError("Only requested neural candidates accept constructor overrides."),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "candidate", "check": "requested"},
+        )
     if candidates:
         _, inputs = build_positions(source, plan, "val")
         for name in candidates:

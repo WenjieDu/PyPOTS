@@ -21,6 +21,8 @@ from ai4ts.evaluation.scoring import FORECAST_SELECTION_METRICS, forecast_select
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from ...cli.workflows.model_registry import list_available_models
+from ...utils.refusals import refusal
+from ...utils.tsa_cli_core import carries_contract
 from .artifacts import lock_run, progress, read_candidate, recorded_budget, versions
 from .baselines import baseline_predictions
 from .budget import STOP_REASONS, _estimate_candidates, _measure, _record_cost, _time_share, budget_summary
@@ -95,9 +97,14 @@ def select(
     if not baselines_only and candidates is None:
         raise SelectionUsageError("Supply --candidates or use --baselines_only.")
     if not math.isfinite(budget_seconds) or budget_seconds <= 0:
-        raise ValueError("Set --budget_seconds to a finite positive duration.")
+        raise refusal(
+            ValueError("Set --budget_seconds to a finite positive duration."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "budget_seconds", "check": "finite_positive", "minimum": 0},
+        )
     if estimate_only and resume:
-        raise ValueError("--estimate_only cannot be combined with --resume. Drop --resume to probe only.")
+        raise SelectionUsageError("--estimate_only cannot be combined with --resume. Drop --resume to probe only.")
     device = forecasting_device(device)
     if search_space and not tune_trials:
         raise ValueError("--search_space requires --tune_trials. Add --tune_trials 10 or drop --search_space.")
@@ -110,6 +117,8 @@ def select(
             raise ValueError("Run ai4ts-cli data plan --task forecasting with your original input and split options.")
         period = seasonal_period(plan, period)
     except (KeyError, TypeError, ValueError) as error:
+        if carries_contract(error):
+            raise  # a stated refusal of the plan, such as AI4TS's PLAN_NOT_READY, is reported as its wrapper
         raise ValueError(
             f"{error} Check errors and unresolved in --plan. Regenerate with ai4ts-cli data plan --task forecasting "
             "for the same --input and split if needed, or correct --seasonal_period."

@@ -7,9 +7,19 @@ from numbers import Integral
 
 from ai4ts.evaluation.bootstrap import bootstrap_settings
 from ai4ts.evaluation.positions import forecast_bootstrap_grid, positions_from_registry
-from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
+from ai4ts.evaluation.receipts import (
+    check_artifacts,
+    complete_test,
+    read_receipts,
+    read_recorded_task_state,
+    read_run,
+    write_json,
+)
 from ai4ts.evaluation.scoring import block_steps, raw_forecasts, test_report
 from ai4ts.evaluation.tables import prediction_table, write_tables
+
+from pypots.utils.refusals import classified, refusal
+from pypots.utils.tsa_cli_core import carries_contract, from_error
 
 from .artifacts import run_lock
 from .attempts import scoring_attempt
@@ -25,7 +35,12 @@ def validate_bootstrap(plan, *, replicates, block, source=None):
     This check only uses the plan and does not open the held-out split.
     """
     if isinstance(replicates, bool) or not isinstance(replicates, Integral) or replicates < 1:
-        raise ValueError("Use --bootstrap with a positive number of replicates.")
+        raise refusal(
+            ValueError("Use --bootstrap with a positive number of replicates."),
+            "BOOTSTRAP_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "replicates", "check": "positive_integer", "task": "forecasting"},
+        )
     length = block_steps(plan, block)
     if source is not None:
         _, span = forecast_bootstrap_grid(source, plan)
@@ -43,7 +58,9 @@ def test_run(
         candidates = [row for row in selection["candidates"] if row["status"] in ("trained", "evaluated")]
         if predict_external is None and any(row["status"] == "evaluated" for row in candidates):
             raise ValueError("This run has external candidates. Use its originating workflow to evaluate test.")
-        state = read_json(output / "task_state.json")
+        # The frozen state is a digest-checked run record: check it before test access is recorded.
+        check_artifacts(output, manifest)
+        state = read_recorded_task_state(output / "task_state.json", "forecasting")
         bootstrap = {
             "replicates": replicates,
             "block": block,
@@ -79,7 +96,15 @@ def test_run(
                         table = predict_external(candidate, raw, train_rows, positions)
                 except Exception as error:
                     if method == selected:
-                        raise RuntimeError(f"Selected model {method} failed on test: {error}") from error
+                        failure = classified(
+                            RuntimeError(f"Selected model {method} failed on test: {error}"), "INTERNAL"
+                        )
+                        if carries_contract(error):
+                            cause = from_error(error, "pypots-cli")
+                            if cause["category"] != "USAGE":
+                                failure.diagnostic = cause
+                                failure.category = cause["category"]
+                        raise failure from error
                     failures[method] = {"status": "failed", "error_type": type(error).__name__, "message": str(error)}
                 else:
                     tables[method] = table

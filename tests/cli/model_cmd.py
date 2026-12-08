@@ -18,6 +18,7 @@ from pypots.cli.model import model
 from pypots.cli.pypots_cli import cli
 from pypots.model_docs import describe_model, parse_model_docstring
 from pypots.utils._model_registry import get_model_class, list_available_models
+from pypots.utils.tsa_cli_core import load_child
 from pypots.version import __version__
 from tests.cli.config import PROJECT_ROOT_DIR
 
@@ -63,7 +64,7 @@ def test_model_list_json(task_args):
     result = CliRunner().invoke(cli, ["model", "list", "--json", *task_args])
 
     assert result.exit_code == 0, result.output
-    rows = json.loads(result.stdout)["data"]["models"]
+    rows = load_child(result.stdout)["data"]["models"]
     expected = {"task": "imputation", "model": "SAITS", "summary": "The PyTorch implementation of the SAITS model."}
     assert any(expected.items() <= row.items() for row in rows)
     assert {row["task"] for row in rows} == (

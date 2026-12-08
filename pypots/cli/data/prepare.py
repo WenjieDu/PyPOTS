@@ -3,15 +3,25 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import json
 import os
 import shlex
+from pathlib import Path
 
 import click
+
+from pypots.utils.refusals import refusal
 
 from ..agent_contract import publish
 from ..base import safe_print
 from ..workflows.data_operations.preparation import prepare_files, require_source_bridge
+
+
+def _declaration(path):
+    """Decode a supplied JSON declaration; AI4TS types bad JSON, a non-object root and non-finite values."""
+    from ai4ts.data_protocols.temporal.sources import declaration
+
+    # declaration() refuses a link itself, so pass the file that the named path resolves to.
+    return declaration(Path(path).resolve())
 
 
 @click.command(
@@ -142,14 +152,11 @@ def data_prepare(
     ):
         require_source_bridge()
     if task_state:
-        with open(task_state) as stream:
-            task_state = json.load(stream)
+        task_state = _declaration(task_state)
     if feature_units is not None:
-        with open(feature_units) as stream:
-            feature_units = json.load(stream)
+        feature_units = _declaration(feature_units)
     if unit_state is not None:
-        with open(unit_state) as stream:
-            unit_state = json.load(stream)
+        unit_state = _declaration(unit_state)
     if target_features is not None:
         target_features = [c.strip() for c in target_features.split(",")]
     scaler_state = None
@@ -160,30 +167,52 @@ def data_prepare(
     if preprocessing and batch_mode and not train_path and scaler_state is None:
         raise click.UsageError("standard-v1 requires training input or --scaler")
     if schema_mapping:
-        with open(schema_mapping) as stream:
-            schema_mapping = json.load(stream)
+        schema_mapping = _declaration(schema_mapping)
     if require_pipeline and batch_mode and not train_path:
         raise click.UsageError("Source-aware batch preparation requires --train to fix feature/window configuration.")
 
     if ingestion_plan is not None:
         if batch_mode:
-            raise click.UsageError("A source-bound plan uses one original --input and an explicit --set_type")
-        with open(ingestion_plan) as stream:
-            ingestion_plan = json.load(stream)
+            raise refusal(
+                click.UsageError("A source-bound plan uses one original --input and an explicit --set_type"),
+                "PLAN_INPUT_MISMATCH",
+                variant="syntax",
+                message="Batch input cannot be used with a source-bound plan.",
+                details={"options": ["--plan", "--train/--val/--test"], "options_total": 2},
+            )
         try:
             from ai4ts.data_protocols.preparation.ingestion_plans import validate_ingestion_plan
+            from ai4ts.data_protocols.preparation.plan_files import read_ingestion_plan
 
+            # A plan has its own reader: AI4TS writes indented plans that can exceed the generic declaration size cap.
+            ingestion_plan = read_ingestion_plan(Path(ingestion_plan))
             validate_ingestion_plan(ingestion_plan, input_path)
         except ImportError as error:
             raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages") from error
         if task is not None and task != ingestion_plan["request"]["task"]:
-            raise click.UsageError(
-                f"Plan/task override conflict. Drop --task or set --task {ingestion_plan['request']['task']}."
+            raise refusal(
+                click.UsageError(
+                    f"Plan/task override conflict. Drop --task or set --task {ingestion_plan['request']['task']}."
+                ),
+                "PLAN_OVERRIDE_MISMATCH",
+                variant="inherit",
+                details={"field": "task", "option": "--task"},
             )
         task = ingestion_plan["request"]["task"]
         preprocessing = preprocessing or "standard-v1"
     if task is None:
         raise click.UsageError("Provide --task or a ready --plan")
+
+    if click.get_current_context().get_parameter_source("missing_rate") == click.core.ParameterSource.COMMANDLINE:
+        from ai4ts.data_protocols.preparation.source_splits import split_option_problem
+
+        if split_option_problem(set_type or "train", missing_rate):
+            raise refusal(
+                click.UsageError("Invalid split role or artificial missing rate"),
+                "SPLIT_OPTIONS_INVALID",
+                variant="rerun",
+                details={"option": "--missing_rate", "minimum": 0, "maximum": 1},
+            )
 
     all_summaries = prepare_files(
         input_path,

@@ -120,11 +120,16 @@ def execute_command(command: str, verbose: bool = True):
         stdout_output, stderr_output = exec_result.stdout, exec_result.stderr
 
     if exec_result.returncode != 0:
-        raise RuntimeError(
+        error = RuntimeError(
             f"Command failed (exit code {exec_result.returncode}).\n"
             f"stderr tail:\n{stderr_output[-_OUTPUT_TAIL_LENGTH:]}\n"
             f"stdout tail:\n{stdout_output[-_OUTPUT_TAIL_LENGTH:]}"
         )
+        error.category = "INTERNAL"
+        error.diagnostic_message = (
+            f"Command failed (exit code {exec_result.returncode}). Inspect the local command output."
+        )
+        raise error
     return exec_result
 
 
@@ -152,9 +157,11 @@ def check_if_under_root_dir(strict: bool = True):
     )
 
     if strict and not check_result:
-        raise RuntimeError(
+        error = RuntimeError(
             f"Current directory {os.getcwd()} is missing PyPOTS checkout files. "
             "Change to the PyPOTS root containing pyproject.toml, pypots/, docs/ and .github/, then retry."
         )
+        error.category = "ENVIRONMENT"
+        raise error
 
     return check_result

@@ -12,6 +12,7 @@ from click.testing import CliRunner
 from jsonschema import Draft202012Validator
 
 from pypots.cli.pypots_cli import cli
+from pypots.utils.tsa_cli_core import load_child
 
 SCHEMA = Path(__file__).resolve().parents[2] / "docs" / "tsa-cli-1.schema.json"
 VALIDATOR = Draft202012Validator(json.loads(SCHEMA.read_text(encoding="utf-8")))
@@ -30,7 +31,8 @@ def command_leaves(group, prefix=()):
 
 def assert_response(result, path, status, exit_code):
     assert result.exit_code == exit_code, result.output
-    response = json.loads(result.stdout)
+    VALIDATOR.validate(json.loads(result.stdout))
+    response = load_child(result.stdout)
     VALIDATOR.validate(response)
     assert (response["tool"], response["command"], response["status"]) == ("pypots-cli", " ".join(path), status)
     return response
@@ -69,7 +71,7 @@ def required_args(command, tmp_path):
 def test_usage_error(path, command):
     result = CliRunner().invoke(cli, [*path, "--json", "--unknown-option"])
     response = assert_response(result, path, "error", 2)
-    assert response["diagnostics"][0]["code"] == "PYPOTS_USAGE"
+    assert response["diagnostics"][0]["category"] == "USAGE"
     assert "--unknown-option" in response["diagnostics"][0]["message"]
 
 
@@ -83,7 +85,7 @@ def test_input_error(path, command, tmp_path, monkeypatch):
     monkeypatch.setattr(command, "callback", invalid_input)
     result = CliRunner().invoke(cli, [*path, *required_args(command, tmp_path), "--json"])
     response = assert_response(result, path, "error", 1)
-    assert response["diagnostics"][0]["code"] == "PYPOTS_INPUT"
+    assert response["diagnostics"][0]["category"] == "INPUT"
     assert "operation detail" in result.stderr
 
 
@@ -91,8 +93,11 @@ def test_empty_run_has_structured_failure(tmp_path):
     path = ("backtest", "show")
     result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--json"])
     response = assert_response(result, path, "error", 1)
-    assert response["diagnostics"][0]["code"] == "PYPOTS_STATE"
-    assert response["diagnostics"][0]["fix"]
+    refusal = response["diagnostics"][0]
+    assert refusal["category"] == "STATE"
+    assert refusal["cause"]["origin"] == "ai4ts-cli"
+    assert refusal["cause"]["reason"] == "RUN_MANIFEST_MISSING"
+    assert refusal["cause"]["fix"] and refusal["cause"]["requires_approval"] is True
 
 
 def test_models_list_success():
@@ -142,14 +147,14 @@ def test_backtest_groups_publish_verified_output(tmp_path, monkeypatch):
         assert assert_response(result, path, "ok", 0)["data"]["status"] == "verified"
 
 
-def test_backtest_unscored_stage_needs_input(tmp_path, monkeypatch):
+def test_backtest_unscored_stage_is_ok(tmp_path, monkeypatch):
     from importlib import import_module
 
     show = import_module("pypots.cli.backtest.show")
     monkeypatch.setattr(show, "show_run", lambda *_: {"status": "not_tested"})
     path = ("backtest", "show")
     result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--section", "test", "--json"])
-    response = assert_response(result, path, "needs_input", 0)
+    response = assert_response(result, path, "ok", 0)
     assert response["data"]["status"] == "not_tested"
     assert response["next_steps"][0]["command"].startswith("pypots-cli backtest test")
 
@@ -158,3 +163,73 @@ def test_command_uses_registered_name_with_module_launcher():
     path = ("block", "list")
     result = CliRunner().invoke(cli, [*path, "--json"], prog_name="python -m pypots.cli.pypots_cli")
     assert_response(result, path, "ok", 0)
+
+
+@pytest.mark.parametrize(
+    "fault,reason,code",
+    [
+        ("occupied", "DETAIL_OUTPUT_OCCUPIED", 1),
+        ("inside", "DETAIL_OUTPUT_INVALID", 2),
+    ],
+)
+def test_detail_destination_refusal(tmp_path, monkeypatch, fault, reason, code):
+    from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced
+
+    source = tmp_path / "source.csv"
+    source.write_text("x\n1\n")
+    output = tmp_path / "output"
+
+    if fault == "occupied":
+        detail = tmp_path / "detail.json"
+        detail.write_text("original")
+        args = ["data", "convert", "--input", str(source), "--output", str(output)]
+    else:
+        detail = output / "detail.json"
+        args = ["data", "convert", "--input", str(source), "--output", str(output)]
+    result = CliRunner().invoke(cli, [*args, "--detail-output", str(detail)])
+    assert result.exit_code == code, (result.output, result.exception)
+    response = json.loads(result.stdout)
+    assert_produced(response, REGISTRY, reason, "fresh")
+    if fault == "occupied":
+        assert detail.read_text() == "original"
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("group", [(), ("imputation",), ("anomaly",), ("classification",), ("clustering",)])
+@pytest.mark.parametrize("typed", [True, False])
+def test_nonchecker_first_failure(tmp_path, monkeypatch, group, typed):
+    from ai4ts.evaluation import anomaly, samples
+    from ai4ts.refusals import refusal
+
+    from pypots.forecasting.backtest import verification as forecast
+    from pypots.imputation.backtest import verification as imputation
+
+    def fail(*args, **kwargs):
+        if typed:
+            raise refusal(
+                ValueError("legacy display"),
+                "ANALYSIS_BINDING_MISMATCH",
+                variant="restore",
+                details={"check": "shape"},
+                message="Verified record shape differs.",
+            )
+        raise ValueError("Unexpected verifier failure.")
+
+    for module in (forecast, imputation, anomaly, samples):
+        monkeypatch.setattr(module, "verify_run", fail)
+    args = ["backtest", *group, "verify", "--run", str(tmp_path)]
+    human = CliRunner().invoke(cli, args)
+    machine = CliRunner().invoke(cli, [*args, "--json"])
+    assert human.exit_code == machine.exit_code == 1
+    value = json.loads(machine.stdout)
+    assert len(value["diagnostics"]) == 1 and "checks" not in value["data"]
+    diagnostic = value["diagnostics"][0]
+    if typed:
+        assert diagnostic["category"] == "STATE"
+        assert diagnostic["message"] == diagnostic["cause"]["message"] == "Verified record shape differs."
+        assert diagnostic["cause"]["reason"] == "ANALYSIS_BINDING_MISMATCH"
+        assert diagnostic["cause"]["requires_approval"] is True
+    else:
+        assert diagnostic["category"] == "INTERNAL"
+        assert diagnostic["message"] == "Unexpected verifier failure."
+        assert not {"reason", "fix", "fix_commands"} & diagnostic.keys()

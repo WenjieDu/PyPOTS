@@ -1,0 +1,49 @@
+"""Producer-owned PyPOTS refusals, preserving exception types and persisted strings."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
+
+import json
+from pathlib import Path
+
+from . import tsa_cli_core as core
+
+
+def resume_variant(bound_plan, saved):
+    """A retry without approval requires an intact recorded plan; unknown is conservative."""
+    from ai4ts.data_protocols.preparation.registry import file_sha256
+
+    try:
+        run = bound_plan.parent
+        manifest = json.loads((run / "manifest.json").read_text())
+        hashes = manifest["artifacts"]
+        intact = (
+            file_sha256(bound_plan) == saved["identity"]["plan_sha256"] == hashes["plan.json"]
+            and file_sha256(run / "run.json") == hashes["run.json"]
+        )
+    except (OSError, KeyError, TypeError, ValueError):
+        intact = False
+    return "invocation_mismatch" if intact else "bound_config_changed"
+
+
+def classified(error, category):
+    """State a category at a producer without inventing a reason or recovery."""
+    error.category = category
+    return error
+
+
+def refusal_details(reason, details):
+    """Bound optional echoes against the installed registry without cutting values."""
+    return core.bounded_refusal_details(core.load_registry(Path(__file__).with_name("reasons.json")), reason, details)
+
+
+def refusal(error, reason, *, variant=None, details=None, message=None):
+    """State a registered producer refusal while preserving its exception type."""
+    return core.registered_error(
+        error,
+        core.load_registry(Path(__file__).with_name("reasons.json")),
+        reason,
+        variant=variant,
+        details=refusal_details(reason, details),
+        message=message,
+    )

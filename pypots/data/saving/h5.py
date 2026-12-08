@@ -8,11 +8,21 @@ Data saving utilities with HDF5.
 import json
 import os
 from datetime import datetime
+from pathlib import Path
 
 import h5py
 
+from pypots.utils.refusals import refusal
+
 from ...utils.file import create_dir_if_not_exist, extract_parent_dir
 from ...utils.logging import logger
+
+
+def h5_read_refusal(problem, path, error):
+    """Classify the actual HDF5 failure, retaining the caller's exception type and message."""
+    if error.errno is not None:
+        return refusal(problem, "FILE_INACCESSIBLE", variant="restore_access", details={"path": Path(path).name})
+    return refusal(problem, "DATASET_INVALID", variant="matching_dataset", details={"check": "format"})
 
 
 def save_dict_into_h5(
@@ -127,6 +137,77 @@ def load_dict_from_h5(
     return data
 
 
+def _recorded_registry(handle, data_path):
+    """Establish ownership by a matching producer registry, not a file name or task-state attribute."""
+    try:
+        from ai4ts.data_protocols.preparation.registry import WindowRegistry
+
+        binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
+        registry = WindowRegistry.from_json(
+            Path(data_path).with_suffix("").with_name(Path(data_path).stem + "_registry.json")
+        )
+        if binding.get("task_state_sha256") and binding == registry.prediction_binding():
+            return registry
+    except (ImportError, OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass
+    return None
+
+
+def _binding_refusal(error, message, field, registry, *, cause=None):
+    """Reject inconsistent binding metadata without guessing who produced the file."""
+    if registry is not None:
+        raise refusal(
+            error, "PREDICTION_BINDING_MISMATCH", variant="recover", message=message, details={"field": field}
+        ) from cause
+    raise refusal(
+        error,
+        "DATASET_INVALID",
+        variant="matching_dataset",
+        message=message,
+        details={"check": "binding", "field": field},
+    ) from cause
+
+
+def _prediction_registry(predicted, inputs, input_path):
+    """A prediction is recorded only if it carries the proven input binding."""
+    registry = _recorded_registry(inputs, input_path)
+    if registry is not None and predicted.attrs.get("pypots_binding") == inputs.attrs.get("pypots_binding"):
+        return registry
+    return None
+
+
+def _component_attribute(handle, attribute, field, registry, default="null"):
+    """Decode a bound attribute at the reader boundary."""
+    try:
+        return json.loads(handle.attrs.get(attribute, default))
+    except (json.JSONDecodeError, UnicodeDecodeError, TypeError) as error:
+        _binding_refusal(error, str(error), field, registry)
+
+
+def _component_digest(state, digest, field, registry, mismatch, message):
+    """Check content identity before interpreting a changed component."""
+    from ai4ts.data_protocols.preparation.scaling import state_sha256
+
+    try:
+        actual = state_sha256(state)
+    except ValueError as error:
+        _binding_refusal(error, str(error), field, registry)
+    if actual != digest:
+        _binding_refusal(ValueError(mismatch), message, field, registry)
+
+
+def _validate_component(validator, field, registry, *args):
+    """Translate a validator refusal only at a proven binding, retaining its diagnostic."""
+    try:
+        return validator(*args)
+    except ValueError as error:
+        if getattr(error, "reason", None) == "FEATURE_SEMANTICS_MISMATCH":
+            _binding_refusal(ValueError(str(error)), str(error), field, registry, cause=error)
+        if registry is None or getattr(error, "category", None) != "INPUT":
+            raise
+        _binding_refusal(ValueError(str(error)), str(error), field, registry, cause=error)
+
+
 def load_bound_h5(path):
     """Load HDF5 arrays and validate recorded semantic and preprocessing metadata.
 
@@ -142,61 +223,107 @@ def load_bound_h5(path):
     """
     data = load_dict_from_h5(str(path))
     with h5py.File(path) as handle:
-        binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
+        registry = _recorded_registry(handle, path)
+        binding = _component_attribute(handle, "pypots_binding", "binding", None, "{}")
+        if not isinstance(binding, dict):
+            _binding_refusal(ValueError("Invalid input binding"), "Invalid input binding", "binding", None)
         inputs = sources = binding.get("feature_columns")
-        if binding.get("task") == "forecasting" and binding.get("task_state_sha256"):
-            # AI4TS binds forecast inputs in model layout (targets first, lead columns), while the scaler and units
-            # keep the source order recorded in the task state; that state is hash-checked below.
-            saved = json.loads(handle.attrs.get("task_state", "null"))
-            sources = ((saved if isinstance(saved, dict) else {}).get("roles") or {}).get("feature_cols") or inputs
+        state = scaler = None
+        if binding.get("task_state_sha256"):
+            state = _component_attribute(handle, "task_state", "task_state", registry)
+            _component_digest(
+                state,
+                binding["task_state_sha256"],
+                "task_state",
+                registry,
+                "Task state/input binding mismatch",
+                "The task state differs from the input binding.",
+            )
+        if binding.get("preprocessing"):
+            scaler = _component_attribute(handle, "scaler_state", "scaler", registry)
+            _component_digest(
+                scaler,
+                binding.get("scaler_sha256"),
+                "scaler",
+                registry,
+                "Scaler/input binding mismatch",
+                "The scaler differs from the input binding.",
+            )
+        if binding.get("task_state_sha256"):
+            from ai4ts.data_protocols.preparation.task_state import validate_task_state
+
+            _validate_component(validate_task_state, "task_state", registry, state, binding.get("task"))
+            if binding.get("task") == "forecasting":
+                # Forecast model inputs are routed, while scaler and units retain source order.
+                sources = state["roles"]["feature_cols"] or inputs
         if "feature_semantics" in handle.attrs or "feature_semantics_sha256" in binding:
             from ai4ts.data_protocols.metadata.feature_semantics import validate_semantic_binding
 
-            semantics = json.loads(handle.attrs.get("feature_semantics", "null"))
+            semantics = _component_attribute(handle, "feature_semantics", "feature_semantics", registry)
             if semantics is None or not binding.get("feature_semantics_sha256"):
-                raise ValueError("Incomplete feature semantics/input binding")
-            data["feature_semantics"] = validate_semantic_binding(
+                _binding_refusal(
+                    ValueError("Incomplete feature semantics/input binding"),
+                    "Incomplete feature semantics/input binding",
+                    "feature_semantics",
+                    registry,
+                )
+            data["feature_semantics"] = _validate_component(
+                validate_semantic_binding,
+                "feature_semantics",
+                registry,
                 semantics,
                 binding["feature_semantics_sha256"],
                 sources,
                 binding.get("source_sha256"),
             )
         if binding.get("preprocessing"):
-            from ai4ts.data_protocols.preparation.scaling import state_sha256, validate_scaler
+            from ai4ts.data_protocols.preparation.scaling import validate_scaler
 
-            state = json.loads(handle.attrs.get("scaler_state", "null"))
-            validate_scaler(state, sources)
-            if state_sha256(state) != binding.get("scaler_sha256"):
-                raise ValueError("Scaler/input binding mismatch")
-            data["scaler_state"] = state
+            _validate_component(validate_scaler, "scaler", registry, scaler, sources)
+            data["scaler_state"] = scaler
         if binding.get("task_state_sha256"):
-            from ai4ts.data_protocols.preparation.scaling import state_sha256
-            from ai4ts.data_protocols.preparation.task_state import validate_task_state
-
-            state = json.loads(handle.attrs.get("task_state", "null"))
-            validate_task_state(state, binding.get("task"))
             if (
-                state_sha256(state) != binding["task_state_sha256"]
-                or state["roles"]["feature_cols"] != sources
+                state["roles"]["feature_cols"] != sources
                 or state.get("input_features", state["roles"]["feature_cols"]) != inputs
                 or state.get("scaler_state") != data.get("scaler_state")
             ):
-                raise ValueError("Task state/input binding mismatch")
+                _binding_refusal(
+                    ValueError("Task state/input binding mismatch"),
+                    "The task state differs from the input binding.",
+                    "task_state",
+                    registry,
+                )
             data["task_state"] = state
             if state.get("feature_semantics") is not None:
                 from ai4ts.data_protocols.metadata.feature_semantics import prepare_feature_semantics
 
                 semantics = data.get("feature_semantics")
                 if semantics is None:
-                    raise ValueError("Missing input units declared by training state")
-                prepare_feature_semantics(
-                    semantics["units"], sources, binding["source_sha256"], state["feature_semantics"]
+                    _binding_refusal(
+                        ValueError("Missing input units declared by training state"),
+                        "Missing input units declared by training state",
+                        "feature_semantics",
+                        registry,
+                    )
+                _validate_component(
+                    prepare_feature_semantics,
+                    "feature_semantics",
+                    registry,
+                    semantics["units"],
+                    sources,
+                    binding["source_sha256"],
+                    state["feature_semantics"],
                 )
             if state["task"] == "forecasting":
                 if state["target_features"] != binding.get("target_features") or state["n_pred_steps"] != binding.get(
                     "n_pred_steps"
                 ):
-                    raise ValueError("Forecast state/target binding mismatch")
+                    _binding_refusal(
+                        ValueError("Forecast state/target binding mismatch"),
+                        "The forecast target or horizon differs from the input binding.",
+                        "target",
+                        registry,
+                    )
                 data["target_features"] = state["target_features"]
     return data
 
@@ -218,7 +345,12 @@ def save_bound_predictions(predictions, output_path, input_path):
     if os.path.abspath(output_path) == os.path.abspath(input_path) or (
         os.path.exists(output_path) and os.path.samefile(output_path, input_path)
     ):
-        raise ValueError("Prediction output must not overwrite its input dataset. Set --output to a separate H5 file.")
+        raise refusal(
+            ValueError("Prediction output must not overwrite its input dataset. Set --output to a separate H5 file."),
+            "OUTPUT_PATH_UNSAFE",
+            variant="fresh",
+            message="The prediction output refers to its input dataset.",
+        )
 
     save_dict_into_h5(predictions, str(output_path))
     with h5py.File(input_path, "r") as source, h5py.File(output_path, "a") as target:
@@ -268,12 +400,22 @@ def validate_bound_predictions(prediction_path, input_path):
 
     with h5py.File(prediction_path) as predicted, h5py.File(input_path) as inputs:
         if "input_sha256" in predicted.attrs and predicted.attrs["input_sha256"] != _file_sha256(input_path):
-            raise ValueError(
-                "Prediction input fingerprint mismatch. Set --ground_truth to the exact H5 used for prediction."
+            _binding_refusal(
+                ValueError(
+                    "Prediction input fingerprint mismatch. Set --ground_truth to the exact H5 used for prediction."
+                ),
+                "The input fingerprint differs from the prediction binding.",
+                "input_sha256",
+                _prediction_registry(predicted, inputs, input_path),
             )
         if "pypots_binding" in predicted.attrs and predicted.attrs["pypots_binding"] != inputs.attrs.get(
             "pypots_binding"
         ):
-            raise ValueError(
-                "Prediction/source/registry binding mismatch. Use --predictions and --ground_truth from the same prepared H5."
+            _binding_refusal(
+                ValueError(
+                    "Prediction/source/registry binding mismatch. Use --predictions and --ground_truth from the same prepared H5."
+                ),
+                "The prepared inputs and predictions have different bindings.",
+                "registry",
+                None,
             )

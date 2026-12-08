@@ -8,6 +8,8 @@ from pathlib import Path
 
 import click
 
+from pypots.utils.refusals import refusal
+
 RUN_OPTION = click.option(
     "--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path)
 )
@@ -47,7 +49,22 @@ EXPLORATORY = click.option("--exploratory", is_flag=True, help="Score separately
 EXPLORATORY_REASON = click.option("--reason", help="Reason for the exploratory scoring attempt.")
 
 
-def test_mode(retry, exploratory):
+def test_mode(retry, exploratory, reason=None):
+    from ai4ts.evaluation.receipts import attempt_option_problem
+
     if retry and exploratory:
-        raise click.UsageError("Choose either --retry or --exploratory.")
-    return "retry" if retry else "exploratory" if exploratory else "first"
+        raise refusal(
+            click.UsageError("Choose either --retry or --exploratory."),
+            "TEST_ATTEMPT_OPTIONS_INVALID",
+            variant="recover",
+            details={"options": ["--retry", "--exploratory"], "options_total": 2},
+        )
+    mode = "retry" if retry else "exploratory" if exploratory else "first"
+    if attempt_option_problem(mode, reason):
+        raise refusal(
+            click.UsageError("Use a first attempt, --retry, or --exploratory with --reason."),
+            "TEST_ATTEMPT_OPTIONS_INVALID",
+            variant="recover",
+            details={"options": ["--retry", "--reason"] if retry else ["--reason"], "options_total": 2 if retry else 1},
+        )
+    return mode

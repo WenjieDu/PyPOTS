@@ -18,8 +18,16 @@ import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
 
-from .artifact import FORMAT_ID, ArtifactFormatError, decode_metadata, encode_metadata, new_metadata
+from .artifact import (
+    FORMAT_ID,
+    ArtifactFormatError,
+    ArtifactFormatUnsupported,
+    decode_metadata,
+    encode_metadata,
+    new_metadata,
+)
 from .logging import logger
+from .refusals import refusal
 
 _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY = "weights_only" in inspect.signature(torch.load).parameters
 # Match torch.save's legacy binary format by its serialized constant, not by
@@ -184,7 +192,7 @@ def load_checkpoint(path, *, trusted_legacy=False):
         prefix = source.read(64)
         if prefix.startswith((b"PK\x03\x04", *_LEGACY_MAGIC)):
             if trusted_legacy is not True:
-                raise LegacyCheckpointError(_LEGACY_REFUSAL)
+                raise refusal(LegacyCheckpointError(_LEGACY_REFUSAL), "ARTIFACT_FORMAT_LEGACY", variant="recover")
             logger.warning("Loading a trusted legacy PyTorch checkpoint can execute code. Verify its provenance.")
             source.seek(0)
             kwargs = {"map_location": "cpu"}
@@ -218,13 +226,19 @@ def load_checkpoint(path, *, trusted_legacy=False):
 def _read_metadata(checkpoint):
     header = checkpoint.metadata() or {}
     if header.get("format") != FORMAT_ID or set(header) != {"format", "metadata"}:
+        stem, _, version = str(header.get("format", "")).rpartition("-v")
+        current = FORMAT_ID.rpartition("-v")
+        if stem == current[0] and version.isdigit() and int(version) > int(current[2]):
+            raise ArtifactFormatUnsupported(f"The artifact uses the newer format {header['format']}.")
         raise ArtifactFormatError("Unsupported PyPOTS checkpoint format.")
     try:
         metadata = decode_metadata(header["metadata"])
     except ArtifactFormatError:
         raise
     except (ValueError, TypeError, KeyError, RecursionError) as error:
-        raise CheckpointMetadataError(f"Invalid PyPOTS checkpoint metadata: {error}") from error
+        raise refusal(
+            CheckpointMetadataError(f"Invalid PyPOTS checkpoint metadata: {error}"), "ARTIFACT_METADATA_INVALID"
+        ) from error
     keys = set(checkpoint.keys())
     state = metadata["state"]
     if len(keys) != state["tensor_count"]:
@@ -242,7 +256,7 @@ def inspect_checkpoint(path):
         raise FileNotFoundError(f"Checkpoint is not a regular file: {path}")
     with open(path, "rb") as source:
         if source.read(64).startswith((b"PK\x03\x04", *_LEGACY_MAGIC)):
-            raise LegacyCheckpointError(_LEGACY_REFUSAL)
+            raise refusal(LegacyCheckpointError(_LEGACY_REFUSAL), "ARTIFACT_FORMAT_LEGACY", variant="recover")
     with safe_open(str(path), framework="pt", device="cpu") as checkpoint:
         return _read_metadata(checkpoint)
 

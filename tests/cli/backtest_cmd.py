@@ -24,7 +24,7 @@ def _plan(source, path, split_policy="entity_chronological"):
         source,
         task="forecasting",
         roles={
-            "sample_id_col": "station",
+            "sample_id_col": "sensor",
             "timestamp_col": "time",
             "label_col": None,
             "feature_cols": ["aux", "y"],
@@ -47,7 +47,7 @@ def source_plan(tmp_path):
     times = pd.date_range("2024-01-01", periods=100, freq="6h")
     frame = pd.concat(
         [
-            pd.DataFrame({"station": name, "time": times, "aux": -100 - np.arange(100), "y": base + np.arange(100) % 4})
+            pd.DataFrame({"sensor": name, "time": times, "aux": -100 - np.arange(100), "y": base + np.arange(100) % 4})
             for name, base in (("b", 20), ("a", 2))
         ],
         ignore_index=True,
@@ -78,10 +78,16 @@ def _args(source, plan, output, *args, candidates="DLinear,MixLinear", max_epoch
     ]
 
 
-def _invoke(args):
+def _invoke(args, *, response=False):
     result = CliRunner().invoke(cli, args)
     assert result.exit_code == 0, (result.output, result.exception)
-    return json.loads(result.stdout)["data"]
+    document = json.loads(result.stdout)
+    return document if response else document["data"]
+
+
+def _step(document, word):
+    """The argv of the next step whose command adds or retries, from a full response."""
+    return next(step["argv"] for step in document["next_steps"] if word in step["argv"])
 
 
 def _read(path):
@@ -279,7 +285,7 @@ def test_baselines_use_last_finite_entity_history_and_count_fallbacks():
 
     raw = pd.DataFrame(
         {
-            "station": ["a"] * 6 + ["b"] * 6,
+            "sensor": ["a"] * 6 + ["b"] * 6,
             "y": [8, np.nan, np.nan, 11, 13, 18, np.nan, np.nan, np.nan, 22, np.nan, 30],
         }
     )
@@ -289,7 +295,7 @@ def test_baselines_use_last_finite_entity_history_and_count_fallbacks():
     ]
     registry = WindowRegistry(
         entries=entries,
-        column_roles={"sample_id_col": "station", "timestamp_col": None},
+        column_roles={"sample_id_col": "sensor", "timestamp_col": None},
         target_features=["y"],
         n_pred_steps=2,
     )
@@ -343,9 +349,22 @@ def test_resume_can_add_models_but_rejects_changed_overrides(source_plan, tmp_pa
         ("TEFN", "trained"),
     ]
     override.write_text("training:\n  epochs: 2\n")
-    result = CliRunner().invoke(cli, _args(source, plan, output, *options, "--resume", candidates="TEFN"))
-    assert result.exit_code != 0
+    args = _args(source, plan, output, *options, "--resume", candidates="TEFN")
+    result = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"])
+    assert result.exit_code == 1
     assert "configuration changed" in result.output
+    machine = CliRunner().invoke(cli, args)
+    assert machine.exit_code == 1
+    from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced
+
+    assert_produced(
+        json.loads(machine.stdout),
+        REGISTRY,
+        "RUN_RESUME_MISMATCH",
+        "bound_config_changed",
+        details={"field": "candidate_config"},
+    )
+    assert (output / "candidates/MixLinear/full/result.json").read_bytes() == first
 
 
 def test_resume_refuses_to_reseal_a_modified_candidate(source_plan, tmp_path):
@@ -427,7 +446,7 @@ def test_candidate_epochs_count_early_stopping(source_plan, tmp_path):
 def test_entity_holdout_uses_global_training_mean_for_cold_start(source_plan, tmp_path):
     source, plan_path, _ = source_plan
     frame = pd.read_csv(source)
-    third = frame.loc[frame.station == "a"].assign(station="c")
+    third = frame.loc[frame.sensor == "a"].assign(sensor="c")
     frame = pd.concat([frame, third], ignore_index=True)
     frame.to_csv(source, index=False)
     plan = _plan(source, plan_path, split_policy="entity")
@@ -475,26 +494,31 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     source, plan, _ = source_plan
     run = tmp_path / "baseline run"
     args = _args(source, plan, run, "--baselines_only", candidates=None)
-    summary = _invoke(args)
+    document = _invoke(args, response=True)
+    summary = document["data"]
     receipt = _read(run / "selection.json")
     assert summary["status"] == "baseline_selected" and summary["baselines_only"] is True
     assert receipt["baselines_only"] is True and receipt["candidates"] == []
     assert {row["method"] for row in summary["validation"]} == {"persistence", "seasonal_naive"}
     assert summary["budget"]["training_seconds_used"] == 0
-    assert "No trained model took part" in summary["guidance"]["message"]
+    # Explanations are notes; the command that adds candidates is a next step.
+    assert any("No trained model took part" in note["text"] for note in summary["notes"])
+    add_candidates = _step(document, "--resume")
     assert not _read(run / "manifest.json")["test_access"]
 
     resumed = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"] + ["--resume"])
     assert resumed.exit_code == 0 and "No trained model took part" in resumed.stdout
     assert _read(run / "selection.json")["baselines"] == receipt["baselines"]
     show = ["backtest", "show", "--run", str(run), "--section"]
-    shown = _invoke([*show, "summary", "--json"])
-    assert shown["baselines_only"] is True
-    assert shown["guidance"]["add_candidates"] == summary["guidance"]["add_candidates"]
+    shown = _invoke([*show, "summary", "--json"], response=True)
+    assert shown["data"]["baselines_only"] is True
+    assert _step(shown, "--resume") == add_candidates
     assert len(_invoke([*show, "validation", "--json"])["rows"]) == 2
     assert _invoke([*show, "cost", "--json"])["rows"] == []
     for section in ("test", "entities"):
-        assert _invoke([*show, section, "--json"])["status"] == "not_tested"
+        shown_section = _invoke([*show, section, "--json"], response=True)
+        # A read-only view of an untested run is ok; the run's position is the stage.
+        assert shown_section["status"] == "ok" and shown_section["data"]["stage"] == "not_tested"
 
     tested = _invoke(_test_args(run))
     assert tested["selected_method"] == summary["selected_method"]
@@ -506,8 +530,7 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     assert CliRunner().invoke(cli, report).exit_code == 0
     assert CliRunner().invoke(cli, [*report, "--check"]).exit_code == 0
 
-    add_candidates = shlex.split(summary["guidance"]["add_candidates"])[1:]
-    denied = CliRunner().invoke(cli, add_candidates)
+    denied = CliRunner().invoke(cli, add_candidates[1:])
     assert denied.exit_code != 0 and "new run directory" in denied.output
     assert len(_read(run / "manifest.json")["test_access"]) == 1
 
@@ -679,7 +702,12 @@ def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     table = pd.read_csv(forecasts)
     table.loc[0, "persistence"] += 100
     table.to_csv(forecasts, index=False)
-    assert "val_forecasts.csv" in CliRunner().invoke(cli, args).output
+    mismatch = CliRunner().invoke(cli, args)
+    assert mismatch.exit_code == 1
+    cause = json.loads(mismatch.stdout)["diagnostics"][0]["cause"]
+    assert cause["reason"] == "ARTIFACT_DIGEST_MISMATCH"
+    assert cause["details"]["path"] == "val_forecasts.csv"
+    assert "val_forecasts.csv" in CliRunner().invoke(cli, args[:-1]).output
     manifest_path = output / "manifest.json"
     manifest = _read(manifest_path)
     original_manifest = manifest_path.read_bytes()
@@ -687,7 +715,13 @@ def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     manifest_path.write_text(json.dumps(manifest))
     mismatch = CliRunner().invoke(cli, args)
     assert mismatch.exit_code != 0
-    assert "Baseline forecast mismatch in val_forecasts.csv column persistence" in mismatch.output
+    cause = json.loads(mismatch.stdout)["diagnostics"][0]["cause"]
+    assert cause["reason"] == "ANALYSIS_BINDING_MISMATCH"
+    assert cause["details"] == {"check": "baseline_forecast", "path": "val_forecasts.csv", "column": "persistence"}
+    assert (
+        "Baseline forecast mismatch in val_forecasts.csv column persistence"
+        in CliRunner().invoke(cli, args[:-1]).output
+    )
     forecasts.write_bytes(clean)
     manifest_path.write_bytes(original_manifest)
     path = output / "test.json"
@@ -701,7 +735,10 @@ def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     manifest_path.write_text(json.dumps(manifest))
     result = CliRunner().invoke(cli, args)
     assert result.exit_code != 0
-    assert "selected.metrics.macro_mae" in result.output
+    cause = json.loads(result.stdout)["diagnostics"][0]["cause"]
+    assert cause["reason"] == "ANALYSIS_BINDING_MISMATCH"
+    assert cause["details"]["field"] == "test.selected.metrics.macro_mae"
+    assert "selected.metrics.macro_mae" in CliRunner().invoke(cli, args[:-1]).output
 
 
 def test_tune_trials_use_validation_and_are_verified(source_plan, tmp_path, monkeypatch):
@@ -1020,7 +1057,7 @@ def test_budget_stop_metadata_and_exact_variant_retry(source_plan, tmp_path, mon
 
     source, plan, _ = source_plan
     frame = pd.read_csv(source)
-    frame["y"] = frame.groupby("station").cumcount().astype(float)
+    frame["y"] = frame.groupby("sensor").cumcount().astype(float)
     frame.to_csv(source, index=False)
     _plan(source, plan)
     monkeypatch.setattr(BaseNNModel, "_training_time_is_up", lambda self, started: True)
@@ -1319,5 +1356,182 @@ def test_failed_backtest_remedies(source_plan, tmp_path):
         (_args(source, plan, run, "--search_space", str(space)), "Add --tune_trials 10 or drop --search_space"),
     ):
         result = runner.invoke(cli, args)
-        assert result.exit_code == 1
+        assert result.exit_code == (2 if "--estimate_only" in args and "--resume" in args else 1)
         assert remedy in result.output
+        if "--estimate_only" in args and "--resume" in args:
+            assert json.loads(result.stdout)["diagnostics"][0]["category"] == "USAGE"
+            human = runner.invoke(cli, [arg for arg in args if arg != "--json"])
+            assert human.exit_code == 2 and remedy in human.output
+
+
+def test_a_plan_that_is_not_ready_is_reported_as_its_wrapper(source_plan, tmp_path):
+    """AI4TS refuses a plan that is not ready; PyPOTS wraps that refusal instead of flattening it to INPUT."""
+    source, _, plan = source_plan
+    pending = tmp_path / "pending.json"
+    pending.write_text(json.dumps({**plan, "status": "needs_clarification", "unresolved": ["Declare the horizon"]}))
+    result = CliRunner().invoke(cli, _args(source, pending, tmp_path / "run"))
+    refusal = json.loads(result.stdout)["diagnostics"][0]
+    assert result.exit_code == 1 and (refusal["origin"], refusal["category"]) == ("pypots-cli", "STATE")
+    assert "reason" not in refusal and refusal["cause"]["origin"] == "ai4ts-cli"
+    assert refusal["cause"]["reason"] == "PLAN_NOT_READY"
+    assert refusal["cause"]["details"]["texts"] == ["Declare the horizon"]
+    from pathlib import Path
+
+    import ai4ts
+
+    from tests.cli.test_tsa_cli_reasons import assert_produced
+
+    registry = json.loads((Path(ai4ts.__file__).parent / "reasons.json").read_text())
+    assert_produced(json.loads(result.stdout), registry, "PLAN_NOT_READY", "bound_or_unknown", wrapped=True)
+
+    unsupported = tmp_path / "unsupported.json"
+    unsupported.write_text(json.dumps({**plan, "version": 99}))
+    result = CliRunner().invoke(cli, _args(source, unsupported, tmp_path / "other"))
+    refusal = json.loads(result.stdout)["diagnostics"][0]
+    assert result.exit_code == 1 and refusal["category"] == "INPUT" and "cause" not in refusal
+
+
+def test_invalid_candidate_config_section_keeps_input_category(source_plan, tmp_path):
+    from pypots.forecasting.backtest.configuration import validate_candidates
+    from pypots.utils.tsa_cli_core import from_error
+
+    source, plan, doc = source_plan
+    configs = tmp_path / "configs"
+    configs.mkdir()
+    (configs / "MixLinear.json").write_text('{"model": []}')
+    with pytest.raises(TypeError) as raised:
+        validate_candidates(source, doc, ["MixLinear"], configs=configs)
+    assert from_error(raised.value, "pypots-cli")["category"] == "INPUT"
+    for mode in ([], ["--json"]):
+        args = _args(
+            source,
+            plan,
+            tmp_path / ("machine" if mode else "human"),
+            "--configs",
+            str(configs),
+            "--estimate_only",
+            candidates="MixLinear",
+        )
+        reply = CliRunner().invoke(cli, [*[arg for arg in args if arg != "--json"], *mode])
+        assert reply.exit_code == 0, reply.output
+        assert "Set the model section of MixLinear.json to a mapping" in reply.output
+        if mode:
+            assert json.loads(reply.stdout)["data"]["candidates"][0]["status"] == "invalid_config"
+
+
+@pytest.mark.parametrize("typed", [False, True])
+def test_selected_candidate_failure_category(source_plan, tmp_path, monkeypatch, typed):
+    from pypots.base import BaseNNModel
+    from pypots.forecasting.backtest import heldout
+    from pypots.forecasting.mixlinear import MixLinear
+    from pypots.utils.refusals import classified
+
+    def predict_trend(model, dataset):
+        x = dataset["X"][..., :1]
+        last = x[:, -1:, :]
+        return {"forecasting": last + (last - x[:, -2:-1, :]) * np.arange(1, 3)[None, :, None]}
+
+    source, plan, _ = source_plan
+    frame = pd.read_csv(source)
+    frame["y"] = frame.groupby("sensor").cumcount().astype(float)
+    frame.to_csv(source, index=False)
+    _plan(source, plan)
+    monkeypatch.setattr(BaseNNModel, "_training_time_is_up", lambda self, started: True)
+    monkeypatch.setattr(MixLinear, "predict", predict_trend)
+
+    def fail(*args, **kwargs):
+        if typed:
+            raise classified(ValueError("Actual candidate input failure"), "INPUT")
+        raise RuntimeError("Actual candidate internal failure")
+
+    for mode in ([], ["--json"]):
+        output = tmp_path / ("machine" if mode else "human")
+        _invoke(_args(source, plan, output, "--targets_only", "only", candidates="MixLinear"))
+        assert _read(output / "selection.json")["selected_method"] == "MixLinear/targets_only"
+        with monkeypatch.context() as patch:
+            patch.setattr(heldout, "_candidate_forecast", fail)
+            result = CliRunner().invoke(cli, ["backtest", "test", "--run", str(output), *mode])
+        assert result.exit_code == 1 and "Actual candidate" in result.output
+        assert not (output / "test.json").exists()
+        if mode:
+            item = json.loads(result.stdout)["diagnostics"][0]
+            assert item["category"] == ("INPUT" if typed else "INTERNAL")
+            assert "fix" not in item and "reason" not in item
+
+
+def test_verify_resealed_registry_keeps_recorded_state(source_plan, tmp_path):
+    from pathlib import Path
+
+    import ai4ts.refusals
+    from ai4ts.evaluation.verification import verify_run
+    from ai4ts.tsa_cli_core import from_error, load_registry
+
+    from tests.cli.test_tsa_cli_reasons import assert_produced
+
+    source, plan, _ = source_plan
+    run = tmp_path / "recorded"
+    _invoke(_args(source, plan, run, "--baselines_only", candidates=None))
+    path = run / "val_registry.json"
+    manifest = run / "manifest.json"
+    document = _read(path)
+    document["format_version"] = 999
+    path.write_text(json.dumps(document))
+    saved = _read(manifest)
+    saved["artifacts"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(saved))
+    before = path.read_bytes(), manifest.read_bytes()
+    registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    details = {"path": path.name, "field": "registry", "check": "format_version"}
+    with pytest.raises(ValueError, match="Unsupported registry format: 999") as caught:
+        verify_run(run)
+    assert_produced(
+        from_error(caught.value, "ai4ts-cli"), registry, "ANALYSIS_RECORD_INVALID", "restore", details=details
+    )
+    args = ["backtest", "verify", "--run", str(run)]
+    for mode in ([], ["--json"]):
+        reply = CliRunner().invoke(cli, [*args, *mode])
+        assert reply.exit_code == 1, (reply.output, reply.exception)
+        if mode:
+            assert_produced(
+                json.loads(reply.stdout), registry, "ANALYSIS_RECORD_INVALID", "restore", details=details, wrapped=True
+            )
+    assert before == (path.read_bytes(), manifest.read_bytes())
+
+
+def test_test_rejects_resealed_invalid_task_state_before_access(source_plan, tmp_path):
+    """A recorded task state is checked as a run record before test access is recorded."""
+    from pathlib import Path
+
+    import ai4ts.refusals
+    from ai4ts.tsa_cli_core import load_registry
+
+    from tests.cli.test_tsa_cli_reasons import assert_produced
+
+    source, plan, _ = source_plan
+    registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    for mode, sealed in (([], True), (["--json"], True), (["--json"], False)):
+        run = tmp_path / f"run-{bool(mode)}-{sealed}"
+        _invoke(_args(source, plan, run, "--baselines_only", candidates=None))
+        path, manifest = run / "task_state.json", run / "manifest.json"
+        state = _read(path)
+        state["categorical_encoding"] = {"invalid": {}}
+        path.write_text(json.dumps(state))
+        if sealed:
+            saved = _read(manifest)
+            saved["artifacts"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            manifest.write_text(json.dumps(saved))
+        reply = CliRunner().invoke(
+            cli, ["backtest", "test", "--run", str(run), "--bootstrap", "30", "--block", "2", *mode]
+        )
+        assert reply.exit_code == 1, (reply.output, reply.exception)
+        assert not _read(manifest)["test_access"]
+        if mode and sealed:
+            details = {"path": path.name, "field": "task_state", "check": "encoding_targets"}
+            assert_produced(
+                json.loads(reply.stdout), registry, "ANALYSIS_RECORD_INVALID", "restore", details=details, wrapped=True
+            )
+        elif mode:
+            details = {"check": "run_artifact", "path": path.name}
+            assert_produced(
+                json.loads(reply.stdout), registry, "ARTIFACT_DIGEST_MISMATCH", "recover", details=details, wrapped=True
+            )

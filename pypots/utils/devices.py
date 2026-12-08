@@ -7,6 +7,8 @@ Device backend utilities supporting CUDA, Ascend NPU, and CPU.
 
 import torch
 
+from .refusals import classified
+
 # device types PyPOTS understands, in probing order
 DEVICE_TYPES = ("cuda", "npu", "cpu")
 
@@ -118,7 +120,10 @@ def resolve_device_type(device) -> str:
         if len(device) == 0:
             raise ValueError("The list of devices should have at least 1 device, but got 0.")
         return resolve_device_type(device[0])
-    raise TypeError(f"device should be str/torch.device/a list containing str or torch.device, but got {type(device)}")
+    raise classified(
+        TypeError(f"device should be str/torch.device/a list containing str or torch.device, but got {type(device)}"),
+        "INPUT",
+    )
 
 
 def parse_device_string(device_str: str) -> torch.device:

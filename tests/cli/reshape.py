@@ -108,10 +108,10 @@ def test_clarification_parse_errors_and_budget_are_one_json(tmp_path):
     result = runner.invoke(
         ai4ts_cli, ["data", "reshape", "plan", "--input", str(source), "--output", str(tmp_path / "pending")]
     )
-    assert result.exit_code == 2 and json.loads(result.stdout)["status"] == "needs_clarification"
+    assert result.exit_code == 0 and json.loads(result.stdout)["status"] == "needs_clarification"
     for args in [["--bad"], ["run", "--bad"], ["inspect"], ["inspect", "--result", str(tmp_path), "--seconds", "31"]]:
         result = runner.invoke(ai4ts_cli, ["data", "reshape", *args])
-        assert result.exit_code == 1 and json.loads(result.stdout)["status"] == "failed", result.output
+        assert result.exit_code == 2 and json.loads(result.stdout)["status"] == "failed", result.output
     assert runner.invoke(ai4ts_cli, ["data", "reshape", "--help"]).exit_code == 0
     assert runner.invoke(cli, ["data", "prepare", "--help"]).exit_code == 0
 
@@ -211,5 +211,5 @@ def test_reshape_reference_reaches_ingestion_prepare_analysis_and_time(tmp_path)
                 str(tmp_path / (name + "-conflict")),
             ],
         )
-        assert conflict.exit_code == (0 if name == "data" else 1), conflict.output
+        assert conflict.exit_code == 1, conflict.output
         assert json.loads((tmp_path / (name + "-conflict/plan.json")).read_text())["status"] == "blocked"

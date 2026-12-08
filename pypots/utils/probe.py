@@ -1,12 +1,13 @@
 """Linear classification probes for fixed feature matrices."""
 
 # License: BSD-3-Clause
-
 import warnings
 from dataclasses import dataclass
 
 import numpy as np
 from numpy.typing import ArrayLike
+
+from pypots.utils.refusals import refusal
 
 
 @dataclass
@@ -77,16 +78,36 @@ def fit_linear_probe(
         raise ImportError("Linear probes require scikit-learn. Install it with `pip install scikit-learn`.") from exc
 
     if (X_val is None) != (y_val is None) or (cv is None and X_val is None):
-        raise ValueError("Provide both X_val and y_val, or set cv for selection on the training set.")
+        raise refusal(
+            ValueError("Provide both X_val and y_val, or set cv for selection on the training set."),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "validation", "check": "selection_pair"},
+        )
     if (X_test is None) != (y_test is None):
-        raise ValueError("Provide both X_test and y_test to score the test set.")
+        raise refusal(
+            ValueError("Provide both X_test and y_test to score the test set."),
+            "EVALUATION_TRUTH_MISSING",
+            variant="recover",
+            details={"field": "test_pair", "task": "representation"},
+        )
     grid = np.logspace(-6, 3, 15) if C_grid is None else np.asarray(C_grid, dtype=float)
     if grid.ndim != 1 or not grid.size or not np.all(np.isfinite(grid) & (grid > 0)):
-        raise ValueError("C_grid must be a non-empty sequence of finite, positive values.")
+        raise refusal(
+            ValueError("C_grid must be a non-empty sequence of finite, positive values."),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "C_grid", "check": "positive_grid"},
+        )
     if metric is None:
         metric = "roc_auc" if np.unique(y_train).size == 2 else "balanced_accuracy"
     if metric not in {"roc_auc", "balanced_accuracy"}:
-        raise ValueError("metric must be 'roc_auc' or 'balanced_accuracy'.")
+        raise refusal(
+            ValueError("metric must be 'roc_auc' or 'balanced_accuracy'."),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "metric", "check": "selection_metric"},
+        )
     if metric == "roc_auc" and np.unique(y_train).size > 2:
         metric = "roc_auc_ovr"
     scorer = get_scorer(metric)
@@ -111,7 +132,12 @@ def fit_linear_probe(
                 cross_val_score(probe, X_train, y_train, cv=splitter, scoring=scorer, error_score="raise").mean()
             )
         if not np.isfinite(score):
-            raise ValueError(f"{metric} is undefined for the selection data. Check the class labels in each split.")
+            raise refusal(
+                ValueError(f"{metric} is undefined for the selection data. Check the class labels in each split."),
+                "EVALUATION_TRUTH_MISSING",
+                variant="recover",
+                details={"field": "selection_labels", "task": "representation"},
+            )
         scores.append(score)
         if (score, -c) > (best_score, -best_c):
             best_score, best_c, best_probe = score, c, probe

@@ -8,7 +8,7 @@ from contextlib import redirect_stdout
 
 import click
 
-from ..agent_contract import CommandError, machine_requested
+from ..agent_contract import machine_requested, record_error
 from ..workflows.backtest_presentation import echo_json, show_command
 from .options import EXPLORATORY, EXPLORATORY_REASON, JSON_OPTION, RETRY, RUN_OPTION, test_mode
 
@@ -33,13 +33,11 @@ def test(ctx, output, replicates, block, retry, exploratory, reason, json_output
                 replicates,
                 block,
                 command=ctx.meta["backtest_command"],
-                mode=test_mode(retry, exploratory),
+                mode=test_mode(retry, exploratory, reason),
                 reason=reason,
             )
     except (ValueError, OSError, KeyError, RuntimeError) as error:
-        raise CommandError(
-            str(error), code="PYPOTS_STATE", target="--run", fix="Inspect the saved run and its receipts."
-        ) from error
+        raise record_error(error, target="--run", fix="Inspect the saved run and its receipts.") from error
     test_path = result.pop("test_path")
     if json_output:
         echo_json(

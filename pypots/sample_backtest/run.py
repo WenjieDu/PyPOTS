@@ -14,6 +14,8 @@ from ai4ts.evaluation.classification_bootstrap import plan_bootstrap
 from ai4ts.evaluation.receipts import check_artifacts, read_json, read_receipts, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
+from pypots.utils.refusals import refusal, resume_variant
+
 from ..forecasting.backtest.artifacts import lock_run, progress, versions
 from ..forecasting.backtest.attempts import require_selection_open
 from ..forecasting.backtest.budget import soft_budget_fields
@@ -66,7 +68,12 @@ def select(
         raise ValueError("The task and seed must agree with the sample plan.")
     explicit_bootstrap = bootstrap is not None or block is not None or independent_samples
     if task != "classification" and explicit_bootstrap:
-        raise ValueError("Bootstrap settings apply only to classification.")
+        raise refusal(
+            ValueError("Bootstrap settings apply only to classification."),
+            "BOOTSTRAP_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "bootstrap", "check": "task", "task": task},
+        )
     validate_source(source, plan)
     external, configs = external or {}, configs or {}
     candidates = list(candidates)
@@ -83,7 +90,14 @@ def select(
     if set(configs) - set(candidates) or any(not isinstance(value, dict) for value in configs.values()):
         raise ValueError("Configs must map requested neural candidate names to constructor options.")
     if type(max_epochs) is not int or max_epochs < 1 or not np.isfinite(budget_seconds) or budget_seconds <= 0:
-        raise ValueError("Set positive max_epochs and a finite positive budget_seconds.")
+        raise refusal(
+            ValueError("Set positive max_epochs and a finite positive budget_seconds."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "max_epochs", "check": "positive_integer", "minimum": 1}
+            if type(max_epochs) is not int or max_epochs < 1
+            else {"field": "budget_seconds", "check": "finite_positive", "minimum": 0},
+        )
     identity = {
         "source_sha256": plan["source_sha256"],
         "plan_sha256": file_sha256(plan_path),
@@ -107,7 +121,13 @@ def select(
             )
         if resume:
             if state != {key: saved.get(key) for key in state} or file_sha256(bound_plan) != identity["plan_sha256"]:
-                raise ValueError("Resume requires the original source, plan and candidate settings.")
+                raise refusal(
+                    ValueError("Resume requires the original source, plan and candidate settings."),
+                    "RUN_RESUME_MISMATCH",
+                    variant=resume_variant(bound_plan, saved),
+                    message="The resume request or recorded plan differs from the run binding.",
+                    details={"field": "settings"},
+                )
             if (output / "manifest.json").exists():
                 check_artifacts(output, read_json(output / "manifest.json"))
                 return read_receipts(output, selection=True)[0]

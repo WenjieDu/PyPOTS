@@ -8,6 +8,8 @@ import os
 
 import click
 
+from pypots.utils.refusals import refusal
+
 BENCHMARK_PROCESSORS = {
     "physionet_2012": "preprocess_physionet2012",
     "physionet_2019": "preprocess_physionet2019",
@@ -49,8 +51,13 @@ def load_benchmark_dataset(dataset, output_dir, subset, rate, n_steps, pattern, 
                 "Use --dataset beijing_air_quality --pattern point --rate 0.1, or choose a rate in [0, 1)."
             )
         if os.path.lexists(output_dir):
-            raise click.UsageError(
-                f"Standard benchmark output already exists: {output_dir}. Set --output_dir to a new directory."
+            raise refusal(
+                click.UsageError(
+                    f"Standard benchmark output already exists: {output_dir}. Set --output_dir to a new directory."
+                ),
+                "OUTPUT_OCCUPIED",
+                variant="rerun",
+                message="The requested benchmark output directory already exists.",
             )
         n_steps = n_steps or 24
     logger.info(f"Loading benchmark dataset: {dataset_name}")

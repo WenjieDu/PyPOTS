@@ -1,41 +1,125 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Time-series CLI response",
+  "description": "tsa-cli/1. Objects accept fields this version does not name, so that new optional fields stay additive.",
   "type": "object",
-  "additionalProperties": false,
-  "required": ["schema", "tool", "command", "status", "data", "diagnostics", "next_steps"],
+  "required": ["schema", "tool", "command", "status", "complete", "data", "diagnostics", "questions", "next_steps"],
   "properties": {
     "schema": {"const": "tsa-cli/1"},
-    "tool": {"enum": ["agentictsa", "ai4ts-cli", "pypots-cli"]},
+    "tool": {"type": "string", "minLength": 1},
     "command": {"type": "string", "minLength": 1},
     "status": {"enum": ["ok", "needs_input", "error"]},
+    "complete": {"type": "boolean"},
+    "detail": {"$ref": "#/$defs/detail"},
     "data": {"type": "object"},
     "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},
-    "next_steps": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["command", "why"],
-        "properties": {
-          "command": {"type": "string", "minLength": 1},
-          "why": {"type": "string", "minLength": 1}
-        }
-      }
-    }
+    "questions": {"type": "array", "items": {"$ref": "#/$defs/question"}},
+    "next_steps": {"type": "array", "items": {"$ref": "#/$defs/next_step"}}
   },
+  "if": {"properties": {"complete": {"const": false}}},
+  "then": {"required": ["detail"]},
   "$defs": {
+    "text": {"type": "string", "minLength": 1},
+    "argv": {"type": "array", "minItems": 1, "items": {"type": "string"}},
+    "reason": {"type": "string", "pattern": "^[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$", "maxLength": 63},
+    "detail": {
+      "type": "object",
+      "required": ["path", "sha256", "bytes", "diagnostics", "questions", "next_steps"],
+      "properties": {
+        "path": {"$ref": "#/$defs/text"},
+        "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "bytes": {"type": "integer", "minimum": 0},
+        "diagnostics": {"type": "integer", "minimum": 0},
+        "questions": {"type": "integer", "minimum": 0},
+        "next_steps": {"type": "integer", "minimum": 0}
+      }
+    },
+    "command": {
+      "type": "object",
+      "required": ["command", "argv", "requires_approval"],
+      "properties": {
+        "command": {"$ref": "#/$defs/text"},
+        "argv": {"$ref": "#/$defs/argv"},
+        "requires_approval": {"type": "boolean"}
+      }
+    },
+    "next_step": {
+      "allOf": [{"$ref": "#/$defs/command"}],
+      "required": ["why"],
+      "properties": {"why": {"$ref": "#/$defs/text"}}
+    },
     "diagnostic": {
       "type": "object",
-      "additionalProperties": false,
-      "required": ["severity", "code", "message"],
+      "required": ["severity", "origin", "category", "message"],
       "properties": {
         "severity": {"enum": ["error", "warning", "info"]},
-        "code": {"type": "string", "pattern": "^(AGENTICTSA|AI4TS|PYPOTS)_[A-Z][A-Z0-9]*(_[A-Z0-9]+)*$"},
-        "message": {"type": "string", "minLength": 1},
-        "target": {"type": "string", "minLength": 1},
-        "fix": {"type": "string", "minLength": 1},
+        "origin": {"$ref": "#/$defs/text"},
+        "category": {"enum": ["USAGE", "INPUT", "STATE", "ENVIRONMENT", "INTERNAL"]},
+        "reason": {"$ref": "#/$defs/reason"},
+        "message": {"$ref": "#/$defs/text"},
+        "target": {"$ref": "#/$defs/text"},
+        "protects": {"$ref": "#/$defs/text"},
+        "fix": {"$ref": "#/$defs/text"},
+        "requires_approval": {"type": "boolean"},
+        "fix_commands": {"type": "array", "items": {"$ref": "#/$defs/command"}},
+        "details": {"type": "object"},
         "cause": {"$ref": "#/$defs/diagnostic"}
+      },
+      "dependentRequired": {"fix": ["requires_approval"], "fix_commands": ["requires_approval"]}
+    },
+    "edit": {
+      "type": "object",
+      "required": ["file", "locus", "expected"],
+      "properties": {
+        "file": {"$ref": "#/$defs/text"},
+        "locus": {"type": "string"},
+        "expected": {"$ref": "#/$defs/text"}
+      }
+    },
+    "choice": {
+      "type": "object",
+      "required": ["id", "value"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "label": {"$ref": "#/$defs/text"},
+        "evidence": {"$ref": "#/$defs/text"},
+        "args": {"type": "array", "items": {"type": "string"}},
+        "argv": {"$ref": "#/$defs/argv"},
+        "edit": {"$ref": "#/$defs/edit"},
+        "then": {"$ref": "#/$defs/argv"},
+        "supply": {
+          "type": "object",
+          "required": ["option", "value_type"],
+          "properties": {"option": {"$ref": "#/$defs/text"}, "value_type": {"$ref": "#/$defs/text"}}
+        }
+      }
+    },
+    "answer": {
+      "type": "object",
+      "required": ["form"],
+      "properties": {
+        "form": {"$ref": "#/$defs/text"},
+        "command": {"$ref": "#/$defs/text"},
+        "argv": {"$ref": "#/$defs/argv"},
+        "option": {"$ref": "#/$defs/text"},
+        "value_type": {"$ref": "#/$defs/text"},
+        "edit": {"$ref": "#/$defs/edit"},
+        "then": {"$ref": "#/$defs/argv"}
+      }
+    },
+    "question": {
+      "type": "object",
+      "required": ["id", "origin", "reason", "question", "why"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "origin": {"$ref": "#/$defs/text"},
+        "reason": {"$ref": "#/$defs/reason"},
+        "question": {"$ref": "#/$defs/text"},
+        "why": {"$ref": "#/$defs/text"},
+        "target": {"$ref": "#/$defs/text"},
+        "details": {"type": "object"},
+        "choices": {"type": "array", "items": {"$ref": "#/$defs/choice"}},
+        "answer": {"$ref": "#/$defs/answer"}
       }
     }
   }

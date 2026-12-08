@@ -54,9 +54,17 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
         12,
     )
     diagnostic = run(*options, "--block", 8, ok=False)
-    assert diagnostic["code"] == "PYPOTS_INPUT"
-    assert "--block" in diagnostic["fix"]
-    assert ("5 complete blocks" if provenance else "Use --block 1.") in diagnostic["message"]
+    assert diagnostic["category"] == "INPUT"
+    cause = diagnostic["cause"]
+    assert cause["origin"] == "ai4ts-cli" and cause["requires_approval"] is True
+    if provenance:
+        assert cause["reason"] == "BOOTSTRAP_SUPPORT_TOO_SHORT"
+        assert cause["details"] == {"complete_blocks": 5, "minimum": 20, "block": 8}
+        assert "5 complete blocks" in cause["message"] and "shorter block" in cause["fix"]
+    else:
+        assert cause["reason"] == "BOOTSTRAP_BLOCK_INVALID"
+        assert cause["details"] == {"check": "unit", "unit": "entity_or_sample", "minimum": 1}
+        assert "Use --block 1." in cause["message"]
     bootstrap_options = ("--block", 2) if provenance else ("--independent-samples",)
     selection = run(*options, *bootstrap_options, "--output_dir", tmp_path / "selected")
     output = tmp_path / "selected"
@@ -77,6 +85,15 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
         assert test["bootstrap"]["scheme"] == "independent_sample_bootstrap"
         assert test["bootstrap"]["independent_samples"] is True
     assert run("verify", "--run", output)["test_accesses"] == 1
+    before = (output / "manifest.json").read_bytes()
+    for mode in ([], ["--json"]):
+        wrong = runner.invoke(cli, ["backtest", "clustering", "verify", "--run", str(output), *mode])
+        assert wrong.exit_code == 1 and "Expected a clustering run" in wrong.output
+        if mode:
+            diagnostic = json.loads(wrong.stdout)["diagnostics"][0]
+            assert diagnostic["category"] == "INPUT" and diagnostic["cause"]["origin"] == "ai4ts-cli"
+            assert diagnostic["cause"]["reason"] == "PLAN_KIND_MISMATCH"
+    assert (output / "manifest.json").read_bytes() == before
     repeat = runner.invoke(backtest, ["classification", "test", "--run", str(output)])
     assert "--exploratory" in repeat.output
 
@@ -98,3 +115,17 @@ def test_sample_plan_passes_the_embargo_through(tmp_path):
     assert json.loads((tmp_path / "plan.json").read_text())["embargo"] == 6
     refused = plan("--embargo", "2")
     assert refused.exit_code == 1 and "one window length" in json.loads(refused.stdout)["diagnostics"][0]["message"]
+
+
+@pytest.mark.parametrize("task", ["classification", "clustering"])
+def test_missing_manifest_values_is_input(tmp_path, task):
+    source = tmp_path / "source.json"
+    source.write_text("{}")
+    args = ["backtest", task, "plan", "--input", str(source), "--output", str(tmp_path / "plan.json")]
+    for mode in ([], ["--json"]):
+        result = CliRunner().invoke(cli, [*args, *mode])
+        assert result.exit_code == 1 and "values NPY file" in result.output
+        if mode:
+            item = json.loads(result.stdout)["diagnostics"][0]
+            assert item["category"] == item["cause"]["category"] == "INPUT"
+            assert item["cause"]["origin"] == "ai4ts-cli"

@@ -11,7 +11,9 @@ from pathlib import Path
 
 import click
 
-from ..agent_contract import CommandError, publish
+from pypots.utils.refusals import refusal
+
+from ..agent_contract import CommandError, publish, verification_failure
 from ..workflows.configuration import load_config
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
 
@@ -27,6 +29,9 @@ def _command(fn):
             with redirect_stdout(sys.stderr):
                 result = fn(*args, **kwargs)
         except (ValueError, OSError, KeyError, TypeError, RuntimeError, ImportError) as error:
+            # Retain registered producer identity and recovery at the Click boundary.
+            if getattr(error, "reason", None):
+                raise click.ClickException(str(error)) from error
             if fix := getattr(error, "fix", None):
                 raise CommandError(str(error), fix=fix) from error
             raise click.ClickException(str(error)) from error
@@ -78,9 +83,17 @@ def sample_backtest(task):
     @_command
     def plan(source, output, **options):
         """Create an AI4TS sample split plan."""
+        from ai4ts.data_protocols.preparation.source_splits import fraction_problem
         from ai4ts.evaluation.receipts import write_json
         from ai4ts.evaluation.samples import create_plan
 
+        if field := fraction_problem(options["validation_fraction"], options["test_fraction"]):
+            raise refusal(
+                click.UsageError("Split fractions must be between zero and one."),
+                "SPLIT_OPTIONS_INVALID",
+                variant="rerun",
+                details={"option": f"--{field}", "minimum": 0, "maximum": 1},
+            )
         bound = create_plan(source, task, **options)
         if output.resolve() == source.resolve():
             raise ValueError("Use a different output file for the plan.")
@@ -127,13 +140,18 @@ def sample_backtest(task):
         from ...sample_backtest.run import test_run
 
         return test_run(
-            output, task=task, mode=test_mode(retry, exploratory), reason=reason, command=ctx.meta["backtest_command"]
+            output,
+            task=task,
+            mode=test_mode(retry, exploratory, reason),
+            reason=reason,
+            command=ctx.meta["backtest_command"],
         )
 
     @group.command("verify")
     @_RUN
     @_JSON
     @_command
+    @verification_failure
     def verify(output):
         """Verify run hashes and reproduce recorded scores."""
         from ai4ts.evaluation.samples import verify_run

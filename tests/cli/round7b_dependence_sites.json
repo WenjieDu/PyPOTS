@@ -1,0 +1,20 @@
+{
+  "forecasting/backtest/heldout.py": [
+    [
+      "validate_bootstrap",
+      "refusal",
+      "BOOTSTRAP_DECLARATION_INVALID",
+      "a3dc8fe56391a7572d81",
+      1
+    ]
+  ],
+  "sample_backtest/run.py": [
+    [
+      "select",
+      "refusal",
+      "BOOTSTRAP_DECLARATION_INVALID",
+      "5c4f7a1bf352ab068d93",
+      1
+    ]
+  ]
+}

@@ -7,8 +7,9 @@ Usage: pypots-cli [OPTIONS] COMMAND [ARGS]...
   come from the installed version, so prefer these commands over web docs.
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   backtest   Compare forecasts and baselines on held-out time series
@@ -54,8 +55,9 @@ Usage: pypots-cli backtest [OPTIONS] COMMAND [ARGS]...
   Compare forecasts and baselines on held-out time series
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   anomaly         Compare threshold-free anomaly scores on an AI4TS anomaly...
@@ -74,8 +76,9 @@ Usage: pypots-cli backtest anomaly [OPTIONS] COMMAND [ARGS]...
   Compare threshold-free anomaly scores on an AI4TS anomaly protocol
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   report
@@ -87,11 +90,12 @@ Commands:
 Usage: pypots-cli backtest anomaly report [OPTIONS]
 
 Options:
-  --run DIRECTORY  [required]
+  --run DIRECTORY       [required]
   --output FILE
   --check
-  --json           Emit one JSON response.
-  --help           Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest anomaly select [OPTIONS]
 
@@ -116,6 +120,8 @@ Options:
                                   without a common clock.
   --resume
   --json
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest anomaly show [OPTIONS]
@@ -124,32 +130,37 @@ Options:
   --run DIRECTORY                 [required]
   --section [summary|validation|test]
   --json
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest anomaly test [OPTIONS]
 
 Options:
-  --run DIRECTORY  [required]
-  --retry          Retry an attempt that failed before metrics.
-  --exploratory    Score separately after a test use.
-  --reason TEXT    Reason for the exploratory scoring attempt.
+  --run DIRECTORY       [required]
+  --retry               Retry an attempt that failed before metrics.
+  --exploratory         Score separately after a test use.
+  --reason TEXT         Reason for the exploratory scoring attempt.
   --json
-  --help           Show this message and exit.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest anomaly verify [OPTIONS]
 
 Options:
-  --run DIRECTORY  [required]
+  --run DIRECTORY       [required]
   --json
-  --help           Show this message and exit.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest classification [OPTIONS] COMMAND [ARGS]...
 
   Compare classification candidates on a held-out sample split.
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   plan    Create an AI4TS sample split plan.
@@ -175,6 +186,8 @@ Options:
                                   At least one window length, the default.
                                   [x>=1]
   --json
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest classification report [OPTIONS]
@@ -182,10 +195,11 @@ Usage: pypots-cli backtest classification report [OPTIONS]
   Render the sample backtest report.
 
 Options:
-  --run DIRECTORY  [required]
+  --run DIRECTORY       [required]
   --output FILE
-  --json           Emit one JSON response.
-  --help           Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest classification select [OPTIONS]
 
@@ -207,6 +221,8 @@ Options:
                                 entity or independent-sample draws.  [x>=1]
   --independent-samples         Declare independence when entities are omitted.
   --json
+  --detail-output FILE          Also write the full JSON response to this new
+                                file.
   --help                        Show this message and exit.
 
 Usage: pypots-cli backtest classification show [OPTIONS]
@@ -217,6 +233,8 @@ Options:
   --run DIRECTORY                 [required]
   --section [summary|validation|test]
   --json
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest classification test [OPTIONS]
@@ -224,29 +242,32 @@ Usage: pypots-cli backtest classification test [OPTIONS]
   Evaluate the frozen candidates once on test.
 
 Options:
-  --run DIRECTORY  [required]
-  --retry          Retry an attempt that failed before metrics.
-  --exploratory    Score separately after a test use.
-  --reason TEXT    Reason for the exploratory scoring attempt.
+  --run DIRECTORY       [required]
+  --retry               Retry an attempt that failed before metrics.
+  --exploratory         Score separately after a test use.
+  --reason TEXT         Reason for the exploratory scoring attempt.
   --json
-  --help           Show this message and exit.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest classification verify [OPTIONS]
 
   Verify run hashes and reproduce recorded scores.
 
 Options:
-  --run DIRECTORY  [required]
+  --run DIRECTORY       [required]
   --json
-  --help           Show this message and exit.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest clustering [OPTIONS] COMMAND [ARGS]...
 
   Compare clustering candidates on a held-out sample split.
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   plan    Create an AI4TS sample split plan.
@@ -272,6 +293,8 @@ Options:
                                   At least one window length, the default.
                                   [x>=1]
   --json
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest clustering report [OPTIONS]
@@ -279,10 +302,11 @@ Usage: pypots-cli backtest clustering report [OPTIONS]
   Render the sample backtest report.
 
 Options:
-  --run DIRECTORY  [required]
+  --run DIRECTORY       [required]
   --output FILE
-  --json           Emit one JSON response.
-  --help           Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest clustering select [OPTIONS]
 
@@ -300,6 +324,8 @@ Options:
   --seed INTEGER RANGE          [0<=x<=4294967295]
   --resume
   --json
+  --detail-output FILE          Also write the full JSON response to this new
+                                file.
   --help                        Show this message and exit.
 
 Usage: pypots-cli backtest clustering show [OPTIONS]
@@ -310,6 +336,8 @@ Options:
   --run DIRECTORY                 [required]
   --section [summary|validation|test]
   --json
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest clustering test [OPTIONS]
@@ -317,29 +345,32 @@ Usage: pypots-cli backtest clustering test [OPTIONS]
   Evaluate the frozen candidates once on test.
 
 Options:
-  --run DIRECTORY  [required]
-  --retry          Retry an attempt that failed before metrics.
-  --exploratory    Score separately after a test use.
-  --reason TEXT    Reason for the exploratory scoring attempt.
+  --run DIRECTORY       [required]
+  --retry               Retry an attempt that failed before metrics.
+  --exploratory         Score separately after a test use.
+  --reason TEXT         Reason for the exploratory scoring attempt.
   --json
-  --help           Show this message and exit.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest clustering verify [OPTIONS]
 
   Verify run hashes and reproduce recorded scores.
 
 Options:
-  --run DIRECTORY  [required]
+  --run DIRECTORY       [required]
   --json
-  --help           Show this message and exit.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest imputation [OPTIONS] COMMAND [ARGS]...
 
   Compare point imputers on an AI4TS imputation plan
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   report
@@ -351,11 +382,12 @@ Commands:
 Usage: pypots-cli backtest imputation report [OPTIONS]
 
 Options:
-  --run DIRECTORY  [required]
-  --output FILE    [required]
+  --run DIRECTORY       [required]
+  --output FILE         [required]
   --check
-  --json           Emit one JSON response.
-  --help           Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest imputation select [OPTIONS]
 
@@ -382,6 +414,8 @@ Options:
   --seed INTEGER RANGE            [0<=x<=4294967295]
   --resume
   --json
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest imputation show [OPTIONS]
@@ -390,37 +424,42 @@ Options:
   --run DIRECTORY                 [required]
   --section [summary|validation|test]
   --json
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest imputation test [OPTIONS]
 
 Options:
-  --run DIRECTORY  [required]
-  --retry          Retry an attempt that failed before metrics.
-  --exploratory    Score separately after a test use.
-  --reason TEXT    Reason for the exploratory scoring attempt.
+  --run DIRECTORY       [required]
+  --retry               Retry an attempt that failed before metrics.
+  --exploratory         Score separately after a test use.
+  --reason TEXT         Reason for the exploratory scoring attempt.
   --json
-  --help           Show this message and exit.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest imputation verify [OPTIONS]
 
 Options:
-  --run DIRECTORY  [required]
+  --run DIRECTORY       [required]
   --json
-  --help           Show this message and exit.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest report [OPTIONS]
 
   Write or check a Markdown report from saved backtest results
 
 Options:
-  --run DIRECTORY    [required]
-  --output FILE      Markdown file outside --run  [required]
-  --check            Fail if the file differs from the current artifact-backed
-                     report
-  --validation-only  Render the report as it reads before held-out scoring
-  --json             Emit one JSON response.
-  --help             Show this message and exit.
+  --run DIRECTORY       [required]
+  --output FILE         Markdown file outside --run  [required]
+  --check               Fail if the file differs from the current artifact-
+                        backed report
+  --validation-only     Render the report as it reads before held-out scoring
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest select [OPTIONS]
 
@@ -459,6 +498,8 @@ Options:
                                   [x>=1]
   --search_space FILE             Optuna YAML/JSON search space
   --json                          Emit only a compact JSON object on stdout
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest show [OPTIONS]
@@ -471,6 +512,8 @@ Options:
                                   [default: summary]
   --offset INTEGER RANGE          Start the next page at this row offset  [x>=0]
   --json                          Emit only a compact JSON object on stdout
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli backtest status [OPTIONS]
@@ -478,9 +521,10 @@ Usage: pypots-cli backtest status [OPTIONS]
   Show selection progress without reading training logs
 
 Options:
-  --run DIRECTORY  [required]
-  --json           Emit only a compact JSON object on stdout
-  --help           Show this message and exit.
+  --run DIRECTORY       [required]
+  --json                Emit only a compact JSON object on stdout
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli backtest test [OPTIONS]
 
@@ -495,6 +539,7 @@ Options:
   --exploratory              Score separately after a test use.
   --reason TEXT              Reason for the exploratory scoring attempt.
   --json                     Emit only a compact JSON object on stdout
+  --detail-output FILE       Also write the full JSON response to this new file.
   --help                     Show this message and exit.
 
 Usage: pypots-cli backtest verify [OPTIONS]
@@ -502,9 +547,10 @@ Usage: pypots-cli backtest verify [OPTIONS]
   Verify backtest hashes and recompute reported metrics
 
 Options:
-  --run DIRECTORY  [required]
-  --json           Emit only a compact JSON object on stdout
-  --help           Show this message and exit.
+  --run DIRECTORY       [required]
+  --json                Emit only a compact JSON object on stdout
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli benchmark [OPTIONS]
 
@@ -519,6 +565,7 @@ Options:
   --artifacts_dir PATH  New directory for per-candidate predictions, config and
                         checkpoint
   --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
   --help                Show this message and exit.
 
 Usage: pypots-cli block [OPTIONS] COMMAND [ARGS]...
@@ -526,8 +573,9 @@ Usage: pypots-cli block [OPTIONS] COMMAND [ARGS]...
   List and describe composable neural network blocks
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   coverage  Report which nn.modules classes are catalogued, excluded or not...
@@ -539,33 +587,37 @@ Usage: pypots-cli block coverage [OPTIONS]
   Report which nn.modules classes are catalogued, excluded or not yet triaged
 
 Options:
-  --json  Emit a compact JSON object
-  --help  Show this message and exit.
+  --json                Emit a compact JSON object
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli block describe [OPTIONS] NAME
 
   Show the full contract for one block
 
 Options:
-  --json  Emit a compact JSON object
-  --help  Show this message and exit.
+  --json                Emit a compact JSON object
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli block list [OPTIONS]
 
   List available blocks, optionally filtered by task
 
 Options:
-  --task TEXT  Include only blocks that cover this task
-  --json       Emit a JSON array
-  --help       Show this message and exit.
+  --task TEXT           Include only blocks that cover this task
+  --json                Emit a JSON array
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli compose [OPTIONS] COMMAND [ARGS]...
 
   Validate and describe declarative model specs
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   profile   Derive model capabilities from a spec
@@ -577,8 +629,9 @@ Usage: pypots-cli compose profile [OPTIONS] SPEC_PATH
   Derive capabilities from a forecasting, imputation, or classification spec
 
 Options:
-  --json  Emit a compact JSON object
-  --help  Show this message and exit.
+  --json                Emit a compact JSON object
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli compose schema [OPTIONS]
 
@@ -588,6 +641,8 @@ Options:
   --task [forecasting|imputation|classification]
                                   Spec task (default forecasting)
   --json                          Emit a compact JSON object
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli compose validate [OPTIONS] SPEC_PATH
@@ -596,17 +651,19 @@ Usage: pypots-cli compose validate [OPTIONS] SPEC_PATH
   model
 
 Options:
-  --json          Emit a compact JSON object
-  --count-params  Build blocks after validation to count parameters
-  --help          Show this message and exit.
+  --json                Emit a compact JSON object
+  --count-params        Build blocks after validation to count parameters
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli data [OPTIONS] COMMAND [ARGS]...
 
   Data management: prepare, reconstruct, convert, split, describe, load, list
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   convert      Pack arrays into H5 or convert legacy PKL files
@@ -622,27 +679,30 @@ Usage: pypots-cli data convert [OPTIONS]
   Pack arrays into H5 or convert legacy PKL files
 
 Options:
-  --input PATH   Input file path  [required]
-  --output TEXT  Output file path  [required]
-  --json         Emit one JSON response.
-  --help         Show this message and exit.
+  --input PATH          Input file path  [required]
+  --output TEXT         Output file path  [required]
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli data describe [OPTIONS]
 
   Inspect and describe H5 dataset statistics
 
 Options:
-  --input PATH  Input H5 file path  [required]
-  --json        Output in JSON format (for machine consumption)
-  --help        Show this message and exit.
+  --input PATH          Input H5 file path  [required]
+  --json                Output in JSON format (for machine consumption)
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli data list [OPTIONS]
 
   List benchmark datasets and indicate which have a PyPOTS H5 loader
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli data load [OPTIONS]
 
@@ -663,6 +723,8 @@ Options:
   --pattern [point|subseq|block]  Missing pattern for benchmark dataset
                                   (default: point)
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli data prepare [OPTIONS]
@@ -711,6 +773,8 @@ Options:
                                   inputs
   --plan PATH                     Ready source-bound ingestion plan JSON
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli data reconstruct [OPTIONS]
@@ -718,30 +782,33 @@ Usage: pypots-cli data reconstruct [OPTIONS]
   Reassemble prediction windows or restore an imputation CSV with --source_csv.
 
 Options:
-  --predictions PATH  Predictions H5 with a task output key (e.g. imputation) or
-                      legacy X  [required]
-  --registry PATH     Path to window registry JSON file (generated by 'data
-                      prepare')  [required]
-  --output TEXT       Output CSV file path for reconstructed data  [required]
-  --key TEXT          Prediction key (default: declared task key, then legacy X)
-  --source_csv PATH   Original CSV for bound imputation export. Without it,
-                      write generic feature columns.
-  --json              Emit one JSON response.
-  --help              Show this message and exit.
+  --predictions PATH    Predictions H5 with a task output key (e.g. imputation)
+                        or legacy X  [required]
+  --registry PATH       Path to window registry JSON file (generated by 'data
+                        prepare')  [required]
+  --output TEXT         Output CSV file path for reconstructed data  [required]
+  --key TEXT            Prediction key (default: declared task key, then legacy
+                        X)
+  --source_csv PATH     Original CSV for bound imputation export. Without it,
+                        write generic feature columns.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli data split [OPTIONS]
 
   Randomly split unbound H5 samples into train/val/test sets
 
 Options:
-  --input PATH         Input H5 file path  [required]
-  --output_dir TEXT    Output directory for saving splits  [required]
-  --train_ratio FLOAT  Training set ratio (default: 0.7)
-  --val_ratio FLOAT    Validation set ratio (default: 0.1)
-  --test_ratio FLOAT   Test set ratio (default: 0.2)
-  --seed INTEGER       Random seed for reproducible splitting (default: 2024)
-  --json               Emit one JSON response.
-  --help               Show this message and exit.
+  --input PATH          Input H5 file path  [required]
+  --output_dir TEXT     Output directory for saving splits  [required]
+  --train_ratio FLOAT   Training set ratio (default: 0.7)
+  --val_ratio FLOAT     Validation set ratio (default: 0.1)
+  --test_ratio FLOAT    Test set ratio (default: 0.2)
+  --seed INTEGER        Random seed for reproducible splitting (default: 2024)
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli dev [OPTIONS]
 
@@ -776,6 +843,8 @@ Options:
                                   tests
   --lint-code, --lint_code        Format and lint code with Ruff
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli doc [OPTIONS]
@@ -795,6 +864,7 @@ Options:
   -c, --cleanup             Delete all caches and static resources like HTML and
                             CSS files
   --json                    Emit one JSON response.
+  --detail-output FILE      Also write the full JSON response to this new file.
   --help                    Show this message and exit.
 
 Usage: pypots-cli env [OPTIONS]
@@ -809,6 +879,8 @@ Options:
   --tool [conda|pip]              Setup the environment with pip or conda, have
                                   to be specific  [required]
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli evaluate [OPTIONS]
@@ -828,6 +900,8 @@ Options:
   --output TEXT                   Path to save evaluation results as JSON
                                   (optional; if not given, only prints)
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli hpo [OPTIONS]
@@ -847,6 +921,8 @@ Options:
   --device TEXT                   Override the device to use (e.g. 'cpu',
                                   'cuda:0')
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli info [OPTIONS]
@@ -854,16 +930,18 @@ Usage: pypots-cli info [OPTIONS]
   Display PyPOTS version, environment, and device information
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Usage: pypots-cli model [OPTIONS] COMMAND [ARGS]...
 
   Model facts and management: list, describe, profile, inspect, config
 
 Options:
-  --json  Emit one JSON response.
-  --help  Show this message and exit.
+  --json                Emit one JSON response.
+  --detail-output FILE  Also write the full JSON response to this new file.
+  --help                Show this message and exit.
 
 Commands:
   config    Generate a template configuration file for a model
@@ -884,6 +962,8 @@ Options:
   --output TEXT                   Output file path for generated config
                                   (supports .yaml, .yml, .json)
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli model describe [OPTIONS]
@@ -896,6 +976,8 @@ Options:
   --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
                                   Task type to specify the model  [required]
   --json                          Emit machine-readable model documentation
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli model inspect [OPTIONS]
@@ -909,6 +991,7 @@ Options:
   --check-compatibility  Report preliminary static compatibility diagnostics.
   --verify-integrity     Stream and verify the tensor-payload SHA256 digest.
   --json                 Output structured JSON.
+  --detail-output FILE   Also write the full JSON response to this new file.
   --help                 Show this message and exit.
 
 Usage: pypots-cli model list [OPTIONS]
@@ -919,6 +1002,8 @@ Options:
   --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
                                   Task type to filter models
   --json                          Emit a JSON array of model summaries
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli model profile [OPTIONS]
@@ -930,6 +1015,8 @@ Options:
                                   [required]
   --name TEXT                     [required]
   --json
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli predict [OPTIONS]
@@ -962,6 +1049,8 @@ Options:
   --trusted-legacy                Allow code-executing legacy deserialization;
                                   trusted files only.
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli recommend [OPTIONS]
@@ -989,6 +1078,8 @@ Options:
   --n_classes INTEGER RANGE       Number of classes for
                                   classification/clustering  [x>=1]
   --output TEXT                   Save recommended config to YAML file
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 Usage: pypots-cli train [OPTIONS]
@@ -1016,6 +1107,8 @@ Options:
   --saving_path TEXT              Override the model saving path
   --seed INTEGER                  Random seed for reproducibility
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.
 
 'pypots-cli tune' is deprecated and will be removed in a future release. Use 'pypots-cli hpo' instead. PyPOTS names hyperparameter optimization 'hpo' because 'tune' and 'tuning' can be read as fine-tuning a pretrained model (see #592).
@@ -1036,4 +1129,6 @@ Options:
   --device TEXT                   Override the device to use (e.g. 'cpu',
                                   'cuda:0')
   --json                          Emit one JSON response.
+  --detail-output FILE            Also write the full JSON response to this new
+                                  file.
   --help                          Show this message and exit.

@@ -6,6 +6,7 @@
 from ...nn.modules import ModelCore
 from ...nn.modules.lifts import BackboneLIFTS
 from ...nn.modules.lifts.training import reference_batch_losses
+from ...utils.refusals import refusal
 
 
 class _LIFTS(ModelCore):
@@ -55,7 +56,12 @@ class _LIFTS(ModelCore):
         results = {"imputation": samples.mean(dim=1), "imputation_samples": samples}
         if calc_criterion:
             if not inputs["indicating_mask"].any():
-                raise ValueError("Validation requires held-out observed values in X_ori that are missing in X.")
+                raise refusal(
+                    ValueError("Validation requires held-out observed values in X_ori that are missing in X."),
+                    "EVALUATION_TRUTH_MISSING",
+                    variant="recover",
+                    details={"field": "indicating_mask", "task": "imputation"},
+                )
             results["metric"] = self.validation_metric(
                 results["imputation"],
                 inputs["X_ori"],

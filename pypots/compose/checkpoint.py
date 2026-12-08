@@ -1,8 +1,9 @@
 """Read tensor-only PyPOTS checkpoints for composition."""
 
+from pypots.utils.refusals import refusal
+
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
-
 from ..utils.checkpoint import load_checkpoint
 
 
@@ -25,7 +26,12 @@ def initialize_ts2vec(encoder, path, n_layers):
         checkpoint, state = read_weights(path)
         metadata = checkpoint.get("hyperparameters")
         if checkpoint.get("model_class") != "TS2Vec" or not isinstance(metadata, dict):
-            raise ValueError("Save a TS2Vec representation or classification model as the pretrained source.")
+            raise refusal(
+                ValueError("Save a TS2Vec representation or classification model as the pretrained source."),
+                "CONFIGURATION_INVALID",
+                variant="correct",
+                details={"field": "pretrained", "check": "model_kind"},
+            )
         expected = {
             "n_features": encoder.n_features,
             "n_output_dims": encoder.n_pred_features,
@@ -34,7 +40,12 @@ def initialize_ts2vec(encoder, path, n_layers):
         }
         for key, value in expected.items():
             if metadata.get(key) != value:
-                raise ValueError(f"TS2Vec checkpoint {key} is {metadata.get(key)!r}; the stage expects {value}.")
+                raise refusal(
+                    ValueError(f"TS2Vec checkpoint {key} is {metadata.get(key)!r}; the stage expects {value}."),
+                    "CONFIGURATION_INVALID",
+                    variant="correct",
+                    details={"field": "pretrained", "check": "model_parameters"},
+                )
         encoder.load_state_dict(
             {
                 key.removeprefix("encoder."): tensor

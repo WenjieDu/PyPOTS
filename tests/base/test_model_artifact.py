@@ -4,6 +4,7 @@
 
 import json
 from datetime import datetime
+from pathlib import Path
 from unittest.mock import patch
 from uuid import UUID
 
@@ -110,9 +111,12 @@ def test_streamed_payload_integrity(tmp_path):
     assert report["compatibility"]["checks"]["runtime"] == "not_checked"
     result = CliRunner().invoke(model_inspect, ["--path", str(path), "--verify-integrity", "--json"])
     assert result.exit_code == 1, result.output
-    assert json.loads(result.output)["compatibility"]["diagnostics"] == [
-        {"code": "INTEGRITY_CHECK_FAILED", "severity": "error"}
-    ]
+    (mismatch,) = json.loads(result.output)["compatibility"]["diagnostics"]
+    assert (mismatch["reason"], mismatch["severity"], mismatch["category"]) == (
+        "ARTIFACT_DIGEST_MISMATCH",
+        "error",
+        "INPUT",
+    )
 
 
 def test_missing_integrity_is_not_pass(tmp_path):
@@ -129,7 +133,8 @@ def test_missing_integrity_is_not_pass(tmp_path):
     )
     report = pypots.inspect_model(path, verify_integrity=True)
     assert report["compatibility"]["checks"]["integrity"] == "not_checked"
-    assert report["compatibility"]["diagnostics"][0]["code"] == "INTEGRITY_DIGEST_MISSING"
+    missing = report["compatibility"]["diagnostics"][0]
+    assert (missing["reason"], missing["severity"]) == ("ARTIFACT_DIGEST_MISSING", "error")
 
 
 def test_missing_model_fields_return_structured_metadata_error(tmp_path):
@@ -144,4 +149,71 @@ def test_missing_model_fields_return_structured_metadata_error(tmp_path):
     report = pypots.inspect_model(path, check_compatibility=True)
     assert report["metadata"] is None
     assert report["compatibility"]["checks"]["metadata"] == "incompatible"
-    assert report["compatibility"]["diagnostics"][0]["code"] == "INVALID_ARTIFACT_METADATA"
+    assert report["compatibility"]["diagnostics"][0]["reason"] == "ARTIFACT_METADATA_INVALID"
+
+
+def test_checker_states_follow_the_outcome_table(tmp_path):
+    """model inspect with checks reports each finding as a diagnostic and each check's state in data.checks."""
+    import torch
+    from safetensors.torch import save_file
+
+    from pypots.cli.pypots_cli import cli
+    from pypots.utils.artifact import FORMAT_ID, encode_metadata, new_metadata
+    from pypots.utils.model_artifact import CHECK_OF
+    from pypots.utils.tsa_cli_core import load_child
+
+    registered = json.loads((Path(pypots.__file__).parent / "utils" / "reasons.json").read_text())["reasons"]
+    assert {*CHECK_OF, "FILE_INACCESSIBLE"} <= set(registered)
+
+    path = tmp_path / "no-digest.pypots"
+    metadata = new_metadata()
+    metadata["state"].update(tensor_count=1, tensor_size_bytes=4, dtypes=["float32"])
+    save_file(
+        {"weight": torch.ones(1)}, str(path), metadata={"format": FORMAT_ID, "metadata": encode_metadata(metadata)}
+    )
+    result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(path), "--verify-integrity", "--json"])
+    response = load_child(result.stdout)
+    assert result.exit_code == 1 and response["status"] == "error"
+    assert [item["reason"] for item in response["diagnostics"]] == ["ARTIFACT_DIGEST_MISSING"]
+    checks = response["data"]["checks"]
+    assert checks["integrity"] == {"state": "not_executed", "errors": 1, "warnings": 0}
+    assert checks["format"]["state"] == checks["metadata"]["state"] == "passed"
+    assert "architecture" not in checks and "diagnostics" not in response["data"]["compatibility"]
+
+    broken = tmp_path / "broken.pypots"
+    broken.write_bytes(b"\x00" * 16)
+    result = CliRunner().invoke(
+        cli, ["model", "inspect", "--path", str(broken), "--check-compatibility", "--verify-integrity", "--json"]
+    )
+    response = load_child(result.stdout)
+    assert result.exit_code == 1
+    assert [item["reason"] for item in response["diagnostics"]] == ["ARTIFACT_PAYLOAD_INVALID"]
+    checks = response["data"]["checks"]
+    assert checks["format"]["state"] == "findings"
+    assert checks["architecture"] == {"state": "not_executed", "errors": 0, "warnings": 0, "blocked_by": "format"}
+    assert checks["integrity"]["blocked_by"] == "format"
+
+    # Integrity alone on a file that cannot be parsed: the requested check is blocked, not silently absent.
+    result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(broken), "--verify-integrity", "--json"])
+    response = load_child(result.stdout)
+    assert result.exit_code == 1 and [item["reason"] for item in response["diagnostics"]] == [
+        "ARTIFACT_PAYLOAD_INVALID"
+    ]
+    checks = response["data"]["checks"]
+    assert checks["format"]["state"] == "findings" and "architecture" not in checks
+    assert checks["integrity"] == {"state": "not_executed", "errors": 0, "warnings": 0, "blocked_by": "format"}
+
+
+def test_an_unexpected_inspect_failure_is_internal(tmp_path, monkeypatch):
+    from pypots.cli.pypots_cli import cli
+    from pypots.utils import model_artifact
+    from pypots.utils.tsa_cli_core import load_child
+
+    def broken(*args, **kwargs):
+        raise AttributeError("a defect")
+
+    monkeypatch.setattr(model_artifact, "inspect_model", broken)
+    path = tmp_path / "model.pypots"
+    path.write_bytes(b"\x00" * 16)
+    result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(path), "--json"])
+    assert result.exit_code == 1 and load_child(result.stdout)["diagnostics"][0]["category"] == "INTERNAL"

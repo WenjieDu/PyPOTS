@@ -10,6 +10,7 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
+from pypots.utils.tsa_cli_core import load_child
 
 
 @pytest.mark.parametrize(
@@ -38,6 +39,16 @@ def test_command_validation_remedies(tmp_path, args, remedy):
     result = CliRunner().invoke(cli, args)
     assert result.exit_code != 0
     assert remedy in result.output
+    if remedy == "Set --output_dir":
+        # Existing occupied benchmark destination is the approved P-1253 exit change.
+        from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced, fix_reference_problems
+
+        assert result.exit_code == 1
+        machine = CliRunner().invoke(cli, [*args, "--json"])
+        assert machine.exit_code == 1, machine.output
+        document = json.loads(machine.stdout)
+        assert_produced(document, REGISTRY, "OUTPUT_OCCUPIED", "rerun")
+        assert not fix_reference_problems(document, {"pypots-cli": cli})
 
 
 @pytest.mark.parametrize("command", ["train", "predict"])
@@ -87,7 +98,7 @@ def test_recommend_recovers_prepared_training_roles(tmp_path, damage, remedy):
             str(tmp_path / "configs"),
         ],
     )
-    assert result.exit_code == 2
+    assert result.exit_code == 1
     assert remedy in result.output
     assert "pypots-cli data prepare" in result.output
 
@@ -133,32 +144,37 @@ def test_scoring_remedies_require_the_bound_inputs():
 
 def test_data_plan_flag_and_array_copy(tmp_path, monkeypatch):
     import ai4ts.data_protocols.preparation.ingestion_plans as ingestion
+    from ai4ts.data_protocols.contracts.fingerprints import content_sha256
 
     plan = tmp_path / "plan.json"
-    plan.write_text(json.dumps({"version": 1, "request": {"task": "forecasting"}}))
+    content = {"version": 1, "request": {"task": "forecasting"}}
+    plan.write_text(json.dumps({**content, "sha256": content_sha256(content)}))
     source = tmp_path / "source.csv"
     source.touch()
     monkeypatch.setattr(ingestion, "validate_ingestion_plan", lambda *args: None)
     runner = CliRunner()
-    conflict = runner.invoke(
-        cli,
-        [
-            "data",
-            "prepare",
-            "--plan",
-            str(plan),
-            "--task",
-            "imputation",
-            "--input",
-            str(source),
-            "--output",
-            str(tmp_path / "out.h5"),
-            "--set_type",
-            "train",
-        ],
-    )
-    assert conflict.exit_code == 2
+    args = [
+        "data",
+        "prepare",
+        "--plan",
+        str(plan),
+        "--task",
+        "imputation",
+        "--input",
+        str(source),
+        "--output",
+        str(tmp_path / "out.h5"),
+        "--set_type",
+        "train",
+    ]
+    conflict = runner.invoke(cli, args)
+    assert conflict.exit_code == 1
     assert "Drop --task or set --task forecasting" in conflict.output
+    machine = runner.invoke(cli, [*args, "--json"])
+    assert machine.exit_code == 1, machine.output
+    entry = load_child(machine.stdout)["diagnostics"][0]
+    assert entry["category"] == "STATE" and entry["reason"] == "PLAN_OVERRIDE_MISMATCH"
+    assert not (tmp_path / "out.h5").exists()
 
     source = tmp_path / "array with spaces.npy"
     source.touch()
@@ -205,8 +221,15 @@ def test_invalid_checkpoint_names_the_cli_option(tmp_path, monkeypatch):
     checkpoint = tmp_path / "corrupt.pypots"
     checkpoint.touch()
     result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(checkpoint)])
-    assert result.exit_code != 0
-    assert "Check that --path points to a readable PyPOTS checkpoint" in result.output
+    assert result.exit_code == 1
+    assert f"Cannot read model file '{checkpoint}'" in result.output
+    result = CliRunner().invoke(cli, ["model", "inspect", "--path", str(checkpoint), "--json"])
+    refusal = load_child(result.stdout)["diagnostics"][0]
+    assert (refusal["reason"], refusal["category"], refusal["target"]) == (
+        "ARTIFACT_PAYLOAD_INVALID",
+        "INPUT",
+        "--path",
+    )
 
 
 def test_developer_root_and_conda_remedies(tmp_path, monkeypatch):
@@ -254,4 +277,4 @@ def test_recommend_invalid_file_remedy(tmp_path, task, suffix, remedy):
     source = tmp_path / f"bad.{suffix}"
     source.touch()
     result = CliRunner().invoke(cli, ["recommend", "--task", task, "--data", str(source)])
-    assert result.exit_code == 2 and remedy in result.output
+    assert result.exit_code == (1 if suffix == "h5" else 2) and remedy in result.output

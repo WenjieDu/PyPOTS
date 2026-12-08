@@ -7,7 +7,7 @@ import shlex
 
 import click
 
-from ..agent_contract import CommandError, machine_requested
+from ..agent_contract import machine_requested, record_error
 from ..workflows.backtest_presentation import SECTIONS, echo_json, show_run, table
 from .options import JSON_OPTION, RUN_OPTION
 
@@ -22,9 +22,7 @@ def show(output, section, offset, json_output):
     try:
         result = show_run(output, section, offset)
     except (ValueError, OSError, KeyError) as error:
-        raise CommandError(
-            str(error), code="PYPOTS_STATE", target="--run", fix="Pass a valid saved backtest run."
-        ) from error
+        raise record_error(error, target="--run", fix="Pass a valid saved backtest run.") from error
     if result.get("status") == "not_tested":
         result["next_steps"] = {
             "command": shlex.join(["pypots-cli", "backtest", "test", "--run", str(output)]),
