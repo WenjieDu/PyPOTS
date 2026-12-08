@@ -230,3 +230,96 @@ def test_malformed_registry_cross_tool(tmp_path, contents, check):
             )
             assert entry["category"] == "INPUT"
     assert path.read_bytes() == contents and not output.exists()
+
+
+@pytest.mark.parametrize("bound", [False, True])
+@pytest.mark.parametrize(
+    "fault,field,resealed",
+    [
+        ("encoding", "task_state", False),
+        ("encoding", "task_state", True),
+        ("scaler", "scaler", False),
+        ("scaler", "scaler", True),
+        ("malformed", "task_state", False),
+        ("binding", "binding", False),
+    ],
+)
+def test_bound_component_validation(tmp_path, bound, fault, field, resealed, monkeypatch):
+    import ai4ts.refusals
+    from ai4ts.data_protocols.preparation.scaling import state_sha256
+    from ai4ts.tsa_cli_core import load_registry
+
+    from pypots.data.saving import h5
+    from tests.cli.test_round7b_fingerprints import _cli_refusal, _prepared
+
+    _, path = _prepared(tmp_path / "prepared")
+    registry_path = path.with_name("train_registry.json")
+    registry = WindowRegistry.from_json(registry_path)
+    with h5py.File(path, "a") as handle:
+        state = json.loads(handle.attrs["task_state"])
+        if fault == "encoding":
+            state["categorical_encoding"] = {"invalid": {}}
+            handle.attrs["task_state"] = json.dumps(state)
+            if resealed:
+                registry.task_state_sha256 = state_sha256(state)
+                handle.attrs["pypots_binding"] = json.dumps(registry.prediction_binding())
+        elif fault == "scaler":
+            scaler = json.loads(handle.attrs["scaler_state"])
+            scaler["scale"][0] = 0
+            handle.attrs["scaler_state"] = json.dumps(scaler)
+            if resealed:
+                # The separately bound scaler has a matching digest but malformed values.
+                registry.scaler_sha256 = state_sha256(scaler)
+                handle.attrs["pypots_binding"] = json.dumps(registry.prediction_binding())
+        elif fault == "malformed":
+            handle.attrs["task_state"] = "{"
+        else:
+            handle.attrs["pypots_binding"] = "{"
+    if bound:
+        registry.to_json(registry_path)
+    else:
+        registry_path.unlink()
+    proof = bound and fault != "binding"
+    calls = []
+    original = h5._recorded_registry
+
+    def observe(handle, data_path):
+        calls.append(data_path)
+        return original(handle, data_path)
+
+    monkeypatch.setattr(h5, "_recorded_registry", observe)
+    ai_registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    ai_details = (
+        {"field": "forecast_encoding", "check": "encoding_targets"}
+        if fault == "encoding"
+        else {"field": "scaler", "check": "parameter_range"}
+    )
+
+    def assert_refusal(response):
+        if proof:
+            entry = assert_produced(
+                response, REGISTRY, "PREDICTION_BINDING_MISMATCH", "recover", details={"field": field}
+            )
+            assert entry["category"] == "STATE"
+            if resealed:
+                assert_produced(entry["cause"], ai_registry, "DECLARATION_INVALID", "recover", details=ai_details)
+            else:
+                assert "cause" not in entry
+        elif resealed:
+            assert_produced(response, ai_registry, "DECLARATION_INVALID", "recover", details=ai_details, wrapped=True)
+        else:
+            assert_produced(
+                response,
+                REGISTRY,
+                "DATASET_INVALID",
+                "matching_dataset",
+                details={"field": field, "check": "binding"},
+            )
+
+    before = path.read_bytes()
+    with pytest.raises(ValueError) as caught:
+        h5.load_bound_h5(path)
+    assert calls == [path]
+    assert_refusal(from_error(caught.value, "pypots-cli"))
+    assert_refusal(_cli_refusal(["evaluate", "--task", "forecasting", "--predictions", path, "--ground_truth", path]))
+    assert path.read_bytes() == before

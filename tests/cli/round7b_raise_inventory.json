@@ -509,6 +509,7 @@
   "data/saving/h5.py": [
     ["_binding_refusal", "<value error>", "DATASET_INVALID", 1],
     ["_binding_refusal", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
+    ["_validate_component", "<bare>", "none", 1],
     ["save_bound_predictions", "ValueError", "OUTPUT_PATH_UNSAFE", 1]
   ],
   "data/saving/pickle.py": [],

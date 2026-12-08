@@ -1457,3 +1457,42 @@ def test_selected_candidate_failure_category(source_plan, tmp_path, monkeypatch,
             item = json.loads(result.stdout)["diagnostics"][0]
             assert item["category"] == ("INPUT" if typed else "INTERNAL")
             assert "fix" not in item and "reason" not in item
+
+
+def test_verify_resealed_registry_keeps_recorded_state(source_plan, tmp_path):
+    from pathlib import Path
+
+    import ai4ts.refusals
+    from ai4ts.evaluation.verification import verify_run
+    from ai4ts.tsa_cli_core import from_error, load_registry
+
+    from tests.cli.test_tsa_cli_reasons import assert_produced
+
+    source, plan, _ = source_plan
+    run = tmp_path / "recorded"
+    _invoke(_args(source, plan, run, "--baselines_only", candidates=None))
+    path = run / "val_registry.json"
+    manifest = run / "manifest.json"
+    document = _read(path)
+    document["format_version"] = 999
+    path.write_text(json.dumps(document))
+    saved = _read(manifest)
+    saved["artifacts"][path.name] = hashlib.sha256(path.read_bytes()).hexdigest()
+    manifest.write_text(json.dumps(saved))
+    before = path.read_bytes(), manifest.read_bytes()
+    registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    details = {"path": path.name, "field": "registry", "check": "format_version"}
+    with pytest.raises(ValueError, match="Unsupported registry format: 999") as caught:
+        verify_run(run)
+    assert_produced(
+        from_error(caught.value, "ai4ts-cli"), registry, "ANALYSIS_RECORD_INVALID", "restore", details=details
+    )
+    args = ["backtest", "verify", "--run", str(run)]
+    for mode in ([], ["--json"]):
+        reply = CliRunner().invoke(cli, [*args, *mode])
+        assert reply.exit_code == 1, (reply.output, reply.exception)
+        if mode:
+            assert_produced(
+                json.loads(reply.stdout), registry, "ANALYSIS_RECORD_INVALID", "restore", details=details, wrapped=True
+            )
+    assert before == (path.read_bytes(), manifest.read_bytes())
