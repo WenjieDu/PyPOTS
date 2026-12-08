@@ -238,6 +238,7 @@ def test_malformed_registry_cross_tool(tmp_path, contents, check):
     [
         ("encoding", "task_state", False),
         ("encoding", "task_state", True),
+        ("structure", "task_state", True),
         ("scaler", "scaler", False),
         ("scaler", "scaler", True),
         ("malformed", "task_state", False),
@@ -257,8 +258,11 @@ def test_bound_component_validation(tmp_path, bound, fault, field, resealed, mon
     registry = WindowRegistry.from_json(registry_path)
     with h5py.File(path, "a") as handle:
         state = json.loads(handle.attrs["task_state"])
-        if fault == "encoding":
-            state["categorical_encoding"] = {"invalid": {}}
+        if fault in ("encoding", "structure"):
+            if fault == "encoding":
+                state["categorical_encoding"] = {"invalid": {}}
+            else:
+                state["roles"] = []
             handle.attrs["task_state"] = json.dumps(state)
             if resealed:
                 registry.task_state_sha256 = state_sha256(state)
@@ -289,11 +293,10 @@ def test_bound_component_validation(tmp_path, bound, fault, field, resealed, mon
 
     monkeypatch.setattr(h5, "_recorded_registry", observe)
     ai_registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
-    ai_details = (
-        {"field": "forecast_encoding", "check": "encoding_targets"}
-        if fault == "encoding"
-        else {"field": "scaler", "check": "parameter_range"}
-    )
+    ai_details = {
+        "encoding": {"field": "forecast_encoding", "check": "encoding_targets"},
+        "structure": {"field": "task_state", "check": "structure"},
+    }.get(fault, {"field": "scaler", "check": "parameter_range"})
 
     def assert_refusal(response):
         if proof:
@@ -323,6 +326,42 @@ def test_bound_component_validation(tmp_path, bound, fault, field, resealed, mon
     assert_refusal(from_error(caught.value, "pypots-cli"))
     assert_refusal(_cli_refusal(["evaluate", "--task", "forecasting", "--predictions", path, "--ground_truth", path]))
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize(
+    "fault,check", [("roles", "structure"), ("no_preprocessing", "structure"), ("raw_state", "preprocessing")]
+)
+def test_supplied_task_state_refusals(tmp_path, fault, check):
+    """A user-named task state is input: malformed or disagreeing with the options, never INTERNAL or STATE."""
+    import ai4ts.refusals
+    from ai4ts.tsa_cli_core import load_registry
+
+    from tests.cli.test_round7b_fingerprints import _prepared
+
+    source, path = _prepared(tmp_path / "prepared")
+    with h5py.File(path) as handle:
+        state = json.loads(handle.attrs["task_state"])
+    if fault == "roles":
+        state["roles"] = []
+    elif fault == "no_preprocessing":
+        del state["preprocessing"]
+    else:
+        state.update(preprocessing=None, scaler_state=None)
+    supplied = tmp_path / "state.json"
+    supplied.write_text(json.dumps(state))
+    ai_registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    for mode in ([], ["--json"]):
+        output = tmp_path / f"test-{bool(mode)}.h5"
+        args = ["data", "prepare", "--input", str(source), "--output", str(output), "--task", "forecasting"]
+        args += ["--set_type", "test", "--task_state", str(supplied), "--preprocessing", "standard-v1", *mode]
+        reply = CliRunner().invoke(cli, args)
+        assert reply.exit_code == 1, (reply.output, reply.exception)
+        assert not output.exists()
+        if mode:
+            response = json.loads(reply.stdout)
+            assert response["diagnostics"][0]["category"] == "INPUT"
+            details = {"field": "task_state", "check": check}
+            assert_produced(response, ai_registry, "DECLARATION_INVALID", "recover", details=details, wrapped=True)
 
 
 @pytest.mark.parametrize("fault", ["format", "empty", "misaligned", "denied", "missing", "array"])
