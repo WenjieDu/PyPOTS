@@ -24,6 +24,24 @@ def _declaration(path):
     return declaration(Path(path).resolve())
 
 
+def _refuse_saved_results(*paths):
+    """Refuse every saved result among the inputs before any output exists: its arrays need a plan bound to it."""
+    try:
+        from ai4ts.derived_sources import refuse_saved_result
+    except ImportError:
+        return  # an AI4TS without result detection reads every input as raw data, as before
+    for path in paths:
+        if path is None:
+            continue
+        try:
+            refuse_saved_result(path, "prepare_plan")
+        except (OSError, ValueError) as error:
+            if getattr(error, "reason", None) is None:
+                raise
+            # The AI4TS refusal stays the cause; human mode prints it without a traceback.
+            raise click.ClickException(str(error)) from error
+
+
 @click.command(
     name="prepare", help="Convert CSV data to PyPOTS H5 format with proper data structure for model training"
 )
@@ -214,6 +232,8 @@ def data_prepare(
                 details={"option": "--missing_rate", "minimum": 0, "maximum": 1},
             )
 
+    if ingestion_plan is None:
+        _refuse_saved_results(input_path, train_path, val_path, test_path)
     all_summaries = prepare_files(
         input_path,
         output_path,
