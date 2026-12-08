@@ -116,6 +116,31 @@ def test_clarification_parse_errors_and_budget_are_one_json(tmp_path):
     assert runner.invoke(cli, ["data", "prepare", "--help"]).exit_code == 0
 
 
+def test_prepare_without_a_plan_refuses_a_saved_result(tmp_path):
+    # Arrays from a saved result keep its lineage and units only through a plan bound to it.
+    runner, root = make_result(tmp_path, 40)
+    output = tmp_path / "raw.h5"
+    result = runner.invoke(
+        cli,
+        [
+            "data",
+            "prepare",
+            "--input",
+            str(root / "data.csv"),
+            "--task",
+            "imputation",
+            "--output",
+            str(output),
+            "--json",
+        ],
+    )
+    assert result.exit_code == 1, result.output
+    cause = json.loads(result.stdout)["diagnostics"][0]["cause"]
+    assert (cause["origin"], cause["reason"], cause["category"]) == ("ai4ts-cli", "RESULT_INPUT_UNSUPPORTED", "INPUT")
+    assert cause["details"]["path"] == str(root) and "data plan --result" in cause["fix"]
+    assert not output.exists()
+
+
 def test_reshape_reference_reaches_ingestion_prepare_analysis_and_time(tmp_path):
     runner, root = make_result(tmp_path, 40)
     result = runner.invoke(
