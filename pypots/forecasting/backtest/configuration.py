@@ -4,7 +4,7 @@
 # License: BSD-3-Clause
 
 from ...cli.workflows.configuration import load_config
-from ...utils.refusals import classified
+from ...utils.refusals import refusal
 from .candidates import build_candidate, forecast_config, forecast_properties
 from .data import model_data, prepare_validation
 
@@ -70,18 +70,38 @@ def _candidate_config(name, variant, properties, overrides, device):
     for path in overrides:
         scope = path.stem
         if scope in seen:
-            raise ValueError(f"Keep only one YAML or JSON override for {scope}.")
+            raise refusal(
+                ValueError(f"Keep only one YAML or JSON override for {scope}."),
+                "CONFIGURATION_INVALID",
+                variant="correct",
+                details={"field": "override", "check": "duplicate"},
+            )
         seen.add(scope)
         patch = load_config(path)
         if not isinstance(patch, dict) or patch.get("task", "forecasting") != "forecasting":
-            raise ValueError(f"Set {path.name} to a forecasting config mapping.")
+            raise refusal(
+                ValueError(f"Set {path.name} to a forecasting config mapping."),
+                "CONFIGURATION_INVALID",
+                variant="correct",
+                details={"field": "override", "check": "task_mapping"},
+            )
         for section in ("model", "training"):
             options = patch.get(section, {})
             if not isinstance(options, dict):
-                raise classified(TypeError(f"Set the {section} section of {path.name} to a mapping."), "INPUT")
+                raise refusal(
+                    TypeError(f"Set the {section} section of {path.name} to a mapping."),
+                    "CONFIGURATION_INVALID",
+                    variant="correct",
+                    details={"field": section, "check": "mapping"},
+                )
             options = dict(options)
             if section == "model" and options.get("name", name) != name:
-                raise ValueError(f"Set the model name in {path.name} to {name}.")
+                raise refusal(
+                    ValueError(f"Set the model name in {path.name} to {name}."),
+                    "CONFIGURATION_INVALID",
+                    variant="correct",
+                    details={"field": "model", "check": "name"},
+                )
             # A shared recommend config may describe the full input width.
             if (
                 variant == "targets_only"

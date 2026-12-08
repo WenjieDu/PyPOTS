@@ -15,7 +15,9 @@ from pygrinder import fill_and_get_mask_torch
 from torch import Tensor
 from torch.utils.data import Dataset
 
+from ...utils.refusals import refusal
 from ..saving import load_dict_from_h5
+from ..saving.h5 import h5_read_refusal
 from ..utils import turn_data_into_specified_dtype
 from .config import SUPPORTED_DATASET_FILE_FORMATS
 
@@ -208,7 +210,12 @@ class BaseDataset(Dataset):
             n_samples = len(self.file_handle["X"])
             if n_samples == 0:
                 self.file_handle.close()
-                raise ValueError("X must contain at least one sample.")
+                raise refusal(
+                    ValueError("X must contain at least one sample."),
+                    "DATASET_INVALID",
+                    variant="matching_dataset",
+                    details={"check": "window_count"},
+                )
             first_sample = self.file_handle["X"][0]
             n_steps = len(first_sample)
             n_features = first_sample.shape[-1]
@@ -218,9 +225,14 @@ class BaseDataset(Dataset):
                 n_pred_samples = len(X_pred)
                 if n_pred_samples != n_samples:
                     self.file_handle.close()
-                    raise ValueError(
-                        "X and X_pred must have the same number of samples, "
-                        f"but got X: {n_samples}, X_pred: {n_pred_samples}."
+                    raise refusal(
+                        ValueError(
+                            "X and X_pred must have the same number of samples, "
+                            f"but got X: {n_samples}, X_pred: {n_pred_samples}."
+                        ),
+                        "DATASET_INVALID",
+                        variant="matching_dataset",
+                        details={"check": "window_count"},
                     )
                 first_pred_sample = X_pred[0]
                 n_pred_steps = len(first_pred_sample)
@@ -300,7 +312,12 @@ class BaseDataset(Dataset):
             f"input should have 3 dimensions [n_samples, seq_len, n_features],but got X: {X_shape}"
         )
         if X_shape[0] == 0:
-            raise ValueError("X must contain at least one sample.")
+            raise refusal(
+                ValueError("X must contain at least one sample."),
+                "DATASET_INVALID",
+                variant="matching_dataset",
+                details={"check": "window_count"},
+            )
         if X_ori is not None:
             X_ori = turn_data_into_specified_dtype(X_ori, out_dtype)
             X_ori = X_ori.to(torch.float32) if out_dtype == "tensor" else X_ori
@@ -379,13 +396,17 @@ class BaseDataset(Dataset):
         except ImportError:
             raise ImportError("h5py is missing and cannot be imported. Please install it first.")
         except FileNotFoundError as e:
-            raise FileNotFoundError(f"{e}")
+            raise h5_read_refusal(FileNotFoundError(f"{e}"), data_file_path, e) from e
         except OSError as e:
-            raise TypeError(
-                f"{e}\n"
-                f"Check out the above error log. This probably is caused by file type error. "
-                f"Please confirm that the given file {data_file_path} is an h5 file."
-            )
+            raise h5_read_refusal(
+                TypeError(
+                    f"{e}\n"
+                    f"Check out the above error log. This probably is caused by file type error. "
+                    f"Please confirm that the given file {data_file_path} is an h5 file."
+                ),
+                data_file_path,
+                e,
+            ) from e
         except Exception as e:
             raise RuntimeError(e) from e
         return file_handler

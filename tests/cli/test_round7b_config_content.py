@@ -95,6 +95,7 @@ def test_config_reader_coverage():
         "compose/checkpoint.py": 2,
         "compose/model.py": 2,
         "forecasting/backtest/candidates.py": 1,
+        "forecasting/backtest/configuration.py": 4,
         "imputation/backtest/candidates.py": 1,
         "utils/probe.py": 3,
     }

@@ -113,6 +113,23 @@ def test_model_spec_cli_h5_train_and_predict(tmp_path, spec_path):
         forecast = file["forecasting"][:]
     assert forecast.shape == (6, 2, 1) and np.isfinite(forecast).all()
 
+    from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced
+
+    bad = tmp_path / "not-hdf5.h5"
+    bad.write_bytes(b"not an HDF5 file")
+    bad_args = list(args)
+    bad_args[bad_args.index("--test_set") + 1] = str(bad)
+    bad_output = tmp_path / "bad_predictions.h5"
+    bad_args[bad_args.index("--output") + 1] = str(bad_output)
+    for mode in ([], ["--json"]):
+        result = runner.invoke(cli, [*bad_args, *mode])
+        assert result.exit_code == 1, (result.output, result.exception)
+        if mode:
+            assert_produced(
+                json.loads(result.stdout), REGISTRY, "DATASET_INVALID", "matching_dataset", details={"check": "format"}
+            )
+    assert not bad_output.exists()
+
     wrong = json.loads(spec_path.read_text(encoding="utf-8"))
     wrong["dims"]["T"] = 6
     spec_path.write_text(json.dumps(wrong), encoding="utf-8")

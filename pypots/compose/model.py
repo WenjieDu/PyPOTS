@@ -14,6 +14,7 @@ from torch.nn.parallel import DistributedDataParallel
 from pypots.utils.refusals import refusal
 
 from ..data.checking import key_in_data_set
+from ..data.saving.h5 import h5_read_refusal
 from ..forecasting.base import BaseNNForecaster
 from ..imputation.base import BaseNNImputer
 from ..imputation.saits.data import DatasetForSAITS
@@ -188,7 +189,11 @@ class ComposedForecaster(BaseNNForecaster):
         if isinstance(data, str):
             if file_type != "hdf5":
                 raise ValueError(f"{name} supports only hdf5 files, got {file_type!r}")
-            with h5py.File(data, "r") as dataset:
+            try:
+                dataset = h5py.File(data, "r")
+            except OSError as error:
+                raise h5_read_refusal(error, data, error)
+            with dataset:
                 check_shapes(dataset)
         else:
             check_shapes(data)
@@ -345,7 +350,11 @@ class ComposedImputer(BaseNNImputer):
         if isinstance(data, str):
             if file_type != "hdf5":
                 raise ValueError(f"{name} supports only hdf5 files, got {file_type!r}")
-            with h5py.File(data, "r") as dataset:
+            try:
+                dataset = h5py.File(data, "r")
+            except OSError as error:
+                raise h5_read_refusal(error, data, error)
+            with dataset:
                 check(dataset)
         else:
             check(data)

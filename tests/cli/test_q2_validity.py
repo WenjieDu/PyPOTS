@@ -323,3 +323,71 @@ def test_bound_component_validation(tmp_path, bound, fault, field, resealed, mon
     assert_refusal(from_error(caught.value, "pypots-cli"))
     assert_refusal(_cli_refusal(["evaluate", "--task", "forecasting", "--predictions", path, "--ground_truth", path]))
     assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("fault", ["format", "empty", "misaligned", "denied", "missing", "array"])
+def test_generic_h5_reader_refusals(tmp_path, monkeypatch, fault):
+    from pypots.data.dataset.base import BaseDataset
+
+    path = tmp_path / "supplied.h5"
+    data = str(path)
+    if fault == "format":
+        path.write_bytes(b"not HDF5")
+    elif fault == "array":
+        data = {"X": np.empty((0, 2, 1))}
+    elif fault != "missing":
+        with h5py.File(path, "w") as handle:
+            handle["X"] = np.zeros((0 if fault == "empty" else 2, 2, 1))
+            handle["X_pred"] = np.zeros((1, 1, 1))
+    if fault == "denied":
+
+        def denied(*args, **kwargs):
+            raise PermissionError(13, "Permission denied", str(path))
+
+        monkeypatch.setattr(h5py, "File", denied)
+    exception = TypeError if fault in ("format", "denied") else FileNotFoundError if fault == "missing" else ValueError
+    with pytest.raises(exception) as caught:
+        BaseDataset(data, False, fault == "misaligned", False)
+    diagnostic = from_error(caught.value, "pypots-cli")
+    if fault in ("denied", "missing"):
+        assert_produced(diagnostic, REGISTRY, "FILE_INACCESSIBLE", "restore_access", details={"path": path.name})
+    else:
+        assert_produced(
+            diagnostic,
+            REGISTRY,
+            "DATASET_INVALID",
+            "matching_dataset",
+            details={"check": "format" if fault == "format" else "window_count"},
+        )
+
+
+@pytest.mark.parametrize(
+    "payload,second,field,check,exception",
+    [
+        ('{"task": "imputation"}', False, "override", "task_mapping", ValueError),
+        ('{"model": {"name": "SAITS"}}', False, "model", "name", ValueError),
+        ('{"training": []}', False, "training", "mapping", TypeError),
+        ("{}", True, "override", "duplicate", ValueError),
+    ],
+)
+def test_candidate_override_content(tmp_path, payload, second, field, check, exception):
+    from pypots.forecasting.backtest.configuration import _candidate_config
+
+    override = tmp_path / "DLinear.json"
+    override.write_text(payload)
+    overrides = [override]
+    if second:
+        other = tmp_path / "DLinear.yaml"
+        other.write_text("{}")
+        overrides.append(other)
+    properties = {"full": {"n_samples": 8, "n_steps": 4, "n_features": 1, "n_pred_steps": 2, "n_pred_features": 1}}
+    with pytest.raises(exception) as caught:
+        _candidate_config("DLinear", "full", properties, overrides, "cpu")
+    assert_produced(
+        from_error(caught.value, "pypots-cli"),
+        REGISTRY,
+        "CONFIGURATION_INVALID",
+        "correct",
+        details={"field": field, "check": check},
+    )
+    assert override.read_text() == payload

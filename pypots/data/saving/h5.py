@@ -18,6 +18,13 @@ from ...utils.file import create_dir_if_not_exist, extract_parent_dir
 from ...utils.logging import logger
 
 
+def h5_read_refusal(problem, path, error):
+    """Classify the actual HDF5 failure, retaining the caller's exception type and message."""
+    if error.errno is not None:
+        return refusal(problem, "FILE_INACCESSIBLE", variant="restore_access", details={"path": Path(path).name})
+    return refusal(problem, "DATASET_INVALID", variant="matching_dataset", details={"check": "format"})
+
+
 def save_dict_into_h5(
     data_dict: dict,
     saving_path: str,

@@ -9,7 +9,7 @@ from pathlib import Path
 
 import click
 
-from pypots.data.saving.h5 import _recorded_registry
+from pypots.data.saving.h5 import _recorded_registry, h5_read_refusal
 from pypots.utils.refusals import refusal
 
 
@@ -34,14 +34,7 @@ def _h5_read_refusal(data_path, error):
         f"could not open the training H5 file {data_path}: {error}. Check that the file is readable HDF5.",
         param_hint="--data",
     )
-    try:
-        with open(data_path, "rb") as stream:
-            stream.read(1)
-    except OSError:
-        raise refusal(
-            problem, "FILE_INACCESSIBLE", variant="restore_access", details={"path": Path(data_path).name}
-        ) from error
-    _dataset_refusal(problem, "format")
+    raise h5_read_refusal(problem, data_path, error) from error
 
 
 def get_data_properties(data_path):

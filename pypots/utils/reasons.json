@@ -548,8 +548,8 @@
           "fix": "Inspect file accessibility and pass the intended readable original to the inspection command; do not change permissions."
         },
         "restore_access": {
-          "when": "OS access probe of the training H5 fails",
-          "fix": "Ask the user to restore read access or pass a readable copy they name to --data.",
+          "when": "HDF5 open or read reports an OS error",
+          "fix": "Ask the user to restore read access or pass a readable original they name to the input option.",
           "requires_approval": true
         }
       },

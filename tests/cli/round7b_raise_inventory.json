@@ -404,7 +404,7 @@
   "cli/workflows/recommendation.py": [
     ["_dataset_refusal", "<value error>", "DATASET_INVALID", 1],
     ["_dataset_refusal", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
-    ["_h5_read_refusal", "<value problem>", "FILE_INACCESSIBLE", 1],
+    ["_h5_read_refusal", "h5_read_refusal", "none", 1],
     ["get_data_properties", "click.BadParameter", "none", 1],
     ["recommend_configuration", "click.BadParameter", "none", 1],
     ["recommend_configuration", "click.UsageError", "none", 1],
@@ -472,9 +472,11 @@
   "compose/model.py": [
     ["ComposedForecaster.__init__", "ValueError", "none", 1],
     ["ComposedForecaster._check_data", "ValueError", "none", 1],
+    ["ComposedForecaster._check_data", "h5_read_refusal", "none", 1],
     ["ComposedForecaster._check_data.check_shapes", "ValueError", "none", 4],
     ["ComposedImputer.__init__", "ValueError", "none", 1],
     ["ComposedImputer._check_data", "ValueError", "none", 1],
+    ["ComposedImputer._check_data", "h5_read_refusal", "none", 1],
     ["ComposedImputer._check_data.check", "ValueError", "none", 2],
     ["ComposedImputer.fit", "ValueError", "none", 1],
     ["_Graph.__init__", "ValueError", "none", 1],
@@ -497,12 +499,11 @@
   ],
   "data/dataset/__init__.py": [],
   "data/dataset/base.py": [
-    ["BaseDataset._check_array_input", "ValueError", "none", 1],
-    ["BaseDataset._get_data_sizes", "ValueError", "none", 2],
-    ["BaseDataset._open_file_handle", "FileNotFoundError", "none", 1],
+    ["BaseDataset._check_array_input", "ValueError", "DATASET_INVALID", 1],
+    ["BaseDataset._get_data_sizes", "ValueError", "DATASET_INVALID", 2],
     ["BaseDataset._open_file_handle", "ImportError", "none", 1],
     ["BaseDataset._open_file_handle", "RuntimeError", "none", 1],
-    ["BaseDataset._open_file_handle", "TypeError", "none", 1]
+    ["BaseDataset._open_file_handle", "h5_read_refusal", "none", 2]
   ],
   "data/dataset/config.py": [],
   "data/saving/__init__.py": [],
@@ -549,8 +550,8 @@
     ["forecasting_device", "ValueError", "none", 3]
   ],
   "forecasting/backtest/configuration.py": [
-    ["_candidate_config", "TypeError", "none", 1],
-    ["_candidate_config", "ValueError", "none", 3]
+    ["_candidate_config", "TypeError", "CONFIGURATION_INVALID", 1],
+    ["_candidate_config", "ValueError", "CONFIGURATION_INVALID", 3]
   ],
   "forecasting/backtest/data.py": [],
   "forecasting/backtest/heldout.py": [

@@ -382,6 +382,7 @@ def test_fingerprints_ast_coverage():
         "cli/workflows/evaluation/anomaly.py": {"DATASET_INVALID": 7},
         "cli/workflows/evaluation/clustering.py": {"DATASET_INVALID": 4},
         "cli/workflows/recommendation.py": {"DATASET_INVALID": 2, "PREDICTION_BINDING_MISMATCH": 2},
+        "data/dataset/base.py": {"DATASET_INVALID": 3},
         "data/saving/h5.py": {"DATASET_INVALID": 1, "PREDICTION_BINDING_MISMATCH": 1},
         "forecasting/backtest/artifacts.py": {"RUN_RESUME_MISMATCH": 1},
         "forecasting/backtest/candidates.py": {"CANDIDATE_OVERRIDE_INVALID": 1},
@@ -484,19 +485,18 @@ def test_recommend_forecast_h5_content(tmp_path, fault, bound):
 
 @pytest.mark.parametrize("task", ["imputation", "forecasting"])
 def test_recommend_h5_os_access_failure(tmp_path, monkeypatch, task):
-    import builtins
     from pathlib import Path
 
     path = tmp_path / "data.h5"
     path.write_bytes(b"not HDF5")
-    original_open = builtins.open
+    original_open = h5py.File
 
     def denied(file, *args, **kwargs):
-        if isinstance(file, (str, Path)) and Path(file) == path and args and args[0] == "rb":
+        if isinstance(file, (str, Path)) and Path(file) == path:
             raise PermissionError(13, "Permission denied", str(path))
         return original_open(file, *args, **kwargs)
 
-    monkeypatch.setattr(builtins, "open", denied)
+    monkeypatch.setattr(h5py, "File", denied)
     before = path.read_bytes()
     output = tmp_path / "configs"
     args = ["recommend", "--task", task, "--data", path]
