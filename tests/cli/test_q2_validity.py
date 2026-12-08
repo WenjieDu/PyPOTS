@@ -283,6 +283,7 @@ def test_reconstruct_requires_each_prediction_window_once(tmp_path, window_id):
         ("gap", "window_coverage"),
         ("mixed_id_types", "structure"),
         ("null_id", "structure"),
+        ("empty", "window_coverage"),
     ],
 )
 def test_reconstruct_refuses_contradictory_coverage(tmp_path, case, check):
@@ -306,11 +307,13 @@ def test_reconstruct_refuses_contradictory_coverage(tmp_path, case, check):
         entries[2]["original_sample_id"] = entries[3]["original_sample_id"] = 7
     elif case == "null_id":
         entries[3]["original_sample_id"] = None
+    elif case == "empty":
+        entries = []
     path = tmp_path / "registry.json"
     path.write_text(json.dumps({"window_size": 2, "n_features": 1, "task_type": "imputation", "entries": entries}))
     prediction = tmp_path / "prediction.h5"
     with h5py.File(prediction, "w") as handle:
-        handle["X"] = np.arange(8.0).reshape(4, 2, 1)
+        handle["X"] = np.arange(2.0 * len(entries)).reshape(len(entries), 2, 1)
     registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
     for machine in (False, True):
         output = tmp_path / f"out-{machine}.csv"
@@ -431,6 +434,11 @@ def test_bound_component_validation(tmp_path, bound, fault, field, resealed, mon
     assert calls == [path]
     assert_refusal(from_error(caught.value, "pypots-cli"))
     assert_refusal(_cli_refusal(["evaluate", "--task", "forecasting", "--predictions", path, "--ground_truth", path]))
+    # predict checks the binding before loading a model, with and without --output.
+    output = tmp_path / "predictions.h5"
+    for args in ([], ["--output", output]):
+        assert_refusal(_cli_refusal(["predict", "--model_path", path, "--test_set", path, *args]))
+        assert not output.exists()
     assert path.read_bytes() == before
 
 

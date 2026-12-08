@@ -14,6 +14,14 @@ from .configuration import load_config
 from .model_registry import get_model_class, load_user_model_class
 
 
+def _check_binding(test_set, file_type):
+    """Check the test set's recorded binding after the options, before a model is restored or run."""
+    if file_type == "hdf5":
+        from ...data.saving.h5 import bound_metadata
+
+        bound_metadata(test_set)
+
+
 def predict_model(
     model_path, test_set, config, task, model, model_spec, model_class_ref, device, file_type, *, trusted_legacy=False
 ):
@@ -24,6 +32,7 @@ def predict_model(
         # A self-describing artifact carries its own constructor; restore it without a configuration.
         if trusted_legacy:
             raise click.ClickException("Trusted legacy prediction requires --config or explicit --task and --model.")
+        _check_binding(test_set, file_type)
         from ... import load_model
 
         try:
@@ -89,6 +98,7 @@ def predict_model(
     if not has_var_keyword:
         model_kwargs = {k: v for k, v in model_kwargs.items() if k in accepted_params}
 
+    _check_binding(test_set, file_type)
     logger.info(f"Instantiating {model_class.__name__} for loading...")
     if model_spec is None:
         model_instance = model_class(**model_kwargs)

@@ -222,7 +222,29 @@ def load_bound_h5(path):
         Datasets with any validated feature semantics, scaler, and task state.
     """
     data = load_dict_from_h5(str(path))
-    with h5py.File(path) as handle:
+    data.update(bound_metadata(path))
+    return data
+
+
+def bound_metadata(path):
+    """Validate an HDF5 file's recorded binding without loading its arrays.
+
+    Parameters
+    ----------
+    path : str or os.PathLike
+        Prepared input or prediction HDF5 file.
+
+    Returns
+    -------
+    dict
+        The validated feature semantics, scaler, task state and forecast targets, where recorded.
+    """
+    data = {}
+    try:
+        handle = h5py.File(path, "r")
+    except OSError as error:
+        raise h5_read_refusal(error, path, error)
+    with handle:
         registry = _recorded_registry(handle, path)
         binding = _component_attribute(handle, "pypots_binding", "binding", None, "{}")
         if not isinstance(binding, dict):
@@ -340,7 +362,7 @@ def save_bound_predictions(predictions, output_path, input_path):
     input_path : str or os.PathLike
         Prepared HDF5 dataset used to produce the predictions.
     """
-    load_bound_h5(input_path)
+    bound_metadata(input_path)
 
     if os.path.abspath(output_path) == os.path.abspath(input_path) or (
         os.path.exists(output_path) and os.path.samefile(output_path, input_path)
