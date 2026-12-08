@@ -17,13 +17,23 @@ errors and remedies from ``diagnostics``, and follow-up commands from
 exits 0.
 
 The category identifies what is wrong, not where a fix could be applied.
-For ``recommend --data``, wrong H5 format, split role or array layout is
-``DATASET_INVALID`` (``INPUT``, exit 1). For ``evaluate``, prediction and every
-prepared H5 reader, a binding mismatch proven by a matching registry is
-``PREDICTION_BINDING_MISMATCH`` (``STATE``); without that evidence it is
-``DATASET_INVALID`` with ``check=binding`` (``INPUT``). A supplied registry or
-manifest without evidence of tool authorship is ``INPUT``. Actual file access
-failure is ``ENVIRONMENT``. A verified
+For ``recommend --data`` and ``predict --test_set``, an invalid HDF5 format
+reports ``DATASET_INVALID`` with ``check=format`` (``INPUT``, exit 1).
+The generic dataset reader also reports ``DATASET_INVALID`` with
+``check=window_count`` for empty input windows or different sample counts
+in ``X`` and ``X_pred``. Recommendation checks split role and array layout;
+when a matching tool-written registry proves the binding, changed content
+reports ``PREDICTION_BINDING_MISMATCH`` (``STATE``, exit 1).
+For bound H5 loading, a component digest mismatch or undecodable component
+is ``PREDICTION_BINDING_MISMATCH`` under the same proof, or
+``DATASET_INVALID`` with ``check=binding`` without proof. A bound component
+whose digest matches but whose validation fails also reports
+``PREDICTION_BINDING_MISMATCH`` under proof and keeps the upstream diagnostic
+as its cause; without proof the upstream ``INPUT`` refusal is retained.
+An undecodable binding itself cannot establish proof. A supplied registry or
+manifest without evidence of tool authorship is ``INPUT``. An HDF5 open or
+read error carrying an OS errno gives ``FILE_INACCESSIBLE``
+(``ENVIRONMENT``, exit 1). A verified
 ``data prepare --plan`` task override reports ``PLAN_OVERRIDE_MISMATCH``
 (``STATE``, exit 1). Incompatible supplied configuration content exits 1;
 mutually exclusive explicit options still exit 2. An occupied backtest
