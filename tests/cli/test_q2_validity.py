@@ -232,6 +232,48 @@ def test_malformed_registry_cross_tool(tmp_path, contents, check):
     assert path.read_bytes() == contents and not output.exists()
 
 
+@pytest.mark.parametrize("window_id", [1, 0, -1, 2, 10**100])
+def test_reconstruct_requires_each_prediction_window_once(tmp_path, window_id):
+    """A registry whose window ids do not number the prediction windows 0..n-1 is refused, never misindexed."""
+    import ai4ts.refusals
+    from ai4ts.tsa_cli_core import load_registry
+
+    entries = [
+        {"window_id": 0, "original_sample_id": "a", "start_step": 0, "end_step": 2},
+        {"window_id": window_id, "original_sample_id": "a", "start_step": 2, "end_step": 4},
+    ]
+    path = tmp_path / "registry.json"
+    path.write_text(json.dumps({"window_size": 2, "n_features": 1, "entries": entries}))
+    prediction = tmp_path / "prediction.h5"
+    with h5py.File(prediction, "w") as handle:
+        handle["X"] = np.arange(4.0).reshape(2, 2, 1)
+    registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    for machine in (False, True):
+        output = tmp_path / f"out-{machine}.csv"
+        args = [
+            "data",
+            "reconstruct",
+            "--predictions",
+            str(prediction),
+            "--registry",
+            str(path),
+            "--output",
+            str(output),
+        ]
+        result = CliRunner().invoke(cli, [*args, *(["--json"] if machine else [])])
+        if window_id == 1:
+            assert result.exit_code == 0, (result.output, result.exception)
+            assert pd.read_csv(output)["feat_0"].tolist() == [0.0, 1.0, 2.0, 3.0]
+            continue
+        assert result.exit_code == 1, (result.output, result.exception)
+        assert not output.exists()
+        if machine:
+            details = {"field": "registry", "check": "structure"}
+            assert_produced(
+                json.loads(result.stdout), registry, "DECLARATION_INVALID", "recover", details=details, wrapped=True
+            )
+
+
 @pytest.mark.parametrize("bound", [False, True])
 @pytest.mark.parametrize(
     "fault,field,resealed",
@@ -329,9 +371,22 @@ def test_bound_component_validation(tmp_path, bound, fault, field, resealed, mon
 
 
 @pytest.mark.parametrize(
-    "fault,check", [("roles", "structure"), ("no_preprocessing", "structure"), ("raw_state", "preprocessing")]
+    "fault,details",
+    [
+        ("roles", {"field": "task_state", "check": "structure"}),
+        ("no_preprocessing", {"field": "task_state", "check": "structure"}),
+        ("raw_state", {"field": "task_state", "check": "preprocessing"}),
+        ("root_number", {"field": "object"}),
+        ("root_true", {"field": "object"}),
+        ("root_null", {"field": "object"}),
+        ("root_list", {"field": "object"}),
+        ("scaler_overflow", {"field": "scaler", "check": "parameter"}),
+        ("standalone_scaler_overflow", {"field": "scaler", "check": "parameter"}),
+        ("standalone_scaler_nan", {"field": "scaler", "check": "parameter"}),
+        ("standalone_scaler_undecodable", {"field": "scaler", "check": "decode"}),
+    ],
 )
-def test_supplied_task_state_refusals(tmp_path, fault, check):
+def test_supplied_task_state_refusals(tmp_path, fault, details):
     """A user-named task state is input: malformed or disagreeing with the options, never INTERNAL or STATE."""
     import ai4ts.refusals
     from ai4ts.tsa_cli_core import load_registry
@@ -345,22 +400,34 @@ def test_supplied_task_state_refusals(tmp_path, fault, check):
         state["roles"] = []
     elif fault == "no_preprocessing":
         del state["preprocessing"]
-    else:
+    elif fault == "raw_state":
         state.update(preprocessing=None, scaler_state=None)
+    elif fault == "scaler_overflow":
+        # Valid JSON: an integer that no float can hold, as the second mean.
+        state["scaler_state"]["mean"][1] = 10**400
+    # A standalone --scaler next to the unchanged state; Python's JSON writer emits NaN, as a user's tool might.
+    scaler = {"mean": [0, 10**400]} if fault == "standalone_scaler_overflow" else {"extra": float("nan")}
+    scaler_args = []
+    if fault.startswith("standalone_scaler"):
+        scaler_path = tmp_path / "scaler.json"
+        undecodable = fault == "standalone_scaler_undecodable"
+        scaler_path.write_text("{" if undecodable else json.dumps({**state["scaler_state"], **scaler}))
+        scaler_args = ["--scaler", str(scaler_path)]
     supplied = tmp_path / "state.json"
-    supplied.write_text(json.dumps(state))
+    roots = {"root_number": "42", "root_true": "true", "root_null": "null", "root_list": "[]"}
+    supplied.write_text(roots.get(fault) or json.dumps(state))
     ai_registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
     for mode in ([], ["--json"]):
         output = tmp_path / f"test-{bool(mode)}.h5"
         args = ["data", "prepare", "--input", str(source), "--output", str(output), "--task", "forecasting"]
         args += ["--set_type", "test", "--task_state", str(supplied), "--preprocessing", "standard-v1", *mode]
+        args += scaler_args
         reply = CliRunner().invoke(cli, args)
         assert reply.exit_code == 1, (reply.output, reply.exception)
         assert not output.exists()
         if mode:
             response = json.loads(reply.stdout)
             assert response["diagnostics"][0]["category"] == "INPUT"
-            details = {"field": "task_state", "check": check}
             assert_produced(response, ai_registry, "DECLARATION_INVALID", "recover", details=details, wrapped=True)
 
 

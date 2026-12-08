@@ -3,9 +3,9 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import json
 import os
 import shlex
+from pathlib import Path
 
 import click
 
@@ -14,6 +14,14 @@ from pypots.utils.refusals import refusal
 from ..agent_contract import publish
 from ..base import safe_print
 from ..workflows.data_operations.preparation import prepare_files, require_source_bridge
+
+
+def _declaration(path):
+    """Decode a supplied JSON declaration; AI4TS types bad JSON, a non-object root and non-finite values."""
+    from ai4ts.data_protocols.temporal.sources import declaration
+
+    # declaration() refuses a link itself, so pass the file that the named path resolves to.
+    return declaration(Path(path).resolve())
 
 
 @click.command(
@@ -144,14 +152,11 @@ def data_prepare(
     ):
         require_source_bridge()
     if task_state:
-        with open(task_state) as stream:
-            task_state = json.load(stream)
+        task_state = _declaration(task_state)
     if feature_units is not None:
-        with open(feature_units) as stream:
-            feature_units = json.load(stream)
+        feature_units = _declaration(feature_units)
     if unit_state is not None:
-        with open(unit_state) as stream:
-            unit_state = json.load(stream)
+        unit_state = _declaration(unit_state)
     if target_features is not None:
         target_features = [c.strip() for c in target_features.split(",")]
     scaler_state = None
@@ -162,8 +167,7 @@ def data_prepare(
     if preprocessing and batch_mode and not train_path and scaler_state is None:
         raise click.UsageError("standard-v1 requires training input or --scaler")
     if schema_mapping:
-        with open(schema_mapping) as stream:
-            schema_mapping = json.load(stream)
+        schema_mapping = _declaration(schema_mapping)
     if require_pipeline and batch_mode and not train_path:
         raise click.UsageError("Source-aware batch preparation requires --train to fix feature/window configuration.")
 
@@ -176,11 +180,10 @@ def data_prepare(
                 message="Batch input cannot be used with a source-bound plan.",
                 details={"options": ["--plan", "--train/--val/--test"], "options_total": 2},
             )
-        with open(ingestion_plan) as stream:
-            ingestion_plan = json.load(stream)
         try:
             from ai4ts.data_protocols.preparation.ingestion_plans import validate_ingestion_plan
 
+            ingestion_plan = _declaration(ingestion_plan)
             validate_ingestion_plan(ingestion_plan, input_path)
         except ImportError as error:
             raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages") from error
