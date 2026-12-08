@@ -38,8 +38,11 @@ def _refuse_saved_results(*paths):
         except (OSError, ValueError) as error:
             if getattr(error, "reason", None) is None:
                 raise
-            # The AI4TS refusal stays the cause; human mode prints it without a traceback.
-            raise click.ClickException(str(error)) from error
+            # The AI4TS refusal stays the cause; human mode prints it and its fix without a traceback.
+            fix = getattr(error, "fix", None)
+            clicked = click.ClickException(f"{str(error).rstrip('. ')}. {fix}" if fix else str(error))
+            clicked.diagnostic_message = str(error)
+            raise clicked from error
 
 
 @click.command(
