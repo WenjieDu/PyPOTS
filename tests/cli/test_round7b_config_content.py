@@ -88,7 +88,7 @@ def test_config_reader_coverage():
     expected = {
         "anomaly_detection/backtest/candidates.py": 1,
         "cli/workflows/benchmarking.py": 1,
-        "cli/workflows/composition.py": 2,
+        "cli/workflows/composition.py": 4,
         "cli/workflows/configuration.py": 3,
         "cli/workflows/model_registry.py": 1,
         "cli/workflows/prediction.py": 1,
@@ -133,4 +133,22 @@ def test_config_file_must_hold_a_mapping(tmp_path, name, content, check):
         assert reply.exit_code == 1, (reply.output, reply.exception)
         if mode:
             details = {"field": "config", "check": check}
+            assert_produced(json.loads(reply.stdout), REGISTRY, "CONFIGURATION_INVALID", "correct", details=details)
+
+
+@pytest.mark.parametrize("content,check", [("{", "decode"), ("[]", "mapping"), ("42", "mapping")])
+@pytest.mark.parametrize("command", ["train", "compose validate", "compose profile"])
+def test_model_spec_file_must_hold_an_object(tmp_path, content, check, command):
+    """--model-spec and compose: an undecodable or non-object spec is CONFIGURATION_INVALID, not a bare error."""
+    spec = tmp_path / "spec.json"
+    spec.write_text(content)
+    if command == "train":
+        args = ["train", "--model-spec", str(spec), "--train_set", str(tmp_path / "train.h5")]
+    else:
+        args = [*command.split(), str(spec)]
+    for mode in ([], ["--json"]):
+        reply = CliRunner().invoke(cli, [*args, *mode])
+        assert reply.exit_code == 1, (reply.output, reply.exception)
+        if mode:
+            details = {"field": "model_spec", "check": check}
             assert_produced(json.loads(reply.stdout), REGISTRY, "CONFIGURATION_INVALID", "correct", details=details)

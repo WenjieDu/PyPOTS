@@ -259,8 +259,10 @@
     ["block_describe", "click.UsageError", "none", 1]
   ],
   "cli/compose.py": [
+    ["compose_profile", "<bare>", "none", 1],
     ["compose_profile", "CommandError", "none", 1],
     ["compose_profile", "click.ClickException", "none", 1],
+    ["compose_validate", "<bare>", "none", 1],
     ["compose_validate", "CommandError", "none", 1],
     ["compose_validate", "click.ClickException", "none", 1]
   ],
@@ -326,6 +328,9 @@
     ["run_benchmark", "ValueError", "none", 1]
   ],
   "cli/workflows/composition.py": [
+    ["read_spec", "<value error>", "CONFIGURATION_INVALID", 1],
+    ["read_spec", "ValueError", "CONFIGURATION_INVALID", 1],
+    ["resolve_model_spec", "<bare>", "none", 1],
     ["resolve_model_spec", "<value error>", "<dynamic>", 1],
     ["resolve_model_spec", "<value error>", "CONFIGURATION_INVALID", 1],
     ["resolve_model_spec", "click.ClickException", "none", 1],
@@ -513,6 +518,7 @@
     ["_binding_refusal", "<value error>", "DATASET_INVALID", 1],
     ["_binding_refusal", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
     ["_validate_component", "<bare>", "none", 1],
+    ["bound_metadata", "h5_read_refusal", "none", 1],
     ["save_bound_predictions", "ValueError", "OUTPUT_PATH_UNSAFE", 1]
   ],
   "data/saving/pickle.py": [],
