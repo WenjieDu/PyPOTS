@@ -1535,3 +1535,34 @@ def test_test_rejects_resealed_invalid_task_state_before_access(source_plan, tmp
             assert_produced(
                 json.loads(reply.stdout), registry, "ARTIFACT_DIGEST_MISMATCH", "recover", details=details, wrapped=True
             )
+
+
+def test_select_keeps_the_confirmed_units_of_a_derived_source(tmp_path):
+    """Units confirmed upstream reach training, validation and the saved task state of a selection."""
+    from ai4ts.cli import cli as ai4ts_cli
+
+    times = pd.date_range("2024-01-01", periods=100, freq="6h")
+    frame = pd.concat(
+        [
+            pd.DataFrame({"sensor": name, "time": times, "y": base + np.arange(100) % 4})
+            for name, base in (("a", 2), ("b", 20))
+        ],
+        ignore_index=True,
+    )
+    frame.to_csv(tmp_path / "source.csv", index=False)
+    (tmp_path / "units.json").write_text(json.dumps({"y": "degC"}))
+    roles = ["--sample-id", "sensor", "--timestamp", "time", "--features", "y"]
+    for args in (
+        ["data", "temporal", "plan", "--input", tmp_path / "source.csv", "--mode", "normalize", *roles, "--timezone",
+         "UTC", "--units", tmp_path / "units.json", "--output", tmp_path / "tp"],
+        ["data", "temporal", "run", "--input", tmp_path / "source.csv", "--plan", tmp_path / "tp" / "plan.json",
+         "--output", tmp_path / "result"],
+        ["data", "plan", "--result", tmp_path / "result", "--task", "forecasting", "--sample_id", "sensor",
+         "--timestamp", "time", "--features", "y", "--target_features", "y", "--split_policy",
+         "entity_chronological", "--window_size", "6", "--n_pred_steps", "2", "--output", tmp_path / "fp"],
+    ):  # fmt: skip
+        reply = CliRunner().invoke(ai4ts_cli, [*map(str, args), "--json"])
+        assert reply.exit_code == 0, reply.output
+    output = tmp_path / "run"
+    _invoke(_args(tmp_path / "result" / "data.csv", tmp_path / "fp" / "plan.json", output, candidates="DLinear"))
+    assert _read(output / "task_state.json")["feature_semantics"]["units"] == {"y": "degC"}
