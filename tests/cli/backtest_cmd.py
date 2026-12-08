@@ -1388,7 +1388,9 @@ def test_a_plan_that_is_not_ready_is_reported_as_its_wrapper(source_plan, tmp_pa
     unsupported.write_text(json.dumps({**plan, "version": 99}))
     result = CliRunner().invoke(cli, _args(source, unsupported, tmp_path / "other"))
     refusal = json.loads(result.stdout)["diagnostics"][0]
-    assert result.exit_code == 1 and refusal["category"] == "INPUT" and "cause" not in refusal
+    assert result.exit_code == 1 and refusal["category"] == "INPUT"
+    assert refusal["cause"]["reason"] == "PLAN_KIND_MISMATCH"  # AI4TS states why the plan is not supported
+    assert_produced(json.loads(result.stdout), registry, "PLAN_KIND_MISMATCH", "matching", wrapped=True)
 
 
 def test_invalid_candidate_config_section_keeps_input_category(source_plan, tmp_path):
