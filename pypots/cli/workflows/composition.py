@@ -11,7 +11,21 @@ from pypots.utils.refusals import refusal
 
 
 def read_spec(path):
-    return json.loads(path.read_text(encoding="utf-8"))
+    """Read a model specification file, which must hold a JSON object."""
+    try:
+        spec = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as error:  # also UnicodeDecodeError
+        raise refusal(
+            error, "CONFIGURATION_INVALID", variant="correct", details={"field": "model_spec", "check": "decode"}
+        )
+    if not isinstance(spec, dict):
+        raise refusal(
+            ValueError("A model specification must be a JSON object."),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "model_spec", "check": "mapping"},
+        )
+    return spec
 
 
 def resolve_model_spec(path, task, model_name, model_config, *, explicit_model=False):
@@ -30,6 +44,8 @@ def resolve_model_spec(path, task, model_name, model_config, *, explicit_model=F
         spec = read_spec(path)
         validate_spec(spec)
     except (OSError, ValueError) as error:
+        if getattr(error, "reason", None):
+            raise  # already a typed refusal
         raise click.ClickException(str(error)) from error
     if task not in (None, spec["task"]):
         raise refusal(

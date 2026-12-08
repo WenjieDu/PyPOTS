@@ -47,6 +47,8 @@ def compose_validate(ctx, spec_path, json_output, count_params):
     except (OSError, ValueError) as error:
         if machine_requested():
             publish({"valid": False, "error": str(error)})
+            if getattr(error, "reason", None):
+                raise  # already a typed refusal
             raise CommandError(
                 str(error), target="SPEC", fix="Correct the model composition and validate it again."
             ) from error
@@ -94,6 +96,8 @@ def compose_profile(ctx, spec_path, json_output):
     except (OSError, ValueError) as error:
         if machine_requested():
             publish({"status": "invalid", "error": str(error)})
+            if getattr(error, "reason", None):
+                raise  # already a typed refusal
             raise CommandError(
                 str(error), target="SPEC", fix="Correct the model composition and validate it again."
             ) from error
