@@ -388,7 +388,11 @@ Keep the feature order and window length learned from the training split.
 A ``--task_state`` that you pass is input. A malformed state, or one that
 disagrees with the requested preprocessing, scaler, units, roles, window,
 covariates, targets or training rows, gives the AI4TS ``DECLARATION_INVALID``
-(``INPUT``, exit 1). Pass the original state with matching options. A held-out
+(``INPUT``, exit 1). Pass the original state with matching options. The JSON
+files that ``data prepare`` reads (``--task_state``, ``--scaler``,
+``--schema_mapping``, ``--feature_units``, ``--unit_state`` and ``--plan``)
+must hold a JSON object with finite numbers; any other content gives the same
+refusal. A held-out
 label class that is missing from the training classes gives
 ``TRAINING_CLASS_MISSING`` (``INPUT``, exit 1).
 
@@ -493,7 +497,9 @@ Keep predictions paired with their prepared input. For imputation CSV export,
 predict on the complete matching source prepared with ``--set_type full``.
 Pass those predictions, the full-source window registry, and the original CSV
 to ``data reconstruct --source_csv``. The export fills natural gaps while
-preserving observed values and source order.
+preserving observed values and source order. A registry whose window IDs do
+not number the prediction windows 0 to n-1 exactly once is refused with
+``DECLARATION_INVALID`` (``INPUT``, exit 1), with or without ``--source_csv``.
 
 .. _pypots-cli-scoring:
 
