@@ -144,9 +144,11 @@ def test_scoring_remedies_require_the_bound_inputs():
 
 def test_data_plan_flag_and_array_copy(tmp_path, monkeypatch):
     import ai4ts.data_protocols.preparation.ingestion_plans as ingestion
+    from ai4ts.data_protocols.contracts.fingerprints import content_sha256
 
     plan = tmp_path / "plan.json"
-    plan.write_text(json.dumps({"version": 1, "request": {"task": "forecasting"}}))
+    content = {"version": 1, "request": {"task": "forecasting"}}
+    plan.write_text(json.dumps({**content, "sha256": content_sha256(content)}))
     source = tmp_path / "source.csv"
     source.touch()
     monkeypatch.setattr(ingestion, "validate_ingestion_plan", lambda *args: None)

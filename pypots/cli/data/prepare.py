@@ -182,8 +182,10 @@ def data_prepare(
             )
         try:
             from ai4ts.data_protocols.preparation.ingestion_plans import validate_ingestion_plan
+            from ai4ts.data_protocols.preparation.plan_files import read_ingestion_plan
 
-            ingestion_plan = _declaration(ingestion_plan)
+            # A plan has its own reader: AI4TS writes indented plans that can exceed the generic declaration size cap.
+            ingestion_plan = read_ingestion_plan(Path(ingestion_plan))
             validate_ingestion_plan(ingestion_plan, input_path)
         except ImportError as error:
             raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages") from error

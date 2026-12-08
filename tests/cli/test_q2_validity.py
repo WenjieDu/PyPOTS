@@ -274,6 +274,70 @@ def test_reconstruct_requires_each_prediction_window_once(tmp_path, window_id):
             )
 
 
+@pytest.mark.parametrize(
+    "case,check",
+    [
+        ("valid", None),
+        ("span_shorter_than_rows", "window_coverage"),
+        ("moved_to_other_sample", "window_coverage"),
+        ("gap", "window_coverage"),
+        ("mixed_id_types", "structure"),
+        ("null_id", "structure"),
+    ],
+)
+def test_reconstruct_refuses_contradictory_coverage(tmp_path, case, check):
+    """Array reconstruction refuses a registry whose spans, rows or sample IDs contradict each other."""
+    import ai4ts.refusals
+    from ai4ts.tsa_cli_core import load_registry
+
+    entries = [
+        {"window_id": i, "original_sample_id": sid, "start_step": start, "end_step": start + 2}
+        for i, (sid, start) in enumerate([("a", 0), ("a", 2), ("b", 0), ("b", 2)])
+    ]
+    for i, entry in enumerate(entries):
+        entry["row_indices"] = [2 * i, 2 * i + 1]
+    if case == "span_shorter_than_rows":
+        entries[1]["end_step"] = 3
+    elif case == "moved_to_other_sample":
+        entries[1]["original_sample_id"] = "b"
+    elif case == "gap":
+        entries[1].update(start_step=3, end_step=5, row_indices=[3, 4])
+    elif case == "mixed_id_types":
+        entries[2]["original_sample_id"] = entries[3]["original_sample_id"] = 7
+    elif case == "null_id":
+        entries[3]["original_sample_id"] = None
+    path = tmp_path / "registry.json"
+    path.write_text(json.dumps({"window_size": 2, "n_features": 1, "task_type": "imputation", "entries": entries}))
+    prediction = tmp_path / "prediction.h5"
+    with h5py.File(prediction, "w") as handle:
+        handle["X"] = np.arange(8.0).reshape(4, 2, 1)
+    registry = load_registry(Path(ai4ts.refusals.__file__).with_name("reasons.json"))
+    for machine in (False, True):
+        output = tmp_path / f"out-{machine}.csv"
+        args = [
+            "data",
+            "reconstruct",
+            "--predictions",
+            str(prediction),
+            "--registry",
+            str(path),
+            "--output",
+            str(output),
+        ]
+        result = CliRunner().invoke(cli, [*args, *(["--json"] if machine else [])])
+        if check is None:
+            assert result.exit_code == 0, (result.output, result.exception)
+            assert pd.read_csv(output)["feat_0"].tolist() == [float(i) for i in range(8)]
+            continue
+        assert result.exit_code == 1, (result.output, result.exception)
+        assert not output.exists()
+        if machine:
+            details = {"field": "registry", "check": check}
+            assert_produced(
+                json.loads(result.stdout), registry, "DECLARATION_INVALID", "recover", details=details, wrapped=True
+            )
+
+
 @pytest.mark.parametrize("bound", [False, True])
 @pytest.mark.parametrize(
     "fault,field,resealed",
