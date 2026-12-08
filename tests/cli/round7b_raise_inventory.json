@@ -274,6 +274,8 @@
   "cli/data/list.py": [],
   "cli/data/load.py": [],
   "cli/data/prepare.py": [
+    ["_refuse_saved_results", "<bare>", "none", 1],
+    ["_refuse_saved_results", "click.ClickException", "none", 1],
     ["data_prepare", "click.ClickException", "none", 1],
     ["data_prepare", "click.UsageError", "PLAN_INPUT_MISMATCH", 1],
     ["data_prepare", "click.UsageError", "PLAN_OVERRIDE_MISMATCH", 1],

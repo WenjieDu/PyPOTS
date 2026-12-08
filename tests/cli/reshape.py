@@ -4,6 +4,7 @@ import csv
 import json
 
 import h5py
+import pytest
 from ai4ts.cli import cli as ai4ts_cli
 from ai4ts.data_protocols import create_reshape_plan
 from click.testing import CliRunner
@@ -139,6 +140,37 @@ def test_prepare_without_a_plan_refuses_a_saved_result(tmp_path):
     assert (cause["origin"], cause["reason"], cause["category"]) == ("ai4ts-cli", "RESULT_INPUT_UNSUPPORTED", "INPUT")
     assert cause["details"]["path"] == str(root) and "data plan --result" in cause["fix"]
     assert not output.exists()
+    human = runner.invoke(
+        cli, ["data", "prepare", "--input", str(root / "data.csv"), "--task", "imputation", "--output", str(output)]
+    )
+    assert human.exit_code == 1 and isinstance(human.exception, SystemExit) and "Error:" in human.output
+
+
+@pytest.mark.parametrize("position", ["train", "val", "test"])
+@pytest.mark.parametrize("receipt", ["valid", "undecodable"])
+@pytest.mark.parametrize("machine", [True, False])
+def test_batch_preparation_refuses_a_saved_result_before_writing(tmp_path, position, receipt, machine):
+    runner, root = make_result(tmp_path, 40)
+    if receipt == "undecodable":
+        (root / "result.json").write_text("{")
+    raw = tmp_path / "raw.csv"
+    raw.write_text((root / "data.csv").read_text())
+    roles = tmp_path / "roles.json"
+    roles.write_text(json.dumps({"sample_id_col": "id", "timestamp_col": "time", "feature_cols": ["b,C", "a"]}))
+    inputs = {split: str(root / "data.csv" if split == position else raw) for split in ("train", "val", "test")}
+    output = tmp_path / "batch"
+    args = ["data", "prepare", "--task", "imputation", "--window_size", "4", "--schema_mapping", str(roles)]
+    args += [item for split, path in inputs.items() for item in (f"--{split}", path)]
+    result = runner.invoke(cli, [*args, "--output_dir", str(output), *(["--json"] if machine else [])])
+    assert result.exit_code == 1, result.output
+    assert not output.exists()  # refused before any split is written
+    if machine:
+        cause = json.loads(result.stdout)["diagnostics"][0]["cause"]
+        reason = "RESULT_INPUT_UNSUPPORTED" if receipt == "valid" else "RESULT_RECEIPT_INVALID"
+        assert (cause["origin"], cause["reason"]) == ("ai4ts-cli", reason)
+    else:
+        assert isinstance(result.exception, SystemExit) and "Traceback" not in result.output
+        assert "Error:" in result.output
 
 
 def test_reshape_reference_reaches_ingestion_prepare_analysis_and_time(tmp_path):
