@@ -89,6 +89,7 @@ def test_config_reader_coverage():
         "anomaly_detection/backtest/candidates.py": 1,
         "cli/workflows/benchmarking.py": 1,
         "cli/workflows/composition.py": 2,
+        "cli/workflows/configuration.py": 3,
         "cli/workflows/model_registry.py": 1,
         "cli/workflows/prediction.py": 1,
         "cli/workflows/training.py": 2,
@@ -109,3 +110,27 @@ def test_config_reader_coverage():
             assert not coverage_problems(source, set(REGISTRY["reasons"]), required_lines=raises)
     assert actual == expected
     assert_producing_coverage(REGISTRY, {("CONFIGURATION_INVALID", "correct")}, ["reader_refusals"])
+
+
+@pytest.mark.parametrize(
+    "name,content,check",
+    [
+        ("list.json", "[]", "mapping"),
+        ("number.json", "42", "mapping"),
+        ("broken.json", "{", "decode"),
+        ("list.yaml", "- 1\n", "mapping"),
+        ("empty.yaml", "", "mapping"),
+        ("broken.yaml", "a: [1\n", "decode"),
+    ],
+)
+def test_config_file_must_hold_a_mapping(tmp_path, name, content, check):
+    """Every --config/--configs reader: a non-mapping or undecodable file is INPUT, never INTERNAL."""
+    config = tmp_path / name
+    config.write_text(content)
+    args = ["train", "--config", str(config), "--train_set", str(tmp_path / "train.h5")]
+    for mode in ([], ["--json"]):
+        reply = CliRunner().invoke(cli, [*args, *mode])
+        assert reply.exit_code == 1, (reply.output, reply.exception)
+        if mode:
+            details = {"field": "config", "check": check}
+            assert_produced(json.loads(reply.stdout), REGISTRY, "CONFIGURATION_INVALID", "correct", details=details)

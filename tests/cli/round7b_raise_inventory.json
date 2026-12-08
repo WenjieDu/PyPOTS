@@ -333,7 +333,9 @@
   ],
   "cli/workflows/configuration.py": [
     ["build_training_config", "ValueError", "none", 1],
+    ["load_config", "<value error>", "CONFIGURATION_INVALID", 2],
     ["load_config", "ImportError", "none", 1],
+    ["load_config", "ValueError", "CONFIGURATION_INVALID", 1],
     ["load_config", "ValueError", "none", 1]
   ],
   "cli/workflows/data_operations/__init__.py": [],
