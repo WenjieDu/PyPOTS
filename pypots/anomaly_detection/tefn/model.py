@@ -18,7 +18,7 @@ from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ...utils.logging import logger
-from ..base import BaseNNDetector
+from ..base import BaseNNDetector, _calc_anomaly_score
 
 
 class TEFN(BaseNNDetector):
@@ -278,12 +278,11 @@ class TEFN(BaseNNDetector):
 
         # Step 2: process the data with the model
         score_collector = []
-        anomaly_criterion = torch.nn.MSELoss(reduce=False)
         for idx, data in enumerate(train_loader):
             inputs = self._assemble_input_for_testing(data)
             results = self.model(inputs)
             outputs = results["reconstruction"]
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
+            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
             score = score.detach().cpu().numpy()
             score_collector.append(score)
 
@@ -297,7 +296,7 @@ class TEFN(BaseNNDetector):
             results = self.model(inputs)
             outputs = results["reconstruction"]
             # criterion
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
+            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
             score = score.detach().cpu().numpy()
             score_collector.append(score)
 
