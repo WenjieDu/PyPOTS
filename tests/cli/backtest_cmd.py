@@ -35,6 +35,7 @@ def _plan(source, path, split_policy="entity_chronological"):
         targets=["y"],
         window_stride=2,
         missing_rate=0.4,
+        timezone="UTC",  # the fixtures write naive UTC clocks
     )
     assert plan["status"] == "ready", plan["errors"]
     path.write_text(json.dumps(plan))
@@ -636,6 +637,38 @@ def test_test_once_and_bootstrap_reproducibility(source_plan, tmp_path):
     assert len(_read(output / "manifest.json")["test_access"]) == 2
     assert _read(output / "test.json") == report
     assert _read(output / ".test-attempts/2/test.json") == report
+    _invoke(["backtest", "verify", "--run", str(output), "--json"])
+
+
+def test_test_without_a_block_records_the_default_rule(source_plan, tmp_path):
+    source, plan, _ = source_plan
+    short = tmp_path / "short"
+    _invoke(_args(source, plan, short, "--baselines_only", candidates=None))
+    # Seven test origins cannot hold 20 blocks of any length: the default refuses before test access.
+    refused = CliRunner().invoke(cli, ["backtest", "test", "--run", str(short), "--bootstrap", "30", "--json"])
+    assert json.loads(refused.stdout)["diagnostics"][0]["cause"]["reason"] == "BOOTSTRAP_SUPPORT_TOO_SHORT"
+    assert not _read(short / "manifest.json")["test_access"]
+
+    source = tmp_path / "long.csv"
+    times = pd.date_range("2024-01-01", periods=1500, freq="h", tz="UTC")
+    pd.concat(
+        [
+            pd.DataFrame({"sensor": name, "time": times, "aux": -np.arange(1500.0), "y": base + np.arange(1500) % 24})
+            for name, base in (("b", 20), ("a", 2))
+        ],
+        ignore_index=True,
+    ).to_csv(source, index=False)
+    plan = tmp_path / "long-plan.json"
+    _plan(source, plan)
+    output = tmp_path / "run"
+    _invoke(_args(source, plan, output, "--baselines_only", candidates=None))
+    _invoke(["backtest", "test", "--run", str(output), "--bootstrap", "30", "--json"])
+    bootstrap = _read(output / "test.json")["bootstrap"]
+    rule = bootstrap["block_rule"]
+    # Origins two steps apart share targets within one origin; the rule records what decided the length.
+    assert bootstrap["block"] is None and (rule["origin"], rule["floor"]) == ("default", 1)
+    assert bootstrap["block_length"] == bootstrap["block_origins"] >= 1
+    assert bootstrap["block_count"] == rule["span"] // bootstrap["block_length"] >= 20
     _invoke(["backtest", "verify", "--run", str(output), "--json"])
 
 
@@ -1336,7 +1369,7 @@ def test_text_select_logs_epochs_and_names_next_command(source_plan, tmp_path):
     assert "Epoch 001" in log.read_text()
     assert log.name not in _read(run / "manifest.json")["artifacts"]
     assert _invoke(["backtest", "verify", "--run", str(run), "--json"])["status"] == "verified"
-    scored = CliRunner().invoke(cli, ["backtest", "test", "--run", str(run), "--bootstrap", "3"])
+    scored = CliRunner().invoke(cli, ["backtest", "test", "--run", str(run), "--bootstrap", "3", "--block", "2"])
     assert scored.exit_code == 0, scored.output
     assert len(scored.output.splitlines()) <= 30
     assert f"pypots-cli backtest show --run '{run}' --section test" in scored.stdout
@@ -1452,7 +1485,7 @@ def test_selected_candidate_failure_category(source_plan, tmp_path, monkeypatch,
         assert _read(output / "selection.json")["selected_method"] == "MixLinear/targets_only"
         with monkeypatch.context() as patch:
             patch.setattr(heldout, "_candidate_forecast", fail)
-            result = CliRunner().invoke(cli, ["backtest", "test", "--run", str(output), *mode])
+            result = CliRunner().invoke(cli, ["backtest", "test", "--run", str(output), "--block", "2", *mode])
         assert result.exit_code == 1 and "Actual candidate" in result.output
         assert not (output / "test.json").exists()
         if mode:

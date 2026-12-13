@@ -15,7 +15,7 @@ from ai4ts.evaluation.receipts import (
     read_run,
     write_json,
 )
-from ai4ts.evaluation.scoring import block_steps, raw_forecasts, test_report
+from ai4ts.evaluation.scoring import block_steps, forecast_block, raw_forecasts, test_report
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from pypots.utils.refusals import classified, refusal
@@ -31,7 +31,8 @@ from .data import model_data, prepare_test
 def validate_bootstrap(plan, *, replicates, block, source=None):
     """Check settings against an ingestion plan and return the moving block length in planned origins.
 
-    A block is a positive origin count string or, for regular timestamps, a duration such as `"7d"`.
+    A block is a positive origin count string or, for regular timestamps, a duration such as `"7d"`. Without one,
+    the default rule decides it from the test span, which needs SOURCE; without SOURCE the default is None.
     This check only uses the plan and does not open the held-out split.
     """
     if isinstance(replicates, bool) or not isinstance(replicates, Integral) or replicates < 1:
@@ -41,10 +42,11 @@ def validate_bootstrap(plan, *, replicates, block, source=None):
             variant="correct",
             details={"field": "replicates", "check": "positive_integer", "task": "forecasting"},
         )
-    length = block_steps(plan, block)
-    if source is not None:
-        _, span = forecast_bootstrap_grid(source, plan)
-        bootstrap_settings(span, length, replicates, plan["parameters"]["seed"])
+    if source is None:
+        return None if block is None else block_steps(plan, block)
+    _, span = forecast_bootstrap_grid(source, plan)
+    length, rule = forecast_block(plan, block, span)
+    bootstrap_settings(span, length, replicates, plan["parameters"]["seed"], rule=rule)
     return length
 
 
@@ -61,6 +63,8 @@ def test_run(
         # The frozen state is a digest-checked run record: check it before test access is recorded.
         check_artifacts(output, manifest)
         state = read_recorded_task_state(output / "task_state.json", "forecasting")
+        if block is None and not shared_blocks:
+            block = "7d"  # the legacy entity-specific draw keeps its earlier default
         bootstrap = {
             "replicates": replicates,
             "block": block,
@@ -70,10 +74,11 @@ def test_run(
         grid = None
         if shared_blocks:
             grid = forecast_bootstrap_grid(source, plan)
+            # Decided before test access, from the plan, the test span and the frozen seasonal period.
+            length, rule = forecast_block(plan, block, grid[1], selection["protocol"]["seasonal_period"]["steps"])
+            bootstrap["block_origins"] = length
             bootstrap.update(
-                bootstrap_settings(
-                    grid[1], bootstrap["block_origins"], replicates, manifest["seed"], require_minimum=False
-                )
+                bootstrap_settings(grid[1], length, replicates, manifest["seed"], require_minimum=False, rule=rule)
             )
         with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             selected = selection["selected_method"]

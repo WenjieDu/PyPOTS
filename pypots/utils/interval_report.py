@@ -17,7 +17,14 @@ def bootstrap_summary(result):
     if scheme is None:
         return settings["reason"]
     count = settings["block_count"]
-    if "block" in settings:
+    if "block" in settings and settings["block"] is None:
+        rule = settings.get("block_rule") or {}
+        units = (
+            f"{count} complete blocks of the default length, {settings['block_length']} steps: the larger of the "
+            f"evaluation's dependence ({rule.get('floor')}) and the cube root of the {rule.get('span')}-step test span"
+            + (f", in whole seasons of {rule['season']}" if rule.get("season") else "")
+        )
+    elif "block" in settings:
         units = f"{count} complete blocks of length `{settings['block']}` ({settings['block_length']} steps)"
     else:
         units = f"{count} resampling units with one unit per draw"
