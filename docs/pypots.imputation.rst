@@ -37,6 +37,7 @@ Subpackages
    pypots.imputation.mrnn
    pypots.imputation.nonstationary_transformer
    pypots.imputation.patchtst
+   pypots.imputation.pmsi
    pypots.imputation.pyraformer
    pypots.imputation.reformer
    pypots.imputation.revinscinet
