@@ -115,7 +115,9 @@ Options:
   --anomaly_rate FLOAT RANGE      [0<x<=1]
   --bootstrap INTEGER RANGE       Paired bootstrap replicate count.  [x>=1]
   --block TEXT                    Point-label bootstrap block duration or
-                                  observation count.
+                                  observation count. Default: the larger of the
+                                  longest labelled event before test and the
+                                  cube root of the test span
   --independent-entities          Declare independent point-labelled entities
                                   without a common clock.
   --resume
@@ -403,8 +405,9 @@ Options:
   --block_length INTEGER RANGE    [x>=1]
   --bootstrap INTEGER RANGE       Number of paired block-bootstrap replicates
                                   [x>=1]
-  --block TEXT                    Bootstrap block duration or observation count
-                                  (hourly default: 7d)
+  --block TEXT                    Bootstrap block duration or observation count.
+                                  Default: the larger of the window length and
+                                  the cube root of the test span
   --context [retrospective|causal]
   --delay INTEGER RANGE           Reporting delay in rows for causal evaluation.
                                   [x>=0]
@@ -533,8 +536,11 @@ Usage: pypots-cli backtest test [OPTIONS]
 Options:
   --run DIRECTORY            [required]
   --bootstrap INTEGER RANGE  [default: 1000; x>=1]
-  --block TEXT               Moving block duration or positive origin count
-                             [default: 7d]
+  --block TEXT               Moving block duration or positive origin count.
+                             Default: the larger of the forecast horizon in
+                             origins and the cube root of the test span, rounded
+                             up to whole seasonal periods when 20 blocks still
+                             fit
   --retry                    Retry an attempt that failed before metrics.
   --exploratory              Score separately after a test use.
   --reason TEXT              Reason for the exploratory scoring attempt.

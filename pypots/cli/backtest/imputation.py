@@ -72,7 +72,11 @@ def imputation():
 @click.option("--holdout_pattern", type=click.Choice(["natural", "points", "blocks"]), default="points")
 @click.option("--block_length", type=click.IntRange(min=1))
 @click.option("--bootstrap", type=click.IntRange(min=1), help="Number of paired block-bootstrap replicates")
-@click.option("--block", help="Bootstrap block duration or observation count (hourly default: 7d)")
+@click.option(
+    "--block",
+    help="Bootstrap block duration or observation count. Default: the larger of the window length and the cube root "
+    "of the test span",
+)
 @click.option("--context", type=click.Choice(["retrospective", "causal"]), default="retrospective")
 @click.option("--delay", type=click.IntRange(min=0), default=0, help="Reporting delay in rows for causal evaluation.")
 @click.option("--max_epochs", type=click.IntRange(min=1), default=20)

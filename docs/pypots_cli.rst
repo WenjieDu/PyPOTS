@@ -561,7 +561,7 @@ one day. Otherwise, supply ``--seasonal_period`` in observation steps.
      --candidates DLinear,TEFN,MixLinear --device cpu --budget_seconds 1800 \
      --max_epochs 5 --output_dir run --json
 
-   pypots-cli backtest test --run run --bootstrap 1000 --block 7d --json
+   pypots-cli backtest test --run run --bootstrap 1000 --json
    pypots-cli backtest verify --run run
    pypots-cli backtest status --run run --json
    pypots-cli backtest show --run run --section validation --json
@@ -593,6 +593,11 @@ diagnostics to ``--output_dir/.training.log``. The log is separate from the
 sealed receipts. Use ``backtest status --run run`` for live epoch progress and
 ``backtest show --run run --section validation`` for candidate diagnostics.
 The text summary from ``backtest test`` links to the full test view.
+Without ``--block``, ``backtest test`` decides the moving block from the plan
+before opening test: the larger of the horizon in origins and the cube root of
+the test span, rounded up to whole seasonal periods when 20 blocks still fit.
+The receipt records it with ``block`` null and the rule's inputs in
+``block_rule``. A declared ``--block`` wins.
 Before it records test access, ``backtest test`` checks the run's recorded
 artifacts and its task state. A changed artifact gives
 ``ARTIFACT_DIGEST_MISMATCH``, and an invalid recorded task state gives
@@ -764,9 +769,11 @@ Test uses the context and delay from the selection receipt.
 
 Use ``--bootstrap N --block B`` on selection to request paired 95% intervals
 for normalized MAE per feature and across features. Blocks are drawn across
-the common time grid for every candidate and entity. Hourly data defaults to
-a 7-day block, and other inputs require a block length. Use at least 20 complete
-blocks in the evaluated span. Test and verification use the recorded selection
+the common time grid for every candidate and entity. Without ``--block``, the
+block is the larger of the window length and the cube root of the test span,
+recorded in ``block_rule``. Without timestamps, blocks count rows only after a
+chronological or row-order split, and several entities are refused. At least 20
+complete blocks must fit in the evaluated span. Test and verification use the recorded selection
 settings in both imputation contexts.
 
 Sample classification and clustering backtests
@@ -846,9 +853,10 @@ order or ``{"cadence_seconds": 3600, "start": "2024-01-01T00:00:00Z"}`` starting
 the first training row. Optional ``train_truth`` uses the same array reference
 format as ``val_truth``. With independent entities and no shared clock, declare
 ``--independent-entities`` on selection. Use ``--bootstrap N`` for the replicate
-count and ``--block B`` for duration or steps. Hourly input defaults to seven
-days. Planning requires 20 complete blocks and a block at least as long as the
-longest labelled pretest event. Single-anomaly evaluation resamples entire test
+count and ``--block B`` for duration or steps. Without ``--block``, the block is
+the larger of the longest labelled pretest event and the cube root of the test
+span. Planning requires 20 complete blocks and a declared block at least as long
+as the longest labelled pretest event. Single-anomaly evaluation resamples entire test
 series. Point-labelled runs without either declaration give point estimates.
 
 Other commands

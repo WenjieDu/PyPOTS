@@ -34,7 +34,11 @@ def anomaly():
 @click.option("--threshold_quantile", "quantile", type=click.FloatRange(0, 1))
 @click.option("--anomaly_rate", type=click.FloatRange(0, 1, min_open=True))
 @click.option("--bootstrap", type=click.IntRange(min=1), help="Paired bootstrap replicate count.")
-@click.option("--block", help="Point-label bootstrap block duration or observation count.")
+@click.option(
+    "--block",
+    help="Point-label bootstrap block duration or observation count. Default: the larger of the longest labelled "
+    "event before test and the cube root of the test span",
+)
 @click.option(
     "--independent-entities", is_flag=True, help="Declare independent point-labelled entities without a common clock."
 )
