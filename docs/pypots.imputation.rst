@@ -445,6 +445,15 @@ pypots.imputation.trmf
    :show-inheritance:
    :inherited-members:
 
+pypots.imputation.pmsi
+------------------------------
+
+.. automodule:: pypots.imputation.pmsi
+   :members:
+   :undoc-members:
+   :show-inheritance:
+   :inherited-members:
+
 pypots.imputation.lerp
 -----------------------------
 
