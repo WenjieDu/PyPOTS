@@ -6,6 +6,7 @@
 import hashlib
 import json
 import shlex
+import shutil
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -670,6 +671,32 @@ def test_test_without_a_block_records_the_default_rule(source_plan, tmp_path):
     assert bootstrap["block_length"] == bootstrap["block_origins"] >= 1
     assert bootstrap["block_count"] == rule["span"] // bootstrap["block_length"] >= 20
     _invoke(["backtest", "verify", "--run", str(output), "--json"])
+
+    from pypots.utils.interval_report import bootstrap_summary
+
+    # The summary says whether whole seasons applied: only when the length is a whole number of them.
+    summary = bootstrap_summary({"bootstrap": bootstrap})
+    assert f"default length, {bootstrap['block_length']} origins" in summary
+    unrounded = {**bootstrap, "block_length": 6, "block_rule": {**rule, "span": 195, "floor": 3, "season": 12}}
+    assert "whole seasons of 12 would leave fewer than 20 blocks" in bootstrap_summary({"bootstrap": unrounded})
+    rounded = {**unrounded, "block_length": 24}
+    assert "in whole seasons of 12" in bootstrap_summary({"bootstrap": rounded})
+
+    # A declared block carries no default rule: an edited copy, resealed consistently, is refused.
+    edited = tmp_path / "edited"
+    shutil.copytree(output, edited)
+    manifest = _read(edited / "manifest.json")
+    access = manifest["test_access"][manifest["active_test"]]
+    access["bootstrap"]["block"] = str(bootstrap["block_length"])
+    report = _read(edited / "test.json")
+    report["bootstrap"]["block"] = access["bootstrap"]["block"]
+    (edited / "test.json").write_text(json.dumps(report))
+    digest = hashlib.sha256((edited / "test.json").read_bytes()).hexdigest()
+    manifest["artifacts"]["test.json"] = access["artifacts"]["test.json"] = digest
+    (edited / "manifest.json").write_text(json.dumps(manifest))
+    refused = CliRunner().invoke(cli, ["backtest", "verify", "--run", str(edited), "--json"])
+    cause = json.loads(refused.stdout)["diagnostics"][0]["cause"]
+    assert (cause["reason"], cause["details"]["field"]) == ("ANALYSIS_BINDING_MISMATCH", "test.bootstrap.block_rule")
 
 
 def test_test_intent_survives_process_death(source_plan, tmp_path):

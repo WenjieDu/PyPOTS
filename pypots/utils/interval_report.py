@@ -9,6 +9,25 @@ _SCHEMES = {
 }
 
 
+def _default_block(settings):
+    """Describe a default block by the rule that decided it, saying whether whole seasons applied."""
+    from ai4ts.evaluation.bootstrap import cube_root
+
+    rule, length = settings["block_rule"], settings["block_length"]
+    unit = "origins" if "block_origins" in settings else "observations"
+    text = (
+        f"the default length, {length} {unit}: the larger of the evaluation's dependence ({rule['floor']}) and the "
+        f"ceiling cube root of the {rule['span']}-{unit[:-1]} test span ({cube_root(rule['span'])})"
+    )
+    if season := rule.get("season"):
+        text += (
+            f", in whole seasons of {season}"
+            if length % season == 0
+            else f"; whole seasons of {season} would leave fewer than 20 blocks"
+        )
+    return text
+
+
 def bootstrap_summary(result):
     settings = (result or {}).get("bootstrap") or {}
     if "scheme" not in settings:
@@ -18,12 +37,7 @@ def bootstrap_summary(result):
         return settings["reason"]
     count = settings["block_count"]
     if "block" in settings and settings["block"] is None:
-        rule = settings.get("block_rule") or {}
-        units = (
-            f"{count} complete blocks of the default length, {settings['block_length']} steps: the larger of the "
-            f"evaluation's dependence ({rule.get('floor')}) and the cube root of the {rule.get('span')}-step test span"
-            + (f", in whole seasons of {rule['season']}" if rule.get("season") else "")
-        )
+        units = f"{count} complete blocks of {_default_block(settings)}"
     elif "block" in settings:
         units = f"{count} complete blocks of length `{settings['block']}` ({settings['block_length']} steps)"
     else:
