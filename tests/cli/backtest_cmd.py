@@ -1293,7 +1293,9 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     generated.write_text(original.replace(str(view["rows"][0]["macro_rmse"]), "99999"))
     mismatch = CliRunner().invoke(cli, [*report, "--check"])
     assert mismatch.exit_code != 0 and "differs" in mismatch.output
-    assert f"pypots-cli backtest report --run {run} --output {generated}" in mismatch.output
+    # The recovery command quotes paths for a shell, so a path with spaces stays one argument.
+    rerun = f"pypots-cli backtest report --run {shlex.quote(str(run))} --output {shlex.quote(str(generated))}"
+    assert rerun in mismatch.output
     assert (run / "manifest.json").read_bytes() == manifest
     assert _invoke(["backtest", "status", "--run", str(run), "--json"])["status"] == "finished"
 
@@ -1315,7 +1317,8 @@ def test_status_from_progress_and_run_lock(tmp_path):
         assert running["budget_seconds"] == 100 and running["elapsed_seconds"] >= 7
         assert running["last_error"]["message"] == "bad shape"
         denied = CliRunner().invoke(cli, ["backtest", "test", "--run", str(tmp_path)])
-        assert denied.exit_code == 1 and f"Check pypots-cli backtest status --run {tmp_path}" in denied.output
+        check = f"Check pypots-cli backtest status --run {shlex.quote(str(tmp_path))}"
+        assert denied.exit_code == 1 and check in denied.output
     interrupted = _invoke(args)
     assert interrupted["status"] == "interrupted"
     assert interrupted["elapsed_seconds"] == 7
