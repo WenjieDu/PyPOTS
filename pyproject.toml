@@ -70,7 +70,7 @@ exclude = [
 ]
 
 [tool.setuptools.package-data]
-"pypots.utils" = ["reasons.json", "reasons.lock.json"]
+"pypots.utils" = ["reasons.json", "reasons.lock.json", "payloads.json", "payloads.lock.json"]
 
 [tool.setuptools.dynamic]
 version = { attr = "pypots.version.__version__" }
