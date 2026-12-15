@@ -2,7 +2,7 @@
   "cli/agent_contract.py": [
     [
       "invoke",
-      "010ea63e8022f0262e30464ebc9887ebb88cda93f97e5202718fe44d216e36bc"
+      "e2ec6cb08a97860bd7207b8c786e01d01b7bee573fbe86e4718829acd4ef9489"
     ]
   ],
   "utils/tsa_cli_core.py": [
