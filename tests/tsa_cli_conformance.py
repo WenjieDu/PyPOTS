@@ -49,6 +49,7 @@ ROOTS = {"ai4ts-cli": ("ai4ts.cli", "cli"), "pypots-cli": ("pypots.cli.pypots_cl
          "agentictsa": ("agentictsa.cli", "cli")}  # fmt: skip
 MACHINE_OPTIONS = {"--json", "--detail-output", "--record-output"}
 CHILD = Path(__file__).resolve().parent / "tsa_cli_child" / "site"
+CHILD_ID = None  # set once by sitecustomize in a registered CLI process
 EXEMPT = "TSA_CONFORMANCE_EXEMPT"
 _finished = {}  # id(document) -> (document, disposition, problems), from finish to render
 _rendered = []  # (stdout sha256, exit code) of each render in this process, for CliRunner.invoke
@@ -154,7 +155,7 @@ def _record(core, document, text, code, where, detail_output):
         {
             "kind": "response",
             "where": where,
-            "id": os.environ.get("TSA_CONFORMANCE_ID") if where == "child" else None,
+            "id": CHILD_ID if where == "child" else None,
             "tool": document.get("tool"),
             "command": document.get("command"),
             "status": document.get("status"),
@@ -190,7 +191,7 @@ def wrap(core, where):
         try:
             _record(core, document, text, code, where, kwargs.get("detail_output"))
         except Exception as error:  # noqa: BLE001 - an instrumentation failure is itself a finding
-            _write({"kind": "response", "where": where, "id": os.environ.get("TSA_CONFORMANCE_ID"),
+            _write({"kind": "response", "where": where, "id": CHILD_ID,
                     "test": _test(), "exempt": _exempt(),
                     "problems": [f"instrumentation: {type(error).__name__}: {error}"]})  # fmt: skip
         _rendered.append((_stdout_sha256(text), code))
@@ -216,7 +217,7 @@ class _Hook(importlib.abc.MetaPathFinder):
 
         def exec_module(module):
             execute(module)
-            wrap(module, "child" if os.environ.get("TSA_CONFORMANCE_ID") else "process")
+            wrap(module, "child" if CHILD_ID else "process")
 
         spec.loader.exec_module = exec_module
         return spec

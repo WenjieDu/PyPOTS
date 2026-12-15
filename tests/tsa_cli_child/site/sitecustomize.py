@@ -17,5 +17,7 @@ if os.environ.get("TSA_CONFORMANCE_ID") and os.environ.get("TSA_CONFORMANCE_DIR"
     import tsa_cli_conformance
 
     sys.path.pop(0)
-    tsa_cli_conformance._write({"kind": "started", "id": os.environ["TSA_CONFORMANCE_ID"], "argv": sys.argv})
+    # A verifier or worker the CLI launches is not a second start of this invocation.
+    tsa_cli_conformance.CHILD_ID = os.environ.pop("TSA_CONFORMANCE_ID")
+    tsa_cli_conformance._write({"kind": "started", "id": tsa_cli_conformance.CHILD_ID, "argv": sys.argv})
     tsa_cli_conformance.install()

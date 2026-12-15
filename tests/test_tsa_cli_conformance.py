@@ -100,12 +100,17 @@ def test_the_walker_follows_option_arity_without_callbacks(monkeypatch, words, e
     assert hooks.command_of(["ai4ts-cli", *words.split()]) == expected
 
 
-def test_a_child_after_the_option_terminator_keeps_its_command(tmp_path, monkeypatch):
+@pytest.mark.parametrize("worker", [False, True], ids=["cli", "cli-with-non-cli-grandchild"])
+def test_a_child_after_the_option_terminator_keeps_its_command(tmp_path, monkeypatch, worker):
     monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
     monkeypatch.delenv(hooks.EXEMPT, raising=False)
     args, command = {"ai4ts": (["version"], "version"), "agentictsa": (["doctor"], "doctor"),
                      "pypots": (["model", "profile", "--task", "imputation", "--name", "SAITS"], "model profile")}[OWN[0]]  # fmt: skip
-    script = f"from {OWN[1]} import cli; cli.main()"
+    script = f"from {OWN[1]} import cli; "
+    if worker:
+        check = "import os; assert 'TSA_CONFORMANCE_ID' not in os.environ"
+        script += f"import subprocess, sys; subprocess.run([sys.executable, '-c', {check!r}], check=True); "
+    script += "cli.main()"
     subprocess.run([sys.executable, "-c", script, "--json", "--", *args], capture_output=True, check=True,
                    env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}, cwd=tmp_path)  # fmt: skip
     problems, producers = hooks.aggregate(tmp_path)
