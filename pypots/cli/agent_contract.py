@@ -173,7 +173,8 @@ def _detail_option(ctx, param, value):
 class ContractContext(click.Context):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        if (response := _active.get()) is not None:
+        # The parsed command is the response's identity: contexts a leaf creates (invoke, forward) never change it.
+        if (response := _active.get()) is not None and not response.ran:
             response.command = self.command_path.removeprefix(self.find_root().command_path).strip() or TOOL
 
     def invoke(self, callback, *args, **kwargs):

@@ -235,13 +235,13 @@ def test_nonchecker_first_failure(tmp_path, monkeypatch, group, typed):
         assert not {"reason", "fix", "fix_commands"} & diagnostic.keys()
 
 
-def _activate(tmp_path, monkeypatch, command):
-    """Activate COMMAND through a fixture registry (round 8 review F4)."""
+def _activate(tmp_path, monkeypatch, *commands):
+    """Activate COMMANDS through a fixture registry (round 8 review F4)."""
     from pypots.cli import agent_contract
 
     outcome = {"type": "object", "properties": {}}
     registry = {"origin": "pypots-cli", "generation": 1, "review_keys": {}, "commands": {
-        command: {"outcomes": {"ok": outcome, "needs_input": outcome, "error": outcome}},
+        command: {"outcomes": {"ok": outcome, "needs_input": outcome, "error": outcome}} for command in commands
     }}  # fmt: skip
     path = tmp_path / "payloads.json"
     path.write_text(json.dumps(registry), encoding="utf-8")
@@ -274,3 +274,36 @@ def test_a_response_that_cannot_be_collected_or_encoded_is_the_fallback(capsys):
     explained = Response(diagnostics=[{"reason": "SOURCE_MISSING"}, {"reason": "x\nINJECTED"}, None], broken=True)
     _finish(explained)
     assert capsys.readouterr().err.splitlines()[-1:] == ["pypots-cli: SOURCE_MISSING"]
+
+
+def test_a_command_that_forwards_or_invokes_another_keeps_its_identity(tmp_path, monkeypatch):
+    """Contexts a leaf creates never change the parsed command (round 8 re-review R3)."""
+    from pypots.cli import agent_contract
+
+    _activate(tmp_path, monkeypatch, "forward", "invoke")
+
+    @click.command("inner")
+    @click.option("--value", type=int, default=1)
+    def inner(value):
+        return {"rows": value}
+
+    @click.group(cls=agent_contract.ContractGroup)
+    def root():
+        pass
+
+    @root.command("forward")
+    @click.option("--value", type=int, default=3)
+    @click.pass_context
+    def forward(ctx, value):
+        return ctx.forward(inner)
+
+    @root.command("invoke")
+    @click.pass_context
+    def invoke(ctx):
+        return ctx.invoke(inner, value=3)
+
+    agent_contract.add_json_options(root)
+    for command in ("forward", "invoke"):
+        response = json.loads(CliRunner().invoke(root, [command, "--json"]).stdout)
+        assert (response["command"], response.get("payloads"), response["status"]) == (command, 1, "ok"), response
+        assert response["data"] == {"unstable": {"rows": 3}}, response
