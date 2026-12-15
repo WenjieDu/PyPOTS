@@ -10,6 +10,7 @@
     "command": {"type": "string", "minLength": 1},
     "status": {"enum": ["ok", "needs_input", "error"]},
     "complete": {"type": "boolean"},
+    "payloads": {"type": "integer", "minimum": 1},
     "detail": {"$ref": "#/$defs/detail"},
     "data": {"type": "object"},
     "diagnostics": {"type": "array", "items": {"$ref": "#/$defs/diagnostic"}},

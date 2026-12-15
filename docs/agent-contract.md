@@ -136,6 +136,9 @@ identical in the three projects.
   explanations that are never commands, and `data.checks` the outcome of each check of a checker command.
 - `next_steps` are `{command, argv, why, requires_approval}`, one suggested path, in order. An `error` response has
   none; its recovery is in `fix_commands`.
+- A response may carry `payloads`, the generation of its command's declared payload. Then `data` holds the declared
+  public fields and, under `data.unstable`, everything else. `data.unstable` carries no guarantee: never act on it, and
+  never name it in an acceptance check.
 - Saved files have their own schemas. Read plans, manifests, receipts and artifacts by their documented field names.
 
 ## Compatibility

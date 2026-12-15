@@ -358,3 +358,102 @@ def test_a_child_detail_file_must_match_its_stdout(tmp_path):
     descriptor["sha256"] = hashlib.sha256(payload).hexdigest()
     with pytest.raises(ValueError, match="not a complete"):
         core.load_child(json.dumps({**shown, "detail": {**shown["detail"], **descriptor}}))
+
+
+PAYLOADS = VECTORS["payloads"]
+
+
+def test_the_payload_registry_vector_is_valid():
+    assert core.payload_problems(PAYLOADS["registry"]) == []
+    assert core.payload_problems(PAYLOADS["registry"], leaves={"data plan", "version"}) == [
+        "commands.tune: not a command of the tool"
+    ]
+
+
+@pytest.mark.parametrize("vector", [pytest.param(item, id=item["name"]) for item in PAYLOADS["registry_invalid"]])
+def test_payload_registries_are_checked(vector):
+    problems = core.payload_problems(vector["registry"])
+    assert any(vector["problem"] in problem for problem in problems), problems
+
+
+@pytest.mark.parametrize("vector", [pytest.param(item, id=item["name"]) for item in PAYLOADS["values"]])
+def test_payload_values_are_checked(vector):
+    value = float("nan") if vector.get("nan") else vector["value"]
+    problems = core.payload_value_problems(
+        vector["schema"], value, strict=vector["strict"], review_keys=PAYLOADS["registry"]["review_keys"]
+    )
+    if vector["problem"] is None:
+        assert problems == []
+    else:
+        assert any(vector["problem"] in problem for problem in problems), problems
+
+
+@pytest.mark.parametrize("vector", [pytest.param(item, id=item["name"]) for item in PAYLOADS["project"]])
+def test_projection(vector):
+    projected = core.project(PAYLOADS["registry"], vector["command"], vector["status"], vector["data"])
+    assert (projected, list(projected)) == (vector["expect"], list(vector["expect"]))
+
+
+@pytest.mark.parametrize("vector", [pytest.param(item, id=item["name"]) for item in PAYLOADS["lock"]])
+def test_the_payload_lock(vector):
+    problems = core.payload_lock_problems(vector["registry"], core.payload_lock_of(PAYLOADS["registry"]))
+    if vector["problem"] is None:
+        assert problems == []
+    else:
+        assert any(vector["problem"] in problem for problem in problems), problems
+    assert core.payload_lock_problems(vector["registry"], {"commands": {}, "review_keys": {}}) == []
+
+
+def test_the_reader_schema_is_open_json_schema():
+    schema = core.payload_reader_schema(PAYLOADS["registry"])
+    ok = schema["x-commands"]["data plan"]["ok"]
+    assert ok["properties"]["stage"] == {"type": "string", "x-known": ["ready", "blocked"]}
+    assert ok["properties"]["artifacts"] == {"$ref": "#/$defs/artifacts"}
+    assert "additionalProperties" not in json.dumps(schema)
+    assert schema["$defs"]["pages"]["items"]["properties"]["next_offset"]["type"] == ["integer", "null"]
+    assert schema["$defs"]["review"]["items"]["properties"]["value"] == {}
+    assert set(schema["$defs"]["review"]["x-review-keys"]) == {"test_policy", "budget_seconds"}
+    jsonschema = pytest.importorskip("jsonschema")
+    jsonschema.Draft202012Validator.check_schema(schema)
+
+
+def test_the_payload_generation_marks_active_commands_only():
+    registry = PAYLOADS["registry"]
+    assert [core.payload_generation(registry, name) for name in ("data plan", "tune", "data compose")] == [1, 1, None]
+    document = core.build("ai4ts-cli", "data plan", data={"stage": "ready"}, payloads=1)
+    assert list(document)[:6] == ["schema", "tool", "command", "status", "complete", "payloads"]
+    assert core.check(document) == []
+    for marker in (0, True, "1", -1, 1.0):
+        assert "payloads must be a positive integer" in core.check({**document, "payloads": marker})
+    assert "payloads" not in core.build("ai4ts-cli", "data compose")
+
+
+def test_the_payload_generation_travels_with_compact_responses(tmp_path):
+    full = core.build("ai4ts-cli", "data plan", data={"stage": "ready", "rows": "x" * 9000}, payloads=1)
+    path = str(tmp_path / "detail.json")
+    text, _ = core.render(full, detail_output=path, keep=("stage",))
+    shown = json.loads(text)
+    assert (shown["complete"], shown["payloads"], shown["data"]) == (False, 1, {"stage": "ready"})
+    assert core.load_child(text, path)["payloads"] == 1
+    for edited in ({**shown, "payloads": 2}, {key: value for key, value in shown.items() if key != "payloads"}):
+        with pytest.raises(ValueError, match="disagrees"):
+            core.load_child(json.dumps(edited), path)
+
+
+def test_the_internal_response_is_valid_by_construction():
+    document = core.internal_response("pypots-cli", "train")
+    assert core.check(document) == []
+    assert (document["status"], core.exit_code(document["diagnostics"]), document["data"]) == ("error", 1, {})
+    (only,) = document["diagnostics"]
+    assert (only["category"], only["reason"]) == ("INTERNAL", "RESPONSE_CONSTRUCTION_FAILED")
+    assert not {"fix", "fix_commands", "details", "cause"} & set(only)
+    assert "payloads" not in document and document["questions"] == document["next_steps"] == []
+
+
+def test_shared_fields_are_declarable():
+    for name in core.SHARED:
+        registry = {"origin": "t", "generation": 1, "commands": {"x": {"outcomes": {
+            "ok": {"type": "object", "properties": {name: {"shared": name}}},
+            "error": {"type": "object", "properties": {}},
+        }}}}  # fmt: skip
+        assert core.payload_problems(registry) == [], name

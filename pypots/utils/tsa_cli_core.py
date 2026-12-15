@@ -8,6 +8,7 @@ checks of a response.
 
 import hashlib
 import json
+import math
 import os
 import re
 import secrets
@@ -30,6 +31,9 @@ MAX_DETAILS_BYTES = 2048
 MAX_CAUSE_DEPTH = 4
 DEFAULT_BOUND = 8192
 LISTS = ("diagnostics", "questions", "next_steps")
+# The identity of a response: a compact view and a child's detail file must agree on each, present or absent.
+IDENTITY = ("schema", "tool", "command", "status", "payloads")
+_ABSENT = object()
 CONDITIONS = (
     "MISSING", "INVALID", "UNREADABLE", "INACCESSIBLE", "UNSUPPORTED", "LEGACY", "CHANGED", "MISMATCH", "STALE",
     "UNDECLARED", "AMBIGUOUS", "UNKNOWN", "UNSAFE", "FAILED", "RESOLVED", "UNRESOLVED", "ALREADY_USED", "TOO_SHORT",
@@ -80,6 +84,14 @@ CORE_REASONS = {
         "form": "diagnostic",
         "category": "INTERNAL",
         "definition": "Shared core child invocation failed.",
+        "groups": ["branched_conditions"],
+        "details": {"type": "object", "properties": {}},
+        "fix_variants": {},
+    },
+    "RESPONSE_CONSTRUCTION_FAILED": {
+        "form": "diagnostic",
+        "category": "INTERNAL",
+        "definition": "The response of a command could not be built after the command ran.",
         "groups": ["branched_conditions"],
         "details": {"type": "object", "properties": {}},
         "fix_variants": {},
@@ -472,22 +484,35 @@ def _numbered(questions):
     return result
 
 
-def build(tool, command, *, data=None, diagnostics=(), questions=(), next_steps=()):
-    """A full response. The status follows from its diagnostics and questions; errors carry no next steps."""
+def build(tool, command, *, data=None, diagnostics=(), questions=(), next_steps=(), payloads=None):
+    """A full response. The status follows from its diagnostics and questions; errors carry no next steps.
+
+    PAYLOADS is the payload generation of an active command (D§12); a legacy or inactive command passes None.
+    """
     diagnostics = order(list(diagnostics))
     questions = _numbered(list(questions))
     state = status(diagnostics, questions)
+    document = {"schema": SCHEMA, "tool": tool, "command": command, "status": state, "complete": True}
+    if payloads is not None:
+        document["payloads"] = payloads
     return {
-        "schema": SCHEMA,
-        "tool": tool,
-        "command": command,
-        "status": state,
-        "complete": True,
+        **document,
         "data": dict(data or {}),
         "diagnostics": diagnostics,
         "questions": questions,
         "next_steps": [] if state == "error" else [dict(item) for item in next_steps],
     }
+
+
+INTERNAL_RESPONSE_MESSAGE = (
+    "The response could not be built; the operation's outcome is unknown. Inspect its receipts before any retry."
+)
+
+
+def internal_response(tool, command):
+    """The one response that is valid by construction: built from nothing the failed response held (D§2, D§12)."""
+    fields = reason_fields({"origin": tool, "reasons": {}}, "RESPONSE_CONSTRUCTION_FAILED")
+    return build(tool, command, diagnostics=[diagnostic(message=INTERNAL_RESPONSE_MESSAGE, **fields)])
 
 
 def _printed(value):
@@ -549,7 +574,7 @@ def _counted(detail, document):
 def compact(document, detail, bound=DEFAULT_BOUND, keep=()):
     """A compact response: the full status, the detail locator, and whole items in order while they fit."""
     result = {
-        **{key: document[key] for key in ("schema", "tool", "command", "status")},
+        **{key: document[key] for key in IDENTITY if key in document},
         "complete": False,
         "detail": _counted(detail, document),
         "data": {key: document["data"][key] for key in keep if key in document["data"]},
@@ -635,7 +660,7 @@ def _shows(document, full):
     if document["complete"]:
         return {key: value for key, value in document.items() if key != "detail"} == full
     return (
-        all(full[key] == document[key] for key in ("schema", "tool", "command", "status"))
+        all(full.get(key, _ABSENT) == document.get(key, _ABSENT) for key in IDENTITY)
         and all(key in full["data"] and full["data"][key] == value for key, value in document["data"].items())
         and all(full[key][: len(document[key])] == document[key] for key in LISTS)
     )
@@ -822,6 +847,10 @@ def _count(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
+def _positive(value):
+    return _count(value) and value > 0
+
+
 def _check(document):
     if not isinstance(document, dict):
         return ["the response must be an object"]
@@ -835,6 +864,8 @@ def _check(document):
         problems.append("status is invalid")
     if not isinstance(document.get("complete"), bool):
         problems.append("complete must be a boolean")
+    if "payloads" in document and not _positive(document["payloads"]):
+        problems.append("payloads must be a positive integer")
     if not isinstance(document.get("data"), dict):
         problems.append("data must be an object")
     for key in LISTS:
@@ -1062,3 +1093,561 @@ def lock_of(registry):
     """The lock entries that a release freezes."""
     keys = ("form", "category", "details", "retired")
     return {"reasons": {name: {k: e[k] for k in keys if k in e} for name, e in registry.get("reasons", {}).items()}}
+
+
+# Payloads (D§12, round 8): each tool's payloads.json declares the public `data` of its active commands.
+
+PAYLOAD_TYPES = ("object", "array", "string", "integer", "number", "boolean")
+_PAYLOAD_KEYWORDS = {
+    "object": {"properties", "required"},
+    "array": {"items", "minItems", "maxItems"},
+    "string": {"enum", "known", "pattern", "minLength", "maxLength", "const"},
+    "integer": {"minimum", "maximum", "unit", "const"},
+    "number": {"minimum", "maximum", "unit", "const"},
+    "boolean": {"const"},
+}
+ENVELOPE_KEYS = ("schema", "tool", "command", "status", "complete", "payloads", "data", "diagnostics", "questions",
+                 "next_steps", "detail")  # fmt: skip
+PATH_BASES = ("cwd", "analysis", "project", "absolute")
+ANALYSIS_STAGES = ("proposed", "amended", "applying", "ready_to_verify", "ready_to_archive", "archived", "superseded")
+_SNAKE = re.compile(r"[a-z][a-z0-9_]*")
+_TEXT = {"type": "string", "minLength": 1}
+
+
+def _list_of(properties, required):
+    return {"type": "array", "items": {"type": "object", "properties": properties, "required": required}}
+
+
+# Shared fields (round 8 §6): one definition in this core, referenced by name from every registry. "any" is allowed
+# here only, for a value whose type a rule decides.
+SHARED = {
+    "path": {
+        "type": "object",
+        "properties": {"path": _TEXT, "base": {"type": "string", "enum": list(PATH_BASES)}},
+        "required": ["path", "base"],
+    },
+    "artifacts": _list_of(
+        {
+            "role": {"type": "string", "pattern": _SNAKE.pattern},
+            "access": {"type": "string", "enum": ["read", "written", "left"]},
+            "path": {"shared": "path"},
+            "exists": {"type": "boolean"},
+            "sha256": {"type": "string", "pattern": SHA256.pattern},
+            "bytes": {"type": "integer", "minimum": 0, "unit": "bytes"},
+            "usable": {"type": "boolean"},
+        },
+        ["role", "access", "path", "usable"],
+    ),
+    "recorded": {
+        "type": "object",
+        "properties": {
+            "diagnostics": _list_of(
+                {key: _TEXT for key in ("reason", "category", "severity", "message", "details_json", "cause_json")}, []
+            ),
+            "questions": _list_of(
+                {
+                    **{key: _TEXT for key in ("reason", "text", "why", "target", "details_json")},
+                    "choices": _list_of({key: _TEXT for key in ("id", "label", "value_json")}, []),
+                },
+                [],
+            ),
+            "errors": {"type": "array", "items": _TEXT},
+            "unresolved": {"type": "array", "items": _TEXT},
+            "preparation": {
+                "type": "object",
+                "properties": {key: _TEXT for key in ("operation", "parameters_json", "reason")},
+            },
+        },
+    },
+    "review": _list_of(
+        {
+            "key": {"type": "string", "pattern": _SNAKE.pattern},
+            "value": {"type": "any"},
+            "reason": _TEXT,
+            "locus": {"type": "object", "properties": {"file": {"shared": "path"}, "locus": _TEXT}},
+            "attention": {"type": "boolean"},
+            "pending": {"type": "boolean"},
+        },
+        ["key"],
+    ),
+    "analysis": {
+        "type": "object",
+        "properties": {
+            "name": _TEXT,
+            "stage": {"type": "string", "known": list(ANALYSIS_STAGES)},
+        },
+        "required": ["name"],
+    },
+    "process": {
+        "type": "object",
+        "properties": {"state": {"type": "string", "known": ["not_started", "running", "finished", "interrupted"]}},
+        "required": ["state"],
+    },
+    "regimes": _list_of({"regime": _TEXT, "stage": {"type": "string"}}, ["regime"]),
+    "pages": _list_of(
+        {
+            "collection": {"type": "string", "pattern": _SNAKE.pattern},
+            "offset": {"type": "integer", "minimum": 0, "unit": "items"},
+            "limit": {"type": "integer", "minimum": 1, "unit": "items"},
+            "total": {"type": "integer", "minimum": 0, "unit": "items"},
+            "next_offset": {"type": "integer", "minimum": 1, "unit": "items", "nullable": True},
+        },
+        ["collection", "offset", "limit", "total", "next_offset"],
+    ),
+    "previews": _list_of(
+        {
+            "collection": {"type": "string", "pattern": _SNAKE.pattern},
+            "shown": {"type": "integer", "minimum": 0, "unit": "items"},
+            "total": {"type": "integer", "minimum": 0, "unit": "items"},
+            "rule": _TEXT,
+        },
+        ["collection", "shown", "total", "rule"],
+    ),
+    "columns": _list_of(
+        {
+            "column": {"type": "string"},
+            "position": {"type": "integer", "minimum": 0, "unit": "columns"},
+            "role": _TEXT,
+            "origin": {"type": "string", "known": ["declared", "structural", "default"]},
+            "reason": _TEXT,
+            "source": _TEXT,
+        },
+        ["column", "position", "role"],
+    ),
+    # D§14's checks, as a list (round 8 §6): one item per requested check.
+    "checks": _list_of(
+        {
+            "check": {"type": "string", "pattern": _SNAKE.pattern},
+            "state": {"type": "string", "known": ["passed", "findings", "not_executed", "inconclusive"]},
+            "errors": {"type": "integer", "minimum": 0, "unit": "findings"},
+            "warnings": {"type": "integer", "minimum": 0, "unit": "findings"},
+            "blocked_by": {"type": "string", "pattern": _SNAKE.pattern},
+        },
+        ["check", "state"],
+    ),
+}
+
+
+def _is_absolute(path):
+    return path.startswith(("/", "\\")) or bool(re.match(r"[A-Za-z]:[\\/]", path))
+
+
+def _path_rule(value, where, strict, review_keys):
+    if _is_absolute(value["path"]) != (value["base"] == "absolute"):
+        return [f"{where}: a {value['base']} path must be {'absolute' if value['base'] == 'absolute' else 'relative'}"]
+    if value["base"] != "absolute" and ".." in re.split(r"[\\/]", value["path"]):
+        return [f"{where}: a relative path has no .. segment"]
+    return []
+
+
+def _artifacts_rule(value, where, strict, review_keys):
+    problems = []
+    for index, item in enumerate(value):
+        at = f"{where}[{index}]"
+        if ("sha256" in item) != ("bytes" in item):
+            problems.append(f"{at}: sha256 and bytes go together")
+        if "sha256" in item and item.get("exists") is False:
+            problems.append(f"{at}: an absent file has no identity")
+        if item.get("access") == "left" and item.get("usable") is not False:
+            problems.append(f"{at}: a file a failure left is not usable")
+    return problems
+
+
+def _recorded_rule(value, where, strict, review_keys):
+    if not strict:
+        return []
+    problems = []
+
+    def texts(item, at):
+        for key, text in item.items():
+            if key.endswith("_json") and isinstance(text, str):
+                try:
+                    json.loads(text)
+                except ValueError:
+                    problems.append(f"{at}.{key} is not JSON text")
+
+    for kind in ("diagnostics", "questions"):
+        for index, item in enumerate(value.get(kind, ())):
+            texts(item, f"{where}.{kind}[{index}]")
+            for number, choice in enumerate(item.get("choices", ())):
+                texts(choice, f"{where}.{kind}[{index}].choices[{number}]")
+    texts(value.get("preparation", {}), f"{where}.preparation")
+    return problems
+
+
+def _review_rule(value, where, strict, review_keys):
+    problems = []
+    keys = review_keys or {}
+    for index, item in enumerate(value):
+        at = f"{where}[{index}]"
+        known = item["key"] in keys
+        if strict and not known:
+            problems.append(f"{at}: review key {item['key']} is not declared")
+        if item.get("pending") is True:
+            if "value" in item:
+                problems.append(f"{at}: a pending decision has no value")
+        elif "value" not in item:
+            problems.append(f"{at}: a decided item needs a value")
+        elif known:
+            problems += _value_problems(keys[item["key"]], item["value"], f"{at}.value", strict, keys)
+    return problems
+
+
+def _pages_rule(value, where, strict, review_keys):
+    problems = []
+    for index, item in enumerate(value):
+        following = item["next_offset"]
+        if following is not None and following <= item["offset"]:
+            problems.append(f"{where}[{index}]: next_offset follows offset")
+        if following is not None and following >= item["total"] + 1:
+            problems.append(f"{where}[{index}]: next_offset is within total")
+    return problems
+
+
+def _previews_rule(value, where, strict, review_keys):
+    return [
+        f"{where}[{index}]: shown exceeds total" for index, item in enumerate(value) if item["shown"] > item["total"]
+    ]
+
+
+def _columns_rule(value, where, strict, review_keys):
+    seen, problems = set(), []
+    for index, item in enumerate(value):
+        identity = (item.get("source"), item["column"])
+        if identity in seen:
+            problems.append(f"{where}[{index}]: column {item['column']!r} repeats")
+        seen.add(identity)
+    return problems
+
+
+_SHARED_RULES = {
+    "path": _path_rule,
+    "artifacts": _artifacts_rule,
+    "recorded": _recorded_rule,
+    "review": _review_rule,
+    "pages": _pages_rule,
+    "previews": _previews_rule,
+    "columns": _columns_rule,
+}
+
+
+def _typed(value, kind):
+    if kind == "object":
+        return isinstance(value, dict)
+    if kind == "array":
+        return isinstance(value, list)
+    if kind == "string":
+        return isinstance(value, str)
+    if kind == "boolean":
+        return isinstance(value, bool)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    if isinstance(value, float) and not math.isfinite(value):
+        return False
+    return kind == "number" or isinstance(value, int)
+
+
+def _value_problems(schema, value, where, strict, review_keys):
+    if "shared" in schema:
+        name = schema["shared"]
+        problems = _value_problems(SHARED[name], value, where, strict, review_keys)
+        if not problems and name in _SHARED_RULES:
+            problems = _SHARED_RULES[name](value, where, strict, review_keys)
+        return problems
+    kind = schema["type"]
+    if kind == "any" or (value is None and schema.get("nullable") is True):
+        return []
+    if not _typed(value, kind):
+        return [f"{where} must be {'an' if kind[0] in 'aeiou' else 'a'} {kind}"]
+    problems = []
+    if "const" in schema and value != schema["const"]:
+        problems.append(f"{where} must be {schema['const']!r}")
+    if kind == "object":
+        properties = schema.get("properties", {})
+        problems += [f"{where}.{key} is required" for key in schema.get("required", ()) if key not in value]
+        for key, item in value.items():
+            if key in properties:
+                problems += _value_problems(properties[key], item, f"{where}.{key}", strict, review_keys)
+            elif strict:
+                problems.append(f"{where}.{key} is not declared")
+    elif kind == "array":
+        if len(value) < schema.get("minItems", 0) or len(value) > schema.get("maxItems", len(value)):
+            problems.append(f"{where} has {len(value)} items, outside its bounds")
+        for index, item in enumerate(value):
+            problems += _value_problems(schema["items"], item, f"{where}[{index}]", strict, review_keys)
+    elif kind == "string":
+        if "enum" in schema and value not in schema["enum"]:
+            problems.append(f"{where} must be one of {', '.join(schema['enum'])}")
+        if strict and "known" in schema and value not in schema["known"]:
+            problems.append(f"{where} value {value!r} is not a known value")
+        if "pattern" in schema and not re.fullmatch(schema["pattern"], value):
+            problems.append(f"{where} does not match its pattern")
+        if len(value) < schema.get("minLength", 0) or len(value) > schema.get("maxLength", len(value)):
+            problems.append(f"{where} has a length outside its bounds")
+    elif value < schema.get("minimum", value) or value > schema.get("maximum", value):
+        problems.append(f"{where} is outside its bounds")
+    return problems
+
+
+def payload_value_problems(schema, value, *, strict, review_keys=None, where="data"):
+    """Problems of a public value against its declaration: STRICT for the producer's own tests, else a reader."""
+    try:
+        return _value_problems(schema, value, where, strict, review_keys)
+    except (AttributeError, KeyError, IndexError, TypeError, re.error) as error:
+        return [f"{where} has a malformed part ({type(error).__name__}: {error})"]
+
+
+def _node_problems(where, node, root=False):
+    if not isinstance(node, dict):
+        return [f"{where}: a schema node must be an object"]
+    if "shared" in node:
+        if set(node) != {"shared"}:
+            return [f"{where}: a shared reference has no other keyword"]
+        return [] if node["shared"] in SHARED else [f"{where}: unknown shared field {node['shared']}"]
+    kind = node.get("type")
+    if kind not in PAYLOAD_TYPES:
+        return [f"{where}: type must be one of {', '.join(PAYLOAD_TYPES)}"]
+    allowed = {"type", "nullable"} | _PAYLOAD_KEYWORDS[kind]
+    problems = [f"{where}: {key} does not apply to {kind}" for key in sorted(set(node) - allowed)]
+    if "nullable" in node and not isinstance(node["nullable"], bool):
+        problems.append(f"{where}: nullable must be a boolean")
+    if kind == "object":
+        properties = node.get("properties")
+        if not isinstance(properties, dict) or (not properties and not root):
+            return [*problems, f"{where}: an object needs properties"]
+        required = node.get("required", [])
+        if (
+            not _strings(required, nonempty=False)
+            or len(set(required)) != len(required)
+            or set(required) - set(properties)
+        ):
+            problems.append(f"{where}: required must name distinct declared properties")
+        for key, item in properties.items():
+            if key == "unstable":
+                problems.append(f"{where}.unstable: unstable is never declared")
+            problems += _node_problems(f"{where}.{key}", item)
+            if key == "stage" and isinstance(item, dict) and item.get("type") == "string" and "known" not in item:
+                problems.append(f"{where}.stage: a stage lists its known values")
+    if kind == "array":
+        problems += _node_problems(f"{where}[]", node.get("items"))
+    for key in ("enum", "known"):
+        if key in node and not (_strings(node[key]) and all(node[key]) and len(set(node[key])) == len(node[key])):
+            problems.append(f"{where}: {key} must list distinct non-empty strings")
+    if "enum" in node and "known" in node:
+        problems.append(f"{where}: an enum is either closed (enum) or open (known)")
+    if "pattern" in node:
+        try:
+            re.compile(node["pattern"])
+        except (re.error, TypeError):
+            problems.append(f"{where}: pattern is not a regular expression")
+    for low, high in BOUNDS:
+        values = [node[key] for key in (low, high) if key in node]
+        if any(not _typed(item, "number") for item in values):
+            problems.append(f"{where}: {low} and {high} are numbers")
+        elif len(values) == 2 and values[0] > values[1]:
+            problems.append(f"{where}: {low} exceeds {high}")
+    if "const" in node and not _typed(node["const"], kind):
+        problems.append(f"{where}: const must be a {kind}")
+    if "unit" in node and not _bounded_text(node["unit"]):
+        problems.append(f"{where}: unit must be text")
+    return problems
+
+
+def _entry(registry, command):
+    """The declaration of COMMAND, through its alias; None when the command is not active."""
+    entry = registry.get("commands", {}).get(command)
+    if isinstance(entry, dict) and "alias_of" in entry:
+        entry = registry["commands"].get(entry["alias_of"])
+    return entry if isinstance(entry, dict) and "outcomes" in entry else None
+
+
+def payload_problems(registry, leaves=None):
+    """Problems of a payload registry (round 8 §4.2); LEAVES, when given, are the tool's real commands."""
+    if not isinstance(registry, dict):
+        return ["the registry must be an object"]
+    problems = []
+    if not _bounded_text(registry.get("origin")):
+        problems.append("origin is required")
+    if not _positive(registry.get("generation")):
+        problems.append("generation must be a positive integer")
+    review_keys = registry.get("review_keys", {})
+    if not isinstance(review_keys, dict):
+        problems.append("review_keys must be an object")
+        review_keys = {}
+    for key, schema in review_keys.items():
+        if not _SNAKE.fullmatch(key):
+            problems.append(f"review_keys.{key}: a review key is snake_case")
+        problems += _node_problems(f"review_keys.{key}", schema)
+    commands = registry.get("commands")
+    if not isinstance(commands, dict):
+        return [*problems, "commands must be an object"]
+    for name, entry in commands.items():
+        where = f"commands.{name}"
+        if leaves is not None and name not in leaves:
+            problems.append(f"{where}: not a command of the tool")
+        if not isinstance(entry, dict):
+            problems.append(f"{where}: must be an object")
+            continue
+        if "alias_of" in entry:
+            target = commands.get(entry["alias_of"])
+            if set(entry) != {"alias_of"}:
+                problems.append(f"{where}: an alias declares only alias_of")
+            if not isinstance(target, dict) or "alias_of" in target or "outcomes" not in target:
+                problems.append(f"{where}: an alias names a declared command that is not an alias")
+            continue
+        if set(entry) - {"object", "outcomes"}:
+            problems.append(f"{where}: unknown keys {', '.join(sorted(set(entry) - {'object', 'outcomes'}))}")
+        if "object" in entry and not (isinstance(entry["object"], str) and _SNAKE.fullmatch(entry["object"])):
+            problems.append(f"{where}.object must be a snake_case name")
+        outcomes = entry.get("outcomes")
+        if not isinstance(outcomes, dict) or not {"ok", "error"} <= set(outcomes) or set(outcomes) - set(STATUSES):
+            problems.append(f"{where}.outcomes declares ok and error, and needs_input when it can ask")
+            continue
+        for outcome, schema in outcomes.items():
+            at = f"{where}.outcomes.{outcome}"
+            if not isinstance(schema, dict) or schema.get("type") != "object":
+                problems.append(f"{at}: an outcome is an object")
+                continue
+            problems += _node_problems(at, schema, root=True)
+            if outcome == "error" and schema.get("required"):
+                problems.append(f"{at}: an error outcome requires nothing")
+            stage = schema.get("properties", {}).get("stage")
+            if stage is not None and "object" not in entry:
+                problems.append(f"{at}.stage: only a command with an object has a stage")
+    return problems
+
+
+def project(registry, command, status, data):
+    """The public projection of DATA for an active COMMAND (round 8 §4.4); an inactive command keeps DATA as it is."""
+    entry = _entry(registry, command)
+    if entry is None:
+        return dict(data)
+    declared = entry["outcomes"].get(status, {}).get("properties", {})
+    public = {key: data[key] for key in ("stage", *data) if key in declared and key in data}
+    if status != "error" and (rest := {key: value for key, value in data.items() if key not in declared}):
+        public["unstable"] = rest
+    return public
+
+
+def payload_generation(registry, command):
+    """The generation an active COMMAND marks its responses with, or None for an inactive one (round 8 §7.1)."""
+    return registry.get("generation") if _entry(registry, command) is not None else None
+
+
+def _expanded(node):
+    if not isinstance(node, dict):
+        return node
+    if "shared" in node:
+        return {"shared": node["shared"], **_expanded(SHARED[node["shared"]])}
+    result = dict(node)
+    if "properties" in node:
+        result["properties"] = {key: _expanded(value) for key, value in node["properties"].items()}
+    if "items" in node:
+        result["items"] = _expanded(node["items"])
+    return result
+
+
+def payload_lock_of(registry):
+    """The lock entries that a release freezes, with shared fields expanded (round 8 §4.5)."""
+    commands = {}
+    for name, entry in registry.get("commands", {}).items():
+        if "alias_of" in entry:
+            commands[name] = {"alias_of": entry["alias_of"]}
+            continue
+        locked = {"outcomes": {key: _expanded(value) for key, value in entry["outcomes"].items()}}
+        if "object" in entry:
+            locked["object"] = entry["object"]
+        commands[name] = locked
+    return {
+        "origin": registry.get("origin"),
+        "generation": registry.get("generation"),
+        "commands": commands,
+        "review_keys": {key: _expanded(value) for key, value in registry.get("review_keys", {}).items()},
+    }
+
+
+def _shared_marks(node, where, marks):
+    if not isinstance(node, dict):
+        return marks
+    if "shared" in node:
+        marks[where] = node["shared"]
+    for key, value in node.get("properties", {}).items():
+        _shared_marks(value, f"{where}.{key}", marks)
+    if "items" in node:
+        _shared_marks(node["items"], f"{where}[]", marks)
+    return marks
+
+
+def _locked_schema_problems(where, old, new):
+    problems = _schema_problems(where, old, new)
+    old_marks, new_marks = _shared_marks(old, where, {}), _shared_marks(new, where, {})
+    problems += [f"{at}: shared field {name} replaced" for at, name in old_marks.items() if new_marks.get(at) != name]
+    return problems
+
+
+def payload_lock_problems(registry, lock):
+    """Changes since the last release that the payload lock forbids (round 8 §4.5, D§5)."""
+    if not lock.get("commands") and not lock.get("review_keys"):
+        return []
+    current = payload_lock_of(registry)
+    problems = [f"{key} changed" for key in ("origin", "generation") if lock.get(key) != current[key]]
+    for name, old in lock.get("commands", {}).items():
+        new = current["commands"].get(name)
+        if new is None:
+            problems.append(f"{name}: removed")
+            continue
+        for key in ("alias_of", "object"):
+            if old.get(key) != new.get(key):
+                problems.append(f"{name}: {key} changed")
+        for outcome, schema in old.get("outcomes", {}).items():
+            if outcome not in new.get("outcomes", {}):
+                problems.append(f"{name}.{outcome}: removed")
+            else:
+                problems += _locked_schema_problems(f"{name}.{outcome}", schema, new["outcomes"][outcome])
+    for key, schema in lock.get("review_keys", {}).items():
+        if key not in current["review_keys"]:
+            problems.append(f"review_keys.{key}: removed")
+        else:
+            problems += _locked_schema_problems(f"review_keys.{key}", schema, current["review_keys"][key])
+    return problems
+
+
+def _reader_node(node):
+    if "shared" in node:
+        return {"$ref": f"#/$defs/{node['shared']}"}
+    if node["type"] == "any":
+        return {}
+    result = {"type": [node["type"], "null"] if node.get("nullable") else node["type"]}
+    for key in ("enum", "pattern", "const", "minimum", "maximum", "minLength", "maxLength", "minItems", "maxItems",
+                "required"):  # fmt: skip
+        if key in node:
+            result[key] = node[key]
+    for key in ("known", "unit"):
+        if key in node:
+            result[f"x-{key}"] = node[key]
+    if "properties" in node:
+        result["properties"] = {key: _reader_node(value) for key, value in node["properties"].items()}
+    if "items" in node:
+        result["items"] = _reader_node(node["items"])
+    return result
+
+
+def payload_reader_schema(registry):
+    """The open JSON Schema 2020-12 a consumer reads with (D§5): unknown keys and open enum values stay allowed."""
+    defs = {name: _reader_node(schema) for name, schema in SHARED.items()}
+    defs["review"]["x-review-keys"] = {
+        key: _reader_node(value) for key, value in registry.get("review_keys", {}).items()
+    }
+    commands = {}
+    for name, entry in registry.get("commands", {}).items():
+        if "alias_of" in entry:
+            commands[name] = {"x-alias-of": entry["alias_of"]}
+        else:
+            commands[name] = {key: _reader_node(value) for key, value in entry["outcomes"].items()}
+    return {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "x-origin": registry.get("origin"),
+        "x-generation": registry.get("generation"),
+        "$defs": defs,
+        "x-commands": commands,
+    }
