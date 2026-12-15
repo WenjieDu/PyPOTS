@@ -9,12 +9,14 @@ from contextlib import redirect_stdout
 from contextvars import ContextVar
 from dataclasses import dataclass, field
 from functools import wraps
+from pathlib import Path
 
 import click
 
 from ..utils import tsa_cli_core as core
 
 TOOL = "pypots-cli"
+PAYLOADS = Path(core.__file__).with_name("payloads.json")
 _active = ContextVar("pypots_cli_response", default=None)
 
 
@@ -87,6 +89,7 @@ class Response:
     command: str = TOOL
     data: dict = field(default_factory=dict)
     diagnostics: list = field(default_factory=list)
+    questions: list = field(default_factory=list)
     next_steps: list = field(default_factory=list)
     detail_output: str = None
 
@@ -234,6 +237,29 @@ def _settle(response):
     response.next_steps = []
 
 
+def _finish(response):
+    """Settle the response and finish it in the core (round 8 §2): any failure after collection is the fallback."""
+    try:
+        _settle(response)
+        document = core.finish(
+            TOOL,
+            response.command,
+            core.load_registry(PAYLOADS),
+            data=response.data,
+            diagnostics=response.diagnostics,
+            questions=response.questions,
+            next_steps=response.next_steps,
+        )
+    except Exception:  # noqa: BLE001 - one valid document whatever the failure
+        document = core.internal_response(TOOL, response.command or TOOL)
+    if document["diagnostics"][:1] and document["diagnostics"][0].get("reason") == "RESPONSE_CONSTRUCTION_FAILED":
+        # The originals stay out of the contract; a person running the command still sees what they were.
+        for item in getattr(response, "diagnostics", ()):
+            reason = item.get("reason") or item.get("category") if isinstance(item, dict) else type(item).__name__
+            print(f"{TOOL}: {reason}", file=sys.stderr)
+    return document
+
+
 class ContractGroup(click.Group):
     context_class = ContractContext
 
@@ -256,21 +282,10 @@ class ContractGroup(click.Group):
                         publish(result)
                 except (Exception, SystemExit) as error:  # noqa: BLE001 - render the single failure document
                     response.diagnostics.append(diagnostic(error))
-            _settle(response)
-            document = core.build(
-                TOOL,
-                response.command,
-                data=response.data,
-                diagnostics=response.diagnostics,
-                next_steps=response.next_steps,
-            )
-            try:
-                core.encode(document["data"])
-            except (TypeError, ValueError) as error:
-                failure = core.diagnostic(TOOL, "INTERNAL", f"The command result is not valid JSON: {error}.")
-                document = core.build(TOOL, response.command, diagnostics=[*response.diagnostics, failure])
+            document = _finish(response)
+            keep = ("stage",) if "payloads" in document else ("stage", "status")
             payload, exit_code = core.render(
-                document, detail_output=response.detail_output, keep=("stage", "status"), prefix=f"{TOOL}-"
+                document, detail_output=response.detail_output, keep=keep, prefix=f"{TOOL}-"
             )
         finally:
             _active.reset(token)

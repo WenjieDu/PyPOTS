@@ -457,3 +457,34 @@ def test_shared_fields_are_declarable():
             "error": {"type": "object", "properties": {}},
         }}}}  # fmt: skip
         assert core.payload_problems(registry) == [], name
+
+
+@pytest.mark.parametrize(
+    "broken",
+    [
+        {"data": {"x": float("nan")}},
+        {"data": {"x": object()}},
+        {"diagnostics": ["not a diagnostic"]},
+        {"diagnostics": [{"severity": "error", "category": "USAGE", "origin": "t", "message": "m"}], "data": None},
+        {"questions": [{"question": "Which?"}]},
+        {"next_steps": [{"argv": "not a list"}]},
+        {"diagnostics": [{"severity": "error", "category": "INPUT", "origin": "t", "message": "m", "fix_commands": 3}]},
+    ],
+    ids=["nan", "object", "non-dict diagnostic", "no data", "malformed question", "malformed step", "malformed fix"],
+)
+def test_a_response_that_cannot_be_finished_is_the_fallback(broken):
+    arguments = {"data": {}, "diagnostics": [], "questions": [], "next_steps": [], **broken}
+    document = core.finish("pypots-cli", "train", PAYLOADS["registry"], **arguments)
+    assert document == core.internal_response("pypots-cli", "train")
+
+
+def test_a_finished_response_is_projected_and_marked():
+    registry = PAYLOADS["registry"]
+    document = core.finish("ai4ts-cli", "data plan", registry, data={"stage": "ready", "rows": 3, "status": "ready"})
+    assert (document["payloads"], document["data"]) == (
+        1,
+        {"stage": "ready", "rows": 3, "unstable": {"status": "ready"}},
+    )
+    document = core.finish("ai4ts-cli", "data compose", registry, data={"status": "success"})
+    assert ("payloads" not in document, document["data"]) == (True, {"status": "success"})
+    assert core.finish("ai4ts-cli", None, registry, data={})["command"] == "ai4ts-cli"

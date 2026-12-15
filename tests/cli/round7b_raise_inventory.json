@@ -1449,6 +1449,7 @@
     ["_instantiate", "ValueError", "none", 1],
     ["_template_fields", "ValueError", "none", 1],
     ["bounded_refusal_details", "RuntimeError", "none", 2],
+    ["finish", "ValueError", "none", 1],
     ["load_child", "ValueError", "none", 9],
     ["reason_fields", "ValueError", "none", 5],
     ["write_detail", "<bare>", "none", 1]

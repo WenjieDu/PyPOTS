@@ -1529,6 +1529,31 @@ def project(registry, command, status, data):
     return public
 
 
+def finish(tool, command, registry, *, data, diagnostics=(), questions=(), next_steps=()):
+    """Round 8 §2, steps 4 to 7: the outcome, the projection, the build and the checks of one response.
+
+    Any failure gives internal_response, built from nothing the failed response held; nothing is retried.
+    """
+    try:
+        diagnostics, questions = list(diagnostics), list(questions)
+        state = status(order(diagnostics), questions)
+        document = build(
+            tool,
+            command,
+            data=project(registry, command, state, data),
+            diagnostics=diagnostics,
+            questions=questions,
+            next_steps=next_steps,
+            payloads=payload_generation(registry, command),
+        )
+        if check(document):
+            raise ValueError("the response does not conform")
+        encode(document)
+    except Exception:  # noqa: BLE001 - one valid document whatever the failure
+        return internal_response(tool, command if isinstance(command, str) and command else tool)
+    return document
+
+
 def payload_generation(registry, command):
     """The generation an active COMMAND marks its responses with, or None for an inactive one (round 8 §7.1)."""
     return registry.get("generation") if _entry(registry, command) is not None else None
