@@ -6,11 +6,15 @@ the pytest hooks below.
 - **Payload.** `core.finish` is wrapped: a producer's response of an active command is checked against the registry
   that finished it, as a reader and strictly, with its marker; a control or fallback response must carry no marker.
 - **Transport.** `core.render` is wrapped: the rendered text must be one valid document whose full response (from its
-  detail file when there is one) equals the finished document. In process, the stdout of each `CliRunner.invoke` must
-  be exactly the last document it rendered; a mocked child renders before the command it serves. For a CLI child, the parent registers the invocation before launch; the child
-  writes a start record and its response; the parent records the stdout and exit code it received.
-- **Aggregation.** At session end the controller matches every registration with one start, one response and one
-  transport record, and reports unmatched, duplicated and disagreeing records.
+  detail file when there is one) equals the finished document; the only difference allowed is the one warning that
+  says the detail file could not be written. In process, the stdout and exit code of each `CliRunner.invoke` of a
+  contract root must be exactly those of the last document it rendered (a mocked child renders before the command it
+  serves), and a machine invocation must render one. For a CLI child, the parent registers the invocation before
+  launch; the child writes a start record and its response; the parent records the stdout and exit code it received
+  through `Popen.communicate`, and stdout must be captured.
+- **Aggregation.** At session end the controller matches every registration with exactly one start, one response and
+  one transport record, checks that the response names the command its argv runs, and reports unmatched, duplicated
+  and disagreeing records. Only a producer response without any problem counts as coverage.
 
 Records go to TSA_CONFORMANCE_DIR, shared by xdist workers and children. Problems are reported; with
 TSA_CONFORMANCE_STRICT=1 they fail the run (round 8b on). A test that renders an invalid response, or stops a CLI
@@ -24,6 +28,7 @@ that imports a CLI module or `-m` one of the three packages, in machine mode (`-
 """
 
 import hashlib
+import importlib
 import importlib.abc
 import json
 import os
@@ -38,12 +43,15 @@ from pathlib import Path
 CORES = {"ai4ts.tsa_cli_core", "pypots.utils.tsa_cli_core", "agentictsa.core.tsa_cli_core"}
 CONSOLE_SCRIPTS = {"ai4ts-cli", "pypots-cli", "agentictsa"}
 PACKAGES = {"ai4ts", "pypots", "agentictsa"}
-CLI_CODE = re.compile(r"\b(?:ai4ts\.cli|pypots\.cli|agentictsa\.cli|from agentictsa import)\b")
+CLI_CODE = re.compile(r"\b(?:(ai4ts)\.cli|(pypots)\.cli|(agentictsa)\.cli|from (agentictsa) import)\b")
+TOOLS = {"ai4ts": "ai4ts-cli", "pypots": "pypots-cli", "agentictsa": "agentictsa"}
+ROOTS = {"ai4ts-cli": ("ai4ts.cli", "cli"), "pypots-cli": ("pypots.cli.pypots_cli", "cli"),
+         "agentictsa": ("agentictsa.cli", "cli")}  # fmt: skip
 MACHINE_OPTIONS = {"--json", "--detail-output", "--record-output"}
 CHILD = Path(__file__).resolve().parent / "tsa_cli_child" / "site"
 EXEMPT = "TSA_CONFORMANCE_EXEMPT"
 _finished = {}  # id(document) -> (document, disposition, problems), from finish to render
-_rendered = []  # stdout texts rendered in this process, for CliRunner.invoke (a mocked child renders earlier)
+_rendered = []  # (stdout sha256, exit code) of each render in this process, for CliRunner.invoke
 
 
 def _out():
@@ -65,6 +73,10 @@ def _write(record):
 
 def _sha256(data):
     return hashlib.sha256(data).hexdigest()
+
+
+def _stdout_sha256(text):
+    return _sha256((text + "\n").encode("utf-8"))  # click.echo ends the document with a newline
 
 
 def _fallback(document):
@@ -114,8 +126,14 @@ def transport_problems(core, document, text, code):
         full = core.load_child(text)
     except ValueError as error:
         return [*problems, f"transport: {error}"]
-    fallback = any(item.get("reason") == "DETAIL_WRITE_FAILED" for item in shown.get("diagnostics", ()))
-    if not fallback and full != json.loads(core.encode(document)):
+    finished = json.loads(core.encode(document))
+    added = [item for item in full.get("diagnostics", ()) if item not in finished["diagnostics"]]
+    if [(item.get("reason"), item.get("severity"), item.get("origin")) for item in added] == [
+        ("DETAIL_WRITE_FAILED", "warning", document["tool"])
+    ]:
+        # render's fallback: the finished document plus the one warning that its detail file could not be written.
+        full = {**full, "diagnostics": [item for item in full["diagnostics"] if item is not added[0]]}
+    if full != finished:
         problems.append("transport: the full response differs from the finished document")
     if shown.get("complete") is False and "payloads" in shown and set(shown["data"]) - {"stage"}:
         problems.append("transport: an active command's compact data keeps stage only")
@@ -138,8 +156,10 @@ def _record(core, document, text, code, where):
             "status": document.get("status"),
             "disposition": disposition,
             "transport": "compact" if '"complete":false' in text else "full",
-            "stdout_sha256": _sha256((text + "\n").encode("utf-8")),  # click.echo ends the document with a newline
+            "stdout_sha256": _stdout_sha256(text),
             "code": code,
+            "pid": os.getpid(),
+            "render": len(_rendered),
             "test": _test(),
             "exempt": _exempt(),
             "problems": problems,
@@ -169,7 +189,7 @@ def wrap(core, where):
             _write({"kind": "response", "where": where, "id": os.environ.get("TSA_CONFORMANCE_ID"),
                     "test": _test(), "exempt": _exempt(),
                     "problems": [f"instrumentation: {type(error).__name__}: {error}"]})  # fmt: skip
-        _rendered.append(text)
+        _rendered.append((_stdout_sha256(text), code))
         return text, code
 
     core.finish, core.render = checked_finish, checked_render
@@ -205,26 +225,58 @@ def install():
     sys.meta_path.insert(0, _Hook())
 
 
+def _words(args):
+    return [os.fsdecode(word) for word in args] if isinstance(args, (list, tuple)) else shlex.split(os.fsdecode(args))
+
+
+def _invocation(args):
+    """(tool, words after the program) when ARGS start one of the three CLIs (see the module docstring), else None."""
+    words = _words(args)
+    if not words:
+        return None
+    name, rest = Path(words[0]).name, words[1:]
+    if name in CONSOLE_SCRIPTS:
+        return name, rest
+    if not (name.startswith("python") or words[0] == sys.executable):
+        return None
+    while rest and rest[0].startswith("-") and rest[0] not in ("-c", "-m"):
+        rest = rest[2:] if rest[0] in ("-W", "-X") else rest[1:]
+    if len(rest) < 2 or rest[0] not in ("-c", "-m"):
+        return None
+    if rest[0] == "-c":
+        match = CLI_CODE.search(rest[1])
+        package = next((group for group in match.groups() if group), None) if match else None
+    else:
+        package = rest[1].split(".")[0]
+    return (TOOLS[package], rest[2:]) if package in TOOLS else None
+
+
 def cli_child(args):
     """Whether ARGS start one of the three CLIs in machine mode (see the module docstring)."""
-    words = [os.fsdecode(word) for word in args] if isinstance(args, (list, tuple)) else shlex.split(os.fsdecode(args))
-    if not words:
-        return False
-    name, rest = Path(words[0]).name, words[1:]
-    if name not in CONSOLE_SCRIPTS:
-        if not (name.startswith("python") or words[0] == sys.executable):
-            return False
-        while rest and rest[0].startswith("-") and rest[0] not in ("-c", "-m"):
-            rest = rest[2:] if rest[0] in ("-W", "-X") else rest[1:]
-        if len(rest) < 2 or rest[0] not in ("-c", "-m"):
-            return False
-        if rest[0] == "-c" and not CLI_CODE.search(rest[1]):
-            return False
-        if rest[0] == "-m" and rest[1].split(".")[0] not in PACKAGES:
-            return False
-        rest = rest[2:]
-    options = rest[: rest.index("--")] if "--" in rest else rest
-    return any(option.split("=", 1)[0] in MACHINE_OPTIONS for option in options)
+    found = _invocation(args)
+    return found is not None and _machine(found[1])
+
+
+def _machine(words):
+    options = words[: words.index("--")] if "--" in words else words
+    return any(str(option).split("=", 1)[0] in MACHINE_OPTIONS for option in options)
+
+
+def command_of(args):
+    """The command path that ARGS run, as its response names it; None when they name no leaf command."""
+    import click
+
+    tool, words = _invocation(args)
+    module, attribute = ROOTS[tool]
+    node = getattr(importlib.import_module(module), attribute)
+    ctx, path = click.Context(node), []
+    for word in words[: words.index("--")] if "--" in words else words:
+        if not isinstance(node, click.Group):
+            break
+        if (found := node.get_command(ctx, word)) is not None:
+            path.append(word)  # Click names a context by the word that resolved it
+            node, ctx = found, click.Context(found, info_name=word, parent=ctx)
+    return " ".join(path) if path and not isinstance(node, click.Group) else None
 
 
 def _register_children():
@@ -240,8 +292,7 @@ def _register_children():
             env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(CHILD), env.get("PYTHONPATH", "")]))
             kwargs["env"] = env
             self._tsa_conformance_id = correlation
-            words = [os.fsdecode(word) for word in args] if isinstance(args, (list, tuple)) else [os.fsdecode(args)]
-            _write({"kind": "expected", "id": correlation, "argv": words, "test": _test(), "exempt": _exempt()})
+            _write({"kind": "expected", "id": correlation, "argv": _words(args), "test": _test(), "exempt": _exempt()})
         original_init(self, args, *rest, **kwargs)
 
     def communicate(self, *args, **kwargs):
@@ -255,19 +306,35 @@ def _register_children():
     subprocess.Popen.__init__, subprocess.Popen.communicate = __init__, communicate
 
 
+def runner_problems(cli, args, stdout, exit_code, rendered, standalone=True):
+    """Problems of one CliRunner invocation of CLI with ARGS, given what it RENDERED: [(stdout sha256, exit code)]."""
+    if not any(klass.__name__ == "ContractGroup" for klass in type(cli).__mro__):
+        return []
+    words = shlex.split(args) if isinstance(args, str) else [str(word) for word in args or ()]
+    if not rendered:
+        return ["transport: a machine invocation rendered no response"] if _machine(words) else []
+    problems = []
+    if _sha256(stdout) != rendered[-1][0]:
+        problems.append("transport: stdout is not exactly the rendered response")
+    if standalone and exit_code != rendered[-1][1]:
+        problems.append("transport: the exit code is not the rendered response's")
+    return problems
+
+
 def _check_runner():
-    """The stdout of each in-process CliRunner invocation is exactly the documents it rendered."""
+    """Each in-process CliRunner invocation of a contract root ends with exactly the response it rendered last."""
     from click.testing import CliRunner
 
     original = CliRunner.invoke
 
-    def invoke(self, *args, **kwargs):
+    def invoke(self, cli, args=None, *rest, **kwargs):
         start = len(_rendered)
-        result = original(self, *args, **kwargs)
-        texts = _rendered[start:]
-        if texts and result.stdout_bytes != (texts[-1] + "\n").encode("utf-8"):
-            _write({"kind": "response", "where": "process", "id": None, "test": _test(), "exempt": _exempt(),
-                    "problems": ["transport: stdout is not exactly the rendered response"]})  # fmt: skip
+        result = original(self, cli, args, *rest, **kwargs)
+        rendered = _rendered[start:]
+        standalone = kwargs.get("standalone_mode", True)
+        for problem in runner_problems(cli, args, result.stdout_bytes, result.exit_code, rendered, standalone):
+            _write({"kind": "runner", "pid": os.getpid(), "render": len(_rendered) - 1 if rendered else None,
+                    "test": _test(), "exempt": _exempt(), "problem": problem})  # fmt: skip
         return result
 
     CliRunner.invoke = invoke
@@ -308,7 +375,7 @@ def _excused(record, commands):
 
 
 def aggregate(directory):
-    """(problems, producers): every problem as {"test", "command", "problem"}, and the producer responses."""
+    """(problems, producers): every problem as {"test", "command", "problem"}, and the producer responses that count."""
     records = [
         json.loads(line)
         for path in sorted(Path(directory).glob("*.jsonl"))
@@ -317,16 +384,22 @@ def aggregate(directory):
     by_kind = {}
     for record in records:
         by_kind.setdefault(record.get("kind"), []).append(record)
-    problems, used = [], set()
+    problems, used, invalid = [], set(), set()
 
     def report(record, problem):
+        invalid.add(id(record))  # a response with a problem never counts as coverage, excused or not
         if _excused(record, record.get("exempt") or ()):
             used.add(record.get("test"))
             return
         problems.append({"test": record.get("test"), "command": record.get("command"), "problem": problem})
 
-    expected = {record["id"]: record for record in by_kind.get("expected", ())}
-    started, transports, responses = {}, {}, {}
+    expected, repeated = {}, set()
+    for record in by_kind.get("expected", ()):
+        if record["id"] in expected:
+            report(record, "child: a registration repeats")
+            repeated.add(record["id"])
+        expected.setdefault(record["id"], record)
+    started, transports, responses, renders = {}, {}, {}, {}
     for kind, table in (("started", started), ("transport", transports)):
         for record in by_kind.get(kind, ()):
             table.setdefault(record["id"], []).append(record)
@@ -335,18 +408,38 @@ def aggregate(directory):
             report(record, problem)
         if record.get("id"):
             responses.setdefault(record["id"], []).append(record)
+        elif "render" in record:
+            renders[(record.get("pid"), record["render"])] = record
+    for record in by_kind.get("runner", ()):
+        report(renders.get((record.get("pid"), record.get("render")), record), record["problem"])
     for correlation, record in expected.items():
         start, result, transport = (table.get(correlation, []) for table in (started, responses, transports))
         for name, found in (("start", start), ("response", result), ("transport", transport)):
             if len(found) != 1:
                 report(record, f"child: {len(found)} {name} records for {' '.join(record['argv'][:6])}")
-        if len(result) == len(transport) == 1 and transport[0]["captured"]:
-            if transport[0]["stdout_sha256"] != result[0]["stdout_sha256"]:
-                report(result[0], "child: the stdout received is not the rendered response")
-            if transport[0]["code"] != result[0]["code"]:
-                report(result[0], "child: the exit code received is not the response's")
+                invalid.update(id(item) for item in result)
+        if correlation in repeated:
+            invalid.update(id(item) for item in result)
+        if len(result) != 1 or len(transport) != 1:
+            continue
+        response, sent = result[0], transport[0]
+        if not sent["captured"]:
+            report(response, "child: its stdout was not captured, so its response cannot be checked")
+        elif sent["stdout_sha256"] != response["stdout_sha256"]:
+            report(response, "child: the stdout received is not the rendered response")
+        if sent["code"] != response["code"]:
+            report(response, "child: the exit code received is not the response's")
+        if response.get("disposition") == "producer":
+            try:
+                tool, named = _invocation(record["argv"])[0], command_of(record["argv"])
+            except Exception as error:  # noqa: BLE001 - an instrumentation failure is itself a finding
+                report(response, f"instrumentation: the command of the argv is unknown ({type(error).__name__})")
+            else:
+                if (response.get("tool"), response.get("command")) != (tool, named):
+                    report(response, f"child: the response names {response.get('command')}; the argv runs {named}")
     for table, name in ((started, "start"), (responses, "response"), (transports, "transport")):
         for correlation in table.keys() - expected.keys():
+            invalid.update(id(item) for item in table[correlation])
             problems.append({"test": table[correlation][0].get("test"), "command": None,
                              "problem": f"child: a {name} record without a registration"})  # fmt: skip
     for record in by_kind.get("exemption", ()):
@@ -355,7 +448,9 @@ def aggregate(directory):
     producers = [
         record
         for record in by_kind.get("response", ())
-        if record.get("disposition") == "producer" and not _excused(record, record.get("exempt") or ())
+        if record.get("disposition") == "producer"
+        and id(record) not in invalid
+        and not _excused(record, record.get("exempt") or ())
     ]
     return problems, producers
 

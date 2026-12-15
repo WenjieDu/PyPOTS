@@ -74,6 +74,10 @@ def test_the_transport_is_checked_against_the_finished_document(tmp_path):
     assert any("differs" in item for item in hooks.transport_problems(CORE, other, text, code))
     shown = json.loads(text)
     widened = json.dumps({**shown, "data": {"stage": "ready", "rows": "r"}})
+    unwritten, code = CORE.render(document, detail_output=str(tmp_path / "missing" / "d.json"))
+    assert "DETAIL_WRITE_FAILED" in unwritten and hooks.transport_problems(CORE, document, unwritten, code) == []
+    changed = json.loads(unwritten) | {"data": {"stage": "ready", "rows": "other"}}
+    assert any("differs" in item for item in hooks.transport_problems(CORE, document, json.dumps(changed), code))
     assert any(
         "stage only" in item or "disagrees" in item for item in hooks.transport_problems(CORE, document, widened, code)
     )
@@ -87,15 +91,16 @@ def write(directory, *records):
         stream.writelines(json.dumps(record) + "\n" for record in records)
 
 
-def child_records(correlation, *, stdout="s", code=0, test="t::a", exempt=()):
+def child_records(correlation, *, stdout="s", code=0, test="t::a", exempt=(), captured=True, command="data plan"):
     return [
         {"kind": "expected", "id": correlation, "argv": ["ai4ts-cli", "data", "plan", "--json"], "test": test,
          "exempt": list(exempt)},
         {"kind": "started", "id": correlation},
-        {"kind": "response", "id": correlation, "where": "child", "command": "data plan", "disposition": "producer",
+        {"kind": "response", "id": correlation, "where": "child", "command": command, "disposition": "producer",
          "stdout_sha256": "s", "code": 0, "test": test, "exempt": list(exempt), "problems": [], "tool": "ai4ts-cli",
          "status": "ok", "transport": "full"},
-        {"kind": "transport", "id": correlation, "captured": True, "stdout_sha256": stdout, "code": code},
+        {"kind": "transport", "id": correlation, "captured": captured, "stdout_sha256": stdout if captured else None,
+         "code": code},
     ]  # fmt: skip
 
 
@@ -104,34 +109,44 @@ def test_children_are_matched_exactly(tmp_path):
     assert hooks.aggregate(tmp_path)[0] == []
     write(tmp_path, *child_records("b", stdout="other", code=2))
     write(tmp_path, *child_records("c")[:1], *child_records("d")[1:], child_records("e")[2])
-    problems = [item["problem"] for item in hooks.aggregate(tmp_path)[0]]
-    assert "child: the stdout received is not the rendered response" in problems
-    assert "child: the exit code received is not the response's" in problems
+    write(tmp_path, *child_records("f", captured=False, code=3), *child_records("g", command="data inspect"))
+    write(tmp_path, *child_records("h"), child_records("h")[0])
+    problems, producers = hooks.aggregate(tmp_path)
+    problems = [item["problem"] for item in problems]
+    assert problems.count("child: the stdout received is not the rendered response") == 1  # b
+    assert problems.count("child: the exit code received is not the response's") == 2  # b, f
     assert sum("0 start records" in item or "0 response records" in item for item in problems) == 2  # c
     assert {"child: a start record without a registration", "child: a response record without a registration",
             "child: a transport record without a registration"} <= set(problems)  # fmt: skip
+    assert "child: its stdout was not captured, so its response cannot be checked" in problems  # f
+    assert "child: the response names data inspect; the argv runs data plan" in problems  # g
+    assert "child: a registration repeats" in problems  # h
+    assert [record["id"] for record in producers] == ["a"]  # only a response without any problem counts
 
 
 def test_an_exemption_excuses_only_its_commands_and_must_be_used(tmp_path):
     write(tmp_path, {"kind": "exemption", "test": "t::a", "commands": ["data plan"]}, *child_records("a", stdout="x",
           exempt=["data plan"]), {"kind": "exemption", "test": "t::b", "commands": ["data plan"]})  # fmt: skip
     write(tmp_path, {"kind": "response", "id": None, "command": "version", "disposition": "producer", "test": "t::a",
-                     "exempt": ["data plan"], "problems": ["transport: bad"]})  # fmt: skip
+                     "exempt": ["data plan"], "problems": ["transport: bad"]},
+          {"kind": "response", "id": None, "command": "version", "disposition": "producer", "test": "t::a",
+           "exempt": ["data plan"], "problems": []})  # fmt: skip
     problems, producers = hooks.aggregate(tmp_path)
     assert [(item["test"], item["problem"]) for item in problems] == [
         ("t::a", "transport: bad"),
         ("t::b", "an exemption that excuses nothing"),
     ]
-    assert [record["command"] for record in producers] == ["version"]  # excused responses never count as coverage
+    # Excused responses and responses with a problem never count as coverage.
+    assert [(record["command"], record["problems"]) for record in producers] == [("version", [])]
 
 
-def run_child(tmp_path, monkeypatch, code, *flags, env=None):
+def run_child(tmp_path, monkeypatch, code, *flags, env=None, stdout=subprocess.PIPE):
     monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
     monkeypatch.delenv(hooks.EXEMPT, raising=False)
     script = f"from {OWN[1]} import cli; {code}"
     env = env or {**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}
-    subprocess.run([sys.executable, *flags, "-c", script, "version", "--json"], capture_output=True, check=False,
-                   env=env, cwd=ROOT)  # fmt: skip
+    subprocess.run([sys.executable, *flags, "-c", script, "version", "--json"], stdout=stdout, stderr=subprocess.PIPE,
+                   check=False, env=env, cwd=ROOT)  # fmt: skip
     return [item["problem"] for item in hooks.aggregate(tmp_path)[0]]
 
 
@@ -144,11 +159,49 @@ def test_extra_stdout_from_a_child_is_detected(tmp_path, monkeypatch):
     assert "child: the stdout received is not the rendered response" in problems
 
 
-def test_a_child_without_the_hook_is_detected(tmp_path, monkeypatch):
-    problems = run_child(tmp_path, monkeypatch, "cli.main()", "-I")
+@pytest.mark.parametrize("flag", ["-I", "-S"])
+def test_a_child_without_the_hook_is_detected(tmp_path, monkeypatch, flag):
+    problems = run_child(tmp_path, monkeypatch, "cli.main()", flag)
     assert any("0 start records" in item for item in problems)
+
+
+def test_a_child_whose_stdout_is_not_captured_is_detected(tmp_path, monkeypatch):
+    problems = run_child(tmp_path, monkeypatch, "cli.main()", stdout=subprocess.DEVNULL)
+    assert problems == ["child: its stdout was not captured, so its response cannot be checked"]
 
 
 def test_an_explicit_environment_is_kept_and_extended(tmp_path, monkeypatch):
     env = {"PATH": os.environ.get("PATH", ""), "PYTHONPATH": os.pathsep.join(sys.path)}
     assert run_child(tmp_path, monkeypatch, "cli.main()", env=env) == []
+
+
+class ContractGroup:  # named like the adapters' root class, which is all the runner check looks at
+    pass
+
+
+@pytest.mark.parametrize(
+    ("args", "stdout", "exit_code", "rendered", "standalone", "problem"),
+    [
+        (["x", "--json"], b"s", 0, [], True, "rendered no response"),
+        (["x"], b"human", 0, [], True, None),
+        (["x", "--json"], b"t\n", 0, [("a", 0), (hooks._stdout_sha256("t"), 0)], True, None),
+        (["x", "--json"], b"a\n", 0, [(hooks._stdout_sha256("a"), 0), ("b", 0)], True, "not exactly"),
+        (["x", "--json"], b"t\n", 1, [(hooks._stdout_sha256("t"), 2)], True, "exit code"),
+        (["x", "--json"], b"t\n", 0, [(hooks._stdout_sha256("t"), 2)], False, None),
+    ],
+)
+def test_an_in_process_invocation_ends_with_the_response_it_rendered_last(
+    args, stdout, exit_code, rendered, standalone, problem
+):
+    problems = hooks.runner_problems(ContractGroup(), args, stdout, exit_code, rendered, standalone)
+    assert problems == [] if problem is None else any(problem in item for item in problems), problems
+    assert hooks.runner_problems(object(), args, stdout, exit_code, rendered, standalone) == []
+
+
+def test_a_runner_problem_names_the_response_it_concerns(tmp_path):
+    write(tmp_path, {"kind": "response", "id": None, "where": "process", "pid": 7, "render": 4, "command": "version",
+                     "disposition": "producer", "test": "t::a", "exempt": [], "problems": []},
+          {"kind": "runner", "pid": 7, "render": 4, "test": "t::a", "exempt": [], "problem": "transport: bad"})  # fmt: skip
+    problems, producers = hooks.aggregate(tmp_path)
+    assert [(item["command"], item["problem"]) for item in problems] == [("version", "transport: bad")]
+    assert producers == []
