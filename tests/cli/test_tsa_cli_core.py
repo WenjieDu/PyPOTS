@@ -441,6 +441,8 @@ def test_a_selected_outcome_schema_validates_data_as_the_core_reads_it():
         ({"type": "integer", "const": 1, "nullable": True}, 2, False),
         ({"type": "string", "pattern": "[a-z]+"}, "abc1", False),
         ({"type": "string", "pattern": "[a-z]+"}, "abc", True),
+        ({"type": "string", "pattern": "a"}, "a\n", False),
+        ({"type": "string", "pattern": "a|b"}, "ab", False),
     ],
 )
 def test_the_reader_schema_agrees_with_the_core(node, value, valid):

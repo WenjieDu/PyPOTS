@@ -1273,6 +1273,12 @@ def _no_constant(name):
     raise ValueError(f"{name} is not JSON")
 
 
+def _finite(text):
+    if not math.isfinite(number := float(text)):
+        raise ValueError(f"{text} is not a finite number")
+    return number
+
+
 def _recorded_rule(value, where, strict, review_keys):
     problems = []
 
@@ -1280,7 +1286,7 @@ def _recorded_rule(value, where, strict, review_keys):
         for key, text in item.items():
             if key.endswith("_json") and isinstance(text, str):
                 try:
-                    parsed = json.loads(text, parse_constant=_no_constant)
+                    parsed = json.loads(text, parse_constant=_no_constant, parse_float=_finite)
                 except ValueError:
                     problems.append(f"{at}.{key} is not JSON text")
                     continue
@@ -1297,7 +1303,7 @@ def _recorded_rule(value, where, strict, review_keys):
 
 
 def _review_rule(value, where, strict, review_keys):
-    problems = []
+    problems = _unique(value, where, "key")
     keys = review_keys or {}
     for index, item in enumerate(value):
         at = f"{where}[{index}]"
@@ -1344,7 +1350,16 @@ def _previews_rule(value, where, strict, review_keys):
 
 
 def _columns_rule(value, where, strict, review_keys):
-    return _unique(value, where, "source", "column") + _unique(value, where, "source", "position")
+    problems, last = _unique(value, where, "source", "column"), {}
+    for index, item in enumerate(value):
+        if item["position"] <= last.get(item.get("source"), -1):
+            problems.append(f"{where}[{index}]: columns are in header order, positions increasing within a source")
+        last[item.get("source")] = item["position"]
+    return problems
+
+
+def _regimes_rule(value, where, strict, review_keys):
+    return _unique(value, where, "regime")
 
 
 def _checks_rule(value, where, strict, review_keys):
@@ -1354,6 +1369,13 @@ def _checks_rule(value, where, strict, review_keys):
 def _collection_problems(properties, value, where):
     """A page or preview describes a list field of the same object (round 8 §6.6)."""
     problems = []
+    named = [
+        {item["collection"] for item in value.get(name, ())}
+        for name in ("pages", "previews")
+        if properties.get(name, {}).get("shared") == name
+    ]
+    if len(named) == 2 and (both := named[0] & named[1]):
+        problems.append(f"{where}: {', '.join(sorted(both))} is both paged and previewed; a collection has one")
     for name in ("pages", "previews"):
         if properties.get(name, {}).get("shared") != name:
             continue
@@ -1373,6 +1395,7 @@ _SHARED_RULES = {
     "artifacts": _artifacts_rule,
     "recorded": _recorded_rule,
     "review": _review_rule,
+    "regimes": _regimes_rule,
     "pages": _pages_rule,
     "previews": _previews_rule,
     "columns": _columns_rule,
@@ -1385,12 +1408,17 @@ SHARED_RULES_TEXT = {
     "file that a failure did not leave and whose role is not failure, supervisor, worker_log or incomplete_result.",
     "recorded": "Observations of a saved object, for display only. Each *_json field is JSON text written by the "
     "producer's core.encode; never parse it to act.",
-    "review": "key is a review key; its value has the type x-review-keys declares. A pending item has no value; a "
-    "decided item has one. A known key with a value of the wrong type is shown and never treated as accepted.",
+    "review": "key is a review key, unique in the list; its value has the type x-review-keys declares. A pending item "
+    "has no value; a decided item has one. A known key with a value of the wrong type is shown and never treated as "
+    "accepted.",
+    "regimes": "Items are in the analysis's order; regime names are unique.",
     "pages": "One item per paged list field of the same object, named by collection. next_offset is offset + limit, "
-    "and null on the last page; a page holds limit items, and fewer only on the last page.",
-    "previews": "One item per previewed list field of the same object; shown is the number of its items.",
-    "columns": "Items are in header order; column and position are each unique within their source.",
+    "and null on the last page; a page holds limit items, and fewer only on the last page. A collection is paged or "
+    "previewed, never both.",
+    "previews": "One item per previewed list field of the same object; shown is the number of its items. A collection "
+    "is paged or previewed, never both.",
+    "columns": "Items are in header order: positions increase within each source, and column names are unique within "
+    "their source.",
     "checks": "One item per requested check, in the order the checks ran; check names are unique.",
 }
 
@@ -1499,9 +1527,7 @@ def _node_problems(where, node, root=False):
         for key, item in properties.items():
             if key == "unstable":
                 problems.append(f"{where}.unstable: unstable is never declared")
-            problems += _node_problems(f"{where}.{key}", item)
-            if key == "stage" and not (isinstance(item, dict) and item.get("type") == "string" and "known" in item):
-                problems.append(f"{where}.stage: a stage is a string that lists its known values")
+            problems += _node_problems(f"{where}.{key}", item) + _stage_problems(where, key, item)
     if kind == "array":
         problems += _node_problems(f"{where}[]", node.get("items"))
     for key in ("enum", "known"):
@@ -1509,6 +1535,8 @@ def _node_problems(where, node, root=False):
             problems.append(f"{where}: {key} must list distinct non-empty strings")
     if "enum" in node and "known" in node:
         problems.append(f"{where}: an enum is either closed (enum) or open (known)")
+    if "const" in node and ("enum" in node or "known" in node):
+        problems.append(f"{where}: a const is the only value; it takes no enum or known values")
     if "pattern" in node:
         try:
             re.compile(node["pattern"])
@@ -1544,8 +1572,15 @@ def _shared_node_problems(where, node):
     for key, item in added.items():
         if key == "unstable":
             problems.append(f"{where}.unstable: unstable is never declared")
-        problems += _node_problems(f"{where}.{key}", item)
+        problems += _node_problems(f"{where}.{key}", item) + _stage_problems(where, key, item)
     return problems
+
+
+def _stage_problems(where, key, node):
+    """Every field named stage, shared extensions included, is a string with known values (round 8 §4.2)."""
+    if key == "stage" and not (isinstance(node, dict) and node.get("type") == "string" and "known" in node):
+        return [f"{where}.stage: a stage is a string that lists its known values"]
+    return []
 
 
 def _entry(registry, command):
@@ -1762,7 +1797,8 @@ def _reader_node(node):
     if "const" in node:
         result.update({"enum": [node["const"], None]} if nullable else {"const": node["const"]})
     if "pattern" in node:
-        result["pattern"] = f"^(?:{node['pattern']})$"  # the core matches a whole string
+        # The core matches a whole string; `$` would also match before a final newline in Python's re.
+        result["pattern"] = f"^(?:{node['pattern']})(?![\\s\\S])"
     for key in ("known", "unit"):
         if key in node:
             result[f"x-{key}"] = node[key]
