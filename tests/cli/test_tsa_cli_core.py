@@ -417,6 +417,39 @@ def test_the_reader_schema_is_open_json_schema():
     jsonschema.Draft202012Validator.check_schema(schema)
 
 
+def test_a_selected_outcome_schema_validates_data_as_the_core_reads_it():
+    jsonschema = pytest.importorskip("jsonschema")
+    registry = PAYLOADS["registry"]
+    schema = core.payload_outcome_schema(registry, "data plan", "ok")
+    validator = jsonschema.Draft202012Validator(schema)
+    column = {"column": "a", "position": 0, "role": "feature", "origin": "structural", "reason": "r", "evidence": "x"}
+    good = {"stage": "later", "rows": 3, "columns": [column], "future": {"any": 1}}
+    assert list(validator.iter_errors(good)) == []
+    assert core.payload_value_problems(registry["commands"]["data plan"]["outcomes"]["ok"], good, strict=False) == []
+    for bad in ({"rows": 3}, {"stage": "ready", "rows": -1}, {"stage": "ready", "columns": [{"column": "a"}]}):
+        assert list(validator.iter_errors(bad)), bad
+    assert core.payload_outcome_schema(registry, "data compose", "ok") is None
+    assert core.payload_outcome_schema(registry, "tune", "ok")["required"] == ["version"]
+    assert core.payload_reader_schema(registry)["$defs"]["artifacts"]["description"].startswith("sha256 and bytes")
+
+
+@pytest.mark.parametrize(
+    ("node", "value", "valid"),
+    [
+        ({"type": "string", "enum": ["a"], "nullable": True}, None, True),
+        ({"type": "integer", "const": 1, "nullable": True}, None, True),
+        ({"type": "integer", "const": 1, "nullable": True}, 2, False),
+        ({"type": "string", "pattern": "[a-z]+"}, "abc1", False),
+        ({"type": "string", "pattern": "[a-z]+"}, "abc", True),
+    ],
+)
+def test_the_reader_schema_agrees_with_the_core(node, value, valid):
+    jsonschema = pytest.importorskip("jsonschema")
+    reader = jsonschema.Draft202012Validator(core._reader_node(node))
+    assert reader.is_valid(value) is valid
+    assert (core.payload_value_problems(node, value, strict=False) == []) is valid
+
+
 def test_the_payload_generation_marks_active_commands_only():
     registry = PAYLOADS["registry"]
     assert [core.payload_generation(registry, name) for name in ("data plan", "tune", "data compose")] == [1, 1, None]
@@ -485,6 +518,10 @@ def test_a_finished_response_is_projected_and_marked():
         1,
         {"stage": "ready", "rows": 3, "unstable": {"status": "ready"}},
     )
+    control = core.finish("ai4ts-cli", "data plan", registry, data={"notes": [{"text": "x"}]}, control=True)
+    assert ("payloads" not in control, control["data"]) == (True, {"notes": [{"text": "x"}]})
+    unencodable = core.finish("ai4ts-cli", "data plan", registry, data={"stage": "ready", "path": "x\udcff"})
+    assert unencodable == core.internal_response("ai4ts-cli", "data plan")
     document = core.finish("ai4ts-cli", "data compose", registry, data={"status": "success"})
     assert ("payloads" not in document, document["data"]) == (True, {"status": "success"})
     assert core.finish("ai4ts-cli", None, registry, data={})["command"] == "ai4ts-cli"
