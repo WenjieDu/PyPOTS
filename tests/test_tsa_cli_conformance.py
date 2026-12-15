@@ -7,6 +7,7 @@ import sys
 from importlib import import_module
 from pathlib import Path
 
+import click
 import pytest
 import tsa_cli_conformance as hooks
 
@@ -54,7 +55,11 @@ def test_cli_children_are_recognized_by_entry_point_and_machine_mode(argv, expec
         ("pypots-cli --json tune", "tune"),
         ("pypots-cli model profile --json", "model profile"),
         ("ai4ts-cli --unknown version", "version"),
-        ("ai4ts-cli -- version", None),
+        ("ai4ts-cli -- version", "version"),
+        ("ai4ts-cli --json -- version", "version"),
+        ("ai4ts-cli data --json -- inspect x.csv", "data inspect"),
+        ("pypots-cli --json -- model profile --task imputation", "model profile"),
+        ("ai4ts-cli --json --", None),
         ("ai4ts-cli unknown version", None),
     ],
 )
@@ -62,6 +67,49 @@ def test_command_identity_skips_option_values(argv, expected):
     words = argv.split()
     pytest.importorskip(hooks.ROOTS[words[0]][0])
     assert hooks.command_of(words) == expected
+
+
+def _no_callback(ctx, param, value):
+    raise AssertionError("the walker ran an option callback")
+
+
+@click.group()
+@click.option("--pair", nargs=2, callback=_no_callback)
+@click.option("-v", "verbose", count=True, callback=_no_callback)
+@click.option("--feature/--no-feature", callback=_no_callback)
+def scratch_root(pair, verbose, feature):
+    pass
+
+
+scratch_root.command("leaf")(lambda: None)
+scratch_root.command("other")(lambda: None)
+
+
+@pytest.mark.parametrize(
+    ("words", "expected"),
+    [
+        ("--pair=first other leaf", "leaf"),
+        ("--pair other leaf leaf", "leaf"),
+        ("-vv --no-feature leaf", "leaf"),
+        ("--feature -- other", "other"),
+        ("--pair a b --", None),
+    ],
+)
+def test_the_walker_follows_option_arity_without_callbacks(monkeypatch, words, expected):
+    monkeypatch.setitem(hooks.ROOTS, "ai4ts-cli", (__name__, "scratch_root"))
+    assert hooks.command_of(["ai4ts-cli", *words.split()]) == expected
+
+
+def test_a_child_after_the_option_terminator_keeps_its_command(tmp_path, monkeypatch):
+    monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
+    monkeypatch.delenv(hooks.EXEMPT, raising=False)
+    args, command = {"ai4ts": (["version"], "version"), "agentictsa": (["doctor"], "doctor"),
+                     "pypots": (["model", "profile", "--task", "imputation", "--name", "SAITS"], "model profile")}[OWN[0]]  # fmt: skip
+    script = f"from {OWN[1]} import cli; cli.main()"
+    subprocess.run([sys.executable, "-c", script, "--json", "--", *args], capture_output=True, check=True,
+                   env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}, cwd=tmp_path)  # fmt: skip
+    problems, producers = hooks.aggregate(tmp_path)
+    assert (problems, [record["command"] for record in producers]) == ([], [command])
 
 
 @pytest.mark.parametrize("group", [False, True])
@@ -155,6 +203,25 @@ def test_only_the_exact_detail_failure_warning_is_allowed(tmp_path):
     shown = json.loads(text)
     shown["diagnostics"][0]["category"] = "INPUT"
     assert hooks.transport_problems(CORE, document, json.dumps(shown), code)
+
+
+def test_an_earlier_warning_never_stands_for_a_new_requested_detail_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(hooks, "_write", lambda record: None)  # these renders are probes, not session responses
+    missing = str(tmp_path / "missing" / "d.json")
+    warning = json.loads(CORE.render(finished({"rows": 1}), detail_output=missing)[0])["diagnostics"][0]
+    document = CORE.build("t", "x", data={"rows": 1}, diagnostics=[warning], payloads=1)
+    # A genuine fallback adds its own warning, even one identical to the earlier warning.
+    text, code = CORE.render(document, detail_output=missing)
+    assert len(json.loads(text)["diagnostics"]) == 2
+    assert hooks.transport_problems(CORE, document, text, code, missing) == []
+    assert hooks.transport_problems(CORE, document, *CORE.render(document)) == []  # no detail file requested
+    monkeypatch.setattr(CORE, "write_detail", lambda full, path=None, **kwargs: None)  # a writer that fails silently
+    requested = str(tmp_path / "requested.json")
+    text, code = CORE.render(document, detail_output=requested)
+    assert "detail" not in json.loads(text) and not Path(requested).exists()
+    assert hooks.transport_problems(CORE, document, text, code, requested) == [
+        "transport: the full response differs from the finished document"
+    ]
 
 
 def test_transport_preserves_json_types():

@@ -126,19 +126,18 @@ def transport_problems(core, document, text, code, detail_output=None):
         full = core.load_child(text, detail_output)
     except ValueError as error:
         return [*problems, f"transport: {error}"]
-    finished = document
-    if "detail" not in shown and len(full["diagnostics"]) == len(document["diagnostics"]) + 1:
-        for item in full["diagnostics"]:
-            if item.get("reason") == "DETAIL_WRITE_FAILED":
-                warning = core.diagnostic(
-                    message=item["message"],
-                    severity="warning",
-                    **core.reason_fields({"origin": document["tool"], "reasons": {}}, "DETAIL_WRITE_FAILED"),
-                )
-                finished = {**document, "diagnostics": core.order([*document["diagnostics"], warning])}
-                if core.encode(full) == core.encode(finished):
-                    break
-    if core.encode(full) != core.encode(finished):
+    # What the full response may be: the finished document, or, without a detail locator, render's fallback, which
+    # adds one new warning that the detail file could not be written. A requested detail file needs that warning.
+    fields = core.reason_fields({"origin": document["tool"], "reasons": {}}, "DETAIL_WRITE_FAILED")
+    allowed = [] if detail_output and "detail" not in shown else [core.encode(document)]
+    if "detail" not in shown:
+        allowed += [
+            core.encode({**document, "diagnostics": core.order([*document["diagnostics"], warning])})
+            for item in full["diagnostics"]
+            if item.get("reason") == "DETAIL_WRITE_FAILED" and isinstance(item.get("message"), str)
+            for warning in [core.diagnostic(message=item["message"], severity="warning", **fields)]
+        ]
+    if core.encode(full) not in allowed:
         problems.append("transport: the full response differs from the finished document")
     if shown.get("complete") is False and "payloads" in shown and set(shown["data"]) - {"stage"}:
         problems.append("transport: an active command's compact data keeps stage only")
@@ -285,12 +284,14 @@ def command_of(args):
         }
         for word in tokens:
             if word == "--":
-                return None
-            if word.startswith("-"):
+                # A group's options end here; its command is the next word, and the command parses its own options.
+                if (word := next(tokens, None)) is None:
+                    return None
+            elif word.startswith("-"):
                 name, inline, _ = word.partition("=")
                 option = options.get(name)
-                if option and not (inline or option.is_flag or option.count):
-                    for _ in range(option.nargs):
+                if option and not (option.is_flag or option.count):
+                    for _ in range(option.nargs - bool(inline)):  # an inline value is the first of nargs
                         next(tokens, None)
                 continue
             found = node.get_command(ctx, word)
