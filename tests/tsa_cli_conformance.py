@@ -22,7 +22,8 @@ import uuid
 from pathlib import Path
 
 CORES = {"ai4ts.tsa_cli_core", "pypots.utils.tsa_cli_core", "agentictsa.core.tsa_cli_core"}
-TOOLS = ("ai4ts-cli", "pypots-cli", "agentictsa")
+# A CLI child is named by its console script or by the module that holds its entry point.
+CLI_MARKERS = ("ai4ts-cli", "ai4ts.cli", "pypots-cli", "pypots.cli", "agentictsa")
 CHILD = Path(__file__).resolve().parent / "tsa_cli_child" / "site"
 EXEMPT = "TSA_CONFORMANCE_EXEMPT"
 _serial = itertools.count()
@@ -129,7 +130,7 @@ def _expected_child(argv):
     """Whether ARGV starts one of the three CLIs in machine mode."""
     words = [str(part) for part in argv] if isinstance(argv, (list, tuple)) else shlex.split(str(argv))
     text = " ".join(words)
-    return "--json" in words and any(tool in text or tool.replace("-", "_") in text for tool in TOOLS)
+    return "--json" in words and any(marker in text for marker in CLI_MARKERS)
 
 
 def _register_children():
