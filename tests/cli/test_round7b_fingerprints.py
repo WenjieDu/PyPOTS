@@ -360,6 +360,13 @@ def test_fingerprints_binding_producing_coverage(tmp_path, monkeypatch):
     _sample_cases(tmp_path / "samples", witness, monkeypatch)
     _anomaly_cases(tmp_path / "anomaly", witness)
     _extra_binding_cases(tmp_path / "extra", witness)
+    (tmp_path / "manifest.json").write_text("{")
+    witness(
+        _cli_refusal(["backtest", "status", "--run", tmp_path]),
+        "BACKTEST_RECORD_INVALID",
+        "restore",
+        {"record": "manifest.json", "check": "manifest"},
+    )
     assert_producing_coverage(REGISTRY, observed, ["fingerprints_bindings"])
 
 

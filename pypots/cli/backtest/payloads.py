@@ -311,6 +311,7 @@ class Backtest:
             if verb == "plan":
                 if self.plan is None:
                     return {}
+                evidence["checking"] = "plan.json", "sample_plan"
                 plan = read(run)
                 require(plan == self.plan, "written plan")
                 if failed:
@@ -409,7 +410,7 @@ class Backtest:
         data.update(exploratory=exploratory, artifacts=[artifact(file, "result", "written")])
 
     def _withhold(self, response, data, evidence, error, failed):
-        from ai4ts.refusals import refusal
+        from ...utils.refusals import refusal
 
         response.next_steps.clear()
         result = pick(data, ("process", "checks"))
@@ -432,28 +433,16 @@ class Backtest:
             warning = True
         if self.verb == "verify" and not failed:
             result["checks"] = [_check("backtest", "findings")]
-        if not failed or self.manifest:
+        if failed and any(d.get("cause", {}).get("reason") for d in response.diagnostics if d["severity"] == "error"):
+            return result
+        if not failed or self.manifest or evidence.get("checking", (None,))[0] != "manifest.json":
             message = f"Run stage withheld because the deciding record could not be verified ({error})."
-            for diagnostic in response.diagnostics:
-                if diagnostic.get("cause", {}).get("reason") == "ANALYSIS_RECORD_INVALID":
-                    diagnostic["message"] += " Run stage withheld because the deciding record could not be verified."
-                    return result
+            record, check = evidence.get("checking", ("manifest.json", "binding"))
             cause = refusal(
                 ValueError(message),
-                "ANALYSIS_RECORD_INVALID",
+                "BACKTEST_RECORD_INVALID",
                 variant="restore",
-                details={
-                    "path": "manifest.json"
-                    if self.manifest
-                    else "run.json"
-                    if (self.run / "run.json").exists()
-                    else "estimate.json",
-                    "field": "stage",
-                    "check": "binding",
-                },
+                details={"record": record, "check": check},
             )
-            diag = core.from_error(cause, TOOL, message=message)
-            if warning:
-                diag["severity"] = diag["cause"]["severity"] = "warning"
-            response.diagnostics.append(diag)
+            response.diagnostics.append(core.from_error(cause, TOOL, severity="warning" if warning else "error"))
         return result

@@ -318,6 +318,8 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
         lost = call("test", "legacy-exploratory", None, "--run", legacy, *test[2:], *options)
         warning = lost["diagnostics"][0]
         assert warning["severity"] == "warning" and "stage withheld" in warning["message"]
+        assert warning["reason"] == "BACKTEST_RECORD_INVALID" and warning["category"] == "STATE"
+        assert warning["details"] == {"record": "manifest.json", "check": "test_ledger"}
         facts = lost["data"]
         assert (
             facts["test_used"] and facts["exploratory"] and facts["test_accesses"] == 2 and not facts["retry_allowed"]
@@ -421,12 +423,16 @@ def test_current_receipts_only(tmp_path, monkeypatch):
     tested = manifest.read_bytes()
     receipt = test.read_bytes()
 
-    def refused():
+    def refused(record=None, check=None):
         before = manifest.read_bytes()
         for verb in ("status", "show"):
             response = invoke(verb, *ref, error=True)
             assert response["diagnostics"] and "stage" not in response["data"]
             assert "test_used" not in response["data"]
+            if verb == "status" and record:
+                (issue,) = response["diagnostics"]
+                assert issue["severity"] == "error" and issue["reason"] == "BACKTEST_RECORD_INVALID"
+                assert issue["details"] == {"record": record, "check": check}
         assert manifest.read_bytes() == before
 
     for key, value in (
@@ -447,12 +453,12 @@ def test_current_receipts_only(tmp_path, monkeypatch):
         m = json.loads(tested)
         m["test_access"][0].update(change)
         _save(manifest, m)
-        refused()
+        refused("manifest.json", "test_ledger")
     manifest.write_bytes(tested)
     test.unlink()
     refused()
     test.write_bytes(receipt + b" ")
-    refused()
+    refused("test.json", "test_receipt")
     for bad in ({"selected_method": "another"}, {"selected": {}}, {"status": "selected"}):
         _save(test, {**json.loads(receipt), **bad})
         m = json.loads(tested)
@@ -464,9 +470,11 @@ def test_current_receipts_only(tmp_path, monkeypatch):
     m = json.loads(untested)
     m["artifacts"]["selection.json"] = _digest(selection)
     _save(manifest, m)
-    refused()
+    refused("selection.json", "selection")
     _save(RUN / "estimate.json", {"status": "estimated"})
-    refused()
+    refused("selection.json", "selection")
+    (RUN / "plan.json").write_text("{}")
+    refused("plan.json", "binding")
 
 
 def test_unstable_configs_exclude_credentials():

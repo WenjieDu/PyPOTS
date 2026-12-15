@@ -122,5 +122,19 @@
       "kind": "tool_enum",
       "schema_type": "string"
     }
+  },
+  "BACKTEST_RECORD_INVALID": {
+    "record": {
+      "source": "Closed backtest record and verification check names in the CLI evidence reader",
+      "max_value_bytes": 16,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    },
+    "check": {
+      "source": "Closed backtest record and verification check names in the CLI evidence reader",
+      "max_value_bytes": 14,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
   }
 }

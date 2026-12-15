@@ -25,20 +25,13 @@
       "origin": "pypots-cli",
       "category": "STATE",
       "message": "Run stage withheld because the deciding record could not be verified (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)).",
-      "cause": {
-        "severity": "error",
-        "origin": "ai4ts-cli",
-        "category": "STATE",
-        "message": "Run stage withheld because the deciding record could not be verified (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)).",
-        "reason": "ANALYSIS_RECORD_INVALID",
-        "protects": "Verification interprets only supported finite, well-formed producer records.",
-        "fix": "Restore a valid original record; if its version is unsupported, ask for a supported environment. Never normalize the old record.",
-        "requires_approval": true,
-        "details": {
-          "path": "manifest.json",
-          "field": "stage",
-          "check": "binding"
-        }
+      "reason": "BACKTEST_RECORD_INVALID",
+      "protects": "A run stage is supported by the current selection and any deciding test receipt.",
+      "fix": "Restore the original sealed records and verify the run before relying on its stage.",
+      "requires_approval": true,
+      "details": {
+        "record": "manifest.json",
+        "check": "manifest"
       }
     }
   ],

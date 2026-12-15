@@ -61,7 +61,8 @@ def _positive(value):
     return type(value) in (int, float) and math.isfinite(value) and value > 0
 
 
-def _identity(run, task, manifest):
+def _identity(run, task, manifest, evidence):
+    evidence["checking"] = "run.json", "run_identity"
     hashes = manifest["artifacts"] if manifest else {}
     complete = manifest and manifest["selection_status"] == "completed"
     state = read(run / "run.json", hashes["run.json"] if complete else None)
@@ -90,6 +91,7 @@ def _identity(run, task, manifest):
         )
     if not complete and task == "forecast" and not (run / "plan.json").exists():
         return state, None
+    evidence["checking"] = "plan.json", "binding"
     plan = read(run / "plan.json", identity["plan_sha256"])
     if task in SAMPLES:
         require(identity["task"] == plan["protocol"] == task and type(plan["has_labels"]) is bool, "sample protocol")
@@ -105,10 +107,11 @@ def _identity(run, task, manifest):
     return state, plan
 
 
-def _started(run, task):
+def _started(run, task, evidence):
     if not (run / "progress.jsonl").is_file() or task not in ("forecast", *SAMPLES):
         return False
-    state, _ = _identity(run, task, None)
+    state, _ = _identity(run, task, None, evidence)
+    evidence["checking"] = "progress.jsonl", "progress"
     identity = state["identity"]
     if task == "forecast":
         names = {f"{n}/{v}" for n in state["candidates"] for v in identity["variants"]}
@@ -285,21 +288,24 @@ def inspect(run, task, evidence):
     """Bind the deciding receipt, without recovery writes or reads of models or source data."""
     from ai4ts.evaluation.receipts import inspect_test_state
 
+    evidence["checking"] = "manifest.json", "manifest"
     path = run / "manifest.json"
     require(not (run / ".selection-commit.json").exists(), "pending selection")
     if not path.exists():
         if (run / "run.json").exists() or (run / "progress.jsonl").exists():
-            if _started(run, task):
+            if _started(run, task, evidence):
                 return "selecting"
             return None
         if task == "forecast" and (run / "estimate.json").exists():
+            evidence["checking"] = "estimate.json", "estimate"
             evidence["estimate"] = _estimate(run)
             return "estimated"
         return None
     manifest = read(path)
     require(manifest["version"] == 2 and manifest["selection_status"] in ("incomplete", "completed"), "manifest")
     require([k for k in manifest if k.endswith("_protocol")] == [task + "_protocol"], "run protocol")
-    state, plan = _identity(run, task, manifest)
+    state, plan = _identity(run, task, manifest, evidence)
+    evidence["checking"] = "manifest.json", "manifest"
     protocol = manifest[task + "_protocol"]["val"]
     hashes = manifest["artifacts"]
     require(
@@ -325,6 +331,7 @@ def inspect(run, task, evidence):
         )
         return "selecting"
     digest = hashes["selection.json"]
+    evidence["checking"] = "selection.json", "selection"
     selection = read(run / "selection.json", digest)
     require(
         selection["budget"]["budget_seconds" if task == "forecast" else "seconds"]
@@ -339,6 +346,7 @@ def inspect(run, task, evidence):
         )
     _receipt(task, plan, selection)
     evidence["selection"] = selection
+    evidence["checking"] = "manifest.json", "test_ledger"
     for i, item in enumerate(entries):
         require(item["status"] in ("started", "failed", "completed", "incomplete"), "attempt status")
         if "directory" in item:
@@ -369,7 +377,9 @@ def inspect(run, task, evidence):
         and attempts[-1].get("exploratory")
         and attempts[-1]["status"] == "completed"
     ):
+        evidence["checking"] = "test.json", "test_receipt"
         evidence["exploratory"] = _test(run, task, plan, selection, attempts[-1], attempts[-1].get("protocol_receipt"))
+    evidence["checking"] = "manifest.json", "test_ledger"
     facts = {"test_accesses": len(attempts), "test_used": ledger["used"], "retry_allowed": ledger["retry_allowed"]}
     if ledger["used"]:
         current = ledger["confirmatory"]
@@ -388,11 +398,13 @@ def inspect(run, task, evidence):
                 all(effective["artifacts"].get(k) == v for k, v in current["artifacts"].items()),
                 "active test inventory",
             )
+        evidence["checking"] = "test.json", "test_receipt"
         evidence["test"] = _test(run, task, plan, selection, current, manifest[task + "_protocol"].get("test"))
         word = "tested"
     else:
         require(active is None and "test" not in manifest[task + "_protocol"], "active_test")
         word = "selected" if task == "forecast" else selection["status"]
+    evidence["checking"] = "manifest.json", "binding"
     require(read(path) == manifest, "manifest changed during inspection")
     evidence["facts"] = facts
     return word

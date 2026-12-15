@@ -1378,6 +1378,61 @@
           "fix": "Ask whether to supply more observations or approve a new split on the original source; otherwise report the planned comparison unsupported."
         }
       }
+    },
+    "BACKTEST_RECORD_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "STATE",
+      "definition": "The deciding backtest record cannot establish the current run stage.",
+      "groups": [
+        "fingerprints_bindings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {
+          "record": {
+            "type": "string",
+            "enum": [
+              "manifest.json",
+              "run.json",
+              "plan.json",
+              "progress.jsonl",
+              "selection.json",
+              "test.json",
+              "estimate.json"
+            ]
+          },
+          "check": {
+            "type": "string",
+            "enum": [
+              "manifest",
+              "run_identity",
+              "sample_plan",
+              "progress",
+              "selection",
+              "test_ledger",
+              "test_receipt",
+              "estimate",
+              "binding"
+            ]
+          }
+        },
+        "required": [
+          "record",
+          "check"
+        ]
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/backtest/payloads.py",
+      "fix_variants": {
+        "restore": {
+          "when": "A deciding record or its binding cannot be verified.",
+          "fix": "Restore the original sealed records and verify the run before relying on its stage.",
+          "requires_approval": true
+        }
+      },
+      "protects": "A run stage is supported by the current selection and any deciding test receipt."
     }
   }
 }

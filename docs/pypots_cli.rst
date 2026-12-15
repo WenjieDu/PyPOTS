@@ -576,7 +576,9 @@ run position. A sample plan is ``planned``, a standalone estimate is
 is ``selected``, or ``ranked`` for unlabelled anomaly data and
 ``evaluated_without_selection`` for unlabelled clustering. These last two
 have no winner. Only the current confirmatory test establishes ``tested``.
-If the deciding record fails verification, read the diagnostic. A successful
+If verification fails, read the upstream reason when supplied. For a local
+``BACKTEST_RECORD_INVALID`` diagnostic, ``details.record`` names the deciding
+record and ``details.check`` identifies the failed check. A successful
 exploratory write can have a warning and no stage when the original
 confirmatory result is unavailable. Check ``test_accesses``, ``test_used``
 and ``retry_allowed`` before considering another attempt.
