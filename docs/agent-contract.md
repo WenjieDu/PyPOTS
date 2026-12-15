@@ -131,14 +131,20 @@ identical in the three projects.
 
 ## Payload and saved files
 
+- An active command marks its full and compact responses with the same positive integer `payloads`, the
+  generation of its declared payload. Help, usage controls and the internal fallback carry no marker. Compact
+  `data` can retain only `stage` and is empty for commands without a stage. Verify the full response before using it.
+- Resolve each declared path using its own `base`. A relative user path uses `cwd`. If it contains a `..` segment,
+  the tool presents it and any output derived from it with `base` set to `absolute`, using `os.path.abspath`
+  without resolving symlinks. This presentation leaves the actual write and digest paths unchanged.
 - `data` is the command's result for display and branching: `data.stage` is the command's lifecycle position,
   `data.review` the settings a confirmation accepts (`key`, `value`, `reason`, `locus`, `attention`), `data.notes`
   explanations that are never commands, and `data.checks` the outcome of each check of a checker command.
 - `next_steps` are `{command, argv, why, requires_approval}`, one suggested path, in order. An `error` response has
   none; its recovery is in `fix_commands`.
-- A response may carry `payloads`, the generation of its command's declared payload. Then `data` holds the declared
-  public fields and, under `data.unstable`, everything else. `data.unstable` carries no guarantee: never act on it, and
-  never name it in an acceptance check.
+- In a full response with `payloads`, `data` holds the declared
+  public fields. Additional information may appear under `data.unstable`. Never act on unstable fields
+  or name them in an acceptance check.
 - Saved files have their own schemas. Read plans, manifests, receipts and artifacts by their documented field names.
 
 ## Compatibility
