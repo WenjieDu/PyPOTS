@@ -699,7 +699,7 @@ def test_test_without_a_block_records_the_default_rule(source_plan, tmp_path):
     assert (cause["reason"], cause["details"]["field"]) == ("ANALYSIS_BINDING_MISMATCH", "test.bootstrap.block_rule")
 
 
-@pytest.mark.tsa_cli_nonconforming
+@pytest.mark.tsa_cli_nonconforming("backtest test")
 def test_test_intent_survives_process_death(source_plan, tmp_path):
     source, plan, _ = source_plan
     output = tmp_path / "run"
