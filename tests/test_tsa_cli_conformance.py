@@ -44,6 +44,51 @@ def test_cli_children_are_recognized_by_entry_point_and_machine_mode(argv, expec
     assert hooks.cli_child(argv) is expected
 
 
+@pytest.mark.parametrize(
+    ("argv", "expected"),
+    [
+        ("ai4ts-cli --detail-output data version", "version"),
+        ("ai4ts-cli data --detail-output profile inspect x.csv --json", "data inspect"),
+        ("ai4ts-cli --json --detail-output=data version", "version"),
+        ("agentictsa --detail-output forecast doctor", "doctor"),
+        ("pypots-cli --json tune", "tune"),
+        ("pypots-cli model profile --json", "model profile"),
+        ("ai4ts-cli --unknown version", "version"),
+        ("ai4ts-cli -- version", None),
+        ("ai4ts-cli unknown version", None),
+    ],
+)
+def test_command_identity_skips_option_values(argv, expected):
+    words = argv.split()
+    pytest.importorskip(hooks.ROOTS[words[0]][0])
+    assert hooks.command_of(words) == expected
+
+
+@pytest.mark.parametrize("group", [False, True])
+def test_child_detail_name_can_be_a_command(tmp_path, group):
+    if group and OWN[0] != "ai4ts":
+        pytest.skip("AI4TS data group")
+    name = {"ai4ts": "data", "pypots": "model", "agentictsa": "forecast"}[OWN[0]]
+    command = {"ai4ts": "version", "pypots": "model profile", "agentictsa": "doctor"}[OWN[0]]
+    args = ["--detail-output", name, *command.split()]
+    if OWN[0] == "pypots":
+        args.extend(["--task", "imputation", "--name", "SAITS"])
+    if group:
+        (tmp_path / "x.csv").write_text("x,y\n1,2\n3,4\n", encoding="utf-8")
+        args = ["data", "--detail-output", "profile", "inspect", "x.csv", "--json"]
+        name = "profile"
+    script = f"from {OWN[1]} import cli; cli.main()"
+    result = subprocess.run(
+        [sys.executable, "-c", script, *args],
+        cwd=tmp_path,
+        capture_output=True,
+        check=True,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+    )
+    assert (tmp_path / name).is_file()
+    assert CORE.load_child(result.stdout, tmp_path / name)["command"] == ("data inspect" if group else command)
+
+
 def finished(data, *, payloads=1, status="ok", command="x"):
     return CORE.build("t", command, data=data, payloads=payloads) | {"status": status}
 
@@ -84,6 +129,37 @@ def test_the_transport_is_checked_against_the_finished_document(tmp_path):
     assert hooks.transport_problems(CORE, document, text + "\nextra", code) == [
         "transport: stdout is not one JSON document"
     ]
+
+
+@pytest.mark.parametrize("wrong_file", [False, True])
+def test_render_hook_checks_the_requested_destination(tmp_path, monkeypatch, wrong_file):
+    records = []
+    monkeypatch.setattr(hooks, "_write", records.append)
+    monkeypatch.setattr(hooks, "_rendered", [])
+    original = CORE.write_detail
+
+    def redirect(full, path, **kwargs):
+        return original(full, str(tmp_path / "wrong.json"), **kwargs) if wrong_file else None
+
+    monkeypatch.setattr(CORE, "write_detail", redirect)
+    CORE.render(finished({"rows": 1}), detail_output=str(tmp_path / "requested.json"))
+    problem = "somewhere else" if wrong_file else "no detail file"
+    assert any(problem in item for item in records[-1]["problems"])
+
+
+def test_only_the_exact_detail_failure_warning_is_allowed(tmp_path):
+    document = finished({"rows": 1})
+    path = str(tmp_path / "missing" / "d.json")
+    text, code = CORE.render(document, detail_output=path)
+    assert hooks.transport_problems(CORE, document, text, code, path) == []
+    shown = json.loads(text)
+    shown["diagnostics"][0]["category"] = "INPUT"
+    assert hooks.transport_problems(CORE, document, json.dumps(shown), code)
+
+
+def test_transport_preserves_json_types():
+    document = finished({"rows": 1})
+    assert hooks.transport_problems(CORE, document, CORE.encode(finished({"rows": True})), 0)
 
 
 def write(directory, *records):

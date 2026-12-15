@@ -328,6 +328,18 @@ def test_nested_shapes_are_checked(name):
         core.load_child(json.dumps(document))
 
 
+@pytest.mark.parametrize("compact", [False, True])
+def test_stdout_preserves_detail_value_types(tmp_path, compact):
+    full = core.build("t", "x", data={"rows": 1, "padding": "x" * (9000 if compact else 0)})
+    path = str(tmp_path / "detail.json")
+    text, _ = core.render(full, detail_output=path, keep=("rows",))
+    shown = json.loads(text)
+    assert shown["complete"] is not compact and shown["data"]["rows"] == 1
+    shown["data"]["rows"] = True
+    with pytest.raises(ValueError, match="disagrees"):
+        core.load_child(json.dumps(shown), path)
+
+
 def test_a_child_detail_file_must_match_its_stdout(tmp_path):
     full = core.build("pypots-cli", "doctor", data={"x": 1}, questions=[])
     path = str(tmp_path / "detail.json")
@@ -421,6 +433,7 @@ def test_a_selected_outcome_schema_validates_data_as_the_core_reads_it():
     jsonschema = pytest.importorskip("jsonschema")
     registry = PAYLOADS["registry"]
     schema = core.payload_outcome_schema(registry, "data plan", "ok")
+    jsonschema.Draft202012Validator.check_schema(schema)
     validator = jsonschema.Draft202012Validator(schema)
     column = {"column": "a", "position": 0, "role": "feature", "origin": "structural", "reason": "r", "evidence": "x"}
     good = {"stage": "later", "rows": 3, "columns": [column], "future": {"any": 1}}

@@ -33,7 +33,6 @@ DEFAULT_BOUND = 8192
 LISTS = ("diagnostics", "questions", "next_steps")
 # The identity of a response: a compact view and a child's detail file must agree on each, present or absent.
 IDENTITY = ("schema", "tool", "command", "status", "payloads")
-_ABSENT = object()
 CONDITIONS = (
     "MISSING", "INVALID", "UNREADABLE", "INACCESSIBLE", "UNSUPPORTED", "LEGACY", "CHANGED", "MISMATCH", "STALE",
     "UNDECLARED", "AMBIGUOUS", "UNKNOWN", "UNSAFE", "FAILED", "RESOLVED", "UNRESOLVED", "ALREADY_USED", "TOO_SHORT",
@@ -658,11 +657,15 @@ def _shows(document, full):
     if any(len(full[key]) != document["detail"][key] for key in LISTS):
         return False
     if document["complete"]:
-        return {key: value for key, value in document.items() if key != "detail"} == full
+        return encode({key: value for key, value in document.items() if key != "detail"}) == encode(full)
     return (
-        all(full.get(key, _ABSENT) == document.get(key, _ABSENT) for key in IDENTITY)
-        and all(key in full["data"] and full["data"][key] == value for key, value in document["data"].items())
-        and all(full[key][: len(document[key])] == document[key] for key in LISTS)
+        encode({key: full[key] for key in IDENTITY if key in full})
+        == encode({key: document[key] for key in IDENTITY if key in document})
+        and all(
+            key in full["data"] and encode(full["data"][key]) == encode(value)
+            for key, value in document["data"].items()
+        )
+        and all(encode(full[key][: len(document[key])]) == encode(document[key]) for key in LISTS)
     )
 
 
@@ -1501,6 +1504,11 @@ def payload_value_problems(schema, value, *, strict, review_keys=None, where="da
         return [f"{where} has a malformed part ({type(error).__name__}: {error})"]
 
 
+def _reader_pattern(pattern):
+    # The core matches a whole string; `$` would also match before a final newline in Python's re.
+    return f"^(?:{pattern})(?![\\s\\S])"
+
+
 def _node_problems(where, node, root=False):
     if not isinstance(node, dict):
         return [f"{where}: a schema node must be an object"]
@@ -1539,9 +1547,13 @@ def _node_problems(where, node, root=False):
         problems.append(f"{where}: a const is the only value; it takes no enum or known values")
     if "pattern" in node:
         try:
-            re.compile(node["pattern"])
-        except (re.error, TypeError):
-            problems.append(f"{where}: pattern is not a regular expression")
+            pattern = node["pattern"]
+            re.compile(pattern)
+            re.compile(_reader_pattern(pattern))
+            if re.search(r"\(\?[aiLmsuxP-]", pattern):
+                problems.append(f"{where}: pattern must use the portable subset")
+        except (re.error, TypeError, OverflowError):
+            problems.append(f"{where}: pattern must be a regular expression in the portable subset")
     for low, high in BOUNDS:
         values = [node[key] for key in (low, high) if key in node]
         if any(not _typed(item, "number") for item in values):
@@ -1797,8 +1809,7 @@ def _reader_node(node):
     if "const" in node:
         result.update({"enum": [node["const"], None]} if nullable else {"const": node["const"]})
     if "pattern" in node:
-        # The core matches a whole string; `$` would also match before a final newline in Python's re.
-        result["pattern"] = f"^(?:{node['pattern']})(?![\\s\\S])"
+        result["pattern"] = _reader_pattern(node["pattern"])
     for key in ("known", "unit"):
         if key in node:
             result[f"x-{key}"] = node[key]

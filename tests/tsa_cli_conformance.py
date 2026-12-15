@@ -113,7 +113,7 @@ def payload_problems(core, registry, document, disposition):
     return problems
 
 
-def transport_problems(core, document, text, code):
+def transport_problems(core, document, text, code, detail_output=None):
     """Problems of the stdout TEXT and exit CODE rendered from a finished DOCUMENT."""
     try:
         shown = json.loads(text)
@@ -123,29 +123,34 @@ def transport_problems(core, document, text, code):
     if code != core.exit_code(document["diagnostics"]):
         problems.append("transport: the exit code disagrees with the diagnostics")
     try:
-        full = core.load_child(text)
+        full = core.load_child(text, detail_output)
     except ValueError as error:
         return [*problems, f"transport: {error}"]
-    finished = json.loads(core.encode(document))
-    added = [item for item in full.get("diagnostics", ()) if item not in finished["diagnostics"]]
-    if [(item.get("reason"), item.get("severity"), item.get("origin")) for item in added] == [
-        ("DETAIL_WRITE_FAILED", "warning", document["tool"])
-    ]:
-        # render's fallback: the finished document plus the one warning that its detail file could not be written.
-        full = {**full, "diagnostics": [item for item in full["diagnostics"] if item is not added[0]]}
-    if full != finished:
+    finished = document
+    if "detail" not in shown and len(full["diagnostics"]) == len(document["diagnostics"]) + 1:
+        for item in full["diagnostics"]:
+            if item.get("reason") == "DETAIL_WRITE_FAILED":
+                warning = core.diagnostic(
+                    message=item["message"],
+                    severity="warning",
+                    **core.reason_fields({"origin": document["tool"], "reasons": {}}, "DETAIL_WRITE_FAILED"),
+                )
+                finished = {**document, "diagnostics": core.order([*document["diagnostics"], warning])}
+                if core.encode(full) == core.encode(finished):
+                    break
+    if core.encode(full) != core.encode(finished):
         problems.append("transport: the full response differs from the finished document")
     if shown.get("complete") is False and "payloads" in shown and set(shown["data"]) - {"stage"}:
         problems.append("transport: an active command's compact data keeps stage only")
     return problems
 
 
-def _record(core, document, text, code, where):
+def _record(core, document, text, code, where, detail_output):
     entry = _finished.pop(id(document), None)
     disposition, problems = ("helper", []) if entry is None or entry[0] is not document else entry[1:]
     if _fallback(document):
         disposition = "fallback"
-    problems = [*problems, *transport_problems(core, document, text, code)]
+    problems = [*problems, *transport_problems(core, document, text, code, detail_output)]
     _write(
         {
             "kind": "response",
@@ -184,7 +189,7 @@ def wrap(core, where):
     def checked_render(document, *args, **kwargs):
         text, code = render(document, *args, **kwargs)
         try:
-            _record(core, document, text, code, where)
+            _record(core, document, text, code, where, kwargs.get("detail_output"))
         except Exception as error:  # noqa: BLE001 - an instrumentation failure is itself a finding
             _write({"kind": "response", "where": where, "id": os.environ.get("TSA_CONFORMANCE_ID"),
                     "test": _test(), "exempt": _exempt(),
@@ -270,13 +275,33 @@ def command_of(args):
     module, attribute = ROOTS[tool]
     node = getattr(importlib.import_module(module), attribute)
     ctx, path = click.Context(node), []
-    for word in words[: words.index("--")] if "--" in words else words:
-        if not isinstance(node, click.Group):
-            break
-        if (found := node.get_command(ctx, word)) is not None:
+    tokens = iter(words)
+    while isinstance(node, click.Group):
+        options = {
+            name: param
+            for param in node.params
+            if isinstance(param, click.Option)
+            for name in (*param.opts, *param.secondary_opts)
+        }
+        for word in tokens:
+            if word == "--":
+                return None
+            if word.startswith("-"):
+                name, inline, _ = word.partition("=")
+                option = options.get(name)
+                if option and not (inline or option.is_flag or option.count):
+                    for _ in range(option.nargs):
+                        next(tokens, None)
+                continue
+            found = node.get_command(ctx, word)
+            if found is None:
+                return None
             path.append(word)  # Click names a context by the word that resolved it
             node, ctx = found, click.Context(found, info_name=word, parent=ctx)
-    return " ".join(path) if path and not isinstance(node, click.Group) else None
+            break
+        else:
+            return None
+    return " ".join(path) if path else None
 
 
 def _register_children():

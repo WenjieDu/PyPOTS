@@ -1,6 +1,6 @@
 {
   "about": "tsa-cli/1 contract vectors, identical in AI4TS, PyPOTS and AgenticTSA. Every repository runs them through its copy of tsa_cli_core.py; core_sha256 pins that copy.",
-  "core_sha256": "890c496d4351e9112c2142d20ffd3bff6c14adb2c2cb0b364a781e493d0e0ed0",
+  "core_sha256": "0b7e8d765cb970e522b6d95a7e1f9c5eb295e2b2d43f43f6eb101bf4ca08c8b4",
   "valid": [
     {
       "name": "wrapped refusal: category from the cause, alternatives in prose, no fix_commands",
@@ -212,6 +212,9 @@
   "payloads": {
     "registry": {"origin": "ai4ts-cli", "generation": 1, "review_keys": {"test_policy": {"type": "string", "known": ["confirmatory", "exploratory"]}, "budget_seconds": {"type": "integer", "minimum": 0, "unit": "seconds"}}, "commands": {"data plan": {"object": "plan", "outcomes": {"ok": {"type": "object", "properties": {"stage": {"type": "string", "known": ["ready", "blocked"]}, "artifacts": {"shared": "artifacts"}, "rows": {"type": "integer", "minimum": 0, "unit": "rows"}, "columns": {"shared": "columns", "properties": {"evidence": {"type": "string"}}}}, "required": ["stage"]}, "needs_input": {"type": "object", "properties": {"stage": {"type": "string", "known": ["ready", "blocked"]}, "review": {"shared": "review"}}}, "error": {"type": "object", "properties": {"stage": {"type": "string", "known": ["ready", "blocked"]}, "artifacts": {"shared": "artifacts"}}}}}, "version": {"outcomes": {"ok": {"type": "object", "properties": {"version": {"type": "string"}}, "required": ["version"]}, "error": {"type": "object", "properties": {}}}}, "tune": {"alias_of": "version"}}},
     "registry_invalid": [
+      {"name": "global inline flags", "registry": {"origin": "t", "generation": 1, "commands": {"x": {"outcomes": {"ok": {"type": "object", "properties": {"m": {"type": "string", "pattern": "(?i)abc"}}}, "error": {"type": "object", "properties": {}}}}}}, "problem": "portable subset"},
+      {"name": "scoped inline flags", "registry": {"origin": "t", "generation": 1, "commands": {"x": {"outcomes": {"ok": {"type": "object", "properties": {"m": {"type": "string", "pattern": "(?-i:abc)"}}}, "error": {"type": "object", "properties": {}}}}}}, "problem": "portable subset"},
+      {"name": "Python named group", "registry": {"origin": "t", "generation": 1, "commands": {"x": {"outcomes": {"ok": {"type": "object", "properties": {"m": {"type": "string", "pattern": "(?P<name>abc)"}}}, "error": {"type": "object", "properties": {}}}}}}, "problem": "portable subset"},
       {"name": "no generation", "registry": {"origin": "t", "commands": {}}, "problem": "generation"},
       {"name": "generation zero", "registry": {"origin": "t", "generation": 0, "commands": {}}, "problem": "generation"},
       {"name": "a boolean generation", "registry": {"origin": "t", "generation": true, "commands": {}}, "problem": "generation"},
