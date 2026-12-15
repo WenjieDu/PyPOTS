@@ -100,12 +100,16 @@ def test_the_walker_follows_option_arity_without_callbacks(monkeypatch, words, e
     assert hooks.command_of(["ai4ts-cli", *words.split()]) == expected
 
 
+def _child_command():
+    return {"ai4ts": (["version"], "version"), "agentictsa": (["doctor"], "doctor"),
+                     "pypots": (["model", "profile", "--task", "imputation", "--name", "SAITS"], "model profile")}[OWN[0]]  # fmt: skip
+
+
 @pytest.mark.parametrize("worker", [False, True], ids=["cli", "cli-with-non-cli-grandchild"])
 def test_a_child_after_the_option_terminator_keeps_its_command(tmp_path, monkeypatch, worker):
     monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
     monkeypatch.delenv(hooks.EXEMPT, raising=False)
-    args, command = {"ai4ts": (["version"], "version"), "agentictsa": (["doctor"], "doctor"),
-                     "pypots": (["model", "profile", "--task", "imputation", "--name", "SAITS"], "model profile")}[OWN[0]]  # fmt: skip
+    args, command = _child_command()
     script = f"from {OWN[1]} import cli; "
     if worker:
         check = "import os; assert 'TSA_CONFORMANCE_ID' not in os.environ"
@@ -115,6 +119,42 @@ def test_a_child_after_the_option_terminator_keeps_its_command(tmp_path, monkeyp
                    env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}, cwd=tmp_path)  # fmt: skip
     problems, producers = hooks.aggregate(tmp_path)
     assert (problems, [record["command"] for record in producers]) == ([], [command])
+
+
+@pytest.mark.parametrize("case", ["valid", "explicit-env", "extra-stdout", "missing-hook"])
+def test_nested_cli_has_its_own_capture(tmp_path, monkeypatch, case):
+    monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
+    monkeypatch.setenv(hooks.EXEMPT, '["unrelated"]')
+    args, command = _child_command()
+    inner = f"from {OWN[1]} import cli; cli.main()"
+    flags = []
+    if case == "extra-stdout":
+        inner = "import atexit; atexit.register(print, 'extra'); " + inner
+    if case == "missing-hook":
+        flags = ["-S"]
+        inner = f"import sys; sys.path[:] = {sys.path!r}; " + inner
+    argv = [sys.executable, *flags, "-c", inner, "--json", *args]
+    env = {"PYTHONPATH": os.pathsep.join(sys.path)} if case == "explicit-env" else None
+    outer = (
+        f"from {OWN[1]} import cli; import subprocess, tsa_cli_conformance as hooks; hooks.install(); "
+        f"subprocess.run({argv!r}, env={env!r}, check=True, capture_output=True); cli.main()"
+    )
+    subprocess.run([sys.executable, "-c", outer, "--json", *args], check=True, capture_output=True,
+                   env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)}, cwd=tmp_path)  # fmt: skip
+    records = [json.loads(line) for path in tmp_path.glob("*.jsonl") for line in path.read_text().splitlines()]
+    expected = [r["id"] for r in records if r["kind"] == "expected"]
+    assert len(expected) == len(set(expected)) == 2
+    for record in records:
+        if record["kind"] in ("expected", "response"):
+            assert record["test"] == hooks._test() and record["exempt"] == ["unrelated"]
+    problems, producers = hooks.aggregate(tmp_path)
+    if case == "missing-hook":
+        assert len(problems) == 2 and any("0 start records" in item["problem"] for item in problems)
+    elif case == "extra-stdout":
+        assert len(problems) == 1 and "stdout received" in problems[0]["problem"]
+    else:
+        assert not problems
+    assert [r["command"] for r in producers] == [command] * (1 if problems else 2)
 
 
 @pytest.mark.parametrize("group", [False, True])

@@ -224,10 +224,13 @@ class _Hook(importlib.abc.MetaPathFinder):
 
 
 def install():
-    """Wrap the cores of this process; already-imported cores are wrapped in place."""
+    """Capture responses and register further CLI launches in both pytest and instrumented children."""
+    if any(isinstance(finder, _Hook) for finder in sys.meta_path):
+        return
     for name in CORES & set(sys.modules):
-        wrap(sys.modules[name], "process")
+        wrap(sys.modules[name], "child" if CHILD_ID else "process")
     sys.meta_path.insert(0, _Hook())
+    _register_children()
 
 
 def _words(args):
@@ -315,6 +318,7 @@ def _register_children():
             correlation = uuid.uuid4().hex
             env = dict(os.environ if kwargs.get("env") is None else kwargs["env"])
             env.update(TSA_CONFORMANCE_ID=correlation, TSA_CONFORMANCE_DIR=os.environ["TSA_CONFORMANCE_DIR"])
+            env["PYTEST_CURRENT_TEST"] = os.environ.get("PYTEST_CURRENT_TEST", "")
             env[EXEMPT] = os.environ.get(EXEMPT, "[]")
             env["PYTHONPATH"] = os.pathsep.join(filter(None, [str(CHILD), env.get("PYTHONPATH", "")]))
             kwargs["env"] = env
@@ -376,7 +380,6 @@ def pytest_configure(config):
     if not os.environ.get("TSA_CONFORMANCE_DIR"):
         os.environ["TSA_CONFORMANCE_DIR"] = tempfile.mkdtemp(prefix="tsa-conformance-")
     install()
-    _register_children()
     _check_runner()
 
 

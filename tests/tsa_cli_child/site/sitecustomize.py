@@ -1,6 +1,6 @@
 """Record the tsa-cli/1 response of a CLI child a test started (round 8 §11); see ../../tsa_cli_conformance.py.
 
-Runs the interpreter's own sitecustomize first, then wraps the shared core when the child imports it.
+Runs the interpreter's own sitecustomize first, then installs core and nested CLI capture.
 """
 
 import os
