@@ -511,7 +511,7 @@ Usage: pypots-cli backtest show [OPTIONS]
 
 Options:
   --run DIRECTORY                 [required]
-  --section [summary|validation|cost|test|entities]
+  --section [summary|validation|cost|test|entities|untried|inconclusive]
                                   [default: summary]
   --offset INTEGER RANGE          Start the next page at this row offset  [x>=0]
   --json                          Emit only a compact JSON object on stdout
