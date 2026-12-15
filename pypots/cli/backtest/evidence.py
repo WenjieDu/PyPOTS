@@ -186,11 +186,26 @@ def _receipt(task, plan, value, *, selected=None):
     if task == "forecast":
         if testing:
             metrics = schema["metrics"]
-            for row in (value["selected"], *value["baselines"].values()):
+            others = value["non_selected_candidates"]
+            expected = {r["method"] for r in selected["candidates"] if r["status"] in ("trained", "evaluated")}
+            require(others.keys() == expected - {winner}, "test candidates")
+            require(value["baselines"].keys() == {r["method"] for r in selected["baselines"]}, "test baselines")
+            require(value["comparison"].keys() == value["baselines"].keys(), "test comparisons")
+            if winner in value["baselines"]:
+                require(value["selected"] == value["baselines"][winner], "selected baseline")
+            scored = [value["selected"], *value["baselines"].values()]
+            for row in others.values():
+                if row.get("status") == "failed":
+                    require(all(isinstance(row[k], str) for k in ("error_type", "message")), "candidate failure")
+                else:
+                    scored.append(row)
+            entity_fields = fields(task, "show")["rows"]["items"]["properties"]
+            for row in scored:
                 validate(metrics, pick(row["metrics"], metrics["properties"]))
-            require(set(value["baselines"]) == {r["method"] for r in selected["baselines"]}, "test baselines")
-            require(set(value["comparison"]) == set(value["baselines"]), "test comparisons")
-            require(isinstance(value["non_selected_candidates"], dict), "test candidates")
+                for scores in row["metrics"]["per_entity"].values():
+                    require(scores.keys() == {"mae", "rmse", "scored_positions"}, "entity score")
+                    for key, number in scores.items():
+                        validate(entity_fields[key], number)
             validate(schema["comparisons"], test_comparisons(value["comparison"]))
             return
         require(

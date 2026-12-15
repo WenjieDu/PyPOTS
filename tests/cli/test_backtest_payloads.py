@@ -459,7 +459,16 @@ def test_current_receipts_only(tmp_path, monkeypatch):
     refused()
     test.write_bytes(receipt + b" ")
     refused("test.json", "test_receipt")
-    for bad in ({"selected_method": "another"}, {"selected": {}}, {"status": "selected"}):
+    malformed = json.loads(receipt)
+    first = next(iter(malformed["selected"]["metrics"]["per_entity"].values()))
+    first["entity"] = "spoofed"
+    for bad in (
+        {"selected_method": "another"},
+        {"selected": {}},
+        {"status": "selected"},
+        {"non_selected_candidates": {"another": {}}},
+        malformed,
+    ):
         _save(test, {**json.loads(receipt), **bad})
         m = json.loads(tested)
         m["artifacts"]["test.json"] = m["test_access"][0]["artifacts"]["test.json"] = _digest(test)
@@ -475,6 +484,24 @@ def test_current_receipts_only(tmp_path, monkeypatch):
     refused("selection.json", "selection")
     (RUN / "plan.json").write_text("{}")
     refused("plan.json", "binding")
+
+
+def test_keyed_rows_preserve_source_identity():
+    from pypots.cli.backtest.payloads import task_result
+
+    metrics = {"hits": {"010": False, "001": True, "1": False}}
+    row = {"method": "001", "status": "evaluated", "metrics": metrics}
+    result = task_result({"candidates": [row], "comparison": {}}, "anomaly")
+    assert result["comparisons"] == []
+    assert result["candidates"][0]["score"]["hits"] == [
+        {"entity": "010", "hit": False},
+        {"entity": "001", "hit": True},
+        {"entity": "1", "hit": False},
+    ]
+    with pytest.raises(ValueError, match="method"):
+        task_result({"candidates": [row, row]}, "anomaly")
+    with pytest.raises(ValueError, match="feature identity"):
+        task_result({"candidates": [{**row, "score": {"per_feature": {"001": {"feature": "1"}}}}]}, "imputation")
 
 
 def test_unstable_configs_exclude_credentials():

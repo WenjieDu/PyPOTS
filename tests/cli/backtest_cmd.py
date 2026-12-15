@@ -1275,12 +1275,20 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     assert {row["baseline"]: row["interval_95"] for row in view["comparisons"]} == {
         name: row["bootstrap"]["interval_95"] for name, row in tested["comparison"].items()
     }
-    entities = _invoke([*show, "entities", "--json"])
+    document = _invoke([*show, "entities", "--json"], response=True)
+    entities = document["data"]
+    step = next(item for item in document["next_steps"] if "entities" in item["argv"])
+    assert not step["requires_approval"] and step["argv"][:3] == ["pypots-cli", "backtest", "show"]
+    last = _invoke(step["argv"][1:])
+    assert last["pages"][0]["next_offset"] is None
     assert 0 < len(entities["rows"]) < entities["pages"][0]["total"]
     with open(entities["artifacts"][-1]["path"]["path"], newline="", encoding="utf-8") as stream:
         records = list(csv.DictReader(stream))
     assert len(records) == entities["pages"][0]["total"]
     assert {r["entity"] for r in records} == {"a", "b"}
+    pairs = [(r["method"], r["entity"]) for r in entities["rows"] + last["rows"]]
+    assert len(set(pairs)) == len(records)
+    assert pairs == [(r["method"], r["entity"]) for r in records]
     for section in ("summary", "validation", "cost", "test", "entities"):
         text = CliRunner().invoke(cli, [*show, section])
         assert text.exit_code == 0 and text.stdout.strip()

@@ -121,6 +121,7 @@ def task_result(source, task):
                 for name in ("feature", "entity"):
                     key = "per_" + name
                     if key in score:
+                        require(all(name not in v for v in raw[key].values()), f"{name} identity")
                         score[key] = [{name: k, **v} for k, v in raw[key].items()]
                 row["score"] = score
             data["candidates"].append(row)
