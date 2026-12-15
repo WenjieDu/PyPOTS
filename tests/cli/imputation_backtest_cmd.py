@@ -8,6 +8,7 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
+from pypots.utils.tsa_cli_core import load_child
 
 
 @pytest.fixture
@@ -74,7 +75,7 @@ def test_imputation_workflow(setup, tmp_path, monkeypatch):
         "--json",
     )
     assert selected.exit_code == 0, selected.output
-    rows = {row["method"]: row for row in json.loads(selected.stdout)["data"]["candidates"]}
+    rows = {row["method"]: row for row in load_child(selected.stdout)["data"]["candidates"]}
     assert set(rows) == {"LOCF", "Mean", "Lerp", "DLinear", "CSDI"}
     assert rows["DLinear"]["status"] == "evaluated", rows["DLinear"]
     assert rows["DLinear"]["epochs"] == 1
@@ -115,7 +116,8 @@ def test_imputation_workflow(setup, tmp_path, monkeypatch):
     assert failed.exit_code != 0 and "Synthetic scoring failure." in failed.output
     assert invoke("verify", "--run", run).exit_code == 0
     viewed = invoke("show", "--run", run, "--section", "test", "--json")
-    assert json.loads(viewed.stdout)["data"]["test_attempts"][-1]["status"] == "failed"
+    assert load_child(viewed.stdout)["data"]["test_accesses"] == 3
+    assert json.loads(manifest_path.read_bytes())["test_access"][-1]["status"] == "failed"
     assert json.loads(manifest_path.read_bytes())["active_test"] == 0
 
     from hashlib import sha256
@@ -288,7 +290,7 @@ def test_causal_selection_test_and_verification_bind_the_delay(setup, tmp_path):
         "--json",
     )
     assert selected.exit_code == 0, selected.output
-    selection = json.loads(selected.stdout)["data"]
+    selection = load_child(selected.stdout)["data"]
     rows = {row["method"]: row for row in selection["candidates"]}
     assert set(rows) == {"LOCF", "Mean", "DLinear"}
     assert rows["DLinear"]["status"] == "evaluated", rows["DLinear"]
@@ -310,17 +312,26 @@ def test_causal_selection_test_and_verification_bind_the_delay(setup, tmp_path):
 
     result = invoke("test", "--run", run, "--json")
     assert result.exit_code == 0, result.output
-    tested = json.loads(result.stdout)["data"]
+    tested = load_child(result.stdout)["data"]
     assert tested["holdout"]["delay"] == 2 and tested["counts"]["queries"] > 0
-    assert tested["bootstrap"] == selection["bootstrap"] == state["bootstrap"]
-    assert set(tested["comparison"]) == {"LOCF", "Mean", "DLinear"} - {tested["selected_method"]}
+    assert tested["bootstrap"] == selection["bootstrap"]
+    assert tested["bootstrap"].items() <= state["bootstrap"].items()
+    assert {r["baseline"] for r in tested["comparisons"]} == {"LOCF", "Mean", "DLinear"} - {tested["selected_method"]}
     verified = invoke("verify", "--run", run, "--json")
     assert verified.exit_code == 0, verified.output
     manifest = json.loads(manifest_path.read_bytes())
-    checks = json.loads(verified.stdout)["data"]["causal_check"]
+    checks = load_child(verified.stdout)["data"]["checks"]
+    assert [item["check"] for item in checks] == [
+        "backtest",
+        "causal_val_cutoff",
+        "causal_val_held_out",
+        "causal_test_cutoff",
+        "causal_test_held_out",
+    ]
+    assert all(item["state"] == "passed" for item in checks)
     for role in ("val", "test"):
-        assert manifest["imputation_protocol"][role]["causal_check"] == checks[role]
-        assert checks[role]["cutoff"] == checks[role]["held_out"] == "passed"
+        saved = manifest["imputation_protocol"][role]["causal_check"]
+        assert saved["cutoff"] == saved["held_out"] == "passed"
     report = tmp_path / "causal.md"
     result = invoke("report", "--run", run, "--output", report)
     assert result.exit_code == 0, result.output

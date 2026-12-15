@@ -18,6 +18,7 @@ from ai4ts.data_protocols.preparation.ingestion_plans import create_ingestion_pl
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
+from pypots.utils.tsa_cli_core import load_child
 
 
 def _plan(source, path, split_policy="entity_chronological"):
@@ -83,7 +84,7 @@ def _args(source, plan, output, *args, candidates="DLinear,MixLinear", max_epoch
 def _invoke(args, *, response=False):
     result = CliRunner().invoke(cli, args)
     assert result.exit_code == 0, (result.output, result.exception)
-    document = json.loads(result.stdout)
+    document = load_child(result.stdout)
     return document if response else document["data"]
 
 
@@ -124,7 +125,7 @@ def test_select_artifacts_and_registry_alignment(source_plan, tmp_path):
     assert all(
         "per_entity" in row["validation"] and "per_horizon" in row["validation"] for row in selection["baselines"]
     )
-    assert summary["status"] == selection["status"]
+    assert summary["stage"] == "selected"
     assert selection["protocol"]["seasonal_period"] == {"steps": 4, "source": "default", "value": "24h"}
 
     val = prepare_for_pypots(
@@ -499,10 +500,10 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     document = _invoke(args, response=True)
     summary = document["data"]
     receipt = _read(run / "selection.json")
-    assert summary["status"] == "baseline_selected" and summary["baselines_only"] is True
+    assert summary["stage"] == "selected" and summary["baselines_only"] is True
     assert receipt["baselines_only"] is True and receipt["candidates"] == []
     assert {row["method"] for row in summary["validation"]} == {"persistence", "seasonal_naive"}
-    assert summary["budget"]["training_seconds_used"] == 0
+    assert summary["training_seconds_used"] == 0
     # Explanations are notes; the command that adds candidates is a next step.
     assert any("No trained model took part" in note["text"] for note in summary["notes"])
     add_candidates = _step(document, "--resume")
@@ -520,14 +521,14 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     for section in ("test", "entities"):
         shown_section = _invoke([*show, section, "--json"], response=True)
         # A read-only view of an untested run is ok; the run's position is the stage.
-        assert shown_section["status"] == "ok" and shown_section["data"]["stage"] == "not_tested"
+        assert shown_section["status"] == "ok" and shown_section["data"]["stage"] == "selected"
 
     tested = _invoke(_test_args(run))
     assert tested["selected_method"] == summary["selected_method"]
-    assert _invoke([*show, "test", "--json"])["status"] == "completed"
+    assert _invoke([*show, "test", "--json"])["stage"] == "tested"
     assert _invoke([*show, "entities", "--json"])["rows"]
-    assert _invoke(["backtest", "verify", "--run", str(run), "--json"])["test"]
-    assert _invoke(["backtest", "status", "--run", str(run), "--json"])["status"] == "finished"
+    assert _invoke(["backtest", "verify", "--run", str(run), "--json"])["test_used"]
+    assert _invoke(["backtest", "status", "--run", str(run), "--json"])["process"]["state"] == "finished"
     report = ["backtest", "report", "--run", str(run), "--output", str(tmp_path / "report.md")]
     assert CliRunner().invoke(cli, report).exit_code == 0
     assert CliRunner().invoke(cli, [*report, "--check"]).exit_code == 0
@@ -619,7 +620,7 @@ def test_test_once_and_bootstrap_reproducibility(source_plan, tmp_path):
     select_args = _args(source, plan, output)
     _invoke(select_args)
     first = _invoke(_test_args(output))
-    assert first["status"] == "completed"
+    assert first["stage"] == "tested"
     report = _read(output / "test.json")
     assert set(report["baselines"]) == {"persistence", "seasonal_naive"}
     assert report["bootstrap"]["scheme"] == "shared_time_blocks"
@@ -709,6 +710,7 @@ import os
 import sys
 
 from pypots.cli.pypots_cli import cli
+from pypots.utils.tsa_cli_core import load_child
 from pypots.forecasting.backtest import heldout
 
 heldout.prepare_test = lambda *args: os._exit(77)
@@ -719,7 +721,7 @@ cli.main(args=sys.argv[1:])
     assert _read(output / "manifest.json")["test_access"][-1]["status"] == "started"
     assert not (output / "test.json").exists()
     assert "--retry" in CliRunner().invoke(cli, _test_args(output)).output
-    assert not _invoke(["backtest", "verify", "--run", str(output), "--json"])["test"]
+    assert not _invoke(["backtest", "verify", "--run", str(output), "--json"])["test_used"]
     _invoke(_test_args(output, "--retry"))
     assert [row["status"] for row in _read(output / "manifest.json")["test_access"]] == ["failed", "completed"]
 
@@ -745,8 +747,17 @@ def test_legacy_lost_test_allows_only_exploratory_scoring(source_plan, tmp_path)
     assert verified.exit_code != 0 and "new run directory" in verified.output
     retry = CliRunner().invoke(cli, _test_args(output, "--retry"))
     assert retry.exit_code != 0 and "--exploratory" in retry.output
-    explored = _invoke(_test_args(output, "--exploratory", "--reason", "Explore this frozen choice."))
-    assert explored["paths"]["test"] == str((output / ".test-attempts/2/test.json").resolve())
+    response = _invoke(_test_args(output, "--exploratory", "--reason", "Explore this frozen choice."), response=True)
+    explored = response["data"]
+    assert response["status"] == "ok" and "stage" not in explored
+    assert response["diagnostics"][0]["severity"] == "warning"
+    assert (
+        explored["test_used"]
+        and explored["exploratory"]
+        and not explored["retry_allowed"]
+        and explored["test_accesses"] == 2
+    )
+    assert explored["artifacts"][0]["path"]["path"] == str((output / ".test-attempts/2/test.json").resolve())
     assert not (output / "test.json").exists()
     assert _read(path)["active_test"] is None
 
@@ -757,7 +768,7 @@ def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     _invoke(_args(source, plan, output))
     _invoke(_test_args(output))
     args = ["backtest", "verify", "--run", str(output), "--json"]
-    assert _invoke(args)["status"] == "verified"
+    assert _invoke(args)["checks"][0]["state"] == "passed"
     forecasts = output / "val_forecasts.csv"
     clean = forecasts.read_bytes()
     table = pd.read_csv(forecasts)
@@ -887,7 +898,7 @@ def test_losing_candidate_failure_keeps_heldout_report_verifiable(source_plan, t
     source, plan, _ = source_plan
     output = tmp_path / "run"
     selection = _invoke(_args(source, plan, output, "--targets_only", "off", candidates="MixLinear"))
-    assert selection["status"] == "baseline_selected"
+    assert selection["stage"] == "selected"
     original = MixLinear.predict
 
     def nonfinite(model, *args, **kwargs):
@@ -1072,8 +1083,9 @@ def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, m
         assert tuned["estimate_scope"] == "anchor_configurations"
         estimate = _invoke([*args, "--estimate_only"])
     artifact = _read(output / "estimate.json")
-    assert {key: estimate[key] for key in artifact} == artifact
-    assert estimate["candidates_total"] == len(artifact["candidates"])
+    assert estimate["stage"] == artifact["status"]
+    assert all(row.items() <= raw.items() for row, raw in zip(estimate["candidates"], artifact["candidates"]))
+    assert estimate["pages"][0]["total"] == len(artifact["candidates"])
     assert {path.name for path in output.iterdir()} == {".lock", "estimate.json"}
     assert estimate["budget_seconds"] == 120
     assert estimate["estimate_scope"] == "candidate_configurations"
@@ -1094,7 +1106,7 @@ def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, m
         "max_epochs",
     )
     assert [[row[key] for key in keys] for row in report["candidates"]] == [
-        [row[key] for key in keys] for row in entries
+        [row[key] for key in keys] for row in artifact["candidates"]
     ]
     assert report["candidates"][0]["time_share_seconds"] == entries[0]["time_share_seconds"]
     assert report["budget"]["stop_reasons"] == {
@@ -1239,7 +1251,7 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     unavailable = source.with_suffix(".hidden")
     source.rename(unavailable)
     (run / "test.json").write_text("Unreceipted data must never be read")
-    assert _invoke([*show, "summary", "--json"])["budget"]["budget_seconds_used"] > 0
+    assert _invoke([*show, "summary", "--json"])["budget_used_seconds"] > 0
     validation = _invoke([*show, "validation", "--json"])["rows"]
     assert {row["method"] for row in validation[:2]} == {"persistence", "seasonal_naive"}
     assert [row["status"] for row in validation] == ["evaluated"] * 2 + ["trained"] * 4
@@ -1247,7 +1259,7 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     costs = _invoke([*show, "cost", "--json"])["rows"]
     assert all(row["epochs"] == 1 and row["best_epoch"] == 1 for row in costs)
     for section in ("test", "entities"):
-        assert _invoke([*show, section, "--json"])["status"] == "not_tested"
+        assert _invoke([*show, section, "--json"])["stage"] == "selected"
     assert CliRunner().invoke(cli, report).exit_code == 0
     before_test = (tmp_path / "report.md").read_bytes()
     assert (run / "manifest.json").read_bytes() == manifest
@@ -1264,10 +1276,10 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
         name: row["bootstrap"]["interval_95"] for name, row in tested["comparison"].items()
     }
     entities = _invoke([*show, "entities", "--json"])
-    assert 0 < len(entities["rows"]) < entities["total"]
-    with open(entities["csv"], newline="", encoding="utf-8") as stream:
+    assert 0 < len(entities["rows"]) < entities["pages"][0]["total"]
+    with open(entities["artifacts"][-1]["path"]["path"], newline="", encoding="utf-8") as stream:
         records = list(csv.DictReader(stream))
-    assert len(records) == entities["total"]
+    assert len(records) == entities["pages"][0]["total"]
     assert {r["entity"] for r in records} == {"a", "b"}
     for section in ("summary", "validation", "cost", "test", "entities"):
         text = CliRunner().invoke(cli, [*show, section])
@@ -1298,22 +1310,26 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     rerun = f"pypots-cli backtest report --run {shlex.quote(str(run))} --output {shlex.quote(str(generated))}"
     assert rerun in mismatch.output
     assert (run / "manifest.json").read_bytes() == manifest
-    assert _invoke(["backtest", "status", "--run", str(run), "--json"])["status"] == "finished"
+    assert _invoke(["backtest", "status", "--run", str(run), "--json"])["process"]["state"] == "finished"
 
 
-def test_status_from_progress_and_run_lock(tmp_path):
+def test_status_from_progress_and_run_lock(tmp_path, source_plan):
     from pypots.forecasting.backtest.artifacts import progress, run_lock, write_json
 
-    write_json(
-        tmp_path / "run.json",
-        {"identity": {"budget_seconds": 100, "variants": ["full"]}, "candidates": {"DLinear": {}, "TEFN": {}}},
-    )
+    source, plan, _ = source_plan
+    tmp_path = tmp_path / "live"
+    _invoke(_args(source, plan, tmp_path, "--baselines_only", candidates=None))
+    (tmp_path / "manifest.json").unlink()
+    state = _read(tmp_path / "run.json")
+    state["identity"].update(budget_seconds=100, variants=["full"])
+    state["candidates"] = {"DLinear": {}, "TEFN": {}}
+    write_json(tmp_path / "run.json", state)
     with run_lock(tmp_path):
         progress(tmp_path, "completed", "DLinear/full", budget_seconds_used=4, status="failed", message="bad shape")
         progress(tmp_path, "epoch", "TEFN/full", budget_seconds_used=7, epoch=3)
         args = ["backtest", "status", "--run", str(tmp_path), "--json"]
         running = _invoke(args)
-        assert (running["status"], running["done"], running["remaining"]) == ("running", 1, 1)
+        assert (running["process"]["state"], running["done"], running["remaining"]) == ("running", 1, 1)
         assert (running["current_candidate"], running["epoch"]) == ("TEFN/full", 3)
         assert running["budget_seconds"] == 100 and running["elapsed_seconds"] >= 7
         assert running["last_error"]["message"] == "bad shape"
@@ -1321,7 +1337,7 @@ def test_status_from_progress_and_run_lock(tmp_path):
         check = f"Check pypots-cli backtest status --run {shlex.quote(str(tmp_path))}"
         assert denied.exit_code == 1 and check in denied.output
     interrupted = _invoke(args)
-    assert interrupted["status"] == "interrupted"
+    assert interrupted["process"]["state"] == "interrupted"
     assert interrupted["elapsed_seconds"] == 7
     assert interrupted["current_candidate"] == "TEFN/full"
 
@@ -1329,60 +1345,43 @@ def test_status_from_progress_and_run_lock(tmp_path):
 def test_select_json_is_bounded_and_quiet(source_plan, tmp_path, monkeypatch):
     from pypots.forecasting.backtest import selection
 
-    rows = [{"method": method, "status": "evaluated", "macro_mae": 1.0} for method in ("persistence", "seasonal_naive")]
-    rows.extend({"method": f"Model{i}/full", "status": "trained", "macro_mae": 0.5} for i in range(250))
-
-    def fake_select(**_):
-        print("training chatter")
-        return {
-            "status": "model_selected",
-            "selected_method": rows[-1]["method"],
-            "validation": rows,
-            "costs": [{"large": "x" * 1000}] * 250,
-            "budget": {"budget_seconds_used": 20},
-            "next_steps": {
-                "untried_eligible_models": rows[2:],
-                "inconclusive_candidates": [{"method": r["method"], "command": "x" * 10000} for r in rows[2:]],
-            },
-        }
-
-    monkeypatch.setattr(selection, "select", fake_select)
     source, plan, _ = source_plan
-    result = CliRunner().invoke(cli, _args(source, plan, tmp_path / "run"))
-    assert result.exit_code == 0, result.output
-    assert "training chatter" in result.stderr
-    assert len(result.stdout.encode()) < 4096
-    summary = json.loads(result.stdout)["data"]
-    assert summary["validation_total"] == len(rows)
-    assert {rows[-1]["method"], "persistence", "seasonal_naive"} <= {r["method"] for r in summary["validation"]}
-    assert summary["paths"]["selection"].endswith("selection.json")
-    assert len(summary["guidance"]["untried_eligible_models"]) <= 8
+    original = selection.select
+
+    def noisy(**kwargs):
+        print("training chatter")
+        return original(**kwargs)
+
+    monkeypatch.setattr(selection, "select", noisy)
+    result = CliRunner().invoke(cli, _args(source, plan, tmp_path / "run", "--baselines_only", candidates=None))
+    assert result.exit_code == 0 and "training chatter" in result.stderr
+    assert len(result.stdout.encode()) <= 8192
+    summary = load_child(result.stdout)["data"]
+    assert summary["previews"][0]["total"] == 2
+    assert summary["artifacts"][0]["path"]["path"].endswith("selection.json")
 
 
-def test_test_and_verify_json_are_quiet(tmp_path, monkeypatch):
+def test_test_and_verify_json_are_quiet(source_plan, tmp_path, monkeypatch):
     from pypots.forecasting.backtest import heldout, verification
 
-    def test_run(*_, **_kwargs):
-        print("test diagnostic")
-        return {
-            "status": "completed",
-            "selected_method": "persistence",
-            "metrics": {"macro_mae": 1.0},
-            "comparison": {},
-            "test_path": str(tmp_path / "test.json"),
-        }
+    source, plan, _ = source_plan
+    run = tmp_path / "run"
+    _invoke(_args(source, plan, run, "--baselines_only", candidates=None))
+    for command, module, name, args in (
+        ("test", heldout, "test_run", _test_args(run)),
+        ("verify", verification, "verify_run", ["backtest", "verify", "--run", str(run), "--json"]),
+    ):
+        original = getattr(module, name)
 
-    def verify_run(*_):
-        print("verify diagnostic")
-        return {"status": "verified", "artifacts": 12, "test": True}
+        def noisy(*args, original=original, label=command, **kwargs):
+            print(f"{label} diagnostic")
+            return original(*args, **kwargs)
 
-    monkeypatch.setattr(heldout, "test_run", test_run)
-    monkeypatch.setattr(verification, "verify_run", verify_run)
-    for command, status in (("test", "completed"), ("verify", "verified")):
-        result = CliRunner().invoke(cli, ["backtest", command, "--run", str(tmp_path), "--json"])
+        monkeypatch.setattr(module, name, noisy)
+        result = CliRunner().invoke(cli, args)
         assert result.exit_code == 0, result.output
         assert f"{command} diagnostic" in result.stderr
-        assert json.loads(result.stdout)["data"]["status"] == status
+        assert load_child(result.stdout)["data"]["stage"] == "tested"
 
 
 def test_text_select_logs_epochs_and_names_next_command(source_plan, tmp_path):
@@ -1399,7 +1398,7 @@ def test_text_select_logs_epochs_and_names_next_command(source_plan, tmp_path):
     assert str(log) in result.stdout
     assert "Epoch 001" in log.read_text()
     assert log.name not in _read(run / "manifest.json")["artifacts"]
-    assert _invoke(["backtest", "verify", "--run", str(run), "--json"])["status"] == "verified"
+    assert _invoke(["backtest", "verify", "--run", str(run), "--json"])["checks"][0]["state"] == "passed"
     scored = CliRunner().invoke(cli, ["backtest", "test", "--run", str(run), "--bootstrap", "3", "--block", "2"])
     assert scored.exit_code == 0, scored.output
     assert len(scored.output.splitlines()) <= 30

@@ -21,6 +21,10 @@ def _select_running(run):
 
 
 def run_status(run):
+    return _run_status(run, machine=False)
+
+
+def _run_status(run, *, machine):
     from ai4ts.evaluation.receipts import read_json
 
     state = read_json(run / "run.json") if (run / "run.json").is_file() else {}
@@ -41,7 +45,7 @@ def run_status(run):
                 if event in ("started", "training", "epoch"):
                     current, epoch, trial = method, last.get("epoch"), last.get("trial")
                 if last.get("message"):
-                    last_error = {"method": method, "message": last["message"][:300]}
+                    last_error = {"method": method, "message": last["message"] if machine else last["message"][:300]}
     finished = manifest.get("selection_status") == "completed"
     running = not finished and _select_running(run)
     elapsed = last.get("budget_seconds_used", 0)

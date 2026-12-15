@@ -7,7 +7,7 @@ Agents: read model facts from the installed package, not from these pages. The p
 - `pypots-cli model list --json`: every model with its task and a one-line summary.
 - `pypots-cli model describe --task TASK --name MODEL --json`: constructor documentation, references, task I/O and docstring capabilities. `model profile` with task and name is an alias for capabilities alone.
 - `pypots-cli block list --json`, `pypots-cli compose schema --json`, `pypots-cli compose validate SPEC --json` and `pypots-cli compose profile SPEC --json`: assemble a forecaster from catalog blocks.
-- `pypots-cli backtest select --help`, `backtest test --run DIR`, and `backtest verify --run DIR` cover validation selection, held-out evaluation, and artifact verification for forecasting.
+- `pypots-cli backtest select --help`, `backtest test --run DIR`, and `backtest verify --run DIR` cover validation selection, held-out evaluation, and artifact verification for forecasting. In marked backtest JSON, envelope status is the outcome, data.stage the verified run position, and data.process.state the forecasting status signal. Read complete results or verified detail. Use read-only show steps for pages and previews, and the estimate artifact for all candidates. Read paths by base in data.artifacts, inline Markdown in data.report and verification results in data.checks.
 
 ## Docs
 

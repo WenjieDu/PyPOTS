@@ -137,6 +137,9 @@ def report(output, path, check):
     if path.resolve().is_relative_to(output.resolve()):
         raise ValueError("Write the report outside the sealed run directory.")
     if check:
+        from .payloads import report_check
+
+        report_check()
         if path.read_bytes() != content.encode():
             raise refusal(
                 ValueError("The report differs from the sealed receipts."),

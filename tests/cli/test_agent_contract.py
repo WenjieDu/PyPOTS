@@ -130,7 +130,7 @@ def test_data_group_success(tmp_path):
     assert assert_response(result, path, "ok", 0)["data"]["n_samples"] == 2
 
 
-def test_backtest_groups_publish_verified_output(tmp_path, monkeypatch):
+def test_verifier_success_without_a_receipt_cannot_supply_stage(tmp_path, monkeypatch):
     from ai4ts.evaluation import anomaly, samples
 
     from pypots.forecasting.backtest import verification as forecast
@@ -144,19 +144,18 @@ def test_backtest_groups_publish_verified_output(tmp_path, monkeypatch):
     for group in ((), ("imputation",), ("anomaly",), ("classification",), ("clustering",)):
         path = ("backtest", *group, "verify")
         result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--json"])
-        assert assert_response(result, path, "ok", 0)["data"]["status"] == "verified"
+        assert "stage" not in assert_response(result, path, "error", 1)["data"]
 
 
-def test_backtest_unscored_stage_is_ok(tmp_path, monkeypatch):
+def test_unbound_view_cannot_supply_stage(tmp_path, monkeypatch):
     from importlib import import_module
 
     show = import_module("pypots.cli.backtest.show")
     monkeypatch.setattr(show, "show_run", lambda *_: {"status": "not_tested"})
     path = ("backtest", "show")
     result = CliRunner().invoke(cli, [*path, "--run", str(tmp_path), "--section", "test", "--json"])
-    response = assert_response(result, path, "ok", 0)
-    assert response["data"]["status"] == "not_tested"
-    assert response["next_steps"][0]["command"].startswith("pypots-cli backtest test")
+    response = assert_response(result, path, "error", 1)
+    assert "stage" not in response["data"] and not response["next_steps"]
 
 
 def test_command_uses_registered_name_with_module_launcher():
@@ -222,7 +221,7 @@ def test_nonchecker_first_failure(tmp_path, monkeypatch, group, typed):
     machine = CliRunner().invoke(cli, [*args, "--json"])
     assert human.exit_code == machine.exit_code == 1
     value = json.loads(machine.stdout)
-    assert len(value["diagnostics"]) == 1 and "checks" not in value["data"]
+    assert len(value["diagnostics"]) == 1 and value["data"]["checks"][0]["check"] == "backtest"
     diagnostic = value["diagnostics"][0]
     if typed:
         assert diagnostic["category"] == "STATE"

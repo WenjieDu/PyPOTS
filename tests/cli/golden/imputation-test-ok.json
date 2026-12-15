@@ -1,0 +1,246 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest imputation test",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "stage": "tested",
+    "run_dir": {
+      "path": "trial",
+      "base": "cwd"
+    },
+    "test_accesses": 1,
+    "test_used": true,
+    "retry_allowed": false,
+    "exploratory": false,
+    "artifacts": [
+      {
+        "role": "result",
+        "access": "written",
+        "path": {
+          "path": "trial/test.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      }
+    ],
+    "selected_method": "Mean",
+    "counts": {
+      "observed": 64,
+      "held_out": 39,
+      "natural_missing": 0,
+      "padding": 32
+    },
+    "comparisons": [
+      {
+        "baseline": "LOCF",
+        "metric": "macro",
+        "interval_95": [
+          -0.7453215498100525,
+          -0.33106326373510486
+        ],
+        "valid_replicates": 3
+      },
+      {
+        "baseline": "LOCF",
+        "metric": "per_feature",
+        "feature": "001",
+        "interval_95": [
+          -0.694580313084953,
+          -0.4473397756314799
+        ],
+        "valid_replicates": 3
+      },
+      {
+        "baseline": "LOCF",
+        "metric": "per_feature",
+        "feature": "y",
+        "interval_95": [
+          -0.7960627865351522,
+          -0.2147867518387298
+        ],
+        "valid_replicates": 3
+      },
+      {
+        "baseline": "Lerp",
+        "metric": "macro",
+        "interval_95": [
+          -0.005877136349494645,
+          0.030760425498403264
+        ],
+        "valid_replicates": 3
+      },
+      {
+        "baseline": "Lerp",
+        "metric": "per_feature",
+        "feature": "001",
+        "interval_95": [
+          0.22964996980523808,
+          0.39876733374875206
+        ],
+        "valid_replicates": 3
+      },
+      {
+        "baseline": "Lerp",
+        "metric": "per_feature",
+        "feature": "y",
+        "interval_95": [
+          -0.3581028986148073,
+          -0.2402455527340684
+        ],
+        "valid_replicates": 3
+      }
+    ],
+    "bootstrap": {
+      "scheme": "shared_time_blocks",
+      "seed": 2024,
+      "replicates": 3,
+      "block_length": 1,
+      "block_count": 32
+    },
+    "holdout": {
+      "role": "test",
+      "pattern": "points",
+      "rate": 0.5,
+      "seed": 2024,
+      "block_length": null
+    },
+    "candidates": [
+      {
+        "method": "Mean",
+        "status": "evaluated",
+        "kind": "fit_free",
+        "score": {
+          "per_feature": [
+            {
+              "feature": "001",
+              "mae": 0.5537297218866039,
+              "scored_positions": 19,
+              "rmse": 0.6623857370001955
+            },
+            {
+              "feature": "y",
+              "mae": 0.95,
+              "scored_positions": 20,
+              "rmse": 1.1346805717910218
+            }
+          ],
+          "pooled_standardized_mae": 0.8181887188127189,
+          "per_entity": [
+            {
+              "entity": "0",
+              "mae": 0.8181887188127189,
+              "scored_positions": 39,
+              "rmse": 0.9786774562727716
+            }
+          ],
+          "entity_aggregation": {
+            "macro_mae": 0.8181887188127189,
+            "macro_rmse": 0.9786774562727716,
+            "micro_mae": 0.8181887188127189,
+            "micro_rmse": 0.9786774562727716
+          }
+        }
+      },
+      {
+        "method": "Lerp",
+        "status": "evaluated",
+        "kind": "fit_free",
+        "score": {
+          "per_feature": [
+            {
+              "feature": "001",
+              "mae": 0.5307220302746899,
+              "scored_positions": 19,
+              "rmse": 0.6994672932580417
+            },
+            {
+              "feature": "y",
+              "mae": 1.3199999999999998,
+              "scored_positions": 20,
+              "rmse": 1.569146972791976
+            }
+          ],
+          "pooled_standardized_mae": 0.972009920841075,
+          "per_entity": [
+            {
+              "entity": "0",
+              "mae": 0.972009920841075,
+              "scored_positions": 39,
+              "rmse": 1.2203250889396644
+            }
+          ],
+          "entity_aggregation": {
+            "macro_mae": 0.972009920841075,
+            "macro_rmse": 1.2203250889396644,
+            "micro_mae": 0.972009920841075,
+            "micro_rmse": 1.2203250889396644
+          }
+        }
+      },
+      {
+        "method": "LOCF",
+        "status": "evaluated",
+        "kind": "fit_free",
+        "score": {
+          "per_feature": [
+            {
+              "feature": "001",
+              "mae": 0.81880145894501,
+              "scored_positions": 19,
+              "rmse": 0.9420508370599384
+            },
+            {
+              "feature": "y",
+              "mae": 1.575,
+              "scored_positions": 20,
+              "rmse": 1.8200274723201295
+            }
+          ],
+          "pooled_standardized_mae": 1.287940063402865,
+          "per_entity": [
+            {
+              "entity": "0",
+              "mae": 1.287940063402865,
+              "scored_positions": 39,
+              "rmse": 1.4926237861825409
+            }
+          ],
+          "entity_aggregation": {
+            "macro_mae": 1.287940063402865,
+            "macro_rmse": 1.4926237861825409,
+            "micro_mae": 1.287940063402865,
+            "micro_rmse": 1.4926237861825409
+          }
+        }
+      }
+    ],
+    "unstable": {
+      "bootstrap_details": {
+        "block": "1"
+      },
+      "candidate_details": [
+        {
+          "method": "Mean",
+          "source": "pypots"
+        },
+        {
+          "method": "Lerp",
+          "source": "pypots"
+        },
+        {
+          "method": "LOCF",
+          "source": "pypots"
+        }
+      ]
+    }
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

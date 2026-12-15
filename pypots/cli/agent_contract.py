@@ -92,6 +92,7 @@ class Response:
     questions: list = field(default_factory=list)
     next_steps: list = field(default_factory=list)
     detail_output: str = None
+    backtest: object = None
     ran: bool = False  # a leaf command's callback was invoked
     broken: bool = False  # collecting the response failed
 
@@ -140,6 +141,9 @@ def publish(data):
     if response is None:
         return False
     response.data = dict(data)
+    if response.backtest is not None:
+        response.backtest.hints = response.data.get("next_steps", {})
+        return True
     # data.stage: the command's own lifecycle position (an open enum), independent of the response status.
     if isinstance(data.get("status"), str):
         response.data.setdefault("stage", data["status"])
@@ -192,6 +196,10 @@ class ContractContext(click.Context):
                     reason,
                     variant="fresh",
                 )
+        if response is not None and leaf and response.command.startswith("backtest ") and response.backtest is None:
+            from .backtest.payloads import Backtest
+
+            response.backtest = Backtest(response.command, self.params, self.meta.get("backtest_command"))
         return super().invoke(callback, *args, **kwargs)
 
 
@@ -248,6 +256,8 @@ def _finish(response):
     try:
         if response.broken:
             raise RuntimeError("the response could not be collected")
+        if response.backtest is not None and not _control(response):
+            response.data = response.backtest.present(response)
         _settle(response)
         document = core.finish(
             TOOL,

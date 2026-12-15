@@ -1,0 +1,135 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest anomaly select",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "stage": "selected",
+    "run_dir": {
+      "path": "trial",
+      "base": "cwd"
+    },
+    "artifacts": [
+      {
+        "role": "result",
+        "access": "written",
+        "path": {
+          "path": "trial/selection.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      },
+      {
+        "role": "record",
+        "access": "written",
+        "path": {
+          "path": "trial/manifest.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      }
+    ],
+    "selected_method": "DLinear",
+    "mode": "point",
+    "budget_seconds": 1800.0,
+    "budget_used_seconds": "<time>",
+    "budget_policy": "finish_current_epoch",
+    "overrun_seconds": 0.0,
+    "bootstrap": {
+      "scheme": "shared_time_blocks",
+      "seed": 2024,
+      "replicates": 3,
+      "block_length": 1,
+      "block_count": 24
+    },
+    "candidates": [
+      {
+        "method": "DLinear",
+        "status": "evaluated",
+        "kind": "trained",
+        "elapsed_seconds": "<time>",
+        "score": {
+          "threshold": 108.15732132254783,
+          "point_pr_auc": 1.0,
+          "point_f1": 1.0,
+          "points": 24,
+          "positive_points": 1,
+          "events": 1,
+          "legacy_event_pr_auc": 1.0,
+          "legacy_event_f1": 1.0,
+          "composite_f1": 1.0
+        }
+      }
+    ],
+    "unstable": {
+      "plan": {
+        "version": 2,
+        "source_sha256": "caf06f29cf39b551ec81ac030c33183b8ef4398cf68fa675b7019e1b4332873b",
+        "mode": "point",
+        "roles": {
+          "val": [
+            "001"
+          ],
+          "test": [
+            "001"
+          ]
+        },
+        "seed": 2024,
+        "seasonal_period": null,
+        "quantile": null,
+        "anomaly_rate": null,
+        "threshold_rule": "best_validation_point_f1",
+        "hit_rule": null
+      },
+      "bootstrap_details": {
+        "block": "1",
+        "longest_pretest_event": 1
+      },
+      "candidate_details": [
+        {
+          "method": "DLinear",
+          "details": {
+            "entity_configs": {
+              "001": {
+                "parameters": {
+                  "n_steps": 8,
+                  "n_features": 1,
+                  "individual": false,
+                  "d_model": null,
+                  "ORT_weight": 1,
+                  "MIT_weight": 1,
+                  "training_time_limit": null,
+                  "device": null,
+                  "batch_size": 8,
+                  "epochs": 1,
+                  "patience": 1,
+                  "optimizer": null,
+                  "num_workers": 0,
+                  "saving_path": "./results/dlinear",
+                  "model_saving_strategy": "best",
+                  "verbose": false,
+                  "moving_avg_window_size": 3,
+                  "anomaly_rate": 0.01
+                },
+                "train_windows": 3,
+                "epochs": 1,
+                "best_epoch": 1
+              }
+            }
+          }
+        }
+      ]
+    }
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

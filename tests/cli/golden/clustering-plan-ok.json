@@ -1,0 +1,33 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest clustering plan",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "stage": "planned",
+    "counts": {
+      "train": 16,
+      "val": 4,
+      "test": 4
+    },
+    "artifacts": [
+      {
+        "role": "plan",
+        "access": "written",
+        "path": {
+          "path": "plan.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

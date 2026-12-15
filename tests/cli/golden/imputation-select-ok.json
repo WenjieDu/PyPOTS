@@ -1,0 +1,199 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest imputation select",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "stage": "selected",
+    "run_dir": {
+      "path": "trial",
+      "base": "cwd"
+    },
+    "artifacts": [
+      {
+        "role": "result",
+        "access": "written",
+        "path": {
+          "path": "trial/selection.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      },
+      {
+        "role": "record",
+        "access": "written",
+        "path": {
+          "path": "trial/manifest.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      }
+    ],
+    "selected_method": "Mean",
+    "counts": {
+      "observed": 32,
+      "held_out": 11,
+      "natural_missing": 0,
+      "padding": 16
+    },
+    "scaler_sha256": "15d546300b3ab99faeaa546ad0e9af73e68d5fcfc1280a27e3715e063ce4873c",
+    "budget_seconds": 1800.0,
+    "budget_used_seconds": "<time>",
+    "budget_policy": "finish_current_epoch",
+    "overrun_seconds": 0.0,
+    "bootstrap": {
+      "scheme": "shared_time_blocks",
+      "seed": 2024,
+      "replicates": 3,
+      "block_length": 1,
+      "block_count": 32
+    },
+    "holdout": {
+      "role": "val",
+      "pattern": "points",
+      "rate": 0.5,
+      "seed": 2024,
+      "block_length": null
+    },
+    "candidates": [
+      {
+        "method": "Mean",
+        "status": "evaluated",
+        "kind": "fit_free",
+        "score": {
+          "per_feature": [
+            {
+              "feature": "001",
+              "mae": 0.6889110479499019,
+              "scored_positions": 8,
+              "rmse": 0.7622401414295455
+            },
+            {
+              "feature": "y",
+              "mae": 1.0256410256410258,
+              "scored_positions": 3,
+              "rmse": 1.1287877283618022
+            }
+          ],
+          "pooled_standardized_mae": 0.9604854097864142,
+          "per_entity": [
+            {
+              "entity": "0",
+              "mae": 0.9604854097864142,
+              "scored_positions": 11,
+              "rmse": 1.0617227388575359
+            }
+          ],
+          "entity_aggregation": {
+            "macro_mae": 0.9604854097864142,
+            "macro_rmse": 1.0617227388575359,
+            "micro_mae": 0.9604854097864142,
+            "micro_rmse": 1.0617227388575359
+          }
+        }
+      },
+      {
+        "method": "Lerp",
+        "status": "evaluated",
+        "kind": "fit_free",
+        "score": {
+          "per_feature": [
+            {
+              "feature": "001",
+              "mae": 0.6547337816351309,
+              "scored_positions": 8,
+              "rmse": 0.7950510885479627
+            },
+            {
+              "feature": "y",
+              "mae": 1.3333333333333333,
+              "scored_positions": 3,
+              "rmse": 1.721325931647741
+            }
+          ],
+          "pooled_standardized_mae": 1.000304051842906,
+          "per_entity": [
+            {
+              "entity": "0",
+              "mae": 1.000304051842906,
+              "scored_positions": 11,
+              "rmse": 1.2531590779007913
+            }
+          ],
+          "entity_aggregation": {
+            "macro_mae": 1.000304051842906,
+            "macro_rmse": 1.2531590779007913,
+            "micro_mae": 1.000304051842906,
+            "micro_rmse": 1.2531590779007913
+          }
+        }
+      },
+      {
+        "method": "LOCF",
+        "status": "evaluated",
+        "kind": "fit_free",
+        "score": {
+          "per_feature": [
+            {
+              "feature": "001",
+              "mae": 0.8336036148556758,
+              "scored_positions": 8,
+              "rmse": 0.932300598669568
+            },
+            {
+              "feature": "y",
+              "mae": 1.3333333333333333,
+              "scored_positions": 3,
+              "rmse": 1.4142135623730951
+            }
+          ],
+          "pooled_standardized_mae": 1.1847263003798103,
+          "per_entity": [
+            {
+              "entity": "0",
+              "mae": 1.1847263003798103,
+              "scored_positions": 11,
+              "rmse": 1.306461378812477
+            }
+          ],
+          "entity_aggregation": {
+            "macro_mae": 1.1847263003798103,
+            "macro_rmse": 1.306461378812477,
+            "micro_mae": 1.1847263003798103,
+            "micro_rmse": 1.306461378812477
+          }
+        }
+      }
+    ],
+    "unstable": {
+      "bootstrap_details": {
+        "block": "1"
+      },
+      "candidate_details": [
+        {
+          "method": "Mean",
+          "source": "pypots"
+        },
+        {
+          "method": "Lerp",
+          "source": "pypots"
+        },
+        {
+          "method": "LOCF",
+          "source": "pypots"
+        }
+      ]
+    }
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

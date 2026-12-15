@@ -569,6 +569,40 @@ one day. Otherwise, supply ``--seasonal_period`` in observation steps.
    pypots-cli backtest report --run run --output report-backtest.md --check
    pypots-cli backtest report --run run --output validation-backtest.md --validation-only
 
+For every backtest task, read the envelope's ``status`` for the command
+outcome. In a response marked ``payloads``, ``data.stage`` gives the verified
+run position. A sample plan is ``planned``, a standalone estimate is
+``estimated``, and a started selection is ``selecting``. A completed selection
+is ``selected``, or ``ranked`` for unlabelled anomaly data and
+``evaluated_without_selection`` for unlabelled clustering. These last two
+have no winner. Only the current confirmatory test establishes ``tested``.
+If the deciding record fails verification, read the diagnostic. A successful
+exploratory write can have a warning and no stage when the original
+confirmatory result is unavailable. Check ``test_accesses``, ``test_used``
+and ``retry_allowed`` before considering another attempt.
+
+Forecasting status reports ``data.process.state`` separately as
+``not_started``, ``running``, ``interrupted`` or ``finished``. A missing or
+empty run directory has no stage and gives ``not_started``.
+Use a complete response or its verified detail file. The compact response
+retains at most the stage in data. Read ``data.run_dir`` and each path in
+``data.artifacts`` relative to its own base. Relative arguments containing
+a parent segment are displayed as absolute paths. Use only usable artifacts.
+An inline report returns Markdown in ``data.report`` where supported. A file
+report returns a report artifact. Verification and report comparisons return
+named ``data.checks`` and leave the lifecycle unchanged.
+
+Forecasting selection previews up to 18 validation rows including the winner.
+Follow read-only steps in ``next_steps`` to see the full validation table.
+Use ``backtest show --run run --section SECTION --offset N --json`` for
+validation, cost or entities (ten rows per page) and for untried or
+inconclusive guidance (eight per page). Start at zero and use the matching
+collection's ``next_offset`` in ``data.pages`` until null. The guidance lists
+advance independently. Offsets beyond the total are refused. The entities
+data artifact holds the entire CSV. Test comparisons are ordered by baseline.
+Keep full method and entity strings when joining rows. Get approval before
+changing a selection or running another test.
+
 Use ``--validation-only`` to render the same report that the run produced before
 held-out scoring. Add ``--check`` to compare a saved validation report against
 the run's validation receipts.
@@ -648,6 +682,8 @@ candidate artifacts, and ``manifest.json``.
 variants without training, writing model artifacts, or preparing test data.
 AI4TS validates the split previews against the pooled source CSV.
 It writes ``estimate.json`` and prints a table, or emits JSON with ``--json``.
+The first page contains up to six candidates. Read the result artifact for
+the complete estimate without rerunning selection.
 Each row shows its estimated seconds per epoch, projected fair share, number of
 epochs that fit the share, and configured cap. Outcomes are ``fits`` when
 the share covers the cap, ``likely_budget_stopped`` when it covers at least

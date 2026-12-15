@@ -8,6 +8,7 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
+from pypots.utils.tsa_cli_core import load_child
 
 
 @pytest.mark.parametrize("version", [1, 2])
@@ -53,22 +54,27 @@ def test_anomaly_cli(tmp_path, version):
         "--json",
         *(("--bootstrap", 10, "--block", 1) if version == 2 else ()),
     )
-    selected = json.loads(result.stdout)["data"]
+    selected = load_child(result.stdout)["data"]
     assert selected["selected_method"] == "DLinear"
     val_row = selected["candidates"][0]
-    assert val_row["details"]["entity_configs"]["normalized"]["epochs"] == 1
+    assert (
+        json.loads((output / "selection.json").read_text())["candidates"][0]["details"]["entity_configs"]["normalized"][
+            "epochs"
+        ]
+        == 1
+    )
     assert not (output / "test.json").exists()
-    assert json.loads(call("verify", "--run", output, "--json").stdout)["data"]["test_accesses"] == 0
-    tested = json.loads(call("test", "--run", output, "--json").stdout)["data"]
-    assert tested["candidates"][0]["metrics"] == val_row["metrics"]
+    assert load_child(call("verify", "--run", output, "--json").stdout)["data"]["test_accesses"] == 0
+    tested = load_child(call("test", "--run", output, "--json").stdout)["data"]
+    assert tested["candidates"][0]["score"] == val_row["score"]
     assert tested["bootstrap"] == selected["bootstrap"]
     if version == 2:
         assert tested["bootstrap"]["block_count"] == 24
         assert tested["longest_test_event"] == 1
     else:
-        assert tested["bootstrap"]["scheme"] is None and "comparison" not in tested
+        assert tested["bootstrap"]["scheme"] is None and "comparisons" not in tested
     assert "--exploratory" in call("test", "--run", output, ok=False).output
-    assert json.loads(call("verify", "--run", output, "--json").stdout)["data"]["test_accesses"] == 1
+    assert load_child(call("verify", "--run", output, "--json").stdout)["data"]["test_accesses"] == 1
     report = call("report", "--run", output).output
     assert "Point PR-AUC" in report and "Legacy event F1" in report
     for flags in ([], ["--json"]):
@@ -77,6 +83,6 @@ def test_anomaly_cli(tmp_path, version):
         if flags:
             assert json.loads(bad.stdout)["diagnostics"][0]["category"] == "USAGE"
     assert ("Composite F1" in report) == (version == 2)
-    assert ("composite_f1" in val_row["metrics"]) == (version == 2)
-    assert ("event_f1" in val_row["metrics"]) == (version == 1)
-    assert json.loads(call("show", "--run", output, "--json").stdout)["data"]["status"] == "tested"
+    assert ("composite_f1" in val_row["score"]) == (version == 2)
+    assert ("event_f1" in val_row["score"]) == (version == 1)
+    assert load_child(call("show", "--run", output, "--json").stdout)["data"]["stage"] == "tested"

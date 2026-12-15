@@ -1,0 +1,79 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest test",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "stage": "tested",
+    "run_dir": {
+      "path": "trial",
+      "base": "cwd"
+    },
+    "test_accesses": 1,
+    "test_used": true,
+    "retry_allowed": false,
+    "exploratory": false,
+    "artifacts": [
+      {
+        "role": "result",
+        "access": "written",
+        "path": {
+          "path": "trial/test.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      }
+    ],
+    "selected_method": "seasonal_naive",
+    "metrics": {
+      "macro_mae": 0.0,
+      "micro_mae": 0.0,
+      "macro_rmse": 0.0,
+      "micro_rmse": 0.0
+    },
+    "comparisons": [
+      {
+        "baseline": "persistence",
+        "macro_mae_skill": 1.0,
+        "macro_rmse_skill": 1.0,
+        "interval_95": [
+          -2.0565217391304347,
+          -1.6847826086956523
+        ]
+      },
+      {
+        "baseline": "seasonal_naive",
+        "macro_mae_skill": null,
+        "macro_rmse_skill": null,
+        "interval_95": [
+          0.0,
+          0.0
+        ]
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": [
+    {
+      "command": "pypots-cli backtest show --run trial --section test --json",
+      "argv": [
+        "pypots-cli",
+        "backtest",
+        "show",
+        "--run",
+        "trial",
+        "--section",
+        "test",
+        "--json"
+      ],
+      "requires_approval": false,
+      "why": "Read saved test results."
+    }
+  ]
+}

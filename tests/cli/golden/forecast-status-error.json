@@ -1,0 +1,43 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest status",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {},
+  "diagnostics": [
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "STATE",
+      "message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "target": "--run",
+      "fix": "Inspect the saved run and its receipts.",
+      "requires_approval": false
+    },
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "STATE",
+      "message": "Run stage withheld because the deciding record could not be verified (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)).",
+      "cause": {
+        "severity": "error",
+        "origin": "ai4ts-cli",
+        "category": "STATE",
+        "message": "Run stage withheld because the deciding record could not be verified (Expecting property name enclosed in double quotes: line 1 column 2 (char 1)).",
+        "reason": "ANALYSIS_RECORD_INVALID",
+        "protects": "Verification interprets only supported finite, well-formed producer records.",
+        "fix": "Restore a valid original record; if its version is unsupported, ask for a supported environment. Never normalize the old record.",
+        "requires_approval": true,
+        "details": {
+          "path": "manifest.json",
+          "field": "stage",
+          "check": "binding"
+        }
+      }
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

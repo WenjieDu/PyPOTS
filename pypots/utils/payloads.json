@@ -2,5 +2,4720 @@
   "origin": "pypots-cli",
   "generation": 1,
   "review_keys": {},
-  "commands": {}
+  "commands": {
+    "backtest select": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "estimated"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "selected_method": {
+              "type": "string"
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "training_seconds_used": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "remaining_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "estimated_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "estimate_scope": {
+              "type": "string"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "variant": {
+                    "type": "string"
+                  },
+                  "time_share_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "estimated_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "seconds_per_epoch": {
+                    "type": "number",
+                    "unit": "seconds/epoch",
+                    "nullable": true
+                  },
+                  "epochs_allowed": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "max_epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "predicted_outcome": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "model",
+                  "variant",
+                  "time_share_seconds",
+                  "predicted_outcome"
+                ]
+              }
+            },
+            "previews": {
+              "shared": "previews"
+            },
+            "baselines_only": {
+              "type": "boolean"
+            },
+            "validation": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "macro_mae": {
+                    "type": "number",
+                    "unit": "target units",
+                    "nullable": true
+                  },
+                  "macro_rmse": {
+                    "type": "number",
+                    "unit": "target units",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "method",
+                  "status",
+                  "macro_mae"
+                ]
+              }
+            },
+            "untried_eligible_models": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "estimated_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  }
+                },
+                "required": [
+                  "method",
+                  "estimated_seconds"
+                ]
+              }
+            },
+            "inconclusive_candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "message"
+                ]
+              }
+            },
+            "pages": {
+              "shared": "pages"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "budget_seconds"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "estimated"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest test": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "exploratory": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string"
+            },
+            "metrics": {
+              "type": "object",
+              "properties": {
+                "macro_mae": {
+                  "type": "number",
+                  "unit": "target units"
+                },
+                "macro_rmse": {
+                  "type": "number",
+                  "unit": "target units"
+                },
+                "micro_mae": {
+                  "type": "number",
+                  "unit": "target units"
+                },
+                "micro_rmse": {
+                  "type": "number",
+                  "unit": "target units"
+                }
+              },
+              "required": [
+                "macro_mae",
+                "macro_rmse"
+              ]
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "baseline": {
+                    "type": "string"
+                  },
+                  "macro_mae_skill": {
+                    "type": "number",
+                    "unit": "fraction",
+                    "nullable": true
+                  },
+                  "macro_rmse_skill": {
+                    "type": "number",
+                    "unit": "fraction",
+                    "nullable": true
+                  },
+                  "interval_95": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "unit": "target units"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "baseline",
+                  "macro_mae_skill",
+                  "macro_rmse_skill",
+                  "interval_95"
+                ]
+              }
+            }
+          },
+          "required": [
+            "run_dir",
+            "artifacts",
+            "selected_method",
+            "test_accesses",
+            "test_used",
+            "retry_allowed",
+            "exploratory",
+            "metrics",
+            "comparisons"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "estimated"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest show": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "section": {
+              "type": "string",
+              "known": [
+                "summary",
+                "validation",
+                "test",
+                "cost",
+                "entities",
+                "untried",
+                "inconclusive"
+              ]
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string"
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "training_seconds_used": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "remaining_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "baselines_only": {
+              "type": "boolean"
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "macro_mae": {
+                    "type": "number",
+                    "unit": "target units",
+                    "nullable": true
+                  },
+                  "macro_rmse": {
+                    "type": "number",
+                    "unit": "target units",
+                    "nullable": true
+                  },
+                  "seconds_per_epoch": {
+                    "type": "number",
+                    "unit": "seconds/epoch",
+                    "nullable": true
+                  },
+                  "actual_seconds_per_epoch": {
+                    "type": "number",
+                    "unit": "seconds/epoch",
+                    "nullable": true
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "stop_reason": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "still_improving": {
+                    "type": "boolean",
+                    "nullable": true
+                  },
+                  "entity": {
+                    "type": "string"
+                  },
+                  "mae": {
+                    "type": "number",
+                    "unit": "target units",
+                    "nullable": true
+                  },
+                  "rmse": {
+                    "type": "number",
+                    "unit": "target units",
+                    "nullable": true
+                  },
+                  "scored_positions": {
+                    "type": "integer",
+                    "unit": "positions",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "baseline": {
+                    "type": "string"
+                  },
+                  "macro_mae_skill": {
+                    "type": "number",
+                    "unit": "fraction",
+                    "nullable": true
+                  },
+                  "macro_rmse_skill": {
+                    "type": "number",
+                    "unit": "fraction",
+                    "nullable": true
+                  },
+                  "interval_95": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "unit": "target units"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "baseline",
+                  "macro_mae_skill",
+                  "macro_rmse_skill",
+                  "interval_95"
+                ]
+              }
+            },
+            "untried_eligible_models": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "estimated_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  }
+                },
+                "required": [
+                  "method",
+                  "estimated_seconds"
+                ]
+              }
+            },
+            "inconclusive_candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "message"
+                ]
+              }
+            },
+            "pages": {
+              "shared": "pages"
+            },
+            "notes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "text"
+                ]
+              }
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "section"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "estimated"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest verify": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "artifacts_checked": {
+              "type": "integer",
+              "unit": "files",
+              "minimum": 0
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "checks",
+            "artifacts_checked",
+            "test_accesses",
+            "test_used",
+            "retry_allowed"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "estimated"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest report": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "estimated"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            }
+          }
+        }
+      }
+    },
+    "backtest status": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "estimated"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "process": {
+              "shared": "process"
+            },
+            "current_candidate": {
+              "type": "string",
+              "nullable": true
+            },
+            "done": {
+              "type": "integer",
+              "unit": "candidate variants",
+              "minimum": 0
+            },
+            "remaining": {
+              "type": "integer",
+              "unit": "candidate variants",
+              "minimum": 0
+            },
+            "epoch": {
+              "type": "integer",
+              "unit": "epochs",
+              "minimum": 0,
+              "nullable": true
+            },
+            "trial": {
+              "type": "integer",
+              "unit": "trials",
+              "minimum": 0,
+              "nullable": true
+            },
+            "elapsed_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds",
+              "nullable": true
+            },
+            "last_error": {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "message": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "method",
+                "message"
+              ],
+              "nullable": true
+            }
+          },
+          "required": [
+            "process",
+            "done",
+            "remaining",
+            "elapsed_seconds"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "estimated"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "process": {
+              "shared": "process"
+            }
+          }
+        }
+      }
+    },
+    "backtest classification select": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "selected_method": {
+              "type": "string"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "accuracy": {
+                        "type": "number",
+                        "unit": "fraction"
+                      },
+                      "macro_f1": {
+                        "type": "number",
+                        "unit": "fraction"
+                      },
+                      "pr_auc": {
+                        "type": "number",
+                        "unit": "fraction"
+                      },
+                      "confusion_matrix": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "unit": "samples",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "accuracy",
+                      "macro_f1"
+                    ]
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "excluded_methods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "reason"
+                ]
+              }
+            },
+            "bootstrap": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "replicates": {
+                  "type": "integer",
+                  "unit": "replicates",
+                  "minimum": 0
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "resampling positions",
+                  "minimum": 0
+                },
+                "block_count": {
+                  "type": "integer",
+                  "unit": "blocks",
+                  "minimum": 0
+                },
+                "independent_samples": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "scheme"
+              ]
+            },
+            "n_samples": {
+              "type": "integer",
+              "unit": "samples",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "candidates",
+            "selected_method",
+            "budget_seconds",
+            "budget_used_seconds",
+            "n_samples"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest classification test": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "exploratory": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "accuracy": {
+                        "type": "number",
+                        "unit": "fraction"
+                      },
+                      "macro_f1": {
+                        "type": "number",
+                        "unit": "fraction"
+                      },
+                      "pr_auc": {
+                        "type": "number",
+                        "unit": "fraction"
+                      },
+                      "confusion_matrix": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "unit": "samples",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "accuracy",
+                      "macro_f1"
+                    ]
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "bootstrap": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "replicates": {
+                  "type": "integer",
+                  "unit": "replicates",
+                  "minimum": 0
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "resampling positions",
+                  "minimum": 0
+                },
+                "block_count": {
+                  "type": "integer",
+                  "unit": "blocks",
+                  "minimum": 0
+                },
+                "independent_samples": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "scheme"
+              ]
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "baseline": {
+                    "type": "string"
+                  },
+                  "metric": {
+                    "type": "string"
+                  },
+                  "feature": {
+                    "type": "string"
+                  },
+                  "interval_95": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "unit": "fraction"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "nullable": true
+                  },
+                  "valid_replicates": {
+                    "type": "integer",
+                    "unit": "replicates",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "baseline",
+                  "metric",
+                  "interval_95",
+                  "valid_replicates"
+                ]
+              }
+            },
+            "n_samples": {
+              "type": "integer",
+              "unit": "samples",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "run_dir",
+            "artifacts",
+            "selected_method",
+            "test_accesses",
+            "test_used",
+            "retry_allowed",
+            "exploratory",
+            "candidates",
+            "n_samples"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest classification show": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "section": {
+              "type": "string",
+              "known": [
+                "summary",
+                "validation",
+                "test"
+              ]
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "accuracy": {
+                        "type": "number",
+                        "unit": "fraction"
+                      },
+                      "macro_f1": {
+                        "type": "number",
+                        "unit": "fraction"
+                      },
+                      "pr_auc": {
+                        "type": "number",
+                        "unit": "fraction"
+                      },
+                      "confusion_matrix": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "unit": "samples",
+                            "minimum": 0
+                          }
+                        }
+                      }
+                    },
+                    "required": [
+                      "accuracy",
+                      "macro_f1"
+                    ]
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "excluded_methods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "reason"
+                ]
+              }
+            },
+            "bootstrap": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "replicates": {
+                  "type": "integer",
+                  "unit": "replicates",
+                  "minimum": 0
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "resampling positions",
+                  "minimum": 0
+                },
+                "block_count": {
+                  "type": "integer",
+                  "unit": "blocks",
+                  "minimum": 0
+                },
+                "independent_samples": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "scheme"
+              ]
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "baseline": {
+                    "type": "string"
+                  },
+                  "metric": {
+                    "type": "string"
+                  },
+                  "feature": {
+                    "type": "string"
+                  },
+                  "interval_95": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "unit": "fraction"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "nullable": true
+                  },
+                  "valid_replicates": {
+                    "type": "integer",
+                    "unit": "replicates",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "baseline",
+                  "metric",
+                  "interval_95",
+                  "valid_replicates"
+                ]
+              }
+            },
+            "n_samples": {
+              "type": "integer",
+              "unit": "samples",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "section"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest classification verify": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "artifacts_checked": {
+              "type": "integer",
+              "unit": "files",
+              "minimum": 0
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "checks",
+            "artifacts_checked",
+            "test_accesses",
+            "test_used",
+            "retry_allowed"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest classification report": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "report": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest classification plan": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "counts": {
+              "type": "object",
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                },
+                "val": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "train",
+                "val",
+                "test"
+              ]
+            }
+          },
+          "required": [
+            "stage",
+            "artifacts",
+            "counts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          }
+        }
+      }
+    },
+    "backtest clustering select": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "evaluated_without_selection"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "selected_method": {
+              "type": "string",
+              "nullable": true
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "ari": {
+                        "type": "number",
+                        "unit": "index",
+                        "nullable": true
+                      },
+                      "nmi": {
+                        "type": "number",
+                        "unit": "index",
+                        "nullable": true
+                      },
+                      "silhouette": {
+                        "type": "number",
+                        "unit": "index",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "ari",
+                      "nmi",
+                      "silhouette"
+                    ]
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "excluded_methods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "reason"
+                ]
+              }
+            },
+            "n_samples": {
+              "type": "integer",
+              "unit": "samples",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "candidates",
+            "selected_method",
+            "budget_seconds",
+            "budget_used_seconds",
+            "n_samples"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "evaluated_without_selection",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest clustering test": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "exploratory": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string",
+              "nullable": true
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "ari": {
+                        "type": "number",
+                        "unit": "index",
+                        "nullable": true
+                      },
+                      "nmi": {
+                        "type": "number",
+                        "unit": "index",
+                        "nullable": true
+                      },
+                      "silhouette": {
+                        "type": "number",
+                        "unit": "index",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "ari",
+                      "nmi",
+                      "silhouette"
+                    ]
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "n_samples": {
+              "type": "integer",
+              "unit": "samples",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "run_dir",
+            "artifacts",
+            "selected_method",
+            "test_accesses",
+            "test_used",
+            "retry_allowed",
+            "exploratory",
+            "candidates",
+            "n_samples"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "evaluated_without_selection",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest clustering show": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "evaluated_without_selection",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "section": {
+              "type": "string",
+              "known": [
+                "summary",
+                "validation",
+                "test"
+              ]
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string",
+              "nullable": true
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "ari": {
+                        "type": "number",
+                        "unit": "index",
+                        "nullable": true
+                      },
+                      "nmi": {
+                        "type": "number",
+                        "unit": "index",
+                        "nullable": true
+                      },
+                      "silhouette": {
+                        "type": "number",
+                        "unit": "index",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "ari",
+                      "nmi",
+                      "silhouette"
+                    ]
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "excluded_methods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "reason"
+                ]
+              }
+            },
+            "n_samples": {
+              "type": "integer",
+              "unit": "samples",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "section"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "evaluated_without_selection",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest clustering verify": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "evaluated_without_selection",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "artifacts_checked": {
+              "type": "integer",
+              "unit": "files",
+              "minimum": 0
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "checks",
+            "artifacts_checked",
+            "test_accesses",
+            "test_used",
+            "retry_allowed"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "evaluated_without_selection",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest clustering report": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "evaluated_without_selection",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "report": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "evaluated_without_selection",
+                "tested",
+                "selecting",
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest clustering plan": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "counts": {
+              "type": "object",
+              "properties": {
+                "train": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                },
+                "val": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                },
+                "test": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "train",
+                "val",
+                "test"
+              ]
+            }
+          },
+          "required": [
+            "stage",
+            "artifacts",
+            "counts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "planned"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          }
+        }
+      }
+    },
+    "backtest imputation select": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "selected_method": {
+              "type": "string"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "pooled_standardized_mae": {
+                        "type": "number",
+                        "unit": "training standard deviations"
+                      },
+                      "per_feature": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "type": "string"
+                            },
+                            "mae": {
+                              "type": "number",
+                              "unit": "feature units",
+                              "nullable": true
+                            },
+                            "rmse": {
+                              "type": "number",
+                              "unit": "feature units",
+                              "nullable": true
+                            },
+                            "scored_positions": {
+                              "type": "integer",
+                              "unit": "positions",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "feature",
+                            "mae",
+                            "rmse",
+                            "scored_positions"
+                          ]
+                        }
+                      },
+                      "per_entity": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity": {
+                              "type": "string"
+                            },
+                            "mae": {
+                              "type": "number",
+                              "unit": "training standard deviations",
+                              "nullable": true
+                            },
+                            "rmse": {
+                              "type": "number",
+                              "unit": "training standard deviations",
+                              "nullable": true
+                            },
+                            "scored_positions": {
+                              "type": "integer",
+                              "unit": "positions",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "entity",
+                            "mae",
+                            "rmse",
+                            "scored_positions"
+                          ]
+                        }
+                      },
+                      "entity_aggregation": {
+                        "type": "object",
+                        "properties": {
+                          "macro_mae": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          },
+                          "macro_rmse": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          },
+                          "micro_mae": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          },
+                          "micro_rmse": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          }
+                        },
+                        "required": [
+                          "macro_mae",
+                          "macro_rmse",
+                          "micro_mae",
+                          "micro_rmse"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pooled_standardized_mae",
+                      "per_entity",
+                      "per_feature",
+                      "entity_aggregation"
+                    ]
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "excluded_methods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "reason"
+                ]
+              }
+            },
+            "bootstrap": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "replicates": {
+                  "type": "integer",
+                  "unit": "replicates",
+                  "minimum": 0
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "resampling positions",
+                  "minimum": 0
+                },
+                "block_count": {
+                  "type": "integer",
+                  "unit": "blocks",
+                  "minimum": 0
+                },
+                "independent_samples": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "scheme"
+              ]
+            },
+            "holdout": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number",
+                  "unit": "fraction",
+                  "nullable": true
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "steps",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "context": {
+                  "type": "string"
+                },
+                "delay": {
+                  "type": "integer",
+                  "unit": "rows",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "role",
+                "pattern"
+              ]
+            },
+            "counts": {
+              "type": "object",
+              "properties": {
+                "observed": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "held_out": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "natural_missing": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "padding": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "queries": {
+                  "type": "integer",
+                  "unit": "queries",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "observed",
+                "held_out",
+                "natural_missing",
+                "padding"
+              ]
+            },
+            "scaler_sha256": {
+              "type": "string",
+              "pattern": "[a-f0-9]{64}"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "candidates",
+            "selected_method",
+            "budget_seconds",
+            "budget_used_seconds",
+            "counts",
+            "holdout"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest imputation test": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "exploratory": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "pooled_standardized_mae": {
+                        "type": "number",
+                        "unit": "training standard deviations"
+                      },
+                      "per_feature": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "type": "string"
+                            },
+                            "mae": {
+                              "type": "number",
+                              "unit": "feature units",
+                              "nullable": true
+                            },
+                            "rmse": {
+                              "type": "number",
+                              "unit": "feature units",
+                              "nullable": true
+                            },
+                            "scored_positions": {
+                              "type": "integer",
+                              "unit": "positions",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "feature",
+                            "mae",
+                            "rmse",
+                            "scored_positions"
+                          ]
+                        }
+                      },
+                      "per_entity": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity": {
+                              "type": "string"
+                            },
+                            "mae": {
+                              "type": "number",
+                              "unit": "training standard deviations",
+                              "nullable": true
+                            },
+                            "rmse": {
+                              "type": "number",
+                              "unit": "training standard deviations",
+                              "nullable": true
+                            },
+                            "scored_positions": {
+                              "type": "integer",
+                              "unit": "positions",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "entity",
+                            "mae",
+                            "rmse",
+                            "scored_positions"
+                          ]
+                        }
+                      },
+                      "entity_aggregation": {
+                        "type": "object",
+                        "properties": {
+                          "macro_mae": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          },
+                          "macro_rmse": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          },
+                          "micro_mae": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          },
+                          "micro_rmse": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          }
+                        },
+                        "required": [
+                          "macro_mae",
+                          "macro_rmse",
+                          "micro_mae",
+                          "micro_rmse"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pooled_standardized_mae",
+                      "per_entity",
+                      "per_feature",
+                      "entity_aggregation"
+                    ]
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "bootstrap": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "replicates": {
+                  "type": "integer",
+                  "unit": "replicates",
+                  "minimum": 0
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "resampling positions",
+                  "minimum": 0
+                },
+                "block_count": {
+                  "type": "integer",
+                  "unit": "blocks",
+                  "minimum": 0
+                },
+                "independent_samples": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "scheme"
+              ]
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "baseline": {
+                    "type": "string"
+                  },
+                  "metric": {
+                    "type": "string"
+                  },
+                  "feature": {
+                    "type": "string"
+                  },
+                  "interval_95": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "unit": "training standard deviations"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "nullable": true
+                  },
+                  "valid_replicates": {
+                    "type": "integer",
+                    "unit": "replicates",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "baseline",
+                  "metric",
+                  "interval_95",
+                  "valid_replicates"
+                ]
+              }
+            },
+            "holdout": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number",
+                  "unit": "fraction",
+                  "nullable": true
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "steps",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "context": {
+                  "type": "string"
+                },
+                "delay": {
+                  "type": "integer",
+                  "unit": "rows",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "role",
+                "pattern"
+              ]
+            },
+            "counts": {
+              "type": "object",
+              "properties": {
+                "observed": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "held_out": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "natural_missing": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "padding": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "queries": {
+                  "type": "integer",
+                  "unit": "queries",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "observed",
+                "held_out",
+                "natural_missing",
+                "padding"
+              ]
+            }
+          },
+          "required": [
+            "run_dir",
+            "artifacts",
+            "selected_method",
+            "test_accesses",
+            "test_used",
+            "retry_allowed",
+            "exploratory",
+            "candidates",
+            "counts",
+            "holdout"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest imputation show": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "section": {
+              "type": "string",
+              "known": [
+                "summary",
+                "validation",
+                "test"
+              ]
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string"
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "pooled_standardized_mae": {
+                        "type": "number",
+                        "unit": "training standard deviations"
+                      },
+                      "per_feature": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "type": "string"
+                            },
+                            "mae": {
+                              "type": "number",
+                              "unit": "feature units",
+                              "nullable": true
+                            },
+                            "rmse": {
+                              "type": "number",
+                              "unit": "feature units",
+                              "nullable": true
+                            },
+                            "scored_positions": {
+                              "type": "integer",
+                              "unit": "positions",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "feature",
+                            "mae",
+                            "rmse",
+                            "scored_positions"
+                          ]
+                        }
+                      },
+                      "per_entity": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity": {
+                              "type": "string"
+                            },
+                            "mae": {
+                              "type": "number",
+                              "unit": "training standard deviations",
+                              "nullable": true
+                            },
+                            "rmse": {
+                              "type": "number",
+                              "unit": "training standard deviations",
+                              "nullable": true
+                            },
+                            "scored_positions": {
+                              "type": "integer",
+                              "unit": "positions",
+                              "minimum": 0
+                            }
+                          },
+                          "required": [
+                            "entity",
+                            "mae",
+                            "rmse",
+                            "scored_positions"
+                          ]
+                        }
+                      },
+                      "entity_aggregation": {
+                        "type": "object",
+                        "properties": {
+                          "macro_mae": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          },
+                          "macro_rmse": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          },
+                          "micro_mae": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          },
+                          "micro_rmse": {
+                            "type": "number",
+                            "unit": "training standard deviations"
+                          }
+                        },
+                        "required": [
+                          "macro_mae",
+                          "macro_rmse",
+                          "micro_mae",
+                          "micro_rmse"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "pooled_standardized_mae",
+                      "per_entity",
+                      "per_feature",
+                      "entity_aggregation"
+                    ]
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "excluded_methods": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "reason"
+                ]
+              }
+            },
+            "bootstrap": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "replicates": {
+                  "type": "integer",
+                  "unit": "replicates",
+                  "minimum": 0
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "resampling positions",
+                  "minimum": 0
+                },
+                "block_count": {
+                  "type": "integer",
+                  "unit": "blocks",
+                  "minimum": 0
+                },
+                "independent_samples": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "scheme"
+              ]
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "baseline": {
+                    "type": "string"
+                  },
+                  "metric": {
+                    "type": "string"
+                  },
+                  "feature": {
+                    "type": "string"
+                  },
+                  "interval_95": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "unit": "training standard deviations"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "nullable": true
+                  },
+                  "valid_replicates": {
+                    "type": "integer",
+                    "unit": "replicates",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "baseline",
+                  "metric",
+                  "interval_95",
+                  "valid_replicates"
+                ]
+              }
+            },
+            "holdout": {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string"
+                },
+                "pattern": {
+                  "type": "string"
+                },
+                "rate": {
+                  "type": "number",
+                  "unit": "fraction",
+                  "nullable": true
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "steps",
+                  "minimum": 0,
+                  "nullable": true
+                },
+                "context": {
+                  "type": "string"
+                },
+                "delay": {
+                  "type": "integer",
+                  "unit": "rows",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "role",
+                "pattern"
+              ]
+            },
+            "counts": {
+              "type": "object",
+              "properties": {
+                "observed": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "held_out": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "natural_missing": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "padding": {
+                  "type": "integer",
+                  "unit": "cells",
+                  "minimum": 0
+                },
+                "queries": {
+                  "type": "integer",
+                  "unit": "queries",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "observed",
+                "held_out",
+                "natural_missing",
+                "padding"
+              ]
+            },
+            "scaler_sha256": {
+              "type": "string",
+              "pattern": "[a-f0-9]{64}"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "section"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest imputation verify": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "artifacts_checked": {
+              "type": "integer",
+              "unit": "files",
+              "minimum": 0
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "checks",
+            "artifacts_checked",
+            "test_accesses",
+            "test_used",
+            "retry_allowed"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest imputation report": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            }
+          }
+        }
+      }
+    },
+    "backtest anomaly select": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "ranked"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "selected_method": {
+              "type": "string",
+              "nullable": true
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "point_pr_auc": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "point_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "event_pr_auc": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "event_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "legacy_event_pr_auc": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "legacy_event_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "composite_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "top1_accuracy": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "threshold": {
+                        "type": "number",
+                        "unit": "anomaly score"
+                      },
+                      "points": {
+                        "type": "integer",
+                        "unit": "points",
+                        "minimum": 0
+                      },
+                      "positive_points": {
+                        "type": "integer",
+                        "unit": "points",
+                        "minimum": 0
+                      },
+                      "events": {
+                        "type": "integer",
+                        "unit": "events",
+                        "minimum": 0
+                      },
+                      "series": {
+                        "type": "integer",
+                        "unit": "series",
+                        "minimum": 0
+                      },
+                      "hits": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity": {
+                              "type": "string"
+                            },
+                            "hit": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "entity",
+                            "hit"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "bootstrap": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "replicates": {
+                  "type": "integer",
+                  "unit": "replicates",
+                  "minimum": 0
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "resampling positions",
+                  "minimum": 0
+                },
+                "block_count": {
+                  "type": "integer",
+                  "unit": "blocks",
+                  "minimum": 0
+                },
+                "independent_samples": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "scheme"
+              ]
+            },
+            "mode": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "candidates",
+            "selected_method",
+            "budget_seconds",
+            "budget_used_seconds",
+            "mode"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "ranked",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest anomaly test": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "exploratory": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string",
+              "nullable": true
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "point_pr_auc": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "point_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "event_pr_auc": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "event_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "legacy_event_pr_auc": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "legacy_event_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "composite_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "top1_accuracy": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "threshold": {
+                        "type": "number",
+                        "unit": "anomaly score"
+                      },
+                      "points": {
+                        "type": "integer",
+                        "unit": "points",
+                        "minimum": 0
+                      },
+                      "positive_points": {
+                        "type": "integer",
+                        "unit": "points",
+                        "minimum": 0
+                      },
+                      "events": {
+                        "type": "integer",
+                        "unit": "events",
+                        "minimum": 0
+                      },
+                      "series": {
+                        "type": "integer",
+                        "unit": "series",
+                        "minimum": 0
+                      },
+                      "hits": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity": {
+                              "type": "string"
+                            },
+                            "hit": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "entity",
+                            "hit"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "bootstrap": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "replicates": {
+                  "type": "integer",
+                  "unit": "replicates",
+                  "minimum": 0
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "resampling positions",
+                  "minimum": 0
+                },
+                "block_count": {
+                  "type": "integer",
+                  "unit": "blocks",
+                  "minimum": 0
+                },
+                "independent_samples": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "scheme"
+              ]
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "baseline": {
+                    "type": "string"
+                  },
+                  "metric": {
+                    "type": "string"
+                  },
+                  "feature": {
+                    "type": "string"
+                  },
+                  "interval_95": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "unit": "fraction"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "nullable": true
+                  },
+                  "valid_replicates": {
+                    "type": "integer",
+                    "unit": "replicates",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "baseline",
+                  "metric",
+                  "interval_95",
+                  "valid_replicates"
+                ]
+              }
+            },
+            "mode": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "longest_test_event": {
+              "type": "integer",
+              "unit": "positions",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "run_dir",
+            "artifacts",
+            "selected_method",
+            "test_accesses",
+            "test_used",
+            "retry_allowed",
+            "exploratory",
+            "candidates",
+            "mode"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "ranked",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest anomaly show": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "ranked",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "section": {
+              "type": "string",
+              "known": [
+                "summary",
+                "validation",
+                "test"
+              ]
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            },
+            "selected_method": {
+              "type": "string",
+              "nullable": true
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "method": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "kind": {
+                    "type": "string"
+                  },
+                  "score": {
+                    "type": "object",
+                    "properties": {
+                      "point_pr_auc": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "point_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "event_pr_auc": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "event_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "legacy_event_pr_auc": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "legacy_event_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "composite_f1": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "top1_accuracy": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
+                      "threshold": {
+                        "type": "number",
+                        "unit": "anomaly score"
+                      },
+                      "points": {
+                        "type": "integer",
+                        "unit": "points",
+                        "minimum": 0
+                      },
+                      "positive_points": {
+                        "type": "integer",
+                        "unit": "points",
+                        "minimum": 0
+                      },
+                      "events": {
+                        "type": "integer",
+                        "unit": "events",
+                        "minimum": 0
+                      },
+                      "series": {
+                        "type": "integer",
+                        "unit": "series",
+                        "minimum": 0
+                      },
+                      "hits": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "entity": {
+                              "type": "string"
+                            },
+                            "hit": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "entity",
+                            "hit"
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "elapsed_seconds": {
+                    "type": "number",
+                    "unit": "seconds"
+                  },
+                  "epochs": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "best_epoch": {
+                    "type": "integer",
+                    "unit": "epochs",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "message": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "method",
+                  "status"
+                ]
+              }
+            },
+            "budget_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_used_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "overrun_seconds": {
+              "type": "number",
+              "unit": "seconds"
+            },
+            "budget_policy": {
+              "type": "string"
+            },
+            "bootstrap": {
+              "type": "object",
+              "properties": {
+                "scheme": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "seed": {
+                  "type": "integer"
+                },
+                "replicates": {
+                  "type": "integer",
+                  "unit": "replicates",
+                  "minimum": 0
+                },
+                "block_length": {
+                  "type": "integer",
+                  "unit": "resampling positions",
+                  "minimum": 0
+                },
+                "block_count": {
+                  "type": "integer",
+                  "unit": "blocks",
+                  "minimum": 0
+                },
+                "independent_samples": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "scheme"
+              ]
+            },
+            "comparisons": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "baseline": {
+                    "type": "string"
+                  },
+                  "metric": {
+                    "type": "string"
+                  },
+                  "feature": {
+                    "type": "string"
+                  },
+                  "interval_95": {
+                    "type": "array",
+                    "items": {
+                      "type": "number",
+                      "unit": "fraction"
+                    },
+                    "minItems": 2,
+                    "maxItems": 2,
+                    "nullable": true
+                  },
+                  "valid_replicates": {
+                    "type": "integer",
+                    "unit": "replicates",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "baseline",
+                  "metric",
+                  "interval_95",
+                  "valid_replicates"
+                ]
+              }
+            },
+            "mode": {
+              "type": "string"
+            },
+            "message": {
+              "type": "string"
+            },
+            "longest_test_event": {
+              "type": "integer",
+              "unit": "positions",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "section"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "ranked",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            }
+          }
+        }
+      }
+    },
+    "backtest anomaly verify": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "ranked",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "artifacts_checked": {
+              "type": "integer",
+              "unit": "files",
+              "minimum": 0
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir",
+            "artifacts",
+            "checks",
+            "artifacts_checked",
+            "test_accesses",
+            "test_used",
+            "retry_allowed"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "ranked",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "test_accesses": {
+              "type": "integer",
+              "unit": "attempts",
+              "minimum": 0
+            },
+            "test_used": {
+              "type": "boolean"
+            },
+            "retry_allowed": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    },
+    "backtest anomaly report": {
+      "object": "backtest_run",
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "ranked",
+                "tested"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            },
+            "report": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "stage",
+            "run_dir"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "stage": {
+              "type": "string",
+              "known": [
+                "selected",
+                "ranked",
+                "tested",
+                "selecting"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "run_dir": {
+              "shared": "path"
+            },
+            "checks": {
+              "shared": "checks"
+            }
+          }
+        }
+      }
+    }
+  }
 }

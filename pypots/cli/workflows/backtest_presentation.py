@@ -13,7 +13,8 @@ import click
 
 from ..agent_contract import publish
 
-SECTIONS = ("summary", "validation", "cost", "test", "entities")
+GUIDANCE = {"untried": "untried_eligible_models", "inconclusive": "inconclusive_candidates"}
+SECTIONS = ("summary", "validation", "cost", "test", "entities", *GUIDANCE)
 PAGE_SIZE = 10
 COLUMNS = {
     "validation": ("method", "status", "macro_mae", "macro_rmse"),
@@ -54,12 +55,12 @@ def _metrics_row(method, metrics, section):
     return {"method": method, **{key: metrics.get(key) for key in COLUMNS[section] if key != "method"}}
 
 
-def _validation_rows(selection):
+def _validation_rows(selection, *, machine=False):
     return [
         {
             **_metrics_row(row["method"], row.get("validation", {}), "validation"),
             "status": row["status"],
-            **({"message": row["message"][:300]} if row.get("message") else {}),
+            **({"message": row["message"] if machine else row["message"][:300]} if row.get("message") else {}),
         }
         for row in [*selection["baselines"], *selection["candidates"]]
     ]
@@ -100,6 +101,10 @@ def _entity_rows(tested):
 
 
 def _page(rows, offset):
+    from ..agent_contract import machine_requested
+
+    if machine_requested() and offset > len(rows):
+        raise ValueError("Offset exceeds the collection size.")
     end = offset + PAGE_SIZE
     return {"rows": rows[offset:end], "total": len(rows), "next_offset": end if end < len(rows) else None}
 
@@ -107,7 +112,22 @@ def _page(rows, offset):
 def show_run(run, section, offset):
     from ai4ts.evaluation.receipts import read_receipts
 
-    selected, tested, _ = read_receipts(run, selection=section in SECTIONS[:3], test=section in SECTIONS[3:])
+    from ..agent_contract import machine_requested
+
+    selected, tested, _ = read_receipts(
+        run, selection=section not in ("test", "entities"), test=section in ("test", "entities")
+    )
+    if section in GUIDANCE:
+        key = GUIDANCE[section]
+        rows = selected["next_steps"].get(key, [])
+        if offset > len(rows):
+            raise ValueError("Offset exceeds the collection size.")
+        return {
+            "next_steps": {
+                key: rows[offset : offset + 8],
+                **({key + "_next_offset": offset + 8} if len(rows) > offset + 8 else {}),
+            }
+        }
     if section == "summary":
         return {
             "status": selected["status"],
@@ -117,7 +137,7 @@ def show_run(run, section, offset):
             "next_steps": next_steps_view(selected["next_steps"], offset=offset, commands=True),
         }
     if section == "validation":
-        return _page(_validation_rows(selected), offset)
+        return _page(_validation_rows(selected, machine=machine_requested()), offset)
     if section == "cost":
         return _page(_cost_rows(selected), offset)
     if section == "test":
@@ -136,12 +156,13 @@ def show_run(run, section, offset):
     if tested is None:
         return {"status": "not_tested"}
     rows = _entity_rows(tested)
+    page = _page(rows, offset)
     path = Path(tempfile.mkdtemp(prefix="pypots-backtest-")) / "entities.csv"
     with path.open("w", encoding="utf-8", newline="") as stream:
         writer = csv.DictWriter(stream, fieldnames=COLUMNS["entities"])
         writer.writeheader()
         writer.writerows(rows)
-    return {**_page(rows, offset), "csv": str(path)}
+    return {**page, "csv": str(path)}
 
 
 def _value(value, markdown):
@@ -241,9 +262,7 @@ def selection_summary(output, summary):
         rows = summary["candidates"]
         return {
             **summary,
-            "candidates": [
-                {**row, **({"message": row["message"][:300]} if row.get("message") else {})} for row in rows[:6]
-            ],
+            "candidates": rows[:6],
             "candidates_total": len(rows),
             "paths": {"estimate": str(output / "estimate.json")},
             "next_steps": {"retry": "Drop --estimate_only and choose an adequate --budget_seconds to select."},
@@ -257,7 +276,9 @@ def selection_summary(output, summary):
         "status": summary["status"],
         "selected_method": winner,
         **({"baselines_only": True} if summary.get("baselines_only") else {}),
-        "validation": [{k: row[k] for k in ("method", "status", "macro_mae")} for row in preview],
+        "validation": [
+            {k: row[k] for k in ("method", "status", "macro_mae", "message") if k in row} for row in preview
+        ],
         "validation_total": len(rows),
         "budget": summary["budget"],
         "paths": {"selection": str(output / "selection.json")},

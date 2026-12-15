@@ -1,0 +1,114 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest classification select",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "stage": "selected",
+    "run_dir": {
+      "path": "trial",
+      "base": "cwd"
+    },
+    "artifacts": [
+      {
+        "role": "result",
+        "access": "written",
+        "path": {
+          "path": "trial/selection.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      },
+      {
+        "role": "record",
+        "access": "written",
+        "path": {
+          "path": "trial/manifest.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      }
+    ],
+    "selected_method": "TS2Vec-LR",
+    "n_samples": 4,
+    "budget_seconds": 1800.0,
+    "budget_used_seconds": "<time>",
+    "budget_policy": "finish_current_epoch",
+    "overrun_seconds": 0.0,
+    "excluded_methods": [
+      {
+        "method": "TS2Vec",
+        "reason": "Its classifier head depends on training representations absent from its checkpoint; use TS2Vec-LR."
+      }
+    ],
+    "bootstrap": {
+      "scheme": "independent_sample_bootstrap",
+      "seed": 2024,
+      "replicates": 3,
+      "block_length": 1,
+      "block_count": 4,
+      "independent_samples": true
+    },
+    "candidates": [
+      {
+        "method": "TS2Vec-LR",
+        "status": "evaluated",
+        "kind": "trained",
+        "elapsed_seconds": "<time>",
+        "epochs": 1,
+        "best_epoch": 1,
+        "score": {
+          "accuracy": 1.0,
+          "macro_f1": 1.0,
+          "confusion_matrix": [
+            [
+              2,
+              0
+            ],
+            [
+              0,
+              2
+            ]
+          ],
+          "pr_auc": 1.0
+        }
+      }
+    ],
+    "unstable": {
+      "candidate_details": [
+        {
+          "method": "TS2Vec-LR",
+          "source": "pypots",
+          "config": {
+            "n_steps": 8,
+            "n_features": 1,
+            "n_layers": 2,
+            "mask_mode": "binomial",
+            "training_time_limit": null,
+            "device": null,
+            "d_hidden": 32,
+            "n_output_dims": 32,
+            "epochs": 1,
+            "batch_size": 8
+          },
+          "n_parameters": 19744,
+          "missing_values": "native",
+          "variable_length": false,
+          "encoder": "TS2Vec",
+          "head": "logistic regression"
+        }
+      ]
+    }
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

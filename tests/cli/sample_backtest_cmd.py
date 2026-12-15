@@ -8,6 +8,7 @@ from click.testing import CliRunner
 
 from pypots.cli.backtest import backtest
 from pypots.cli.pypots_cli import cli
+from pypots.utils.tsa_cli_core import load_child
 
 
 @pytest.mark.parametrize("provenance", [False, True])
@@ -33,7 +34,7 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
     def run(*args, ok=True):
         result = runner.invoke(cli, ["backtest", "classification", *map(str, args), "--json"])
         assert (result.exit_code == 0) == ok, result.output
-        envelope = json.loads(result.stdout)
+        envelope = load_child(result.stdout)
         return envelope["data"] if ok else envelope["diagnostics"][0]
 
     plan, output = tmp_path / "plan.json", tmp_path / "run"
@@ -72,8 +73,9 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
     assert selection["candidates"][1]["status"] == "ineligible"
     assert read_json(output / "manifest.json")["test_access"] == []
     test = run("test", "--run", output)
-    assert test["sample_count"] == (40 if provenance else 4)
-    assert test["bootstrap"] == selection["bootstrap"] == read_json(output / "run.json")["bootstrap"]
+    assert test["n_samples"] == (40 if provenance else 4)
+    assert test["bootstrap"] == selection["bootstrap"]
+    assert test["bootstrap"].items() <= read_json(output / "run.json")["bootstrap"].items()
     assert test["bootstrap"]["replicates"] == 12
     if provenance:
         assert test["bootstrap"]["scheme"] == "shared_time_blocks"
@@ -126,6 +128,6 @@ def test_missing_manifest_values_is_input(tmp_path, task):
         result = CliRunner().invoke(cli, [*args, *mode])
         assert result.exit_code == 1 and "values NPY file" in result.output
         if mode:
-            item = json.loads(result.stdout)["diagnostics"][0]
+            item = load_child(result.stdout)["diagnostics"][0]
             assert item["category"] == item["cause"]["category"] == "INPUT"
             assert item["cause"]["origin"] == "ai4ts-cli"

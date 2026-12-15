@@ -1,0 +1,1019 @@
+{
+  "format": 1,
+  "description": "Each command, variant and outcome has one cell per transport. Each named lifecycle test asserts its variants in order. Error variants include the recovery code. Controls are excluded.",
+  "transports": {
+    "in-process": "Click runner at production bound",
+    "subprocess": "CLI interpreter at production bound",
+    "compact": "Click runner at 128 bytes with verified detail"
+  },
+  "cells": [
+    {
+      "command": "backtest status",
+      "variant": "missing",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest status",
+      "variant": "empty",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest select",
+      "variant": "estimated",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest status",
+      "variant": "estimated",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest select",
+      "variant": "preview",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "preview-page",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest select",
+      "variant": "E1-invalid-plan",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "E1-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest verify",
+      "variant": "E3-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest report",
+      "variant": "E4-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest test",
+      "variant": "E2-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest status",
+      "variant": "E5-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest select",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "summary",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "validation",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "untested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest verify",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest report",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest status",
+      "variant": "finished-selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest status",
+      "variant": "running",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest status",
+      "variant": "interrupted",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest status",
+      "variant": "incomplete",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest report",
+      "variant": "checked",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest report",
+      "variant": "E4-missing-report",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest test",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest test",
+      "variant": "E2-used",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "test",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest verify",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest report",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest status",
+      "variant": "finished-tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest report",
+      "variant": "validation-only",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "entities",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest test",
+      "variant": "exploratory",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "guidance",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "untried-next",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "inconclusive-next",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "cost-first",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "cost-next",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "validation-first",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "validation-next",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "E1-offset-past-end",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest test",
+      "variant": "legacy-exploratory",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest classification plan",
+      "variant": "E0-invalid-plan",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification plan",
+      "variant": "planned",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification select",
+      "variant": "E1-invalid-plan",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification show",
+      "variant": "E1-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification verify",
+      "variant": "E3-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification report",
+      "variant": "E1-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification test",
+      "variant": "E2-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification select",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification show",
+      "variant": "summary",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification show",
+      "variant": "validation",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification show",
+      "variant": "untested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification verify",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification report",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification report",
+      "variant": "inline",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification test",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification test",
+      "variant": "E2-used",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification show",
+      "variant": "test",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification verify",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest classification report",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[classification-compact]"
+    },
+    {
+      "command": "backtest clustering plan",
+      "variant": "E0-invalid-plan",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering plan",
+      "variant": "planned",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering select",
+      "variant": "E1-invalid-plan",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering show",
+      "variant": "E1-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering verify",
+      "variant": "E3-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering report",
+      "variant": "E1-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering test",
+      "variant": "E2-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering select",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering show",
+      "variant": "summary",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering show",
+      "variant": "validation",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering show",
+      "variant": "untested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering verify",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering report",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering report",
+      "variant": "inline",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering test",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering test",
+      "variant": "E2-used",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering show",
+      "variant": "test",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering verify",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering report",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering plan",
+      "variant": "unlabelled",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering select",
+      "variant": "evaluated_without_selection",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering show",
+      "variant": "evaluated_without_selection",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering verify",
+      "variant": "evaluated_without_selection",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest clustering report",
+      "variant": "evaluated_without_selection",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[clustering-compact]"
+    },
+    {
+      "command": "backtest imputation select",
+      "variant": "E1-invalid-plan",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation show",
+      "variant": "E1-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation verify",
+      "variant": "E3-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation report",
+      "variant": "E4-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation test",
+      "variant": "E2-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation select",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation show",
+      "variant": "summary",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation show",
+      "variant": "validation",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation show",
+      "variant": "untested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation verify",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation report",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation report",
+      "variant": "checked",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation report",
+      "variant": "E4-missing-report",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation test",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation test",
+      "variant": "E2-used",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation show",
+      "variant": "test",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation verify",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest imputation report",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[imputation-compact]"
+    },
+    {
+      "command": "backtest anomaly select",
+      "variant": "E1-invalid-plan",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly show",
+      "variant": "E1-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly verify",
+      "variant": "E3-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly report",
+      "variant": "E4-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly test",
+      "variant": "E2-invalid-run",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly select",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly show",
+      "variant": "summary",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly show",
+      "variant": "validation",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly show",
+      "variant": "untested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly verify",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly report",
+      "variant": "selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly report",
+      "variant": "checked",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly report",
+      "variant": "E4-missing-report",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly report",
+      "variant": "inline",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly test",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly test",
+      "variant": "E2-used",
+      "outcome": "error",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly show",
+      "variant": "test",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly verify",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly report",
+      "variant": "tested",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly select",
+      "variant": "ranked",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly show",
+      "variant": "ranked",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly verify",
+      "variant": "ranked",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "backtest anomaly report",
+      "variant": "ranked",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    }
+  ]
+}

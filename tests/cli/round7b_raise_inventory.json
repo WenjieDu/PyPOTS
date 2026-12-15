@@ -212,6 +212,9 @@
     ["report", "click.UsageError", "none", 1],
     ["select", "ValueError", "none", 1]
   ],
+  "cli/backtest/evidence.py": [
+    ["require", "ValueError", "none", 1]
+  ],
   "cli/backtest/imputation.py": [
     ["imputation_command.invoke", "click.ClickException", "none", 1],
     ["report", "ValueError", "OUTPUT_PATH_UNSAFE", 1],
@@ -221,6 +224,7 @@
     ["_standalone_output", "click.BadParameter", "none", 1],
     ["test_mode", "click.UsageError", "TEST_ATTEMPT_OPTIONS_INVALID", 2]
   ],
+  "cli/backtest/payloads.py": [],
   "cli/backtest/report.py": [
     ["report", "ValueError", "OUTPUT_PATH_UNSAFE", 1],
     ["report", "ValueError", "REPORT_MISMATCH", 1],
@@ -323,7 +327,10 @@
   "cli/tune.py": [],
   "cli/utils.py": [],
   "cli/workflows/__init__.py": [],
-  "cli/workflows/backtest_presentation.py": [],
+  "cli/workflows/backtest_presentation.py": [
+    ["_page", "ValueError", "none", 1],
+    ["show_run", "ValueError", "none", 1]
+  ],
   "cli/workflows/benchmarking.py": [
     ["resolve_output_path", "click.BadParameter", "CONFIGURATION_INVALID", 1],
     ["run_benchmark", "<bare>", "none", 1],

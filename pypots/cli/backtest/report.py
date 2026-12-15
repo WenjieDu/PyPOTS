@@ -36,6 +36,9 @@ def report(output, path, check, validation_only):
             )
         contents = render_report(run, validation_only=validation_only)
         if check:
+            from .payloads import report_check
+
+            report_check()
             if not path.is_file() or path.read_bytes() != contents.encode("utf-8"):
                 args = ["pypots-cli", "backtest", "report", "--run", str(output), "--output", str(path)]
                 if validation_only:

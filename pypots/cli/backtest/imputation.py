@@ -170,6 +170,9 @@ def report(output, path, check):
         )
     text = render_report(output)
     if check:
+        from .payloads import report_check
+
+        report_check()
         if path.read_bytes() != text.encode():
             raise refusal(
                 ValueError("The report differs from the sealed receipts."),

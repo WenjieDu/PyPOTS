@@ -8,7 +8,7 @@ import shlex
 import click
 
 from ..agent_contract import machine_requested, record_error
-from ..workflows.backtest_presentation import SECTIONS, echo_json, show_run, table
+from ..workflows.backtest_presentation import GUIDANCE, SECTIONS, echo_json, show_run, table
 from .options import JSON_OPTION, RUN_OPTION
 
 
@@ -29,14 +29,15 @@ def show(output, section, offset, json_output):
         }
     if json_output:
         echo_json(result)
-    elif section == "summary":
-        budget = result["budget"]
-        click.echo(f"{result['status']} — {result['selected_method']}")
-        click.echo(f"Budget used {budget['budget_seconds_used']:.2f} / {budget['budget_seconds']:g} s")
+    elif section == "summary" or section in GUIDANCE:
+        if section == "summary":
+            budget = result["budget"]
+            click.echo(f"{result['status']} — {result['selected_method']}")
+            click.echo(f"Budget used {budget['budget_seconds_used']:.2f} / {budget['budget_seconds']:g} s")
         for key, value in result["next_steps"].items():
             if key == "inconclusive_candidates":
                 for row in value:
-                    click.echo(f"{row['method']}  {row['message']}\n{row['command']}")
+                    click.echo(f"{row['method']}  {row.get('message', '')}\n{row.get('command', '')}".rstrip())
             elif key == "untried_eligible_models":
                 for row in value:
                     click.echo(f"{row['method']}  untried, estimated {row['estimated_seconds']:.3g} s")

@@ -1,0 +1,131 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest select",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "stage": "selected",
+    "run_dir": {
+      "path": "trial",
+      "base": "cwd"
+    },
+    "artifacts": [
+      {
+        "role": "result",
+        "access": "written",
+        "path": {
+          "path": "trial/selection.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      },
+      {
+        "role": "record",
+        "access": "written",
+        "path": {
+          "path": "trial/manifest.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      }
+    ],
+    "selected_method": "seasonal_naive",
+    "baselines_only": true,
+    "budget_policy": "finish_current_epoch",
+    "overrun_seconds": 0.0,
+    "budget_seconds": 1800.0,
+    "training_seconds_used": 0,
+    "budget_used_seconds": "<time>",
+    "remaining_seconds": "<time>",
+    "validation": [
+      {
+        "method": "persistence",
+        "status": "evaluated",
+        "macro_mae": 2.0
+      },
+      {
+        "method": "seasonal_naive",
+        "status": "evaluated",
+        "macro_mae": 0.0
+      }
+    ],
+    "previews": [
+      {
+        "collection": "validation",
+        "shown": 2,
+        "total": 2,
+        "rule": "First 18 in receipt order, replacing the last with the winner if absent."
+      }
+    ],
+    "notes": [
+      {
+        "text": "No trained model took part. Use a new run directory to add candidates after test use."
+      }
+    ],
+    "unstable": {
+      "stop_reasons": {
+        "patience": 0,
+        "max_epochs": 0,
+        "budget": 0,
+        "over_budget": 0,
+        "failed": 0
+      }
+    }
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": [
+    {
+      "command": "pypots-cli backtest show --run trial --section summary --json",
+      "argv": [
+        "pypots-cli",
+        "backtest",
+        "show",
+        "--run",
+        "trial",
+        "--section",
+        "summary",
+        "--json"
+      ],
+      "requires_approval": false,
+      "why": "Read saved summary results."
+    },
+    {
+      "command": "pypots-cli backtest select --input '<cwd>/input.csv' --plan '<cwd>/plan.json' --budget_seconds 1800.0 --max_epochs 1 --device cpu --seed 2024 --candidates DLinear --targets_only auto --output_dir '<cwd>/trial' --resume",
+      "argv": [
+        "pypots-cli",
+        "backtest",
+        "select",
+        "--input",
+        "<cwd>/input.csv",
+        "--plan",
+        "<cwd>/plan.json",
+        "--budget_seconds",
+        "1800.0",
+        "--max_epochs",
+        "1",
+        "--device",
+        "cpu",
+        "--seed",
+        "2024",
+        "--candidates",
+        "DLinear",
+        "--targets_only",
+        "auto",
+        "--output_dir",
+        "<cwd>/trial",
+        "--resume"
+      ],
+      "requires_approval": true,
+      "why": "Add candidates to the previous selection."
+    }
+  ]
+}

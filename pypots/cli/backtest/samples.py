@@ -13,7 +13,7 @@ import click
 
 from pypots.utils.refusals import refusal
 
-from ..agent_contract import CommandError, publish, verification_failure
+from ..agent_contract import CommandError, _active, publish, verification_failure
 from ..workflows.configuration import load_config
 from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
 
@@ -98,6 +98,8 @@ def sample_backtest(task):
         if output.resolve() == source.resolve():
             raise ValueError("Use a different output file for the plan.")
         write_json(output, bound)
+        if (response := _active.get()) and response.backtest:
+            response.backtest.plan = bound
         return {"status": "planned", "path": str(output), "counts": {k: len(v) for k, v in bound["roles"].items()}}
 
     @group.command("select")
