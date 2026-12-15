@@ -233,3 +233,44 @@ def test_nonchecker_first_failure(tmp_path, monkeypatch, group, typed):
         assert diagnostic["category"] == "INTERNAL"
         assert diagnostic["message"] == "Unexpected verifier failure."
         assert not {"reason", "fix", "fix_commands"} & diagnostic.keys()
+
+
+def _activate(tmp_path, monkeypatch, command):
+    """Activate COMMAND through a fixture registry (round 8 review F4)."""
+    from pypots.cli import agent_contract
+
+    outcome = {"type": "object", "properties": {}}
+    registry = {"origin": "pypots-cli", "generation": 1, "review_keys": {}, "commands": {
+        command: {"outcomes": {"ok": outcome, "needs_input": outcome, "error": outcome}},
+    }}  # fmt: skip
+    path = tmp_path / "payloads.json"
+    path.write_text(json.dumps(registry), encoding="utf-8")
+    monkeypatch.setattr(agent_contract, "PAYLOADS", path)
+
+
+def test_controls_of_an_active_command_are_never_projected_or_marked(tmp_path, monkeypatch):
+    _activate(tmp_path, monkeypatch, "backtest status")
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "--help").mkdir()  # an existing directory named like the eager option, given as a value
+    controls = (["backtest", "status", "--help", "--json"], ["backtest", "status", "--json"])
+    for args in controls:
+        response = json.loads(CliRunner().invoke(cli, args).stdout)
+        assert "payloads" not in response, args
+    for args in (
+        ["backtest", "status", "--run", "--help", "--json"],
+        ["backtest", "status", "--run", str(tmp_path), "--json"],
+    ):
+        response = json.loads(CliRunner().invoke(cli, args).stdout)
+        assert response["payloads"] == 1, args  # the leaf ran: its result is projected and marked
+
+
+def test_a_response_that_cannot_be_collected_or_encoded_is_the_fallback(capsys):
+    from pypots.cli.agent_contract import Response, _finish
+
+    for response in (Response(diagnostics=None), Response(data={"path": "x\udcff"}), Response(broken=True)):
+        document = _finish(response)
+        assert [item["reason"] for item in document["diagnostics"]] == ["RESPONSE_CONSTRUCTION_FAILED"]
+        assert "payloads" not in document and document["data"] == {}
+    explained = Response(diagnostics=[{"reason": "SOURCE_MISSING"}, {"reason": "x\nINJECTED"}, None], broken=True)
+    _finish(explained)
+    assert capsys.readouterr().err.splitlines()[-1:] == ["pypots-cli: SOURCE_MISSING"]

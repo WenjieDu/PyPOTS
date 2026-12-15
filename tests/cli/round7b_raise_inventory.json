@@ -202,6 +202,7 @@
     ["ContractContext.invoke", "CommandError", "<dynamic>", 1],
     ["ContractGroup.main", "CommandError", "none", 1],
     ["ContractGroup.main", "SystemExit", "none", 1],
+    ["_finish", "RuntimeError", "none", 1],
     ["verification_failure.invoke", "verifier_error", "none", 1]
   ],
   "cli/backtest/__init__.py": [],
@@ -1447,6 +1448,7 @@
   "utils/training_record.py": [],
   "utils/tsa_cli_core.py": [
     ["_instantiate", "ValueError", "none", 1],
+    ["_no_constant", "ValueError", "none", 1],
     ["_template_fields", "ValueError", "none", 1],
     ["bounded_refusal_details", "RuntimeError", "none", 2],
     ["finish", "ValueError", "none", 1],
