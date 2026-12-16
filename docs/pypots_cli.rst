@@ -16,6 +16,13 @@ errors and remedies from ``diagnostics``, and follow-up commands from
 (2) from failed operations (1). A completed operation or request for input
 exits 0.
 
+``info --json`` publishes only three identity strings in ``data``: ``version``
+(PyPOTS), ``python`` (the interpreter version) and ``os`` (the operating system
+family). Devices, accelerators and optional dependencies are human output only.
+``env``, ``doc`` and ``dev`` publish no data: read the envelope ``status`` and
+``diagnostics``. Success means the command finished without reporting an
+error, not that an installation, a build or a test run was verified.
+
 The category identifies what is wrong, not where a fix could be applied.
 For ``recommend --data`` and ``predict --test_set``, an invalid HDF5 format
 reports ``DATASET_INVALID`` with ``check=format`` (``INPUT``, exit 1).
