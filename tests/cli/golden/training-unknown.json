@@ -1,0 +1,43 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "evaluate",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "task": "anomaly_detection",
+    "metrics": {
+      "scorable_positions": 4,
+      "scored_positions": 0,
+      "status": "not_evaluated",
+      "reason": "No genuine point-level anomaly_y truth",
+      "scores": []
+    },
+    "artifacts": [
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "test.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "predictions",
+        "access": "read",
+        "path": {
+          "path": "pred.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

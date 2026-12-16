@@ -12,6 +12,7 @@ import secrets
 import shutil
 import tempfile
 from collections import OrderedDict
+from contextvars import ContextVar
 from pathlib import Path
 
 import torch
@@ -112,6 +113,9 @@ def verify_checkpoint_integrity(path, metadata):
     return "compatible"
 
 
+_saved = ContextVar("checkpoint_saved", default=None)
+
+
 def save_checkpoint(path, checkpoint, *, overwrite=False):
     """Write a self-contained safetensors file, with validated JSON metadata."""
     state = checkpoint["model_state_dict"]
@@ -154,9 +158,16 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
     path = Path(path)
     fd, temp_path = tempfile.mkstemp(prefix=".pypots-", dir=path.parent)
     os.close(fd)
+    observer = _saved.get()
+    handle = None
+    published = False
     try:
         save_file(tensors, temp_path, metadata={"format": FORMAT_ID, "metadata": encoded})
         _seal_payload(temp_path, marker, metadata["state"]["tensor_size_bytes"])
+        if observer:
+            record = observer(path)
+            # Keep the published inode through unlink, which changes its ctime.
+            handle = os.open(temp_path, os.O_RDONLY)
         if overwrite:
             os.replace(temp_path, path)
         else:
@@ -171,12 +182,26 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
                 try:
                     with os.fdopen(fd, "wb") as output, open(temp_path, "rb") as source:
                         shutil.copyfileobj(source, output)
+                        if observer:
+                            output.flush()
+                            duplicate = os.dup(output.fileno())
+                            os.close(handle)
+                            handle = duplicate
                 except BaseException:
                     os.unlink(path)
                     raise
+        published = True
     finally:
-        if os.path.exists(temp_path):
-            os.unlink(temp_path)
+        try:
+            if os.path.exists(temp_path):
+                os.unlink(temp_path)
+        finally:
+            if handle is not None:
+                try:
+                    if published:
+                        record(os.fstat(handle))
+                finally:
+                    os.close(handle)
 
 
 def load_checkpoint(path, *, trusted_legacy=False):

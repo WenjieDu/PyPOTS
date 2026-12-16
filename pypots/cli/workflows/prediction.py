@@ -9,17 +9,16 @@ import click
 
 from pypots.utils.refusals import refusal
 
+from ..training_records import check_h5, check_model
+from ..training_records import config as load_config
 from .composition import resolve_model_spec
-from .configuration import load_config
 from .model_registry import get_model_class, load_user_model_class
 
 
 def _check_binding(test_set, file_type):
     """Check the test set's recorded binding after the options, before a model is restored or run."""
     if file_type == "hdf5":
-        from ...data.saving.h5 import bound_metadata
-
-        bound_metadata(test_set)
+        check_h5(test_set, dataset=True)
 
 
 def predict_model(
@@ -33,6 +32,7 @@ def predict_model(
         if trusted_legacy:
             raise click.ClickException("Trusted legacy prediction requires --config or explicit --task and --model.")
         _check_binding(test_set, file_type)
+        check_model(model_path, trusted_legacy)
         from ... import load_model
 
         try:
@@ -45,7 +45,7 @@ def predict_model(
     # Load config if provided
     cfg = {}
     if config is not None:
-        cfg = load_config(config)
+        cfg = load_config(config, "predict")
 
     # Resolve task and model name from config or CLI args
     resolved_task = task or cfg.get("task")
@@ -99,6 +99,7 @@ def predict_model(
         model_kwargs = {k: v for k, v in model_kwargs.items() if k in accepted_params}
 
     _check_binding(test_set, file_type)
+    check_model(model_path, trusted_legacy)
     logger.info(f"Instantiating {model_class.__name__} for loading...")
     if model_spec is None:
         model_instance = model_class(**model_kwargs)

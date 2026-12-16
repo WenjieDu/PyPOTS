@@ -109,5 +109,9 @@ def benchmark(config, device, seed, output, artifacts_dir=None):
 
     # Save results to JSON if output path is specified
     if output_path:
-        write_benchmark_results(output_path, task, all_results)
+        write_benchmark_results(output_path, task, all_results, display=output)
+    if not all_results:
+        raise click.ClickException(
+            "No benchmark candidate completed. Inspect failures.json and the model configurations."
+        )
     return all_results

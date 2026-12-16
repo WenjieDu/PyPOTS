@@ -94,6 +94,15 @@
       1
     ]
   ],
+  "cli/training_records.py": [
+    [
+      "check_model",
+      "refusal",
+      "ARTIFACT_METADATA_INVALID",
+      "d3784304de5ce114a66c",
+      1
+    ]
+  ],
   "data/saving/h5.py": [
     [
       "h5_read_refusal",

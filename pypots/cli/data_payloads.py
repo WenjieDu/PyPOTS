@@ -58,12 +58,13 @@ def artifacts(response):
     rows = []
     for file, row, info in response.data_files:
         if stat.S_ISREG(info.st_mode) and matches_file(file, info):
-            rows.append(row)
+            if not row.pop("hidden", False):
+                rows.append(row)
         elif not failed:
             response.diagnostics.append(diagnostic(click.ClickException(f"File changed during processing: {file}")))
             failed = True
     if failed:
-        rows = [row for row in rows if row["access"] == "written"]
+        rows = [row for row in rows if row["access"] in ("written", "left")]
         for row in rows:
             row.update(access="left", usable=False)
             row.pop("n_samples", None)
@@ -88,7 +89,8 @@ def writer(stream, file, role="data", *, append=False, **fields):
                         invalid(file, "binding")
                 else:
                     row = observed(file, role, **fields)
-                    row.update(access="written", usable=True)
+                    row.update(access="written", usable=role not in ("worker_log", "failure"))
+                    index = len(response.data_files)
             yield stream
     finally:
         if fd is not None:
@@ -97,7 +99,7 @@ def writer(stream, file, role="data", *, append=False, **fields):
                 if append:
                     response.data_files[index] = event
                 else:
-                    response.data_files.append(event)
+                    response.data_files.insert(index, event)
             finally:
                 os.close(fd)
 

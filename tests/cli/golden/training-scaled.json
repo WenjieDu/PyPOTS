@@ -1,0 +1,161 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "evaluate",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "task": "imputation",
+    "metrics": {
+      "standardized": [
+        {
+          "metric": "mse",
+          "value": 1.0,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "mae",
+          "value": 1.0,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "rmse",
+          "value": 1.0,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "mre",
+          "value": 0.06666666666666556,
+          "unit": "dimensionless"
+        }
+      ],
+      "raw": [
+        {
+          "metric": "mae",
+          "value": 1.0,
+          "unit": "unknown"
+        },
+        {
+          "metric": "mse",
+          "value": 1.0,
+          "unit": "unknown"
+        },
+        {
+          "metric": "rmse",
+          "value": 1.0,
+          "unit": "unknown"
+        }
+      ],
+      "scored_positions": 4,
+      "scale": "standardized",
+      "per_feature": [
+        {
+          "feature": "1",
+          "unit": "unknown",
+          "scored_positions": 4,
+          "standardized": [
+            {
+              "metric": "mae",
+              "value": 1.0,
+              "unit": "dimensionless"
+            },
+            {
+              "metric": "mse",
+              "value": 1.0,
+              "unit": "dimensionless"
+            },
+            {
+              "metric": "rmse",
+              "value": 1.0,
+              "unit": "dimensionless"
+            }
+          ],
+          "raw": [
+            {
+              "metric": "mae",
+              "value": 1.0,
+              "unit": "unknown"
+            },
+            {
+              "metric": "mse",
+              "value": 1.0,
+              "unit": "unknown"
+            },
+            {
+              "metric": "rmse",
+              "value": 1.0,
+              "unit": "unknown"
+            }
+          ],
+          "feature_json": "1"
+        },
+        {
+          "feature": "1",
+          "unit": "unknown",
+          "scored_positions": 0,
+          "standardized": null,
+          "raw": null,
+          "feature_json": "\"1\""
+        }
+      ],
+      "scores": [
+        {
+          "metric": "mse",
+          "value": 1.0,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "mae",
+          "value": 1.0,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "rmse",
+          "value": 1.0,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "mre",
+          "value": 0.06666666666666556,
+          "unit": "dimensionless"
+        }
+      ]
+    },
+    "artifacts": [
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "test.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "predictions",
+        "access": "read",
+        "path": {
+          "path": "pred.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "metrics",
+        "access": "written",
+        "path": {
+          "path": "scores.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

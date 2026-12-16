@@ -10,9 +10,13 @@ import click
 
 from pypots.utils.refusals import refusal
 
+from ..agent_contract import publish
 from ..base import training_log
+from ..training_payloads import checkpoints, identity
+from ..training_records import check_h5
+from ..training_records import config as load_config
 from .composition import resolve_model_spec
-from .configuration import load_config, merge_config_with_overrides
+from .configuration import merge_config_with_overrides
 from .model_registry import get_optimizer_class, load_user_model_class
 
 
@@ -38,7 +42,7 @@ def run_training(
     # Step 1: Load configuration from file
     if config is None and model_spec is None and model_class_ref is None:
         raise click.UsageError("Missing option '--config'.")
-    cfg = load_config(config) if config is not None else {}
+    cfg = load_config(config, "train") if config is not None else {}
     if config is not None:
         logger.info(f"Loaded configuration from '{config}'")
 
@@ -165,6 +169,10 @@ def run_training(
         "Training data path must be specified in the config file (data.train_set) or via --train_set"
     )
 
+    check_h5(resolved_train_set, dataset=True)
+    if resolved_val_set is not None:
+        check_h5(resolved_val_set, dataset=True)
+
     # Step 10: Train the model
     log_directory = model_kwargs.get("saving_path")
     if not log_directory:
@@ -173,12 +181,14 @@ def run_training(
             raise click.UsageError("Provide --saving_path when training without --config.")
     logger.info(f"Starting training with train_set='{resolved_train_set}', val_set='{resolved_val_set}'")
     try:
-        with training_log(log_directory):
+        with training_log(log_directory), checkpoints():
             model_instance.fit(train_set=resolved_train_set, val_set=resolved_val_set)
     except (OSError, ValueError) as error:
         if model_spec is not None:
             raise click.ClickException(str(error)) from error
         raise
+
+    publish(identity(resolved_task, model_name, seed_val))
 
     # Step 11: Log success
     logger.info(f"Training complete! Model '{model_name}' for task '{resolved_task}' has been trained successfully.")

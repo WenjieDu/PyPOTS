@@ -4,7 +4,6 @@
 # License: BSD-3-Clause
 
 import inspect
-import json
 from pathlib import Path
 
 import click
@@ -12,7 +11,10 @@ import click
 from pypots.utils.refusals import refusal
 
 from ..base import training_log
-from .configuration import load_config, merge_config_with_overrides
+from ..training_payloads import benchmark, candidate_failed, checkpoints, predictions, save_json
+from ..training_records import bad, benchmark_fields, check_h5
+from ..training_records import config as load_config
+from .configuration import merge_config_with_overrides
 from .model_registry import filter_model_kwargs, get_model_class, instantiate_candidate
 
 
@@ -67,7 +69,7 @@ def compute_metrics(task: str, prediction_results: dict, test_set: str, metrics_
     return metrics
 
 
-def write_benchmark_results(output_path: str, task: str, all_results: dict):
+def write_benchmark_results(output_path: str, task: str, all_results: dict, *, display=None):
     """Save benchmark results to a JSON file.
 
     Parameters
@@ -83,8 +85,7 @@ def write_benchmark_results(output_path: str, task: str, all_results: dict):
         "task": task,
         "results": all_results,
     }
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(output, f, indent=2)
+    save_json(output_path, output, "result", display=display)
 
     from ...utils.logging import logger
 
@@ -127,24 +128,19 @@ def resolve_output_path(config_path: str, configured_output: str | None, cli_out
 
 def validate_benchmark_config(config_path: str):
     """Validate the benchmark configuration before running."""
-    cfg = load_config(config_path)
+    _validate(load_config(config_path, "benchmark"))
 
-    task = cfg.get("task")
-    assert task is not None, "Benchmark config must specify a 'task' field."
 
-    models = cfg.get("models")
-    assert models and len(models) > 0, "Benchmark config must specify at least one model in 'models'."
-
-    data = cfg.get("data")
-    assert data is not None, "Benchmark config must specify a 'data' section."
-    assert "train_set" in data, "Benchmark config 'data' must include 'train_set'."
-    assert "test_set" in data, "Benchmark config 'data' must include 'test_set'."
+def _validate(cfg):
+    benchmark_fields(cfg)
+    task = cfg["task"]
+    models = cfg["models"]
+    if len({entry["name"] for entry in models}) != len(models):
+        bad("models[].name", "Candidate names must be unique. List each models[].name once in --config.")
 
     # Validate that all model classes can be resolved
     for model_entry in models:
-        name = model_entry.get("name")
-        assert name is not None, "Each model entry must have a 'name' field."
-        get_model_class(task, name)
+        get_model_class(task, model_entry["name"])
 
 
 def run_benchmark(config, device, seed, output, artifacts_dir):
@@ -153,8 +149,9 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
     from ...utils.random import set_random_seed
 
     # Load config and merge CLI overrides
-    cfg = load_config(config)
+    cfg = load_config(config, "benchmark")
     output_path = resolve_output_path(config, cfg.get("output"), output)
+    _validate(cfg)
     cfg = merge_config_with_overrides(cfg, {"device": device, "seed": seed})
 
     task = cfg["task"]
@@ -168,8 +165,6 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
     set_random_seed(resolved_seed)
     logger.info(f"Random seed set to {resolved_seed}")
 
-    # Validate all models exist before starting any training
-    validate_benchmark_config(config)
     logger.info(f"Benchmark starting — task: {task}, models: {[m['name'] for m in models_cfg]}")
 
     # Load data paths
@@ -177,13 +172,15 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
     val_set = data_cfg.get("val_set")
     test_set = data_cfg["test_set"]
 
+    for path in (train_set, val_set, test_set):
+        if path is not None and Path(path).is_file():
+            check_h5(path, dataset=True)
+
     # Collect results for each model
     all_results = {}
     failures = {}
     artifact_root = Path(artifacts_dir or cfg["artifacts_dir"]) if artifacts_dir or cfg.get("artifacts_dir") else None
     if artifact_root:
-        if len({entry["name"] for entry in models_cfg}) != len(models_cfg):
-            raise ValueError("Candidate names must be unique. List each models[].name once in --config.")
         artifact_root.mkdir(parents=True, exist_ok=False)
 
     for model_entry in models_cfg:
@@ -207,14 +204,12 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
             if task != "imputation" or isinstance(model, BaseNNModel):
                 logger.info(f"Training model {model_name}...")
                 log_dir = artifact_root or Path(output_path or config).parent
-                with training_log(log_dir):
+                with training_log(log_dir), checkpoints(model_name):
                     model.fit(train_set=train_set, val_set=val_set)
             logger.info(f"Predicting with model {model_name}...")
             results = model.predict(test_set)
             model_metrics = compute_metrics(task, results, test_set, metrics_list)
             if artifact_root:
-                from ...data.saving.h5 import save_bound_predictions
-
                 candidate = artifact_root / model_name
                 candidate.mkdir()
                 # Resolve simple constructor defaults, retaining version-bound class defaults for objects.
@@ -226,15 +221,13 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
                     and isinstance(value.default, (str, int, float, bool, type(None)))
                 }
                 effective.update(kwargs)
-                with open(candidate / "config.json", "w", encoding="utf-8") as stream:
-                    json.dump(
-                        {"name": model_name, "task": task, "params": effective, "seed": resolved_seed}, stream, indent=2
-                    )
-                save_bound_predictions(results, candidate / "predictions.h5", test_set)
-                with open(candidate / "metrics.json", "w", encoding="utf-8") as stream:
-                    json.dump(model_metrics, stream, indent=2, allow_nan=False)
+                settings = {"name": model_name, "task": task, "params": effective, "seed": resolved_seed}
+                save_json(candidate / "config.json", settings, "config", model_name)
+                predictions(results, candidate / "predictions.h5", test_set, model=model_name)
+                save_json(candidate / "metrics.json", model_metrics, "metrics", model_name, allow_nan=False)
                 if isinstance(model, BaseNNModel):
-                    model.save(str(candidate / "model.pypots"))
+                    with checkpoints(model_name, expected=candidate / "model.pypots"):
+                        model.save(str(candidate / "model.pypots"))
                     if not (candidate / "model.pypots").is_file():
                         raise RuntimeError(f"Model checkpoint was not saved. Inspect write access to {candidate}.")
             all_results[model_name] = model_metrics
@@ -242,11 +235,12 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
         except Exception as error:
             if not artifact_root:
                 raise
+            candidate_failed(model_name)
             failures[model_name] = {"type": type(error).__name__, "message": str(error)}
             logger.error(f"Candidate {model_name} failed: {error}")
         if artifact_root:
-            with open(artifact_root / "failures.json", "w", encoding="utf-8") as stream:
-                json.dump(failures, stream, indent=2)
+            save_json(artifact_root / "failures.json", failures, "failure")
             write_benchmark_results(str(artifact_root / "results.json"), task, all_results)
 
+    benchmark(task, resolved_seed, models_cfg, all_results, failures)
     return task, all_results, metrics_list, output_path

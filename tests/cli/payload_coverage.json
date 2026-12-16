@@ -1926,6 +1926,362 @@
       "compact": {
         "unreachable": "data reconstruct completes or raises without adding questions. Missing options are usage controls."
       }
+    },
+    {
+      "command": "train",
+      "variant": "save",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[save-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[save-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[save-compact]"
+    },
+    {
+      "command": "train",
+      "variant": "no-save",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[no-save-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[no-save-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[no-save-compact]"
+    },
+    {
+      "command": "train",
+      "variant": "bad-train",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-train-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-train-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-train-compact]"
+    },
+    {
+      "command": "train",
+      "variant": "bad-fit",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-fit-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-fit-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-fit-compact]"
+    },
+    {
+      "command": "predict",
+      "variant": "bad-h5-write",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-h5-write-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-h5-write-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-h5-write-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "bad-json-write",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-json-write-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-json-write-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-json-write-compact]"
+    },
+    {
+      "command": "hpo",
+      "variant": "bad-search",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-search-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-search-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-search-compact]"
+    },
+    {
+      "command": "tune",
+      "variant": "bad-alias",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-alias-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-alias-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-alias-compact]"
+    },
+    {
+      "command": "benchmark",
+      "variant": "empty-scores",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[empty-scores-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[empty-scores-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[empty-scores-compact]"
+    },
+    {
+      "command": "predict",
+      "variant": "summary",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[summary-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[summary-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[summary-compact]"
+    },
+    {
+      "command": "predict",
+      "variant": "predict",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[predict-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[predict-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[predict-compact]"
+    },
+    {
+      "command": "predict",
+      "variant": "bad-predict",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-predict-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-predict-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-predict-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "imputation",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[imputation-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[imputation-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[imputation-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "scaled",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[scaled-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[scaled-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[scaled-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "forecast",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[forecast-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "future",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[future-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[future-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[future-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "units",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[units-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[units-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[units-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "classes",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[classes-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[classes-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[classes-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "one-class",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[one-class-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[one-class-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[one-class-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "labeled",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[labeled-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[labeled-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[labeled-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "unlabeled",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[unlabeled-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[unlabeled-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[unlabeled-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "points",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[points-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[points-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[points-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "unknown",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[unknown-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[unknown-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[unknown-compact]"
+    },
+    {
+      "command": "evaluate",
+      "variant": "bad-evaluate",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-evaluate-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-evaluate-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-evaluate-compact]"
+    },
+    {
+      "command": "hpo",
+      "variant": "study",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[study-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[study-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[study-compact]"
+    },
+    {
+      "command": "tune",
+      "variant": "alias",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[alias-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[alias-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[alias-compact]"
+    },
+    {
+      "command": "hpo",
+      "variant": "bad-hpo",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-hpo-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-hpo-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-hpo-compact]"
+    },
+    {
+      "command": "tune",
+      "variant": "bad-tune",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-tune-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-tune-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-tune-compact]"
+    },
+    {
+      "command": "benchmark",
+      "variant": "simple",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[simple-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[simple-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[simple-compact]"
+    },
+    {
+      "command": "benchmark",
+      "variant": "neural",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[neural-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[neural-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[neural-compact]"
+    },
+    {
+      "command": "benchmark",
+      "variant": "mixed",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[mixed-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[mixed-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[mixed-compact]"
+    },
+    {
+      "command": "benchmark",
+      "variant": "bad-all",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-all-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-all-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-all-compact]"
+    },
+    {
+      "command": "benchmark",
+      "variant": "bad-duplicate",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-duplicate-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-duplicate-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-duplicate-compact]"
+    },
+    {
+      "command": "benchmark",
+      "variant": "bad-fast",
+      "outcome": "error",
+      "in-process": "tests/cli/test_training_payloads.py::test_training_payload[bad-fast-in-process]",
+      "subprocess": "tests/cli/test_training_payloads.py::test_training_payload[bad-fast-subprocess]",
+      "compact": "tests/cli/test_training_payloads.py::test_training_payload[bad-fast-compact]"
+    },
+    {
+      "command": "train",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "train finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "train finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "train finishes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "predict",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "predict finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "predict finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "predict finishes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "evaluate",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "evaluate finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "evaluate finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "evaluate finishes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "hpo",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "hpo finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "hpo finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "hpo finishes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "tune",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "tune finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "tune finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "tune finishes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "benchmark",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "benchmark finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "benchmark finishes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "benchmark finishes or raises without adding questions. Missing options are usage controls."
+      }
     }
   ]
 }

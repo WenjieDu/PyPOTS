@@ -33,8 +33,15 @@ TASK_METRICS = {
 def load_evaluation_data(predictions, ground_truth, logger):
     """Load the two H5 inputs after checking prediction binding."""
     from ....data.saving.h5 import load_dict_from_h5, validate_bound_predictions
+    from ...data_payloads import read, verify_source
+    from ...training_records import check_h5
 
+    source = read(ground_truth)
+    read(predictions, "predictions")
+    check_h5(ground_truth)
+    digest = check_h5(predictions)
     validate_bound_predictions(predictions, ground_truth)
+    verify_source(ground_truth, source, digest)
 
     logger.info(f"Loading predictions from {predictions}...")
     pred_data = load_dict_from_h5(predictions)

@@ -540,6 +540,39 @@ trust. Pass the same ``--model-class`` to ``predict``.
    pypots-cli train --config config.yaml --model-class my_models.py:MyForecaster \
      --train_set prepared/train.h5 --device cpu --saving_path artifacts
 
+Training and scoring in JSON
+----------------------------
+
+For ``train``, ``predict``, ``evaluate``, ``hpo``, ``tune`` and ``benchmark``,
+check the envelope status on the complete response or verified detail.
+These commands have no lifecycle stage. The fields below require
+``payloads: 1``. With older tools, verify the saved files separately.
+
+* ``train`` reports task, model and an optional seed. Find existing, usable
+  written ``model`` files in ``data.artifacts`` by role and path base.
+  A fit can save zero or several models. Order gives no ranking.
+  TensorBoard files may share the suffix. Keep the original trusted
+  class or spec argument for prediction.
+* ``predict`` lists each output key and shape in ``data.predictions``.
+  Find the optional saved H5 by the ``predictions`` artifact role.
+  Likewise, ``evaluate`` reports a written ``metrics`` file only on save.
+  The files keep their original formats.
+* Read ``data.metrics.scores`` by metric. Check support, scale, units
+  and any reason for a null value. Compare raw and standardized errors
+  separately. In ``per_feature`` and ``per_target``, use ``feature_json``
+  as the key. Decode it once to distinguish an integer from text with
+  the same display string in ``feature``. Class indices align with
+  support and both confusion matrix axes, with truth on rows.
+* ``hpo`` and its deprecated alias ``tune`` report trials in study order.
+  Find the completed winner by ``data.best_trial_number`` and join
+  the sampled parameters to the original config before retraining.
+* ``benchmark`` requires unique candidate names. Read ``data.candidates``
+  in configuration order. Failed rows and warnings can accompany a
+  successful command. A completed candidate can have unevaluated metrics
+  or an empty score list. Match artifacts by model. If none completes,
+  the command fails. Logs, failure ledgers and files marked ``left``
+  cannot be used as results.
+
 Predict and export
 ------------------
 
@@ -702,7 +735,7 @@ artifacts and its task state. A changed artifact gives
 ``ANALYSIS_RECORD_INVALID`` (both AI4TS ``STATE``, exit 1). Restore the run's
 original files. Neither refusal records a test attempt.
 
-The ``train``, ``tune``, and ``benchmark`` commands write epoch diagnostics to
+The ``train``, ``hpo`` (also ``tune``), and ``benchmark`` commands write epoch diagnostics to
 ``training.log`` and print its path. The log follows the training save
 directory or benchmark artifact directory when one is provided. Otherwise it
 is written next to the output file or configuration.

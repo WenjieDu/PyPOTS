@@ -300,6 +300,13 @@ CLI and legacy migration
    pypots-cli predict --model_path model.pypots --test_set test.h5 --device cpu
    pypots-cli predict --model_path model.pypots --test_set test.h5 --config model.yaml
 
+In generation 1 JSON, check the complete training outcome or verified detail.
+Training and prediction have no stage. Choose an existing, usable written
+``model`` in ``data.artifacts`` by its path and base. Training can skip saving or
+write several checkpoints. Preserve trusted spec or class arguments for reuse.
+Check ``data.predictions`` by key and shape and use the written ``predictions``
+artifact when an H5 was requested.
+
 The text inspection output includes tensor names and shapes from the header.
 In a marked ``--json`` response, inspect envelope ``status`` and
 ``diagnostics``. Inspection has no lifecycle stage. Use a complete response
