@@ -98,6 +98,10 @@ time limits applied where supported. Model imports and native operations can
 delay deadline checks.
 
 The former ``pypots-cli tune`` command remains available as a deprecated alias.
+In generation 1 JSON check the full envelope outcome or verified detail.
+There is no training stage. Match ``data.best_trial_number`` to the completed
+trial by number, combine its parameters with the fixed config and train again.
+Look for usable written model artifacts before predicting.
 
 Probe fixed TS2Vec representations
 ----------------------------------

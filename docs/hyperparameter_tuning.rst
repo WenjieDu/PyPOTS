@@ -162,7 +162,16 @@ for the model and task you use.
    )
 
 Put the equivalent configuration in ``tuning.yaml`` for
-``pypots-cli hpo --config tuning.yaml``.
+``pypots-cli hpo --config tuning.yaml``. The alias ``tune`` is deprecated.
+
+With ``--json`` and ``payloads: 1``, check the full envelope outcome or
+verified detail. There is no stage. Keep every row in ``data.trials``,
+including its status, metric and duration in seconds when available.
+Use ``data.direction`` and match ``data.best_trial_number`` by trial number
+to a ``COMPLETE`` row. Join its sampled parameters to the fixed config.
+By kind, read ``integer`` for int, ``number`` for float or decode
+``value_json`` once for a categorical choice. Preserve the value's type.
+Retrain explicitly for a checkpoint. A search with no completed trial fails.
 
 .. code-block:: yaml
 

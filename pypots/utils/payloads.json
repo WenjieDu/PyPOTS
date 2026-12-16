@@ -6670,6 +6670,1050 @@
           }
         }
       }
+    },
+    "train": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "seed": {
+              "type": "integer"
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          },
+          "required": [
+            "task",
+            "model",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          }
+        }
+      }
+    },
+    "predict": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "predictions": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "shape": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "unit": "elements",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "required": [
+                  "key",
+                  "shape"
+                ]
+              }
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          },
+          "required": [
+            "predictions",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          }
+        }
+      }
+    },
+    "evaluate": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string"
+            },
+            "metrics": {
+              "type": "object",
+              "properties": {
+                "scores": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "metric": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "number",
+                        "unit": "as given by unit",
+                        "nullable": true
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "metric",
+                      "value",
+                      "unit"
+                    ]
+                  }
+                },
+                "reason": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "known": [
+                    "evaluated",
+                    "not_evaluated"
+                  ]
+                },
+                "scored_positions": {
+                  "type": "integer",
+                  "unit": "positions",
+                  "minimum": 0
+                },
+                "scorable_positions": {
+                  "type": "integer",
+                  "unit": "positions",
+                  "minimum": 0
+                },
+                "scored_samples": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                },
+                "scale": {
+                  "type": "string"
+                },
+                "standardized": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "metric": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "number",
+                        "unit": "as given by unit",
+                        "nullable": true
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "metric",
+                      "value",
+                      "unit"
+                    ]
+                  }
+                },
+                "raw": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "metric": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "number",
+                        "unit": "as given by unit",
+                        "nullable": true
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "metric",
+                      "value",
+                      "unit"
+                    ]
+                  }
+                },
+                "per_feature": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "feature": {
+                        "type": "string"
+                      },
+                      "feature_json": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "scored_positions": {
+                        "type": "integer",
+                        "unit": "positions",
+                        "minimum": 0
+                      },
+                      "raw": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number",
+                              "unit": "as given by unit",
+                              "nullable": true
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "value",
+                            "unit"
+                          ]
+                        },
+                        "nullable": true
+                      },
+                      "standardized": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number",
+                              "unit": "as given by unit",
+                              "nullable": true
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "value",
+                            "unit"
+                          ]
+                        },
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "feature",
+                      "feature_json",
+                      "unit",
+                      "scored_positions",
+                      "raw"
+                    ]
+                  }
+                },
+                "per_target": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "feature": {
+                        "type": "string"
+                      },
+                      "feature_json": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string"
+                      },
+                      "scored_positions": {
+                        "type": "integer",
+                        "unit": "positions",
+                        "minimum": 0
+                      },
+                      "raw": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number",
+                              "unit": "as given by unit",
+                              "nullable": true
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "value",
+                            "unit"
+                          ]
+                        },
+                        "nullable": true
+                      },
+                      "standardized": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number",
+                              "unit": "as given by unit",
+                              "nullable": true
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "value",
+                            "unit"
+                          ]
+                        },
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "feature",
+                      "feature_json",
+                      "unit",
+                      "scored_positions",
+                      "raw"
+                    ]
+                  }
+                },
+                "class_indices": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "unit": "class index",
+                    "minimum": 0
+                  }
+                },
+                "classes": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "positive_class_index": {
+                  "type": "integer",
+                  "unit": "class index",
+                  "minimum": 0
+                },
+                "macro_f1_policy": {
+                  "type": "string"
+                },
+                "support": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "unit": "samples",
+                    "minimum": 0
+                  }
+                },
+                "confusion_matrix": {
+                  "type": "array",
+                  "items": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "unit": "samples",
+                      "minimum": 0
+                    }
+                  }
+                },
+                "confusion_counts": {
+                  "type": "object",
+                  "properties": {
+                    "tn": {
+                      "type": "integer",
+                      "unit": "positions",
+                      "minimum": 0
+                    },
+                    "fp": {
+                      "type": "integer",
+                      "unit": "positions",
+                      "minimum": 0
+                    },
+                    "fn": {
+                      "type": "integer",
+                      "unit": "positions",
+                      "minimum": 0
+                    },
+                    "tp": {
+                      "type": "integer",
+                      "unit": "positions",
+                      "minimum": 0
+                    }
+                  },
+                  "required": [
+                    "tn",
+                    "fp",
+                    "fn",
+                    "tp"
+                  ]
+                },
+                "pr_auc_definition": {
+                  "type": "string"
+                },
+                "predicted_clusters": {
+                  "type": "integer",
+                  "unit": "clusters",
+                  "minimum": 0
+                },
+                "internal_geometry": {
+                  "type": "string"
+                },
+                "external_status": {
+                  "type": "string",
+                  "known": [
+                    "evaluated",
+                    "not_evaluated",
+                    "not_requested"
+                  ]
+                }
+              },
+              "required": [
+                "scores"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          },
+          "required": [
+            "task",
+            "metrics",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          }
+        }
+      }
+    },
+    "hpo": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string"
+            },
+            "model": {
+              "type": "string"
+            },
+            "seed": {
+              "type": "integer"
+            },
+            "direction": {
+              "type": "string"
+            },
+            "best_trial_number": {
+              "type": "integer",
+              "unit": "trial index",
+              "minimum": 0
+            },
+            "trials": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "number": {
+                    "type": "integer",
+                    "unit": "trial index",
+                    "minimum": 0
+                  },
+                  "status": {
+                    "type": "string"
+                  },
+                  "metric": {
+                    "type": "number",
+                    "unit": "model validation objective",
+                    "nullable": true
+                  },
+                  "params": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "parameter": {
+                          "type": "string"
+                        },
+                        "kind": {
+                          "type": "string",
+                          "known": [
+                            "int",
+                            "float",
+                            "categorical"
+                          ]
+                        },
+                        "value_json": {
+                          "type": "string"
+                        },
+                        "integer": {
+                          "type": "integer",
+                          "unit": "parameter-specific"
+                        },
+                        "number": {
+                          "type": "number",
+                          "unit": "parameter-specific"
+                        }
+                      },
+                      "required": [
+                        "parameter",
+                        "kind"
+                      ]
+                    }
+                  },
+                  "duration_seconds": {
+                    "type": "number",
+                    "unit": "seconds",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "number",
+                  "status",
+                  "metric",
+                  "params",
+                  "duration_seconds"
+                ]
+              }
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          },
+          "required": [
+            "task",
+            "model",
+            "direction",
+            "best_trial_number",
+            "trials",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          }
+        }
+      }
+    },
+    "tune": {
+      "alias_of": "hpo"
+    },
+    "benchmark": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string"
+            },
+            "seed": {
+              "type": "integer"
+            },
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "model": {
+                  "type": "string"
+                }
+              }
+            },
+            "candidates": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "status": {
+                    "type": "string",
+                    "known": [
+                      "completed",
+                      "failed"
+                    ]
+                  },
+                  "metrics": {
+                    "type": "object",
+                    "properties": {
+                      "scores": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number",
+                              "unit": "as given by unit",
+                              "nullable": true
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "value",
+                            "unit"
+                          ]
+                        }
+                      },
+                      "reason": {
+                        "type": "string"
+                      },
+                      "status": {
+                        "type": "string",
+                        "known": [
+                          "evaluated",
+                          "not_evaluated"
+                        ]
+                      },
+                      "scored_positions": {
+                        "type": "integer",
+                        "unit": "positions",
+                        "minimum": 0
+                      },
+                      "scorable_positions": {
+                        "type": "integer",
+                        "unit": "positions",
+                        "minimum": 0
+                      },
+                      "scored_samples": {
+                        "type": "integer",
+                        "unit": "samples",
+                        "minimum": 0
+                      },
+                      "scale": {
+                        "type": "string"
+                      },
+                      "standardized": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number",
+                              "unit": "as given by unit",
+                              "nullable": true
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "value",
+                            "unit"
+                          ]
+                        }
+                      },
+                      "raw": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "metric": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": "number",
+                              "unit": "as given by unit",
+                              "nullable": true
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "reason": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "metric",
+                            "value",
+                            "unit"
+                          ]
+                        }
+                      },
+                      "per_feature": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "type": "string"
+                            },
+                            "feature_json": {
+                              "type": "string"
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "scored_positions": {
+                              "type": "integer",
+                              "unit": "positions",
+                              "minimum": 0
+                            },
+                            "raw": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "metric": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "number",
+                                    "unit": "as given by unit",
+                                    "nullable": true
+                                  },
+                                  "unit": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "metric",
+                                  "value",
+                                  "unit"
+                                ]
+                              },
+                              "nullable": true
+                            },
+                            "standardized": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "metric": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "number",
+                                    "unit": "as given by unit",
+                                    "nullable": true
+                                  },
+                                  "unit": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "metric",
+                                  "value",
+                                  "unit"
+                                ]
+                              },
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "feature",
+                            "feature_json",
+                            "unit",
+                            "scored_positions",
+                            "raw"
+                          ]
+                        }
+                      },
+                      "per_target": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "feature": {
+                              "type": "string"
+                            },
+                            "feature_json": {
+                              "type": "string"
+                            },
+                            "unit": {
+                              "type": "string"
+                            },
+                            "scored_positions": {
+                              "type": "integer",
+                              "unit": "positions",
+                              "minimum": 0
+                            },
+                            "raw": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "metric": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "number",
+                                    "unit": "as given by unit",
+                                    "nullable": true
+                                  },
+                                  "unit": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "metric",
+                                  "value",
+                                  "unit"
+                                ]
+                              },
+                              "nullable": true
+                            },
+                            "standardized": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "metric": {
+                                    "type": "string"
+                                  },
+                                  "value": {
+                                    "type": "number",
+                                    "unit": "as given by unit",
+                                    "nullable": true
+                                  },
+                                  "unit": {
+                                    "type": "string"
+                                  },
+                                  "reason": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "metric",
+                                  "value",
+                                  "unit"
+                                ]
+                              },
+                              "nullable": true
+                            }
+                          },
+                          "required": [
+                            "feature",
+                            "feature_json",
+                            "unit",
+                            "scored_positions",
+                            "raw"
+                          ]
+                        }
+                      },
+                      "class_indices": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "unit": "class index",
+                          "minimum": 0
+                        }
+                      },
+                      "classes": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        }
+                      },
+                      "positive_class_index": {
+                        "type": "integer",
+                        "unit": "class index",
+                        "minimum": 0
+                      },
+                      "macro_f1_policy": {
+                        "type": "string"
+                      },
+                      "support": {
+                        "type": "array",
+                        "items": {
+                          "type": "integer",
+                          "unit": "samples",
+                          "minimum": 0
+                        }
+                      },
+                      "confusion_matrix": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "integer",
+                            "unit": "samples",
+                            "minimum": 0
+                          }
+                        }
+                      },
+                      "confusion_counts": {
+                        "type": "object",
+                        "properties": {
+                          "tn": {
+                            "type": "integer",
+                            "unit": "positions",
+                            "minimum": 0
+                          },
+                          "fp": {
+                            "type": "integer",
+                            "unit": "positions",
+                            "minimum": 0
+                          },
+                          "fn": {
+                            "type": "integer",
+                            "unit": "positions",
+                            "minimum": 0
+                          },
+                          "tp": {
+                            "type": "integer",
+                            "unit": "positions",
+                            "minimum": 0
+                          }
+                        },
+                        "required": [
+                          "tn",
+                          "fp",
+                          "fn",
+                          "tp"
+                        ]
+                      },
+                      "pr_auc_definition": {
+                        "type": "string"
+                      },
+                      "predicted_clusters": {
+                        "type": "integer",
+                        "unit": "clusters",
+                        "minimum": 0
+                      },
+                      "internal_geometry": {
+                        "type": "string"
+                      },
+                      "external_status": {
+                        "type": "string",
+                        "known": [
+                          "evaluated",
+                          "not_evaluated",
+                          "not_requested"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "scores"
+                    ]
+                  }
+                },
+                "required": [
+                  "model",
+                  "status"
+                ]
+              }
+            }
+          },
+          "required": [
+            "task",
+            "seed",
+            "candidates",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "model": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

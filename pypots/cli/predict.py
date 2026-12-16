@@ -7,6 +7,8 @@ import click
 
 from .agent_contract import publish
 from .compose import SPEC_PATH
+from .data_payloads import read
+from .training_payloads import predictions
 from .workflows.model_registry import SUPPORTED_TASKS
 from .workflows.prediction import predict_model
 
@@ -57,6 +59,8 @@ def predict(
 
     from ..utils.logging import logger
 
+    read(model_path, "model")
+    source = read(test_set)
     results = predict_model(
         model_path,
         test_set,
@@ -82,17 +86,14 @@ def predict(
 
     # Optionally save results to H5
     if output is not None:
-        from ..data.saving.h5 import save_bound_predictions
-
-        save_bound_predictions(results, output, test_set)
+        predictions(results, output, test_set, input_row=source)
         logger.info(f"Predictions saved to '{output}'")
 
     publish(
         {
-            "path": output,
-            "predictions": {
-                key: {"shape": list(value.shape)} for key, value in results.items() if hasattr(value, "shape")
-            },
+            "predictions": [
+                {"key": key, "shape": list(value.shape)} for key, value in results.items() if hasattr(value, "shape")
+            ],
         }
     )
     logger.info("Predict command completed successfully.")

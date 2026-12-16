@@ -1,0 +1,27 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "benchmark",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {},
+  "diagnostics": [
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Candidate names must be unique. List each models[].name once in --config.",
+      "reason": "CONFIGURATION_INVALID",
+      "protects": "The command uses only the intended model, task and permitted output declaration.",
+      "fix": "Ask the user to identify the intended compatible configuration or approve any change to the declaration; preserve the original file.",
+      "requires_approval": true,
+      "details": {
+        "field": "models[].name",
+        "check": "format"
+      }
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

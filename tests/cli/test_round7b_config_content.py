@@ -88,6 +88,7 @@ def test_config_reader_coverage():
     expected = {
         "anomaly_detection/backtest/candidates.py": 1,
         "cli/compose.py": 2,
+        "cli/training_records.py": 2,
         "cli/workflows/benchmarking.py": 1,
         "cli/workflows/composition.py": 4,
         "cli/workflows/configuration.py": 3,

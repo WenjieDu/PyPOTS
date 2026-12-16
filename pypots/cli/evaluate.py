@@ -8,8 +8,11 @@ import os
 
 import click
 
+from ..utils import tsa_cli_core as core
 from .agent_contract import publish
 from .base import safe_print
+from .data_payloads import invalid
+from .training_payloads import save_json, scoring
 from .workflows.evaluation.anomaly import evaluate_anomaly
 from .workflows.evaluation.classification import evaluate_classification
 from .workflows.evaluation.clustering import evaluate_clustering
@@ -75,8 +78,7 @@ def _save_results(output_path, results):
     if output_dir:
         os.makedirs(output_dir, exist_ok=True)
 
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(results, f, indent=4)
+    save_json(output_path, results, "metrics", indent=4)
     logger.info(f"Evaluation results saved to {output_path}")
 
 
@@ -129,14 +131,17 @@ def evaluate(predictions, ground_truth, task, metrics, output):
 
     try:
         results = score_predictions(task, pred_data, gt_data, metrics_to_compute)
-    except (ValueError, KeyError) as error:
-        raise click.ClickException(
-            f"{error}. Inspect --predictions {predictions!r} and --ground_truth {ground_truth!r} for task {task}."
-        ) from error
+    except (ValueError, KeyError, IndexError, TypeError, OverflowError) as error:
+        message = f"{error}. Inspect --predictions {predictions!r} and --ground_truth {ground_truth!r} for task {task}."
+        if core.carries_contract(error):
+            raise click.ClickException(message) from error
+        field = error.args[0] if isinstance(error, KeyError) else task
+        invalid(field, "scoring", message)
 
+    scores, extras = scoring(results)
     _print_results(task, results)
 
     if output is not None:
         _save_results(output, results)
 
-    publish({"task": task, "metrics": results, "path": output})
+    publish({"task": task, "metrics": scores, **extras})

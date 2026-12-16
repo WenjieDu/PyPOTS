@@ -24,7 +24,7 @@ def run_payload(args, transport, setup=""):
         raw, code = result.stdout_bytes, result.exit_code
     assert raw, result.stderr
     doc = core.load_child(raw)
-    assert doc["command"] == ("recommend" if args[0] == "recommend" else " ".join(args[:2]))
+    assert doc["command"] == (args[0] if args[0] not in ("model", "block", "compose", "data") else " ".join(args[:2]))
     assert doc["payloads"] == 1 and "stage" not in doc["data"] and not doc["questions"]
     shown = json.loads(raw)
     if transport == "compact" or not shown["complete"]:

@@ -17,6 +17,10 @@ For marked model, block, compose and recommend responses, read envelope status a
 - `data list --json` reports dataset and h5_loader in data.datasets. For load and split use the actual split artifacts and counts. Convert reports destination data.format and actual path without establishing lineage. Reconstruct reports the selected data.key and data.mode (array or source_csv).
 - `pypots-cli backtest select --help`, `backtest test --run DIR`, and `backtest verify --run DIR` cover validation selection, held-out evaluation, and artifact verification for forecasting. In marked backtest JSON, envelope status is the outcome, data.stage the verified run position, and data.process.state the forecasting status signal. Read complete results or verified detail. Use read-only show steps for pages and previews, and the estimate artifact for all candidates. Read paths by base in data.artifacts, inline Markdown in data.report and verification results in data.checks.
 
+- For train, predict, evaluate, hpo, tune and benchmark with payloads 1, check envelope status on full JSON or verified detail. There is no stage. Use existing usable written data.artifacts by role and path base. Ignore leftovers. Train may save zero or multiple models. Preserve trusted class or spec arguments.
+- Predict lists data.predictions by key and shape. Find optional predictions and metrics outputs by artifact role. Read data.metrics.scores with units, support and undefined reasons. Match per_feature and per_target by feature_json, decoded once. Display names may repeat.
+- Prefer hpo to the deprecated tune alias. Join the COMPLETE trial matching data.best_trial_number to fixed settings before retraining. Read sampled integer, number or categorical value_json (decode once). Benchmark requires unique models. Check data.candidates for failed rows and unevaluated scores even on success. No completed candidate means error.
+
 ## Docs
 
 - [Installation](https://docs.pypots.com/en/latest/install.html)

@@ -10,7 +10,10 @@ from pathlib import Path
 import click
 
 from .base import training_log
-from .utils import SUPPORTED_TASKS, load_config, merge_config_with_overrides
+from .training_payloads import study
+from .training_records import check_h5
+from .training_records import config as load_config
+from .utils import SUPPORTED_TASKS, merge_config_with_overrides
 
 
 def _print_results(result):
@@ -70,7 +73,7 @@ def hpo(config, task, model, n_trials, device):
     previous_verbosity = optuna.logging.get_verbosity()
     optuna.logging.set_verbosity(optuna.logging.WARNING)
     try:
-        cfg = load_config(config)
+        cfg = load_config(config, "hpo")
         logger.info(f"Loaded tuning configuration from '{config}'")
         cfg = merge_config_with_overrides(cfg, {"task": task, "device": device})
 
@@ -87,6 +90,9 @@ def hpo(config, task, model, n_trials, device):
             if key in training:
                 fixed_params[key] = training[key]
         data = cfg.get("data", {})
+        for key in ("train_set", "val_set"):
+            if data.get(key):
+                check_h5(data[key], dataset=True)
         log_directory = fixed_params.get("saving_path") or Path(config).parent
         with training_log(log_directory):
             result = optimize(
@@ -107,5 +113,6 @@ def hpo(config, task, model, n_trials, device):
                 _optuna_timeout=tuner.get("timeout"),
             )
         _print_results(result)
+        study(result, cfg, resolved_task, model_name)
     finally:
         optuna.logging.set_verbosity(previous_verbosity)

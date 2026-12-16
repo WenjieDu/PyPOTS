@@ -1,0 +1,98 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "evaluate",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "task": "classification",
+    "metrics": {
+      "support": [
+        4,
+        0
+      ],
+      "confusion_matrix": [
+        [
+          1,
+          3
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "scored_samples": 4,
+      "class_indices": [
+        0,
+        1
+      ],
+      "macro_f1_policy": "all training classes; zero_division=0",
+      "positive_class_index": 1,
+      "scores": [
+        {
+          "metric": "accuracy",
+          "value": 0.25,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "precision",
+          "value": 0.0,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "recall",
+          "value": 0.0,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "f1",
+          "value": 0.0,
+          "unit": "dimensionless"
+        },
+        {
+          "metric": "pr_auc",
+          "value": null,
+          "unit": "dimensionless",
+          "reason": "Class 1 versus rest requires both truth groups"
+        },
+        {
+          "metric": "roc_auc",
+          "value": null,
+          "unit": "dimensionless",
+          "reason": "Class 1 versus rest requires both truth groups"
+        },
+        {
+          "metric": "macro_f1",
+          "value": 0.2,
+          "unit": "dimensionless"
+        }
+      ]
+    },
+    "artifacts": [
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "test.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "predictions",
+        "access": "read",
+        "path": {
+          "path": "pred.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

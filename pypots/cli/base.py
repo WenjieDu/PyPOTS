@@ -28,7 +28,9 @@ def training_log(directory, *, filename="training.log", console=None):
     directory.mkdir(parents=True, exist_ok=True)
     path = directory / filename
     handler = logger_creator.stream_handler
-    with path.open("a", encoding="utf-8", buffering=1, errors="backslashreplace") as stream:
+    from .training_payloads import output
+
+    with output(path, "worker_log", mode="a", encoding="utf-8", buffering=1, errors="backslashreplace") as stream:
         click.echo(f"Training log: {path}", file=console)
         previous = handler.setStream(stream)
         try:

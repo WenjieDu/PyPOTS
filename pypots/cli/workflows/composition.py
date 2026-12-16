@@ -70,7 +70,7 @@ def resolve_model_spec(path, task, model_name, model_config, *, explicit_model=F
     from ...compose import validate_spec
 
     try:
-        spec = read_spec(path)
+        spec = read_spec(path, strict=True)
         validate_spec(spec)
     except (OSError, ValueError) as error:
         if getattr(error, "reason", None):

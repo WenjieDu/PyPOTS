@@ -258,7 +258,9 @@
     ["check_if_under_root_dir", "<value error>", "<dynamic>", 1],
     ["execute_command", "<value error>", "<dynamic>", 1]
   ],
-  "cli/benchmark.py": [],
+  "cli/benchmark.py": [
+    ["benchmark", "click.ClickException", "none", 1]
+  ],
   "cli/block.py": [
     ["block_describe", "CommandError", "none", 1],
     ["block_describe", "click.UsageError", "none", 1]
@@ -336,6 +338,16 @@
     ["recommend", "click.UsageError", "none", 2]
   ],
   "cli/train.py": [],
+  "cli/training_payloads.py": [],
+  "cli/training_records.py": [
+    ["bad", "click.ClickException", "CONFIGURATION_INVALID", 1],
+    ["check_h5", "click.ClickException", "none", 1],
+    ["check_h5", "h5_read_refusal", "none", 1],
+    ["check_model", "<bare>", "none", 1],
+    ["check_model", "click.ClickException", "ARTIFACT_METADATA_INVALID", 1],
+    ["check_model", "click.ClickException", "none", 1],
+    ["config", "ValueError", "CONFIGURATION_INVALID", 1]
+  ],
   "cli/tune.py": [],
   "cli/utils.py": [],
   "cli/workflows/__init__.py": [],
@@ -346,8 +358,7 @@
   "cli/workflows/benchmarking.py": [
     ["resolve_output_path", "click.BadParameter", "CONFIGURATION_INVALID", 1],
     ["run_benchmark", "<bare>", "none", 1],
-    ["run_benchmark", "RuntimeError", "none", 1],
-    ["run_benchmark", "ValueError", "none", 1]
+    ["run_benchmark", "RuntimeError", "none", 1]
   ],
   "cli/workflows/composition.py": [
     ["_unique_fields", "ValueError", "none", 1],
@@ -543,9 +554,9 @@
   "data/saving/h5.py": [
     ["_binding_refusal", "<value error>", "DATASET_INVALID", 1],
     ["_binding_refusal", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
+    ["_save_bound_predictions", "ValueError", "OUTPUT_PATH_UNSAFE", 1],
     ["_validate_component", "<bare>", "none", 1],
-    ["bound_metadata", "h5_read_refusal", "none", 1],
-    ["save_bound_predictions", "ValueError", "OUTPUT_PATH_UNSAFE", 1]
+    ["bound_metadata", "h5_read_refusal", "none", 1]
   ],
   "data/saving/pickle.py": [],
   "data/utils.py": [

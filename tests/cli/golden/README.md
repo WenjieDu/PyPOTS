@@ -59,3 +59,16 @@ data, path bases, existence, access, split counts and every reported size
 and digest before comparison. Only the system-specific HDF5 error text
 for the occupied validation destination is normalized, after checking its
 filename. These commands have no lifecycle stage or question outcome.
+
+# Training and scoring responses
+
+Run `tests/cli/test_training_payloads.py` for the six commands. The nine
+`training-*.json` files cover training without a save, prediction with
+auxiliaries, scaled errors with integer and string feature identities,
+undefined classification and anomaly scores, a mixed benchmark and
+three refusals. The envelope gives the outcome. There is no lifecycle stage.
+
+Each transport verifies the full response or detail, command, exit code,
+marker, path bases, existence, access and every advertised byte count and
+digest before comparison. These goldens need no normalization. Assertions
+cover changing checkpoint paths and trial durations separately.

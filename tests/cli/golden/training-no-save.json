@@ -1,0 +1,37 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "train",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "task": "imputation",
+    "model": "SAITS",
+    "artifacts": [
+      {
+        "role": "config",
+        "access": "read",
+        "path": {
+          "path": "config.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "worker_log",
+        "access": "written",
+        "path": {
+          "path": "training.log",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}
