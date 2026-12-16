@@ -1098,22 +1098,35 @@ def _dialect_problems(where, schema):
     return problems
 
 
+def _lock_value(value):
+    """Hashable JSON equality: booleans are not numbers, objects are unordered and arrays are ordered."""
+    if isinstance(value, dict):
+        return ("object", frozenset((key, _lock_value(item)) for key, item in value.items()))
+    if isinstance(value, list):
+        return ("array", tuple(_lock_value(item) for item in value))
+    if isinstance(value, bool):
+        return ("boolean", value)
+    return value
+
+
 def _schema_problems(where, old, new):
     """Changes from OLD to NEW that an older consumer could not read (D§18): only additions are allowed."""
     problems = []
     for key in ("type", "unit", "nullable", "pattern", "const"):
-        if old.get(key) != new.get(key):
+        if (key in old) != (key in new) or _lock_value(old.get(key)) != _lock_value(new.get(key)):
             problems.append(f"{where}: {key} changed")
     for low, high in BOUNDS:
         if low in new and (low not in old or new[low] > old[low]):
             problems.append(f"{where}: {low} narrowed")
         if high in new and (high not in old or new[high] < old[high]):
             problems.append(f"{where}: {high} narrowed")
-    if "enum" in new and set(new["enum"]) != set(old.get("enum", ())):
+    if "enum" in new and {_lock_value(v) for v in new["enum"]} != {_lock_value(v) for v in old.get("enum", ())}:
         problems.append(f"{where}: closed enum changed")
     if "enum" in old and "enum" not in new:
         problems.append(f"{where}: closed enum removed")
-    if "known" in old and ("known" not in new or not set(old["known"]) <= set(new["known"])):
+    if "known" in old and (
+        "known" not in new or not {_lock_value(v) for v in old["known"]} <= {_lock_value(v) for v in new["known"]}
+    ):
         problems.append(f"{where}: known values removed")
     if set(new.get("required", ())) - set(old.get("required", ())):
         problems.append(f"{where}: a key became required")
