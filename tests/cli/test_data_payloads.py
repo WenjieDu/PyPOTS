@@ -211,6 +211,8 @@ def _check_files(case, data):
 @pytest.mark.parametrize("transport", ["in-process", "subprocess", "compact"])
 @pytest.mark.parametrize("case", CASES)
 def test_data_payload(tmp_path, monkeypatch, case, transport):
+    from tsa_cli_matrix import witness
+
     monkeypatch.chdir(tmp_path)
     args = CASES[case].split()
     _fixtures(case, args[0])
@@ -220,7 +222,8 @@ def test_data_payload(tmp_path, monkeypatch, case, transport):
         setup = f"import pytest; from tests.cli.test_data_payloads import offline; offline({case!r}, pytest.MonkeyPatch()); "
     if transport == "compact":
         monkeypatch.setattr(core, "render", partial(core.render, bound=128))
-    doc = run_payload(["data", *args, "--json"], transport, setup)
+    with witness(case, transport):
+        doc = run_payload(["data", *args, "--json"], transport, setup)
     assert doc["status"] == ("error" if case in ERRORS else "ok"), doc
     data = doc["data"]
     assert "unstable" not in data
@@ -242,7 +245,9 @@ def test_data_payload(tmp_path, monkeypatch, case, transport):
         if case == "split-left":
             assert "val.h5" in doc["diagnostics"][0]["message"]
             doc["diagnostics"][0]["message"] = "<val.h5 write error>"
-        assert doc == json.loads(golden.read_text())
+        from golden_index import assert_golden
+
+        assert_golden(golden, doc)
 
 
 def test_controls(monkeypatch):

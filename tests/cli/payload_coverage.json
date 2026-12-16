@@ -2442,6 +2442,398 @@
       "compact": {
         "unreachable": "benchmark finishes or raises without adding questions. Missing options are usage controls."
       }
+    },
+    {
+      "command": "backtest anomaly report",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/anomaly.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/anomaly.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/anomaly.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest anomaly select",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/anomaly.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/anomaly.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/anomaly.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest anomaly show",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/anomaly.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/anomaly.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/anomaly.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest anomaly test",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/anomaly.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/anomaly.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/anomaly.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest anomaly verify",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/anomaly.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/anomaly.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/anomaly.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest classification plan",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the plan result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the plan result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the plan result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest classification report",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest classification select",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest classification show",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest classification test",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest classification verify",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest clustering plan",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the plan result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the plan result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the plan result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest clustering report",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest clustering select",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest clustering show",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest clustering test",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest clustering verify",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/samples.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/samples.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/samples.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest imputation report",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/imputation.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/imputation.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/imputation.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest imputation select",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/imputation.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/imputation.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/imputation.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest imputation show",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/imputation.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/imputation.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/imputation.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest imputation test",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/imputation.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/imputation.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/imputation.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest imputation verify",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/imputation.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/imputation.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/imputation.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest report",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/report.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/report.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/report.py publishes the report result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest select",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/select.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/select.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/select.py publishes the select result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest show",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/show.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/show.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/show.py publishes the show result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest status",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/status.py publishes the status result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/status.py publishes the status result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/status.py publishes the status result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest test",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/test.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/test.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/test.py publishes the test result or refuses. The backtest adapter does not collect questions."
+      }
+    },
+    {
+      "command": "backtest verify",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "backtest/verify.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "subprocess": {
+        "unreachable": "backtest/verify.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      },
+      "compact": {
+        "unreachable": "backtest/verify.py publishes the verify result or refuses. The backtest adapter does not collect questions."
+      }
     }
   ]
 }

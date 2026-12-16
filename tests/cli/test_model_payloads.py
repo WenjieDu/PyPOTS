@@ -177,13 +177,16 @@ def _artifacts(case, args, data):
 @pytest.mark.parametrize("transport", ["in-process", "subprocess", "compact"])
 @pytest.mark.parametrize("case", CASES)
 def test_model_payload(tmp_path, monkeypatch, case, transport):
+    from tsa_cli_matrix import witness
+
     (tmp_path / "cwd").mkdir()
     monkeypatch.chdir(tmp_path / "cwd")
     if transport == "compact":
         monkeypatch.setattr(core, "render", partial(core.render, bound=128))
     args = CASES[case].split()
     _prepare(case, args)
-    doc = _run([*args, "--json"], transport)
+    with witness(case, transport):
+        doc = _run([*args, "--json"], transport)
     data = doc["data"]
     assert doc["status"] == ("error" if case in ERRORS else "ok"), doc
     _artifacts(case, args, data)
@@ -251,7 +254,9 @@ def test_model_payload(tmp_path, monkeypatch, case, transport):
         message = doc["diagnostics"][0]["message"]
         assert "stage 0" in message and "expected" in message and "actual" in message
     if case in GOLDENS:
-        assert doc == json.loads((GOLDEN / f"models-{case}.json").read_text())
+        from golden_index import assert_golden
+
+        assert_golden((GOLDEN / f"models-{case}.json"), doc)
 
 
 def test_controls_stay_outside_projection(tmp_path, monkeypatch):

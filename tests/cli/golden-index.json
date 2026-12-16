@@ -1,0 +1,808 @@
+{
+  "version": 1,
+  "source_commit": "0713bcb7",
+  "families": {
+    "backtest": [
+      "error",
+      "ok"
+    ],
+    "data": [
+      "error",
+      "ok"
+    ],
+    "environment": [
+      "ok",
+      "error"
+    ],
+    "model": [
+      "error",
+      "ok"
+    ],
+    "training": [
+      "error",
+      "ok"
+    ]
+  },
+  "cases": {
+    "anomaly-report-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly report",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "9b953780bde8eb8f68001d8d0084cc24089b29e5c1834bc70ad7e797f6ba6a5c"
+    },
+    "anomaly-report-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly report",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "a3a1afd582c72f3c35bdaa75fa7b39fe99172d252c9c4a370830b25e5d03b711"
+    },
+    "anomaly-select-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly select",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "e4ccde1048b34efeabe8a7245502caf0f9de118b8260a75e2762a93191928ab1"
+    },
+    "anomaly-select-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly select",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>",
+        "<time>"
+      ],
+      "sha256": "a5b123604c7d7dc9ef5ac8a5fca712a3d3e9aee0822dd2195d6ef844b5a08c7b"
+    },
+    "anomaly-show-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly show",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "60019d610dfa958d0e41c279fc049dffd594ef19c2a31f6588e52243f4b3716b"
+    },
+    "anomaly-show-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly show",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "6bea5205a0a587e893dd590f685dc38735958e3bdbdd22da708c4130519d04ac"
+    },
+    "anomaly-test-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly test",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "646f972ab3de0724c0f86bcd154d20fcdc4db0323e4e0bbb006f753214183070"
+    },
+    "anomaly-test-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly test",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>",
+        "<time>"
+      ],
+      "sha256": "9e7b1f0bc74f7951cc211065000689ee2701d4dec7f1654b40b3f15f857bd484"
+    },
+    "anomaly-verify-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly verify",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "9a8bf6b615f6e21bd880c728a090124a0e1ed71fa629c156d53d95d78c0484cb"
+    },
+    "anomaly-verify-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest anomaly verify",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "9b23ccb6e8c0cffe35c0e48a21d7e85167725fde3a8a8f402da872f5c1213307"
+    },
+    "classification-plan-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification plan",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "e0f32aad7b9267d3e044af9510aca0e43c5a01fd71ef5cd2c20340309aabe39d"
+    },
+    "classification-plan-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification plan",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "9365a4a70b96cdb9c0457188bffbb44bedb404c0dbcb4ff850b7602221bac60d"
+    },
+    "classification-report-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification report",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "a38ca25c716683d83b15337d91e53ebcfae94f06bd44b0552297136da50a0ea6"
+    },
+    "classification-report-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification report",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "278a41861fca021fcadddf8110d0a24beb8752b8e7a0cb67766aac44ca02becd"
+    },
+    "classification-select-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification select",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "715092973a2f925fef1256820ba5bb4cd1a8070f3a7c1dfbfcbcc951c37164ec"
+    },
+    "classification-select-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification select",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>",
+        "<time>"
+      ],
+      "sha256": "e8b4735dcc25cc6c1250854f982b119aedf5e322de3943d784a65608b39c499b"
+    },
+    "classification-show-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification show",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "b2760508d830ec6fa90dcc2079627a42eaac1e4b7e9f58bc8521e5ecf400983d"
+    },
+    "classification-show-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification show",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "3e7ff4377d6c83b04549d4f6fc64c362c8423058fb7eaf86a320d7149a4e7fa9"
+    },
+    "classification-test-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification test",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "227a841ef642472a13df5af0617c352270df928470b10045d44545aa01cc2e0e"
+    },
+    "classification-test-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification test",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>",
+        "<time>"
+      ],
+      "sha256": "ae4b39cbca91af5d2b0e5538127ee43a0dc91beaa71f68faef2fef9f8a44ceba"
+    },
+    "classification-verify-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification verify",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "80ea48bd290c49e275be44b9dac2371653778417b090ce5d1cd303ebe3b252c6"
+    },
+    "classification-verify-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest classification verify",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "3ae938b78163f44a3ebfb30d9e1d2956de89586b7e2e16726962a84c14f08568"
+    },
+    "clustering-plan-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering plan",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "16dbb9dd858c8056b7a00b332900a3f4fd59cd367dbc279fb8039df1167ae47a"
+    },
+    "clustering-plan-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering plan",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "5d8b2123ec41f4b87a458c5749565956fbe77c718aa874de30ca3f3a01ac4126"
+    },
+    "clustering-report-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering report",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "4521601e2d6f7ad9cf5a992042d7d1b0119b64cb9c80cc4c45b55aac3943b706"
+    },
+    "clustering-report-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering report",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "c8edde7556807b62f6114a549b476904804ed0f462d38582adb0e1278ef2a153"
+    },
+    "clustering-select-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering select",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "5cbca740d74cc0def6cc3953637cdefc86dc4784f8a51f806273d3ee17307a41"
+    },
+    "clustering-select-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering select",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>",
+        "<time>"
+      ],
+      "sha256": "20a50138c800a049b2584fbaeb3050a075f46fe6e77608a771331d8a6741ecfe"
+    },
+    "clustering-show-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering show",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "bf639bddd216f8d116bdbd1485a435098f8c6ac007ed987c4e9b92fb73e4a0f5"
+    },
+    "clustering-show-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering show",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "006c22d4a3cac0213f32cc0175772a17c29792583f38985693b9b8759d4d18a8"
+    },
+    "clustering-test-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering test",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "6e7b4c862eabfefb235d03b4b38922474b083a493449872e78cd17675eabee68"
+    },
+    "clustering-test-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering test",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>",
+        "<time>"
+      ],
+      "sha256": "677f769f09f08b278f51d7994c0585e8e8304767423d9475c2f9d8683f669f17"
+    },
+    "clustering-verify-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering verify",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "89d2fd64fcf92fdedb0265ba55f120993c7fa15b06f112e5904352217657bf97"
+    },
+    "clustering-verify-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest clustering verify",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "43553c4fcb9f8f64b0a9c4536d8cf38d16ab37861a92823f3c29cd2471015cdb"
+    },
+    "data-bad-x.json": {
+      "family": "data",
+      "producer": "test_data_payloads.py::test_data_payload",
+      "command": "data split",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "ee67da723f71c80e5748086010db15661c9131424d5f88d3f82ab5a519bea3b7"
+    },
+    "data-members.json": {
+      "family": "data",
+      "producer": "test_data_payloads.py::test_data_payload",
+      "command": "data describe",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "5c4de397f8d2eb6192a4ed9d41436b60c413bec3bc779c8bc9736edc42ee815c"
+    },
+    "data-npy.json": {
+      "family": "data",
+      "producer": "test_data_payloads.py::test_data_payload",
+      "command": "data convert",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "769acc6f29edff7f2c91c4041a6c13d83b2099f42a103e3c320c0999a4498a7c"
+    },
+    "data-plain.json": {
+      "family": "data",
+      "producer": "test_data_payloads.py::test_data_payload",
+      "command": "data load",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "de7e53138aef3db5fc0a133388e791f8a158db209afe7d1b0ee92027676bd398"
+    },
+    "data-semantic.json": {
+      "family": "data",
+      "producer": "test_data_payloads.py::test_data_payload",
+      "command": "data reconstruct",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "b3ca3d6a61a601575011378f1062440dd061c6ff9e7097e888f6aa4908d7f5b0"
+    },
+    "data-shuffle.json": {
+      "family": "data",
+      "producer": "test_data_payloads.py::test_data_payload",
+      "command": "data split",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "c3ac2b1f3bbd1ee4c9f3eab410a75da70578e273438d18249918beaa3decc028"
+    },
+    "data-single.json": {
+      "family": "data",
+      "producer": "test_data_payloads.py::test_data_payload",
+      "command": "data prepare",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "2b0725a7d974984971aa620de571c2ff3e8699eeabf0e64daf587da019ffbea2"
+    },
+    "data-split-left.json": {
+      "family": "data",
+      "producer": "test_data_payloads.py::test_data_payload",
+      "command": "data split",
+      "outcome": "error",
+      "substitutions": [
+        "<val.h5 write error>"
+      ],
+      "sha256": "7f7e38db04e6d71a10a4a176fb2bd1ed41e24e729c05444fcab0f36156eee401"
+    },
+    "data-undefined.json": {
+      "family": "data",
+      "producer": "test_data_payloads.py::test_data_payload",
+      "command": "data describe",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "34c903dc92658120df86ab2e93a06a9513c6726b6477fc21e685b86fd401c2a5"
+    },
+    "environment-dev.json": {
+      "family": "environment",
+      "producer": "test_environment_payloads.py::test_environment_payload",
+      "command": "dev",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "f45b9fcdda0052dd6cd5057727fdab162a2dc1aaa1e124cf19b9ff104c3a5c75"
+    },
+    "environment-doc.json": {
+      "family": "environment",
+      "producer": "test_environment_payloads.py::test_environment_payload",
+      "command": "doc",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "9a4a8e201824bd378a60b747f548f538bb26b13da7235990d02ac24645c0dfd0"
+    },
+    "environment-env-conda.json": {
+      "family": "environment",
+      "producer": "test_environment_payloads.py::test_environment_payload",
+      "command": "env",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "8727cbbadbdea5bba986272ed0410fe4898ba32529415e81f6c9bee23db0211f"
+    },
+    "environment-env-outside.json": {
+      "family": "environment",
+      "producer": "test_environment_payloads.py::test_environment_payload",
+      "command": "env",
+      "outcome": "error",
+      "substitutions": [
+        "<cwd>"
+      ],
+      "sha256": "7e4614bd126889005889b6983234c966d44dc05b69111dc161108159ed632209"
+    },
+    "environment-info-broken-import.json": {
+      "family": "environment",
+      "producer": "test_environment_payloads.py::test_environment_payload",
+      "command": "info",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "ca41cc3d47b54bb3426966d12f755701d658491a93320fa981891ee15a42e63e"
+    },
+    "environment-info.json": {
+      "family": "environment",
+      "producer": "test_environment_payloads.py::test_environment_payload",
+      "command": "info",
+      "outcome": "ok",
+      "substitutions": [
+        "<runtime>"
+      ],
+      "sha256": "a0f6513406ac1567a791ef775d4699c329953a55af62af71e3b70c18446a9458"
+    },
+    "forecast-report-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest report",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "57feaee1cc09950549ac81ef7764ea86efde6f10a6937c0c23240b441ca5de4f"
+    },
+    "forecast-report-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest report",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "1366ca1e11ffdd41a319ecb1b6a004015493e5d30a1578129034bd5be1beb9e0"
+    },
+    "forecast-select-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest select",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "f631ceb3c622b99685200b6c7ef6ddaaaa9d5d2f307f91e23f0e8a4a1efbb4ea"
+    },
+    "forecast-select-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest select",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>",
+        "<time>"
+      ],
+      "sha256": "4f1bc0c9eadab850823861a2fc896f9bf3bf7e0e27abaff1a11163646e86cf7b"
+    },
+    "forecast-show-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest show",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "9d8343153965217b2a91385d1c1a40b6fb32e5b745213c7aafd19d8194dbd51a"
+    },
+    "forecast-show-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest show",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>",
+        "<time>"
+      ],
+      "sha256": "7469f4631442bcc6978a0c2d8ff69b4cc8e2facb83cbb272f1142f8c7607e680"
+    },
+    "forecast-status-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest status",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "ebfd729c2942cfd69cdca17865d49b08c3ddd2fe25c3af1183888ccad31f3920"
+    },
+    "forecast-status-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest status",
+      "outcome": "ok",
+      "substitutions": [
+        "<time>"
+      ],
+      "sha256": "c50edb89058c216a96d233042796793720e30cd1d458c7fcd91deb05d1e87e53",
+      "special": "empty"
+    },
+    "forecast-test-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest test",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "eca2070b78b9808a7db3236fa9048852faf43c5d30a8aafbe1463cfc4544c288"
+    },
+    "forecast-test-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest test",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "324d9bbf3411ed21325fe41fd7c1149553ec3df8c4de7fcce5df9da75727eeff"
+    },
+    "forecast-verify-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest verify",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "f1ece1344d594c549d9e681567b90c3b55761125327b8ef42b961967f83a801d"
+    },
+    "forecast-verify-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest verify",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "9f8c5d09b4cfa3ce111ab7ed74116b1596041f11aed4fac6eb5b69ec8f3c01cb"
+    },
+    "imputation-report-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation report",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "3225fa3765e2db0d53fc159094285c8e0fb21744d907481fc0ac5cb7f4c2c646"
+    },
+    "imputation-report-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation report",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "bffc7b2bf7c9c88617bd2e0dbc0c033a644d42c101d0e76640330fc4a02f9741"
+    },
+    "imputation-select-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation select",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "c33ccd2c1f4eec4700fdba86537f3291dfaa0d4d6961da8638b73c123e0edfb8"
+    },
+    "imputation-select-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation select",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>",
+        "<time>"
+      ],
+      "sha256": "d87a579cc9aac77fdefdd551d7c95140a59a7e73412d656a2c362c2f9d676973"
+    },
+    "imputation-show-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation show",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "20115eee4e9f44b5a62bfe294b6ce9335f49d38a8ae66d05fb462071d536de09"
+    },
+    "imputation-show-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation show",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "c189fcbe0f7b05dc3a0ee156537427e3fc66e4aaa3faa4c25443d4b8288f6aaa"
+    },
+    "imputation-test-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation test",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "ed73914962c6b151b4927091531e938fd546463382c54791fd8f3ec9ff9a3c8b"
+    },
+    "imputation-test-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation test",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "0517e916a37f1dd3a4763865af76682f8529cf7f2fc65a653f992b3c5a6a7d5f"
+    },
+    "imputation-verify-error.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation verify",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "7d36056c6f66934cad202b263d72f2cf6ae7cedb10feaef4d00b493ad3b16385"
+    },
+    "imputation-verify-ok.json": {
+      "family": "backtest",
+      "producer": "test_backtest_payloads.py::test_backtest_payload",
+      "command": "backtest imputation verify",
+      "outcome": "ok",
+      "substitutions": [
+        "<identity>"
+      ],
+      "sha256": "25dcbea096bbe5b84773a1f247d5ebd964369d4c782b22f25e3694c4544e6567"
+    },
+    "models-bad-stage.json": {
+      "family": "model",
+      "producer": "test_model_payloads.py::test_model_payload",
+      "command": "compose validate",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "f74ea3b7500affdf67ded46c03e9089182386a505200bc0fdfae303119f01f79"
+    },
+    "models-blocked.json": {
+      "family": "model",
+      "producer": "test_model_payloads.py::test_model_payload",
+      "command": "model inspect",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "30273b7ba1b61a3c22591f970809f76cbf916ae5e2a80b9ac078f216ea6a405c"
+    },
+    "models-dimensions.json": {
+      "family": "model",
+      "producer": "test_model_payloads.py::test_model_payload",
+      "command": "recommend",
+      "outcome": "ok",
+      "substitutions": [
+        "<path_to_train_data.h5>",
+        "<path_to_val_data.h5>"
+      ],
+      "sha256": "9620b9538526bfffc4f159b312cbd192762aa7777617c7d89d47ba3f5ccf6c9d"
+    },
+    "models-extension.json": {
+      "family": "model",
+      "producer": "test_model_payloads.py::test_model_payload",
+      "command": "model config",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "15eb608e7f14faf1944ce7179da622a55cf00448594ed521ed173519a4326e6b"
+    },
+    "models-legacy.json": {
+      "family": "model",
+      "producer": "test_model_payloads.py::test_model_payload",
+      "command": "model inspect",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "3794db49679a30045a522328ab842bbaaf4d887e6d66c62135deb15ec024ab53"
+    },
+    "models-linear.json": {
+      "family": "model",
+      "producer": "test_model_payloads.py::test_model_payload",
+      "command": "compose validate",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "04ef10b6e030acb7f109640c21218af5eed5405169c2d8590f6c9ee4474ca410"
+    },
+    "models-ports.json": {
+      "family": "model",
+      "producer": "test_model_payloads.py::test_model_payload",
+      "command": "block describe",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "c878a96853e543397b57edfdb8fc6646283c839c1233b178b39c563153e380f9"
+    },
+    "models-template.json": {
+      "family": "model",
+      "producer": "test_model_payloads.py::test_model_payload",
+      "command": "model config",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "2e3bdd22ca75fd49295ac35d7f1c192c8bcf795664f01447486e3eab28c10879"
+    },
+    "training-bad-all.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_training_payload",
+      "command": "benchmark",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "0bd31a4e1762eb7b33c179b0ca8a7d883cbd8e361ed062dfef64c93a15685ad5"
+    },
+    "training-bad-duplicate.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_training_payload",
+      "command": "benchmark",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "d3800b5a938f8d52a021b32f8ed3dd8a15de30947f1b95ed1d25091255c3079a"
+    },
+    "training-bad-hpo.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_training_payload",
+      "command": "hpo",
+      "outcome": "error",
+      "substitutions": [],
+      "sha256": "080438960eb9f116b1f97ad3045042878c29a47acb88f1223e1866bdc155f5a8"
+    },
+    "training-mixed.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_training_payload",
+      "command": "benchmark",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "940aa2a9f1266c377173a02b3d7fbd49fa72728c8f496b77ad37770adf8fcc57",
+      "special": "partial-worker"
+    },
+    "training-no-save.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_training_payload",
+      "command": "train",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "884202b7c09d9f6a9027d40ad5171af8285e9bacf8df8ab21b23bef8dda326a5"
+    },
+    "training-one-class.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_training_payload",
+      "command": "evaluate",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "dd0da6f1cc5e7fa4aff8236bfc88b91aa30dd5d54c40220999b361788e74958a"
+    },
+    "training-predict.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_training_payload",
+      "command": "predict",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "5ea02a18ff89ec1ebed2808e4ba7a89baf6960f6b5fa1ae3d3bac438b26c818a"
+    },
+    "training-scaled.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_training_payload",
+      "command": "evaluate",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "31be4c0521b0f7b1f1ad8dff0ce7b2b6481341cc974c340b1477122d8bd05c15"
+    },
+    "training-unknown.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_training_payload",
+      "command": "evaluate",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "0fb3104082077e434f9b8ec510c658bcb10141baa99ad8cf5f6e0609a4852c88"
+    }
+  }
+}

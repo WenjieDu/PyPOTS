@@ -180,7 +180,9 @@ def _show_step(doc, section, offset=None, *, run=RUN):
 
 
 def _golden(name, doc):
-    assert _normalized(doc) == _read(GOLDEN / (name + ".json"))
+    from golden_index import assert_golden
+
+    assert_golden(GOLDEN / (name + ".json"), _normalized(doc))
 
 
 @pytest.mark.parametrize("transport", TRANSPORTS)
@@ -201,17 +203,31 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
 
     def call(verb, variant, stage, *options, error=False, golden=False):
         args = [*prefix, verb, *map(str, options), "--json"]
-        if transport == "subprocess":
-            result = subprocess.run(
-                [sys.executable, "-c", "from pypots.cli.pypots_cli import main; main()", *args],
-                capture_output=True,
-                timeout=600,
-                check=False,
-            )
-            raw, code = result.stdout, result.returncode
-        else:
-            result = CliRunner().invoke(cli, args)
-            raw, code = result.stdout_bytes, result.exit_code
+        from tsa_cli_matrix import witness
+
+        if error:
+            level = {
+                "plan": 0,
+                "select": 1,
+                "show": 1,
+                "test": 2,
+                "verify": 3,
+                "report": 1 if sample else 4,
+                "status": 5,
+            }[verb]
+            variant = f"E{level}-{variant}"
+        with witness(variant, transport):
+            if transport == "subprocess":
+                result = subprocess.run(
+                    [sys.executable, "-c", "from pypots.cli.pypots_cli import main; main()", *args],
+                    capture_output=True,
+                    timeout=600,
+                    check=False,
+                )
+                raw, code = result.stdout, result.returncode
+            else:
+                result = CliRunner().invoke(cli, args)
+                raw, code = result.stdout_bytes, result.exit_code
         assert raw, result.stderr
         doc = core.load_child(raw)
         assert doc["command"] == " ".join([*prefix, verb]) and doc["payloads"] == 1
@@ -240,7 +256,7 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
     if task == "forecast":
         call("status", "missing", None, *ref, golden=True)
         RUN.mkdir()
-        assert call("status", "empty", None, *ref)["data"]["process"]["state"] == "not_started"
+        assert call("status", "empty", None, *ref, golden=True)["data"]["process"]["state"] == "not_started"
         configs = Path("configs")
         configs.mkdir()
         # Invalid overrides exercise both cuts without fitting a bank of models.

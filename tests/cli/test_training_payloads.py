@@ -252,6 +252,23 @@ def _check(case, doc):
             assert candidates[0]["metrics"] == {"scores": []}
         if case == "mixed":
             assert candidates[0] == {"model": "SAITS", "status": "failed"}
+            assert candidates[1]["model"] == "Mean" and candidates[1]["status"] == "completed"
+            failed_work = json.loads(Path("run/failures.json").read_bytes())
+            assert set(failed_work) == {"SAITS"} and failed_work["SAITS"]["type"] == "TypeError"
+            assert "n_steps" in failed_work["SAITS"]["message"]
+            metrics = json.loads(Path("run/Mean/metrics.json").read_bytes())
+            assert json.loads(Path("run/results.json").read_bytes()) == {
+                "task": "imputation",
+                "results": {"Mean": metrics},
+            }
+            assert {r["metric"]: r["value"] for r in candidates[1]["metrics"]["scores"]} == metrics
+            with h5py.File("run/Mean/predictions.h5") as result, h5py.File("test.h5") as source:
+                assert result.attrs["input_sha256"] == hashlib.sha256(Path("test.h5").read_bytes()).hexdigest()
+                actual = result["imputation"][:]
+                mask = np.isnan(source["X"][:])
+                assert mask.any() and np.isfinite(actual).all()
+                assert np.mean(abs(actual[mask] - source["X_ori"][:][mask])) == pytest.approx(metrics["mae"])
+
             assert doc["diagnostics"][0]["severity"] == "warning"
         if case == "neural":
             assert [r["model"] for r in files if r["role"] == "model"] == ["SAITS"]
@@ -284,6 +301,8 @@ def interrupt_writer(case, patch):
 @pytest.mark.parametrize("transport", ["in-process", "subprocess", "compact"])
 @pytest.mark.parametrize("case", CASES)
 def test_training_payload(tmp_path, monkeypatch, case, transport):
+    from tsa_cli_matrix import witness
+
     monkeypatch.chdir(tmp_path)
     _fixture(case)
     if transport == "compact":
@@ -295,11 +314,14 @@ def test_training_payload(tmp_path, monkeypatch, case, transport):
             "import pytest; from tests.cli.test_training_payloads import interrupt_writer; "
             f"interrupt_writer({case!r},pytest.MonkeyPatch()); "
         )
-    doc = run_payload([*CASES[case].split(), "--json"], transport, setup)
+    with witness(case, transport):
+        doc = run_payload([*CASES[case].split(), "--json"], transport, setup)
     _check(case, doc)
     if case in GOLDENS:
         golden = Path(__file__).with_name("golden") / f"training-{case}.json"
-        assert doc == json.loads(golden.read_text())
+        from golden_index import assert_golden
+
+        assert_golden(golden, doc)
 
 
 @pytest.mark.parametrize("root", [True, False])

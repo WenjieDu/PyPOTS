@@ -82,6 +82,7 @@ def test_input_error(path, command, tmp_path, monkeypatch):
         print("operation detail")
         raise ValueError("Invalid fixture input.")
 
+    monkeypatch.setenv("TSA_MATRIX_CASE", "!callback-replaced")
     monkeypatch.setattr(command, "callback", invalid_input)
     result = CliRunner().invoke(cli, [*path, *required_args(command, tmp_path), "--json"])
     response = assert_response(result, path, "error", 1)

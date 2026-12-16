@@ -89,12 +89,15 @@ def _normalize(doc):
 @pytest.mark.parametrize("transport", TRANSPORTS)
 @pytest.mark.parametrize("case", CASES)
 def test_environment_payload(tmp_path, monkeypatch, case, transport):
+    from tsa_cli_matrix import witness
+
     _prepare(case, tmp_path, monkeypatch)
     if transport == "compact":
         monkeypatch.setattr(core, "render", partial(core.render, bound=128))
     arguments, outcome, _, _ = CASES[case]
     args = arguments.split()
-    doc, code = _run([*args, "--json"], transport)
+    with witness(case, transport):
+        doc, code = _run([*args, "--json"], transport)
     assert (doc["command"], doc["status"], code) == (args[0], outcome, int(outcome == "error")), doc
     assert doc["payloads"] == 1 and not doc["questions"] and "stage" not in doc["data"]
     errors = [item for item in doc["diagnostics"] if item["severity"] == "error"]
@@ -114,7 +117,9 @@ def test_environment_payload(tmp_path, monkeypatch, case, transport):
         golden = GOLDEN / f"environment-{case}.json"
         if os.environ.get("PYPOTS_WRITE_GOLDEN") and transport == "in-process":
             golden.write_text(json.dumps(_normalize(doc), indent=2, ensure_ascii=False) + "\n")
-        assert _normalize(doc) == json.loads(golden.read_text())
+        from golden_index import assert_golden
+
+        assert_golden(golden, _normalize(doc))
 
 
 @pytest.mark.parametrize("args", [["env"], ["info", "--unknown-option"], ["doc", "--help"], ["dev", "--bogus"]])
