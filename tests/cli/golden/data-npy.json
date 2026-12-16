@@ -1,0 +1,36 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "data convert",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "format": "npy",
+    "artifacts": [
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "values.pkl",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "data",
+        "access": "written",
+        "path": {
+          "path": "converted.NPY.npy",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

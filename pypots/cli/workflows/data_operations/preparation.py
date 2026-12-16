@@ -8,6 +8,9 @@ import os
 
 import click
 
+from ...agent_contract import _active
+from ...data_payloads import h5_writer, read, save_h5, save_state, verify_source
+
 
 def prepare_files(
     input_path,
@@ -193,8 +196,6 @@ def prepare_with_pipeline(
     else:
         kwargs_preprocessing = {}
 
-    from ....data.saving.h5 import save_dict_into_h5
-
     kwargs = dict(
         csv_path=input_path,
         task=task,
@@ -238,12 +239,14 @@ def prepare_with_pipeline(
         if "ingestion_plan" not in inspect.signature(prepare_for_pypots).parameters:
             raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages")
         kwargs["ingestion_plan"] = ingestion_plan
+    source = read(input_path, split_role=set_type)
     result = prepare_for_pypots(**kwargs)
 
     X = result["X"]
     X_ori = result["X_ori"]
     registry = result["registry"]
     profile = result["profile"]
+    verify_source(input_path, source, getattr(registry, "source_sha256", None))
 
     n_windows, n_steps, n_features = X.shape
     n_samples = len(registry.original_sample_ids)
@@ -258,41 +261,32 @@ def prepare_with_pipeline(
 
     # Save H5
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-    save_dict_into_h5(data_dict, output_path)
+    save_h5(data_dict, output_path, split_role=set_type)
     if hasattr(registry, "prediction_binding"):
-        import h5py
-
-        with h5py.File(output_path, "a") as handle:
+        with h5_writer(output_path) as handle:
             handle.attrs["pypots_binding"] = json.dumps(registry.prediction_binding())
             handle.attrs["split_role"] = set_type
             if ingestion_plan is not None:
                 handle.attrs["ingestion_plan_sha256"] = ingestion_plan["sha256"]
                 if ingestion_plan.get("execution_identity"):
                     handle.attrs["ingestion_execution_sha256"] = ingestion_plan["execution_identity"]["sha256"]
-            if "feature_semantics" in result:
-                handle.attrs["feature_semantics"] = json.dumps(result["feature_semantics"], allow_nan=False)
-                with open(os.path.splitext(output_path)[0] + "_units.json", "w") as stream:
-                    json.dump(result["feature_semantics"], stream, indent=2, allow_nan=False)
-            if "task_state" in result:
-                handle.attrs["task_state"] = json.dumps(result["task_state"], allow_nan=False)
-                with open(os.path.splitext(output_path)[0] + "_task_state.json", "w") as stream:
-                    json.dump(result["task_state"], stream, indent=2, allow_nan=False)
-            if "scaler_state" in result:
-                from ai4ts.data_protocols.preparation.scaling import save_scaler
-
-                handle.attrs["scaler_state"] = json.dumps(result["scaler_state"], allow_nan=False)
-                save_scaler(result["scaler_state"], os.path.splitext(output_path)[0] + "_scaler.json")
+            for key, role in (("feature_semantics", "units"), ("task_state", "task_state"), ("scaler_state", "scaler")):
+                if key in result:
+                    handle.attrs[key] = json.dumps(result[key], allow_nan=False)
+                    save_state(
+                        result[key], os.path.splitext(output_path)[0] + f"_{role}.json", role, split_role=set_type
+                    )
 
     # Save registry alongside the H5 file
     registry_path = os.path.splitext(output_path)[0] + "_registry.json"
-    registry.to_json(registry_path)
+    save_state(registry, registry_path, "registry", split_role=set_type)
     logger.info(f"  Registry saved: {registry_path}")
 
     valid = np.asarray(result.get("valid_mask", np.ones_like(X_ori, dtype=bool)), dtype=bool)
     natural_missing_rate = np.isnan(X_ori)[valid].mean()
     actual_missing_rate = np.isnan(X)[valid].mean()
 
-    return {
+    summary = {
         "n_samples": n_samples,
         "n_windows": n_windows,
         "n_steps": n_steps,
@@ -312,6 +306,17 @@ def prepare_with_pipeline(
         **({"task_state": result["task_state"]} if "task_state" in result else {}),
         **({"feature_semantics": result["feature_semantics"]} if "feature_semantics" in result else {}),
     }
+
+    if (response := _active.get()) is not None:
+        row = {key: summary[key] for key in ("n_samples", "n_windows", "n_steps", "n_features", "strategy")}
+        row["split_role"] = set_type
+        if getattr(registry, "feature_columns", None) is not None:
+            row["feature_columns"] = registry.feature_columns
+        for key in ("natural_missing_rate", "actual_missing_rate"):
+            if valid.any() and np.isfinite(summary[key]):
+                row[key] = summary[key]
+        response.data.setdefault("splits", []).append(row)
+    return summary
 
 
 def save_bound_predictions(predictions, output_path, input_path):

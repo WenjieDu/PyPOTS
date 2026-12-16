@@ -32,3 +32,18 @@ large queries in either process. The compact route forces a 128-byte bound
 and verifies the full detail and empty compact data. An occupied detail file
 is a root control before the leaf runs and does not count as coverage. No command in this family asks
 a question or publishes a lifecycle stage.
+
+# Data responses
+
+Run `tests/cli/test_data_payloads.py` to check the `data-*.json` generation 1
+responses in all three transports. They cover an inferred validation split,
+ordered H5 members, undefined reductions, an incomplete set of benchmark
+splits, seeded partitioning, NumPy suffix handling, semantic CSV export,
+a malformed X and an interrupted partition. Fixtures use local arrays and
+tables. Catalog and benchmark dependencies supply synthetic inputs.
+
+Verify the complete envelope or detail, marker, exit code, empty compact
+data, path bases, existence, access, split counts and every reported size
+and digest before comparison. Only the system-specific HDF5 error text
+for the occupied validation destination is normalized, after checking its
+filename. These commands have no lifecycle stage or question outcome.

@@ -5,6 +5,8 @@
 
 import click
 
+from ..agent_contract import publish
+from ..backtest.payloads import path
 from ..base import safe_print
 from ..workflows.data_operations.benchmarks import load_benchmark_dataset
 
@@ -47,3 +49,11 @@ def data_load(dataset, output_dir, subset, rate, n_steps, pattern, preprocessing
     safe_print(f"\n  Saved to: {output_dir}/")
     safe_print("    train.h5  val.h5  test.h5")
     safe_print(f"{'=' * 60}\n")
+    publish(
+        {
+            "dataset": dataset,
+            "output_dir": path(output_dir),
+            "artifacts": [],
+            **({"seed": seed} if preprocessing else {}),
+        }
+    )

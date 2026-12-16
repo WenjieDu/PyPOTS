@@ -118,18 +118,22 @@ def config_writer(stream, config, destination):
                         response.writes.append((destination, config["model"]["name"], info))
 
 
+def matches_file(file, original):
+    try:
+        current = os.stat(file)
+    except OSError:
+        return False
+    return os.path.samestat(original, current) and (original.st_size, original.st_mtime_ns, original.st_ctime_ns) == (
+        current.st_size,
+        current.st_mtime_ns,
+        current.st_ctime_ns,
+    )
+
+
 def config_artifacts(response):
     failed = any(item["severity"] == "error" for item in response.diagnostics)
     for file, model, original in response.writes:
-        try:
-            current = os.stat(file)
-        except OSError:
-            continue
-        if os.path.samestat(original, current) and (original.st_size, original.st_mtime_ns, original.st_ctime_ns) == (
-            current.st_size,
-            current.st_mtime_ns,
-            current.st_ctime_ns,
-        ):
+        if matches_file(file, original):
             response.data.setdefault("artifacts", []).append(
                 {
                     "role": "config",

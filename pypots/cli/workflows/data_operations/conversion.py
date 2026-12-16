@@ -8,6 +8,9 @@ import shlex
 
 import click
 
+from ...agent_contract import CommandError, machine_requested, publish
+from ...data_payloads import invalid, read, save_h5, writer
+
 
 def convert_data(input_path, output_path):
     """Convert an array or dictionary between the supported file formats."""
@@ -29,6 +32,7 @@ def convert_data(input_path, output_path):
 
     logger.info(f"Converting {input_path} ({input_ext}) -> {output_path} ({output_ext})")
 
+    read(input_path)
     # load input data
     if input_ext == ".csv":
         import pandas as pd
@@ -43,27 +47,46 @@ def convert_data(input_path, output_path):
         data = dict(np.load(input_path))
         logger.info(f"Loaded NumPy archive with keys: {list(data.keys())}")
     elif input_ext == ".pkl":
-        from ....data.saving.pickle import pickle_load
+        from ....data.saving.pickle import _load, pickle_load
 
-        data = pickle_load(input_path)
+        if machine_requested():
+            try:
+                data = _load(input_path)
+            except Exception as error:  # noqa: BLE001 - pickle can raise arbitrary loader exceptions
+                invalid("pickle", message=f"Cannot read pickle input: {error}")
+        else:
+            data = pickle_load(input_path)
         if not isinstance(data, dict):
             data = {"X": data}
         logger.info(f"Loaded Pickle data with keys: {list(data.keys())}")
     else:
         raise ValueError(f"Unsupported input format: {input_ext}. Supported: .csv, .npy, .npz, .pkl")
 
+    if machine_requested() and not all(isinstance(key, str) for key in data):
+        invalid("pickle.keys")
     # save output data
     if output_ext == ".h5":
-        from ....data.saving.h5 import save_dict_into_h5
-
-        save_dict_into_h5(data, output_path)
-    elif output_ext == ".npy":
+        save_h5(data, output_path)
+    elif output_ext == ".npy" and not machine_requested():
         np.save(output_path, data["X"])
+    elif output_ext == ".npy":
+        if "X" not in data or data["X"] is None or isinstance(data["X"], dict):
+            invalid("X")
+        file = output_path if output_path.endswith(".npy") else output_path + ".npy"
+        with writer(open(file, "wb"), file) as stream:
+            np.save(stream, data["X"])
     elif output_ext == ".pkl":
-        from ....data.saving.pickle import pickle_dump
+        from ....data.saving.pickle import _dump, pickle_dump
 
-        pickle_dump(data, output_path)
+        if machine_requested():
+            try:
+                _dump(data, output_path, writer)
+            except Exception as error:
+                raise CommandError(f"Cannot write pickle output: {error}", category="ENVIRONMENT") from error
+        else:
+            pickle_dump(data, output_path)
     else:
         raise ValueError(f"Unsupported output format: {output_ext}. Use .h5 or .pkl, or .npy with PKL input.")
 
+    publish({"format": output_ext[1:]})
     logger.info(f"Successfully converted and saved to {output_path}")

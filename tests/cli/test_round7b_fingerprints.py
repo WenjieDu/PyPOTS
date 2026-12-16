@@ -384,6 +384,7 @@ def test_fingerprints_ast_coverage():
         "cli/backtest/anomaly.py": {"REPORT_MISMATCH": 1},
         "cli/backtest/imputation.py": {"REPORT_MISMATCH": 1},
         "cli/backtest/report.py": {"REPORT_MISMATCH": 1},
+        "cli/data_payloads.py": {"DATASET_INVALID": 1},
         "cli/data/prepare.py": {"PLAN_INPUT_MISMATCH": 1, "PLAN_OVERRIDE_MISMATCH": 1},
         "cli/workflows/data_operations/partitioning.py": {"PREDICTION_BINDING_MISMATCH": 1},
         "cli/workflows/evaluation/anomaly.py": {"DATASET_INVALID": 7},

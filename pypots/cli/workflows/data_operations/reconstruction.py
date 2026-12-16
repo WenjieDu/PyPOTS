@@ -10,7 +10,41 @@ import click
 
 from pypots.utils.refusals import refusal
 
+from ...agent_contract import publish
+from ...data_payloads import check_scaler, invalid, load_h5, read, verify_source, writer
 from .preparation import require_source_bridge
+
+
+def _registry(cls, file):
+    try:
+        registry = cls.from_json(file)
+    except (ValueError, TypeError, AttributeError, KeyError) as error:
+        if getattr(error, "reason", None):
+            field = error.details.get("check", "structure")
+            raise click.ClickException(f"Invalid registry {field}: {error}") from error
+        invalid("registry", message=f"Invalid registry: {error}")
+    for name in ("format_version", "source_row_count", "n_pred_steps", "window_stride"):
+        value = getattr(registry, name)
+        if type(value) is not int or value < 0:
+            invalid("registry." + name)
+    for name in (
+        "task_type",
+        "strategy",
+        "source_sha256",
+        "ordering",
+        "window_phase",
+        "scaler_sha256",
+        "task_state_sha256",
+    ):
+        if not isinstance(getattr(registry, name), str):
+            invalid("registry." + name)
+    for name in ("feature_columns", "target_features", "columns"):
+        values = getattr(registry, name)
+        if len(set(values)) != len(values):
+            invalid("registry." + name)
+    if not isinstance(registry.split_info, dict):
+        invalid("registry.split_info")
+    return registry
 
 
 def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
@@ -27,11 +61,12 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
             "The 'ai4ts' package is required for data reconstruction. Install it with: pip install ai4ts"
         )
 
-    from ....data.saving.h5 import load_dict_from_h5
+    import numpy as np
 
     logger.info(f"Loading predictions from: {predictions}")
-    loaded = load_dict_from_h5(predictions)
-    registry = WindowRegistry.from_json(registry_path)
+    loaded = load_h5(predictions)
+    read(registry_path, "registry")
+    registry = _registry(WindowRegistry, registry_path)
     if os.path.lexists(output_path):
         raise refusal(
             click.ClickException(
@@ -54,6 +89,15 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
     if key not in loaded:
         raise click.ClickException(f"Key '{key}' not found in {predictions}. Set --key to one of {list(loaded)}.")
     pred_array = loaded[key]
+    if not isinstance(pred_array, np.ndarray) or pred_array.shape != (
+        registry.n_windows,
+        registry.window_size,
+        registry.n_features,
+    ):
+        invalid(key, "rank")
+    if pred_array.dtype.kind not in "iuf":
+        invalid(key, "dtype")
+    publish({"mode": "source_csv" if source_csv else "array", "key": key})
     logger.info(f"Predictions shape: {pred_array.shape}")
 
     logger.info(f"Loading registry from: {registry_path}")
@@ -68,23 +112,44 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
 
         from ..evaluation.ground_truth import load_imputation_ground_truth
 
-        load_imputation_ground_truth(predictions)
-        with h5py.File(predictions) as handle:
-            binding = json.loads(handle.attrs.get("pypots_binding", "{}"))
-            scaler_state = json.loads(handle.attrs["scaler_state"]) if "scaler_state" in handle.attrs else None
+        read_source = read(source_csv)
+        try:
+            with h5py.File(predictions) as handle:
+                field = "pypots_binding"
+                binding = json.loads(handle.attrs.get(field, "{}"))
+                if not isinstance(binding, dict):
+                    invalid(field)
+                field = "scaler_state"
+                scaler_state = None
+                if field in handle.attrs:
+                    scaler_state = json.loads(handle.attrs[field])
+                    check_scaler(scaler_state)
+        except (ValueError, TypeError):
+            invalid(field)
+        try:
+            load_imputation_ground_truth(predictions)
+        except (ValueError, TypeError, KeyError, AttributeError) as error:
+            field = (getattr(error, "details", None) or {}).get("field", "pypots_binding")
+            raise click.ClickException(f"Invalid {field} binding: {error}") from error
         try:
             options = {"scaler_state": scaler_state} if scaler_state is not None else {}
             output_df = reconstruct_semantic_csv(pred_array, registry, source_csv, binding, **options)
         except ValueError as error:
             raise click.ClickException(str(error)) from error
+        verify_source(source_csv, read_source, registry.source_sha256)
         parent = os.path.dirname(os.path.abspath(output_path))
         os.makedirs(parent, exist_ok=True)
         temporary = None
         try:
-            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=parent, delete=False) as stream:
+            with writer(
+                tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=parent, delete=False), output_path
+            ) as stream:
                 temporary = stream.name
                 output_df.to_csv(stream, index=False)
-            os.link(temporary, output_path)
+                stream.flush()
+                os.link(temporary, output_path)
+                os.unlink(temporary)
+                temporary = None
         finally:
             if temporary:
                 os.unlink(temporary)
@@ -96,7 +161,10 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
     )
 
     # Reconstruct
-    reconstructed = reconstruct_from_predictions(pred_array, registry)
+    try:
+        reconstructed = reconstruct_from_predictions(pred_array, registry)
+    except ValueError as error:
+        raise click.ClickException(f"Invalid registry or predictions: {error}") from error
     logger.info(f"Reconstructed {len(reconstructed)} samples")
 
     # Convert to CSV with SAMPLE_ID
@@ -112,6 +180,9 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
     output_df = pd.concat(frames, ignore_index=True)
 
     os.makedirs(os.path.dirname(os.path.abspath(output_path)), exist_ok=True)
-    output_df.to_csv(output_path, index=False)
+    from pandas.io.common import infer_compression
+
+    with writer(open(output_path, "wb"), output_path) as stream:
+        output_df.to_csv(stream, index=False, compression=infer_compression(output_path, "infer"))
 
     return reconstructed, n_features

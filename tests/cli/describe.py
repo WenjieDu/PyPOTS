@@ -30,9 +30,10 @@ def test_describe_h5_preserves_text_and_json(tmp_path, extension):
     value = json.loads(machine.stdout)["data"]
     assert value["format"] == "h5"
     assert (value["n_samples"], value["n_steps"], value["n_features"]) == (2, 2, 1)
-    assert set(value["keys"]) == {"X", "y"}
-    assert value["keys"]["X"]["shape"] == [2, 2, 1]
-    assert value["keys"]["X"]["missing_rate"] == 0.25
+    assert [item["key"] for item in value["keys"]] == ["X", "y"]
+    x = next(item for item in value["keys"] if item["key"] == "X")
+    assert x["shape"] == [2, 2, 1]
+    assert x["missing_rate"] == 0.25
     assert path.read_bytes() == before
 
 

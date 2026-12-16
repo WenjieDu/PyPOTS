@@ -5,7 +5,9 @@
 
 import click
 
+from ..agent_contract import publish
 from ..base import safe_print
+from ..data_payloads import invalid
 from ..workflows.data_operations.benchmarks import BENCHMARK_PROCESSORS, benchmark_processor
 
 
@@ -16,7 +18,17 @@ def data_list():
     from benchpots import datasets as processors
 
     safe_print("Benchmark datasets")
-    for dataset in sorted(set(tsdb.list()) | BENCHMARK_PROCESSORS.keys()):
-        availability = "H5 loader" if callable(benchmark_processor(dataset, processors)) else "catalog only"
+    catalog = tsdb.list()
+    if isinstance(catalog, (str, bytes)) or not hasattr(catalog, "__iter__"):
+        invalid("datasets")
+    names = list(catalog) + list(BENCHMARK_PROCESSORS)
+    if not all(isinstance(name, str) for name in names):
+        invalid("dataset")
+    datasets = []
+    for dataset in sorted(set(names)):
+        available = callable(benchmark_processor(dataset, processors))
+        datasets.append({"dataset": dataset, "h5_loader": available})
+        availability = "H5 loader" if available else "catalog only"
         safe_print(f"  {dataset} [{availability}]")
     safe_print("Use 'pypots-cli data load --dataset NAME --output_dir DIR' for entries marked H5 loader.")
+    publish({"datasets": datasets})

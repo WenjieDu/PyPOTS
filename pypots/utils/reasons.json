@@ -1433,6 +1433,23 @@
         }
       },
       "protects": "A run stage is supported by the current selection and any deciding test receipt."
+    },
+    "DATA_STATISTIC_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "A numeric dataset reduction has no finite real result.",
+      "groups": [
+        "verification_findings"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/data_operations/description.py",
+      "fix_variants": {}
     }
   }
 }

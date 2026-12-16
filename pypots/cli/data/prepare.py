@@ -5,6 +5,7 @@
 
 import os
 import shlex
+from contextlib import contextmanager
 from pathlib import Path
 
 import click
@@ -12,16 +13,31 @@ import click
 from pypots.utils.refusals import refusal
 
 from ..agent_contract import publish
+from ..backtest.payloads import path as public_path
 from ..base import safe_print
+from ..data_payloads import check_scaler, invalid, read
 from ..workflows.data_operations.preparation import prepare_files, require_source_bridge
 
 
-def _declaration(path):
+@contextmanager
+def _supplied(field):
+    try:
+        yield
+    except (ValueError, TypeError, KeyError, AttributeError, IndexError, OverflowError) as error:
+        if getattr(error, "category", None):
+            name = (getattr(error, "details", None) or {}).get("field", field)
+            raise click.ClickException(f"Invalid {field} ({name}): {error}") from error
+        invalid(field, message=f"Invalid {field}: {error}")
+
+
+def _declaration(path, role):
     """Decode a supplied JSON declaration; AI4TS types bad JSON, a non-object root and non-finite values."""
     from ai4ts.data_protocols.temporal.sources import declaration
 
     # declaration() refuses a link itself, so pass the file that the named path resolves to.
-    return declaration(Path(path).resolve())
+    read(path, role)
+    with _supplied(role):
+        return declaration(Path(path).resolve())
 
 
 def _refuse_saved_results(*paths):
@@ -173,22 +189,29 @@ def data_prepare(
     ):
         require_source_bridge()
     if task_state:
-        task_state = _declaration(task_state)
+        task_state = _declaration(task_state, "task_state")
+        if "version" in task_state and type(task_state["version"]) is not int:
+            invalid("task_state.version")
+        if task_state.get("scaler_state") is not None:
+            check_scaler(task_state["scaler_state"])
     if feature_units is not None:
-        feature_units = _declaration(feature_units)
+        feature_units = _declaration(feature_units, "units")
     if unit_state is not None:
-        unit_state = _declaration(unit_state)
+        unit_state = _declaration(unit_state, "units")
     if target_features is not None:
         target_features = [c.strip() for c in target_features.split(",")]
     scaler_state = None
     if scaler:
         from ai4ts.data_protocols.preparation.scaling import load_scaler
 
-        scaler_state = load_scaler(scaler)
+        read(scaler, "scaler")
+        with _supplied("scaler"):
+            scaler_state = load_scaler(scaler)
+        check_scaler(scaler_state)
     if preprocessing and batch_mode and not train_path and scaler_state is None:
         raise click.UsageError("standard-v1 requires training input or --scaler")
     if schema_mapping:
-        schema_mapping = _declaration(schema_mapping)
+        schema_mapping = _declaration(schema_mapping, "schema_mapping")
     if require_pipeline and batch_mode and not train_path:
         raise click.UsageError("Source-aware batch preparation requires --train to fix feature/window configuration.")
 
@@ -206,8 +229,10 @@ def data_prepare(
             from ai4ts.data_protocols.preparation.plan_files import read_ingestion_plan
 
             # A plan has its own reader: AI4TS writes indented plans that can exceed the generic declaration size cap.
-            ingestion_plan = read_ingestion_plan(Path(ingestion_plan))
-            validate_ingestion_plan(ingestion_plan, input_path)
+            read(ingestion_plan, "plan")
+            with _supplied("plan"):
+                ingestion_plan = read_ingestion_plan(Path(ingestion_plan))
+                validate_ingestion_plan(ingestion_plan, input_path)
         except ImportError as error:
             raise click.ClickException("Installed AI4TS lacks ingestion plans; install matching packages") from error
         if task is not None and task != ingestion_plan["request"]["task"]:
@@ -237,30 +262,32 @@ def data_prepare(
 
     if ingestion_plan is None:
         _refuse_saved_results(input_path, train_path, val_path, test_path)
-    all_summaries = prepare_files(
-        input_path,
-        output_path,
-        train_path,
-        val_path,
-        test_path,
-        output_dir,
-        task,
-        set_type,
-        missing_rate,
-        window_size,
-        seed,
-        logger,
-        schema_mapping,
-        allow_irregular,
-        preprocessing,
-        scaler_state,
-        task_state,
-        n_pred_steps,
-        target_features,
-        feature_units,
-        unit_state,
-        ingestion_plan,
-    )
+    publish({"task": task, **({"output_dir": public_path(output_dir)} if batch_mode else {})})
+    with _supplied("input"):
+        all_summaries = prepare_files(
+            input_path,
+            output_path,
+            train_path,
+            val_path,
+            test_path,
+            output_dir,
+            task,
+            set_type,
+            missing_rate,
+            window_size,
+            seed,
+            logger,
+            schema_mapping,
+            allow_irregular,
+            preprocessing,
+            scaler_state,
+            task_state,
+            n_pred_steps,
+            target_features,
+            feature_units,
+            unit_state,
+            ingestion_plan,
+        )
 
     safe_print(f"Data preparation complete — {task}")
     for s in all_summaries:
@@ -282,5 +309,3 @@ def data_prepare(
     safe_print(f"  pypots-cli data describe --input {desc_target}")
     if role == "train":
         safe_print(f"  pypots-cli recommend --task {task} --data {desc_target}")
-
-    publish({"task": task, "output_dir": str(output_dir)})

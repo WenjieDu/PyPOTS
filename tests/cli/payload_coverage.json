@@ -1588,6 +1588,344 @@
       "compact": {
         "unreachable": "recommend publishes its result or refuses without adding questions. Missing required options are usage controls."
       }
+    },
+    {
+      "command": "data prepare",
+      "variant": "single",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[single-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[single-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[single-compact]"
+    },
+    {
+      "command": "data prepare",
+      "variant": "batch",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[batch-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[batch-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[batch-compact]"
+    },
+    {
+      "command": "data prepare",
+      "variant": "plan",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[plan-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[plan-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[plan-compact]"
+    },
+    {
+      "command": "data prepare",
+      "variant": "bad-roles",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[bad-roles-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[bad-roles-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[bad-roles-compact]"
+    },
+    {
+      "command": "data prepare",
+      "variant": "sidecar-left",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[sidecar-left-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[sidecar-left-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[sidecar-left-compact]"
+    },
+    {
+      "command": "data describe",
+      "variant": "members",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[members-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[members-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[members-compact]"
+    },
+    {
+      "command": "data describe",
+      "variant": "empty",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[empty-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[empty-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[empty-compact]"
+    },
+    {
+      "command": "data describe",
+      "variant": "undefined",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[undefined-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[undefined-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[undefined-compact]"
+    },
+    {
+      "command": "data describe",
+      "variant": "bad-h5",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[bad-h5-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[bad-h5-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[bad-h5-compact]"
+    },
+    {
+      "command": "data list",
+      "variant": "union",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[union-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[union-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[union-compact]"
+    },
+    {
+      "command": "data list",
+      "variant": "bad-catalog",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[bad-catalog-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[bad-catalog-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[bad-catalog-compact]"
+    },
+    {
+      "command": "data load",
+      "variant": "plain",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[plain-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[plain-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[plain-compact]"
+    },
+    {
+      "command": "data load",
+      "variant": "standard",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[standard-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[standard-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[standard-compact]"
+    },
+    {
+      "command": "data load",
+      "variant": "bad-processor",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[bad-processor-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[bad-processor-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[bad-processor-compact]"
+    },
+    {
+      "command": "data load",
+      "variant": "load-left",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[load-left-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[load-left-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[load-left-compact]"
+    },
+    {
+      "command": "data split",
+      "variant": "shuffle",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[shuffle-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[shuffle-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[shuffle-compact]"
+    },
+    {
+      "command": "data split",
+      "variant": "bad-x",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[bad-x-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[bad-x-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[bad-x-compact]"
+    },
+    {
+      "command": "data split",
+      "variant": "split-left",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[split-left-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[split-left-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[split-left-compact]"
+    },
+    {
+      "command": "data convert",
+      "variant": "h5",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[h5-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[h5-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[h5-compact]"
+    },
+    {
+      "command": "data convert",
+      "variant": "npy",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[npy-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[npy-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[npy-compact]"
+    },
+    {
+      "command": "data convert",
+      "variant": "pkl",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[pkl-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[pkl-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[pkl-compact]"
+    },
+    {
+      "command": "data convert",
+      "variant": "bad-pickle",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[bad-pickle-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[bad-pickle-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[bad-pickle-compact]"
+    },
+    {
+      "command": "data convert",
+      "variant": "convert-left",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[convert-left-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[convert-left-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[convert-left-compact]"
+    },
+    {
+      "command": "data reconstruct",
+      "variant": "legacy",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[legacy-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[legacy-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[legacy-compact]"
+    },
+    {
+      "command": "data reconstruct",
+      "variant": "explicit",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[explicit-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[explicit-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[explicit-compact]"
+    },
+    {
+      "command": "data reconstruct",
+      "variant": "unique",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[unique-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[unique-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[unique-compact]"
+    },
+    {
+      "command": "data reconstruct",
+      "variant": "semantic",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[semantic-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[semantic-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[semantic-compact]"
+    },
+    {
+      "command": "data reconstruct",
+      "variant": "csv-left",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[csv-left-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[csv-left-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[csv-left-compact]"
+    },
+    {
+      "command": "data reconstruct",
+      "variant": "bad-key",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[bad-key-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[bad-key-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[bad-key-compact]"
+    },
+    {
+      "command": "data reconstruct",
+      "variant": "occupied",
+      "outcome": "error",
+      "in-process": "tests/cli/test_data_payloads.py::test_data_payload[occupied-in-process]",
+      "subprocess": "tests/cli/test_data_payloads.py::test_data_payload[occupied-subprocess]",
+      "compact": "tests/cli/test_data_payloads.py::test_data_payload[occupied-compact]"
+    },
+    {
+      "command": "data prepare",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "data prepare completes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "data prepare completes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "data prepare completes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "data describe",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "data describe completes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "data describe completes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "data describe completes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "data list",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "data list completes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "data list completes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "data list completes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "data load",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "data load completes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "data load completes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "data load completes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "data split",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "data split completes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "data split completes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "data split completes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "data convert",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "data convert completes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "data convert completes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "data convert completes or raises without adding questions. Missing options are usage controls."
+      }
+    },
+    {
+      "command": "data reconstruct",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "data reconstruct completes or raises without adding questions. Missing options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "data reconstruct completes or raises without adding questions. Missing options are usage controls."
+      },
+      "compact": {
+        "unreachable": "data reconstruct completes or raises without adding questions. Missing options are usage controls."
+      }
     }
   ]
 }
