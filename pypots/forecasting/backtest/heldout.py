@@ -4,12 +4,14 @@
 # License: BSD-3-Clause
 
 from numbers import Integral
+from pathlib import Path
 
 from ai4ts.evaluation.bootstrap import bootstrap_settings
 from ai4ts.evaluation.positions import forecast_bootstrap_grid, positions_from_registry
 from ai4ts.evaluation.receipts import (
     check_artifacts,
     complete_test,
+    read_json,
     read_receipts,
     read_recorded_task_state,
     read_run,
@@ -26,6 +28,7 @@ from .attempts import scoring_attempt
 from .baselines import baseline_predictions
 from .candidates import build_candidate
 from .data import model_data, prepare_test
+from .inputs import check_schedule
 
 
 def validate_bootstrap(plan, *, replicates, block, source=None):
@@ -54,6 +57,7 @@ def test_run(
     output, replicates, block, command=(), *, predict_external=None, mode="first", reason=None, shared_blocks=True
 ):
     """Record access before preparing or predicting on the test split."""
+    output = Path(output)
     with run_lock(output):
         manifest, source, plan = read_run(output)
         selection, _, _ = read_receipts(output, selection=True)
@@ -62,6 +66,7 @@ def test_run(
             raise ValueError("This run has external candidates. Use its originating workflow to evaluate test.")
         # The frozen state is a digest-checked run record: check it before test access is recorded.
         check_artifacts(output, manifest)
+        check_schedule(read_json(output / "run.json"), plan, selection, output=output)
         state = read_recorded_task_state(output / "task_state.json", "forecasting")
         if block is None and not shared_blocks:
             block = "7d"  # the legacy entity-specific draw keeps its earlier default

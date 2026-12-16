@@ -30,6 +30,7 @@ from .candidate_training import _evaluate_candidate, _fit_candidate
 from .candidates import build_candidate, forecasting_device, probe_candidate
 from .configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE, _candidate_config, _candidate_inputs, candidate_variants
 from .data import prepare_validation
+from .inputs import check_schedule, scheduled_inputs, scheduled_variants
 from .recommendations import _inconclusive_candidates, _next_steps
 from .selection_receipts import read_selection_run, selection_protocol, selection_summary
 from .tuning import search_options
@@ -74,6 +75,7 @@ def select(
     orchestrator_id=None,
     selection_metric="macro_mae",
     tie_margin=0,
+    variant_schedule=None,
 ):
     """Compare forecasting methods on validation and save a source-bound choice.
 
@@ -128,9 +130,13 @@ def select(
     names = [] if baselines_only else [name.strip() for name in candidates.split(",")]
     if len(names) != len(set(names)) or any(name not in available for name in names):
         raise ValueError("Use unique --candidates names from pypots-cli model list --task forecasting.")
+    schedule = scheduled_inputs(plan, names, targets_only, variant_schedule)
+    if schedule and tune_trials:
+        raise SelectionUsageError("Scheduled arms use frozen overrides. Drop --tune_trials or use ordinary variants.")
     variants = candidate_variants(plan, targets_only)
 
     identity = {
+        **schedule,
         **({"orchestrator": orchestrator_id} if orchestrator_id is not None else {}),
         **({"selection_metric": selection_metric} if selection_metric != "macro_mae" else {}),
         **({"tie_margin": tie_margin} if tie_margin else {}),
@@ -154,10 +160,21 @@ def select(
             splits, properties = _candidate_inputs(train, val, variants)
             seconds_left = budget_seconds if orchestrate is not None else budget_seconds - (monotonic() - started)
             estimate = _estimate_candidates(
-                names, variants, configs, splits, properties, device, seed, max_epochs, seconds_left, measure
+                names,
+                variants,
+                configs,
+                splits,
+                properties,
+                device,
+                seed,
+                max_epochs,
+                seconds_left,
+                measure,
+                schedule.get("variant_schedule"),
             )
             result = {
                 "status": "estimated",
+                **schedule,
                 "budget_seconds": budget_seconds,
                 "estimated_seconds": sum(row.get("estimated_seconds", 0) for row in estimate),
                 "estimate_scope": "anchor_configurations" if tune_trials else "candidate_configurations",
@@ -169,6 +186,14 @@ def select(
         manifest_path, previous, access, state, names, paths = read_selection_run(
             output, state_path, resume, identity, source, baselines_only, names, variants, configs
         )
+        if schedule:
+            check_schedule(state, plan)
+            # Validate the actual, variant-specific configuration before publishing
+            # a run or fitting any candidate, not after earlier arms have trained.
+            train, val, raw = prepare_validation(source, plan)
+            splits, properties = _candidate_inputs(train, val, variants)
+            if "ModernTCN" in names:
+                _candidate_config("ModernTCN", "full", properties, paths["ModernTCN"]["full"], device, scheduled=True)
         previously_spent = recorded_budget(output)
 
         training_started = started if orchestrate is None else None
@@ -197,7 +222,8 @@ def select(
             for pending in (output / "candidates").glob("*/.*.pending"):
                 shutil.rmtree(pending)
 
-        train, val, raw = prepare_validation(source, plan)
+        if not schedule:
+            train, val, raw = prepare_validation(source, plan)
         registry = val["registry"]
         write_json(output / "val_registry.json", registry.to_dict())
         write_json(output / "scaler.json", train["scaler_state"])
@@ -218,14 +244,14 @@ def select(
                 row["elapsed_seconds"] = timings[method]
             baselines.append(row)
 
-        if names:
+        if names and not schedule:
             splits, properties = _candidate_inputs(train, val, variants)
         records = []
-        pending = [(name, variant) for name in names for variant in variants]
+        pending = [(name, variant) for name in names for variant in scheduled_variants(identity, name)]
         if orchestrate is not None and names:
             training_started = monotonic()
         for name in names:
-            for variant in variants:
+            for variant in scheduled_variants(identity, name):
                 directory = output / "candidates" / name / variant
                 method = f"{name}/{variant}"
                 if (directory / "result.json").is_file():
@@ -264,6 +290,7 @@ def select(
                         clock=monotonic,
                         measure=measure,
                         build=build_candidate,
+                        scheduled=bool(schedule),
                     )
                 records.append(record)
                 if record["status"] == "trained":
@@ -301,7 +328,7 @@ def select(
                 build=build_candidate,
                 probe=probe_candidate,
             )
-            if orchestrate is None and status == "baseline_selected" and not baselines_only
+            if orchestrate is None and status == "baseline_selected" and not baselines_only and not schedule
             else {}
         )
         if orchestrate is None and (baselines_only or any(row["still_improving"] for row in records)):
@@ -341,6 +368,8 @@ def select(
             "candidates": records,
             "next_steps": next_steps,
         }
+        if schedule:
+            check_schedule(state, plan, result, output=output)
         protocol_receipt = write_tables(output / "val_forecasts.csv", positions, tables)
 
         budget = budget_summary(budget_seconds, remaining(), records)

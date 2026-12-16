@@ -158,6 +158,9 @@ class TimeMixer(BaseNNForecaster):
         Non-target histories may affect the leading targets only with channel_independence=False; future temporal
         features are disabled.
 
+    input_missingness : ignored
+        Forecasting uses input values but not their observation mask.
+
     target_subset : supported
         Forecasts every input channel and returns the leading n_pred_features. Put targets first.
 

@@ -63,6 +63,7 @@ def test_scoped_model_capabilities():
                 vocabulary.update(CHANNEL_CAPABILITIES)
             if task == "forecasting":
                 vocabulary["target_subset"] = SUPPORT
+                vocabulary["input_missingness"] = {"joint", "configurable", "ignored", "unqualified"}
             assert set(caps) == set(vocabulary), identity
             sections = re.findall(
                 r"^Capabilities\n-{3,}\n(.*?)(?=^[A-Z][\w ]*\n-{3,}$|\Z)", doc, re.MULTILINE | re.DOTALL
@@ -97,3 +98,21 @@ def test_capability_parser_handles_sections_and_roles():
         "target_subset": {"value": "supported", "note": ""},
     }
     assert parsed["parameters"]["n_steps"]["type"] == "int"
+
+
+def test_forecast_input_profiles_match_backtest():
+    from pypots.forecasting.backtest import resolve_forecast_inputs
+
+    for name in SCOPE["forecasting"]:
+        doc = get_model_class("forecasting", name).__doc__
+        declared = parse_model_docstring(doc)["capabilities"]["input_missingness"]["value"]
+        if declared == "configurable":
+            if name == "MOMENT":
+                options = [{"transformer_backbone": "t5-small"}, {"transformer_backbone": "AutonLab/MOMENT-1-small"}]
+                modes = {"joint", "unqualified"}
+            else:
+                options = [{}, {"apply_nonstationary_norm": True}]
+                modes = {"normalization_only", "ignored"}
+            assert {resolve_forecast_inputs(name, {"model": opts})["input_missingness"] for opts in options} == modes
+        else:
+            assert resolve_forecast_inputs(name, {"model": {}})["input_missingness"] == declared

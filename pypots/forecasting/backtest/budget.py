@@ -16,12 +16,15 @@ def _time_share(seconds_left, candidates_left):
     return max(seconds_left, 0.0) / candidates_left
 
 
-def _estimate_candidates(names, variants, configs, splits, properties, device, seed, cap, seconds_left, measure):
+def _estimate_candidates(
+    names, variants, configs, splits, properties, device, seed, cap, seconds_left, measure, schedule=None
+):
     rows = []
-    total = len(names) * len(variants)
+    total = sum(len(schedule[name]) for name in names) if schedule else len(names) * len(variants)
     for name in names:
-        paths = _override_paths(configs, name, variants)
-        for variant in variants:
+        arms = schedule[name] if schedule else variants
+        paths = _override_paths(configs, name, arms)
+        for variant in arms:
             share = _time_share(seconds_left, total - len(rows))
             row = {
                 "method": f"{name}/{variant}",
@@ -34,7 +37,7 @@ def _estimate_candidates(names, variants, configs, splits, properties, device, s
                 "predicted_outcome": None,
             }
             try:
-                config = _candidate_config(name, variant, properties, paths[variant], device)
+                config = _candidate_config(name, variant, properties, paths[variant], device, scheduled=bool(schedule))
                 measure(row, name, config, splits[variant], device, seed, cap)
             except Exception as error:  # noqa: BLE001 - isolate candidate configuration and probe failures
                 _record_probe_error(row, error)

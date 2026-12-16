@@ -5,8 +5,11 @@
 
 import json
 from datetime import datetime, timezone
+from pathlib import Path
 
 from filelock import FileLock, Timeout
+
+from .inputs import scheduled_variants
 
 
 def _select_running(run):
@@ -27,10 +30,13 @@ def run_status(run):
 def _run_status(run, *, machine):
     from ai4ts.evaluation.receipts import read_json
 
+    run = Path(run)
     state = read_json(run / "run.json") if (run / "run.json").is_file() else {}
     manifest = read_json(run / "manifest.json") if (run / "manifest.json").is_file() else {}
     identity = state.get("identity", {})
-    planned = {f"{name}/{variant}" for name in state.get("candidates", {}) for variant in identity.get("variants", [])}
+    planned = {
+        f"{name}/{variant}" for name in state.get("candidates", {}) for variant in scheduled_variants(identity, name)
+    }
     done, current, epoch, trial, last_error, last = set(), None, None, None, None, {}
     path = run / "progress.jsonl"
     if path.is_file():

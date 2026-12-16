@@ -107,6 +107,9 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     covariate_use : unsupported
         All features are jointly forecast; no separate target subset or future covariate input is available.
 
+    input_missingness : unqualified
+        No validation-based point-forecast adapter for known future inputs.
+
     target_subset : unsupported
         All input features. Forecasting is the sample mean and forecasting_samples contains Monte Carlo samples.
 

@@ -167,6 +167,9 @@ class TimeMixerPP(BaseNNForecaster):
         Non-target history may affect forecasts with channel_independence=False or channel_mixing=True; otherwise
         channels are isolated.
 
+    input_missingness : ignored
+        Forecasting uses input values but not their observation mask.
+
     target_subset : supported
         Leading n_pred_features input channels in independent mode. Joint mode projects to n_pred_features
         supervised outputs.

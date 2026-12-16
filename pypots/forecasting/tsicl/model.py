@@ -132,6 +132,9 @@ class TSICL(BaseForecaster):
         Every input series is independently forecast; neither non-target conditioning channels nor future covariates
         are exposed.
 
+    input_missingness : unqualified
+        No validation-based point-forecast adapter for known future inputs.
+
     target_subset : unsupported
         All input features independently. No n_pred_features parameter; point estimates only.
 

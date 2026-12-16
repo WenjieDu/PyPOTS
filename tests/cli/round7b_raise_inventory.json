@@ -610,22 +610,34 @@
     ["_candidate_config", "TypeError", "CONFIGURATION_INVALID", 1],
     ["_candidate_config", "ValueError", "CONFIGURATION_INVALID", 3]
   ],
-  "forecasting/backtest/data.py": [],
+  "forecasting/backtest/data.py": [
+    ["validation_lead_coverage", "ValueError", "none", 1]
+  ],
   "forecasting/backtest/heldout.py": [
     ["test_run", "<value failure>", "<dynamic>", 1],
     ["test_run", "ValueError", "none", 1],
     ["validate_bootstrap", "ValueError", "BOOTSTRAP_DECLARATION_INVALID", 1]
   ],
+  "forecasting/backtest/inputs.py": [
+    ["_check_override_slots", "_invalid", "none", 3],
+    ["_check_record", "_invalid", "none", 2],
+    ["check_estimate_schedule", "_invalid", "none", 1],
+    ["check_schedule", "_invalid", "none", 5],
+    ["check_scheduled_config", "_invalid", "none", 1],
+    ["forecast_variant_schedule", "_invalid", "none", 2],
+    ["scheduled_inputs", "_invalid", "none", 1],
+    ["scheduled_variants", "_invalid", "none", 1]
+  ],
   "forecasting/backtest/metrics.py": [],
   "forecasting/backtest/recommendations.py": [],
   "forecasting/backtest/selection.py": [
     ["select", "<bare>", "none", 1],
-    ["select", "SelectionUsageError", "none", 6],
+    ["select", "SelectionUsageError", "none", 7],
     ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
     ["select", "ValueError", "none", 5]
   ],
   "forecasting/backtest/selection_receipts.py": [
-    ["read_selection_run", "ValueError", "RUN_RESUME_MISMATCH", 3],
+    ["read_selection_run", "ValueError", "RUN_RESUME_MISMATCH", 4],
     ["read_selection_run", "ValueError", "TEST_ALREADY_USED", 1]
   ],
   "forecasting/backtest/status.py": [],

@@ -156,6 +156,9 @@ class CSDI(BaseNNForecaster):
         All input features must be forecast targets; no distinct non-target subset or future covariate interface is
         provided.
 
+    input_missingness : unqualified
+        No validation-based point-forecast adapter for known future inputs.
+
     target_subset : unsupported
         All input features. n_pred_features must equal n_features; forecasting includes a sampling axis.
 

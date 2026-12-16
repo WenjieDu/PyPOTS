@@ -104,6 +104,10 @@ def _identity(run, task, manifest, evidence):
         )
     source = plan.get("source", plan)
     require(source.get("sha256", plan.get("source_sha256")) == identity["source_sha256"], "plan source")
+    if task == "forecast":
+        from ...forecasting.backtest.inputs import check_schedule
+
+        check_schedule(state, plan)
     return state, plan
 
 
@@ -114,7 +118,9 @@ def _started(run, task, evidence):
     evidence["checking"] = "progress.jsonl", "progress"
     identity = state["identity"]
     if task == "forecast":
-        names = {f"{n}/{v}" for n in state["candidates"] for v in identity["variants"]}
+        from ...forecasting.backtest.inputs import scheduled_variants
+
+        names = {f"{n}/{v}" for n in state["candidates"] for v in scheduled_variants(identity, n)}
     else:
         names = set(identity["candidates"]) | set(identity["external"])
     started = False
@@ -146,6 +152,8 @@ def _started(run, task, evidence):
 
 
 def _estimate(run):
+    from ...forecasting.backtest.inputs import check_estimate_schedule
+
     estimate = read(run / "estimate.json")
     schema = fields("forecast", "select")
     require(estimate["status"] == "estimated" and _positive(estimate["budget_seconds"]), "estimate")
@@ -153,6 +161,7 @@ def _estimate(run):
     validate(schema["estimated_seconds"], estimate["estimated_seconds"])
     rows = unique(estimate["candidates"], "method")
     require(rows, "estimate candidates")
+    check_estimate_schedule(estimate)
     validate(schema["candidates"], [pick(row, schema["candidates"]["items"]["properties"]) for row in rows])
     for row in rows:
         require(
@@ -362,6 +371,9 @@ def inspect(run, task, evidence):
         "budget binding",
     )
     if task == "forecast":
+        from ...forecasting.backtest.inputs import check_schedule
+
+        check_schedule(state, plan, selection, output=run)
         require(
             selection["protocol"]["positions_sha256"] == protocol["positions_sha256"]
             and selection["protocol"]["version"] == protocol["version"] == 1,

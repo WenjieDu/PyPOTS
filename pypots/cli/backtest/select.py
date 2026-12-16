@@ -24,10 +24,11 @@ from .options import JSON_OPTION, SELECT_OUTPUT
 @click.option("--seasonal_period", "period", help="Season length in observation steps or as a duration, such as 24h")
 @click.option(
     "--targets_only",
-    type=click.Choice(["auto", "on", "off", "only"]),
+    type=click.Choice(["auto", "on", "off", "only", "scheduled"]),
     default="auto",
     show_default=True,
-    help="Use auto for covariate plans, on for both variants, off for full, or only for target-only history",
+    help="Use auto for covariate plans, on for both variants, off for full, only for target-only history, "
+    "or scheduled for known leads (ModernTCN needs apply_nonstationary_norm=true).",
 )
 @click.option(
     "--budget_seconds",

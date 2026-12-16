@@ -2,13 +2,25 @@
 
 # License: BSD-3-Clause
 
+from pathlib import Path
+
+from ai4ts.evaluation.receipts import read_json
 from ai4ts.evaluation.verification import verify_run as verify_protocol_run
 
 from .artifacts import run_lock
 from .baselines import baseline_predictions
+from .inputs import check_schedule
 
 
 def verify_run(output):
     """Verify protocol receipts and independently check the PyPOTS baseline forecasts."""
+    output = Path(output)
     with run_lock(output):
-        return verify_protocol_run(output, reference_tables=baseline_predictions)
+        result = verify_protocol_run(output, reference_tables=baseline_predictions)
+        check_schedule(
+            read_json(output / "run.json"),
+            read_json(output / "plan.json"),
+            read_json(output / "selection.json"),
+            output=output,
+        )
+        return result

@@ -92,6 +92,9 @@ class BTTF(BaseForecaster):
         All channels are factorized jointly and returned; there is no separate target subset or future covariate
         API.
 
+    input_missingness : unqualified
+        No validation-based point-forecast adapter for known future inputs.
+
     target_subset : unsupported
         All input features. Rolling predictions over the final pred_step positions of X, rounded up to a
         multiple of multi_step.

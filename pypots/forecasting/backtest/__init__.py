@@ -9,6 +9,9 @@ from importlib import import_module
 _EXPORTS = {
     "SCORED_BASELINES": ".baselines",
     "baseline_predictions": ".baselines",
+    "resolve_forecast_inputs": ".inputs",
+    "forecast_variant_schedule": ".inputs",
+    "validation_lead_coverage": ".data",
     "build_candidate": ".candidates",
     "run_lock": ".artifacts",
     "commit_selection": ".selection_receipts",

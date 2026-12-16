@@ -171,6 +171,9 @@ class ModernTCN(BaseNNForecaster):
     covariate_use : supported
         Historical non-target channels can influence leading target channels via FFN2; no future covariate input.
 
+    input_missingness : configurable
+        The input mask affects normalization only with apply_nonstationary_norm=True; otherwise it is ignored.
+
     target_subset : supported
         Forecasts every input channel and returns the leading n_pred_features. Put targets first.
 

@@ -134,6 +134,9 @@ class TimesNet(BaseNNForecaster):
     covariate_use : supported
         Non-target historical inputs can influence the projected forecasts; no separate future covariate input.
 
+    input_missingness : configurable
+        The input mask affects normalization only with apply_nonstationary_norm=True; otherwise it is ignored.
+
     target_subset : supported
         Projects to n_pred_features outputs. Optional denormalization uses the leading input channels' statistics.
 

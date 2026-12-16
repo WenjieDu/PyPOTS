@@ -177,6 +177,9 @@ class MOMENT(BaseNNForecaster):
     covariate_use : unsupported
         Other historical channels cannot affect the target forecasts on either path.
 
+    input_missingness : configurable
+        Legacy encoding pairs values and masks per channel; the checkpoint path slices away non-targets.
+
     target_subset : supported
         Checkpoint path selects the leading n_pred_features input channels. Legacy path selects leading forecast
         representation channels.

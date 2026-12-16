@@ -48,3 +48,27 @@ def model_data(prepared, variant):
     if not valid.all():
         truth = np.where(valid, truth, np.nan)
     return {"X": inputs, "X_pred": truth}
+
+
+def validation_lead_coverage(source, plan, task_state, registry):
+    """Count natural validation exposures of each numeric known-future column.
+
+    Pass the authenticated selection plan, task_state.json and val_registry.json
+    as dictionaries. Reuse the training scaler; never prepare test or fit again.
+    Overlapping windows count once per exposure, not once per source row.
+    """
+    # The validation pipeline itself revalidates the plan against this source.
+    prepared = _prepare(source, plan, "val", task_state)
+    actual = prepared["registry"]
+    if actual.to_dict() != registry:
+        raise ValueError("The validation window registry differs from the frozen selection.")
+    horizon = actual.n_pred_steps
+    leads = prepared["X_ori"][:, -horizon:, :]
+    columns = {}
+    known = plan["request"].get("covariates") or {}
+    for name in plan["roles"]["feature_cols"]:
+        declaration = known.get(name, {})
+        if declaration.get("role") == "known" and declaration.get("kind") == "numeric":
+            values = leads[:, :, actual.feature_columns.index(f"{name}@lead")]
+            columns[name] = {"missing": int(np.isnan(values).sum()), "total": int(values.size)}
+    return {"windows": len(leads), "columns": columns}

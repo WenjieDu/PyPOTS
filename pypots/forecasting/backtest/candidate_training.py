@@ -39,6 +39,7 @@ def _evaluate_candidate(
     clock,
     measure,
     build,
+    scheduled=False,
 ):
     started = clock()
     if remaining() > 0:
@@ -52,7 +53,7 @@ def _evaluate_candidate(
     config = None
     anchor_receipt = staging / "recommendation.json"
     try:
-        proposed = _candidate_config(name, variant, properties, overrides, device)
+        proposed = _candidate_config(name, variant, properties, overrides, device, scheduled=scheduled)
         write_json(staging / "config.json", proposed)
         config = proposed
         if anchor_receipt.is_file():

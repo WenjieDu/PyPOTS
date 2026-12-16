@@ -139,6 +139,9 @@ class GPT4TS(BaseNNForecaster):
         Historical channels feed the joint value embedding; there is no separate future covariate API. Width
         compatibility is limited.
 
+    input_missingness : unqualified
+        The forecast adapter passes temporal marks, not a verified observation mask.
+
     target_subset : supported
         Projects to n_pred_features outputs and denormalizes them with the leading input channels' statistics.
 

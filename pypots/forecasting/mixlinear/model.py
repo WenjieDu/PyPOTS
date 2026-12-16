@@ -130,6 +130,9 @@ class MixLinear(BaseNNForecaster):
     covariate_use : unsupported
         Other historical channels cannot affect the target forecasts.
 
+    input_missingness : joint
+        The input embedding combines values and observation masks within each channel, not across them.
+
     target_subset : supported
         Forecasts every input channel and returns the leading n_pred_features. Put targets first.
 

@@ -141,6 +141,9 @@ class Transformer(BaseNNForecaster):
         Historical non-target channels may affect the projected outputs; the decoder does not accept future
         covariates.
 
+    input_missingness : joint
+        The input embedding combines values and observation masks across channels.
+
     target_subset : supported
         Projects to n_pred_features supervised outputs in the target order.
 

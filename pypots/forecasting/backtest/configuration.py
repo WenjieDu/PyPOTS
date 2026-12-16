@@ -7,6 +7,7 @@ from ...cli.workflows.configuration import load_config
 from ...utils.refusals import refusal
 from .candidates import build_candidate, forecast_config, forecast_properties
 from .data import model_data, prepare_validation
+from .inputs import check_scheduled_config, scheduled_inputs
 
 DEFAULT_EPOCHS = 100
 DEFAULT_PATIENCE = 10
@@ -15,23 +16,36 @@ DEFAULT_PATIENCE = 10
 def candidate_variants(plan, targets_only):
     has_covariates = plan["preview"]["train"]["X_shape"][-1] != len(plan["parameters"]["targets"])
     variants = [] if targets_only == "only" else ["full"]
-    if targets_only in ("on", "only") or (targets_only == "auto" and has_covariates):
+    if targets_only in ("on", "only", "scheduled") or (targets_only == "auto" and has_covariates):
         variants.append("targets_only")
     return variants
 
 
 def validate_candidates(
-    source, plan, candidates, *, configs=None, targets_only="auto", device="cpu", seed=2024, max_epochs=DEFAULT_EPOCHS
+    source,
+    plan,
+    candidates,
+    *,
+    configs=None,
+    targets_only="auto",
+    device="cpu",
+    seed=2024,
+    max_epochs=DEFAULT_EPOCHS,
+    variant_schedule=None,
 ):
     """Validate forecast constructors for their planned input variants."""
+    schedule = scheduled_inputs(plan, candidates, targets_only, variant_schedule)
     if not candidates:
         return
     variants = candidate_variants(plan, targets_only)
     train, val, _ = prepare_validation(source, plan)
     splits, properties = _candidate_inputs(train, val, variants)
     for name in candidates:
-        for variant, overrides in _override_paths(configs, name, variants).items():
+        arms = schedule["variant_schedule"][name] if schedule else variants
+        for variant, overrides in _override_paths(configs, name, arms).items():
             config = _candidate_config(name, variant, properties, overrides, device)
+            if schedule:
+                check_scheduled_config(name, config)
             build_candidate(name, config, splits[variant][0], device, seed, max_epochs)
 
 
@@ -61,7 +75,7 @@ def _override_paths(configs, name, variants):
     }
 
 
-def _candidate_config(name, variant, properties, overrides, device):
+def _candidate_config(name, variant, properties, overrides, device, *, scheduled=False):
     config = forecast_config(name, properties[variant])
     config.pop("data")
     config["device"] = device
@@ -118,4 +132,6 @@ def _candidate_config(name, variant, properties, overrides, device):
     if not supplied_patience:
         config["training"]["patience"] = min(config["training"]["epochs"], DEFAULT_PATIENCE)
     config["training"].update(saving_path=None, model_saving_strategy=None)
+    if scheduled:
+        check_scheduled_config(name, config)
     return config

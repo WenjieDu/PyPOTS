@@ -14,6 +14,7 @@ from pypots.utils.refusals import refusal, resume_variant
 
 from .artifacts import run_lock
 from .configuration import _feature_names, _override_paths
+from .inputs import _SCHEDULE, scheduled_variants
 
 
 def commit_selection(run, receipt, selector, *, prior_sha256=None):
@@ -86,8 +87,16 @@ def read_selection_run(output, state_path, resume, identity, source, baselines_o
             variant="bound_config_changed",
             details={"field": "baselines_only"},
         )
-    names = list(dict.fromkeys([*state["candidates"], *names]))
-    paths = {name: _override_paths(configs, name, variants) for name in names}
+    if "variant_schedule" not in identity:
+        names = list(dict.fromkeys([*state["candidates"], *names]))
+    elif resume and (not isinstance(state.get("candidates"), dict) or set(state["candidates"]) != set(names)):
+        raise refusal(
+            ValueError("Restore the scheduled candidates or start a new run."),
+            "RUN_RESUME_MISMATCH",
+            variant="bound_config_changed",
+            details={"field": "variant_schedule"},
+        )
+    paths = {name: _override_paths(configs, name, scheduled_variants(identity, name)) for name in names}
     for name, options in paths.items():
         hashes = {variant: {path.name: file_sha256(path) for path in files} for variant, files in options.items()}
         if name in state["candidates"] and hashes != state["candidates"][name]:
@@ -111,6 +120,7 @@ def selection_protocol(plan, train, registry, positions, identity, orchestrator_
     """Describe the selection protocol from the frozen settings and inputs."""
     return {
         **({"orchestrator": orchestrator_id} if orchestrator_id is not None else {}),
+        **{key: identity[key] for key in _SCHEDULE if key in identity},
         "version": FORECAST_PROTOCOL_VERSION,
         "positions_sha256": positions.sha256,
         "phase": "select",

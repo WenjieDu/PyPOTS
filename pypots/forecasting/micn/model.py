@@ -128,6 +128,9 @@ class MICN(BaseNNForecaster):
         Historical non-target channels can influence leading targets through the embedding; no future covariate
         input.
 
+    input_missingness : joint
+        The input embedding combines values and observation masks across channels.
+
     target_subset : supported
         Forecasts every input channel and returns the leading n_pred_features. Put targets first.
 

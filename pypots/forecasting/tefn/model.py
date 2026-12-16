@@ -118,6 +118,9 @@ class TEFN(BaseNNForecaster):
         Forecasts retain the leading target channels; other historical channels cannot influence them at inference
         with fixed weights.
 
+    input_missingness : joint
+        The input embedding combines values and observation masks within each channel, not across them.
+
     target_subset : supported
         Forecasts every input channel and returns the leading n_pred_features. Put targets first.
 

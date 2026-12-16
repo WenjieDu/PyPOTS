@@ -2842,6 +2842,30 @@
       "compact": {
         "unreachable": "backtest/verify.py publishes the verify result or refuses. The backtest adapter does not collect questions."
       }
+    },
+    {
+      "command": "backtest select",
+      "variant": "scheduled-estimated",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_forecast_inputs.py::test_cli_trace_and_configuration_failures[in-process]",
+      "subprocess": "tests/cli/test_forecast_inputs.py::test_cli_trace_and_configuration_failures[subprocess]",
+      "compact": "tests/cli/test_forecast_inputs.py::test_cli_trace_and_configuration_failures[compact]"
+    },
+    {
+      "command": "backtest select",
+      "variant": "scheduled-selected",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_forecast_inputs.py::test_cli_trace_and_configuration_failures[in-process]",
+      "subprocess": "tests/cli/test_forecast_inputs.py::test_cli_trace_and_configuration_failures[subprocess]",
+      "compact": "tests/cli/test_forecast_inputs.py::test_cli_trace_and_configuration_failures[compact]"
+    },
+    {
+      "command": "backtest select",
+      "variant": "E1-scheduled-config",
+      "outcome": "error",
+      "in-process": "tests/cli/test_forecast_inputs.py::test_cli_trace_and_configuration_failures[in-process]",
+      "subprocess": "tests/cli/test_forecast_inputs.py::test_cli_trace_and_configuration_failures[subprocess]",
+      "compact": "tests/cli/test_forecast_inputs.py::test_cli_trace_and_configuration_failures[compact]"
     }
   ]
 }

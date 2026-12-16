@@ -144,6 +144,9 @@ class TimeLLM(BaseNNForecaster):
         Channels are folded into separate rows and the leading n_pred_features are returned, so other histories have
         no explicit path to the target forecasts. Future covariates are not used.
 
+    input_missingness : unqualified
+        The forecast prompt has no verified observation-mask contract.
+
     target_subset : supported
         Forecasts every input channel and returns the leading n_pred_features.
 
