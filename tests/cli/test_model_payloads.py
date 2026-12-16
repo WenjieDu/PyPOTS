@@ -3,8 +3,6 @@
 import hashlib
 import json
 import os
-import subprocess
-import sys
 from functools import partial
 from pathlib import Path
 
@@ -17,6 +15,7 @@ from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
 from pypots.utils import tsa_cli_core as core
+from tests.cli.payload_runner import run_payload as _run
 
 GOLDEN = Path(__file__).with_name("golden")
 CASES = {
@@ -145,29 +144,6 @@ def _prepare(case, args):
             Path("out/obsolete.yaml").touch()
     if case == "extension":
         Path("old.txt").write_text("old")
-
-
-def _run(args, transport):
-    if transport == "subprocess":
-        result = subprocess.run(
-            [sys.executable, "-c", "from pypots.cli.pypots_cli import main; main()", *args],
-            capture_output=True,
-            check=False,
-            timeout=600,
-        )
-        raw, code = result.stdout, result.returncode
-    else:
-        result = CliRunner().invoke(cli, args)
-        raw, code = result.stdout_bytes, result.exit_code
-    assert raw, result.stderr
-    doc = core.load_child(raw)
-    assert doc["command"] == ("recommend" if args[0] == "recommend" else " ".join(args[:2]))
-    assert doc["payloads"] == 1 and "stage" not in doc["data"] and not doc["questions"]
-    shown = json.loads(raw)
-    if transport == "compact" or not shown["complete"]:
-        assert not shown["complete"] and shown["payloads"] == 1 and shown["data"] == {}
-    assert code == int(doc["status"] == "error")
-    return doc
 
 
 def _artifacts(case, args, data):

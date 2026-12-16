@@ -281,6 +281,7 @@
   "cli/data/prepare.py": [
     ["_refuse_saved_results", "<bare>", "none", 1],
     ["_refuse_saved_results", "<value clicked>", "<dynamic>", 1],
+    ["_supplied", "click.ClickException", "none", 1],
     ["data_prepare", "click.ClickException", "none", 1],
     ["data_prepare", "click.UsageError", "PLAN_INPUT_MISMATCH", 1],
     ["data_prepare", "click.UsageError", "PLAN_OVERRIDE_MISMATCH", 1],
@@ -289,6 +290,10 @@
   ],
   "cli/data/reconstruct.py": [],
   "cli/data/split.py": [],
+  "cli/data_payloads.py": [
+    ["invalid", "click.ClickException", "DATASET_INVALID", 1],
+    ["load_h5", "h5_read_refusal", "none", 1]
+  ],
   "cli/dev.py": [
     ["dev", "<bare>", "none", 1],
     ["dev", "ImportError", "none", 1]
@@ -365,19 +370,20 @@
   "cli/workflows/data_operations/__init__.py": [],
   "cli/workflows/data_operations/benchmarks.py": [
     ["load_benchmark_dataset", "ImportError", "none", 1],
+    ["load_benchmark_dataset", "click.ClickException", "none", 1],
     ["load_benchmark_dataset", "click.UsageError", "OUTPUT_OCCUPIED", 1],
     ["load_benchmark_dataset", "click.UsageError", "none", 2]
   ],
   "cli/workflows/data_operations/conversion.py": [
+    ["convert_data", "CommandError", "none", 1],
     ["convert_data", "ValueError", "none", 2],
     ["convert_data", "click.UsageError", "none", 3]
   ],
   "cli/workflows/data_operations/description.py": [],
   "cli/workflows/data_operations/partitioning.py": [
-    ["split_data", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
-    ["split_data", "<value error>", "SPLIT_POLICY_UNSUPPORTED", 1],
-    ["split_data", "ValueError", "none", 1],
-    ["split_data", "click.BadParameter", "none", 1]
+    ["split_data", "click.BadParameter", "none", 1],
+    ["split_data.unbound", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
+    ["split_data.unbound", "<value error>", "SPLIT_POLICY_UNSUPPORTED", 1]
   ],
   "cli/workflows/data_operations/preparation.py": [
     ["prepare_with_pipeline", "click.ClickException", "none", 5],
@@ -385,8 +391,9 @@
     ["require_source_bridge", "click.ClickException", "none", 1]
   ],
   "cli/workflows/data_operations/reconstruction.py": [
+    ["_registry", "click.ClickException", "none", 1],
     ["reconstruct_data", "click.ClickException", "OUTPUT_OCCUPIED", 1],
-    ["reconstruct_data", "click.ClickException", "none", 4]
+    ["reconstruct_data", "click.ClickException", "none", 6]
   ],
   "cli/workflows/evaluation/__init__.py": [],
   "cli/workflows/evaluation/anomaly.py": [

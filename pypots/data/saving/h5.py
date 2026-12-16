@@ -48,6 +48,10 @@ def save_dict_into_h5(
 
     """
 
+    _save_dict_into_h5(data_dict, saving_path, file_name, h5py.File)
+
+
+def _save_dict_into_h5(data_dict, saving_path, file_name, opener):
     def save_set(handle, name, data):
         if isinstance(data, dict):
             single_set_handle = handle.create_group(name)
@@ -83,7 +87,7 @@ def save_dict_into_h5(
     create_dir_if_not_exist(extract_parent_dir(saving_path))
 
     # create the h5 file handle and save the data
-    with h5py.File(saving_path, "w") as hf:
+    with opener(saving_path, "w") as hf:
         for k, v in data_dict.items():
             save_set(hf, k, v)
 
@@ -113,8 +117,15 @@ def load_dict_from_h5(
     assert isinstance(file_path, str), f"`file_path` should be a string, but got {type(file_path)}."
     assert os.path.exists(file_path), f"file_path {file_path} does not exist."
 
+    with h5py.File(file_path, "r") as hf:
+        return _load_h5(hf)
+
+
+def _load_h5(hf, validate=None):
     def load_set(handle, datadict):
         for key, item in handle.items():
+            if validate is not None:
+                validate(key, item)
             if isinstance(item, h5py.Group):
                 datadict[key] = {}
                 datadict[key] = load_set(item, datadict[key])
@@ -130,11 +141,7 @@ def load_dict_from_h5(
 
         return datadict
 
-    data = {}
-    with h5py.File(file_path, "r") as hf:
-        data = load_set(hf, data)
-
-    return data
+    return load_set(hf, {})
 
 
 def _recorded_registry(handle, data_path):

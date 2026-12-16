@@ -39,7 +39,12 @@ def render_h5_description(input_path, json_output, logger):
     result, loaded = describe_h5(input_path, logger)
     n_samples, seq_length, n_features = result["n_samples"], result["n_steps"], result["n_features"]
     if json_output:
-        if not publish(result):
+        if machine_requested():
+            result.pop("file")
+            result.pop("n_keys")
+            result["keys"] = [{"key": name, **info} for name, info in result["keys"].items()]
+            publish(result)
+        else:
             safe_print(json.dumps(result, indent=2))
     else:
         safe_print(f"\n{'=' * 60}")

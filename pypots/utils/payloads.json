@@ -6225,6 +6225,451 @@
           "properties": {}
         }
       }
+    },
+    "data prepare": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string",
+              "known": [
+                "imputation",
+                "classification",
+                "forecasting",
+                "clustering",
+                "anomaly_detection",
+                "representation"
+              ]
+            },
+            "output_dir": {
+              "shared": "path"
+            },
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val",
+                    "test",
+                    "full"
+                  ]
+                }
+              }
+            },
+            "splits": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "split_role": {
+                    "type": "string",
+                    "known": [
+                      "train",
+                      "val",
+                      "test",
+                      "full"
+                    ]
+                  },
+                  "n_samples": {
+                    "type": "integer",
+                    "unit": "samples",
+                    "minimum": 0
+                  },
+                  "n_windows": {
+                    "type": "integer",
+                    "unit": "windows",
+                    "minimum": 0
+                  },
+                  "n_steps": {
+                    "type": "integer",
+                    "unit": "steps",
+                    "minimum": 0
+                  },
+                  "n_features": {
+                    "type": "integer",
+                    "unit": "features",
+                    "minimum": 0
+                  },
+                  "strategy": {
+                    "type": "string"
+                  },
+                  "feature_columns": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "natural_missing_rate": {
+                    "type": "number",
+                    "unit": "fraction",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "actual_missing_rate": {
+                    "type": "number",
+                    "unit": "fraction",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                },
+                "required": [
+                  "split_role",
+                  "n_samples",
+                  "n_windows",
+                  "n_steps",
+                  "n_features",
+                  "strategy"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "required": [
+            "task",
+            "artifacts",
+            "splits"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val",
+                    "test",
+                    "full"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "data describe": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "format": {
+              "type": "string",
+              "const": "h5"
+            },
+            "n_samples": {
+              "type": "integer",
+              "unit": "samples",
+              "minimum": 0,
+              "nullable": true
+            },
+            "n_steps": {
+              "type": "integer",
+              "unit": "steps",
+              "minimum": 0,
+              "nullable": true
+            },
+            "n_features": {
+              "type": "integer",
+              "unit": "features",
+              "minimum": 0,
+              "nullable": true
+            },
+            "keys": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "dtype": {
+                    "type": "string"
+                  },
+                  "shape": {
+                    "type": "array",
+                    "items": {
+                      "type": "integer",
+                      "unit": "elements",
+                      "minimum": 0
+                    }
+                  },
+                  "missing_rate": {
+                    "type": "number",
+                    "unit": "fraction",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  "min": {
+                    "type": "number",
+                    "unit": "stored_value"
+                  },
+                  "max": {
+                    "type": "number",
+                    "unit": "stored_value"
+                  },
+                  "mean": {
+                    "type": "number",
+                    "unit": "stored_value"
+                  },
+                  "std": {
+                    "type": "number",
+                    "unit": "stored_value",
+                    "minimum": 0
+                  },
+                  "type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "key"
+                ]
+              }
+            }
+          },
+          "required": [
+            "artifacts",
+            "format",
+            "n_samples",
+            "n_steps",
+            "n_features",
+            "keys"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "data list": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "datasets": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "dataset": {
+                    "type": "string"
+                  },
+                  "h5_loader": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "dataset",
+                  "h5_loader"
+                ]
+              }
+            }
+          },
+          "required": [
+            "datasets"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "data load": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "dataset": {
+              "type": "string"
+            },
+            "output_dir": {
+              "shared": "path"
+            },
+            "seed": {
+              "type": "integer"
+            },
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val",
+                    "test",
+                    "full"
+                  ]
+                },
+                "n_samples": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": [
+            "dataset",
+            "output_dir",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val",
+                    "test",
+                    "full"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "data split": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "output_dir": {
+              "shared": "path"
+            },
+            "seed": {
+              "type": "integer"
+            },
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val",
+                    "test",
+                    "full"
+                  ]
+                },
+                "n_samples": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                }
+              }
+            }
+          },
+          "required": [
+            "output_dir",
+            "seed",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val",
+                    "test",
+                    "full"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "data convert": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "format": {
+              "type": "string",
+              "known": [
+                "h5",
+                "pkl",
+                "npy"
+              ]
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          },
+          "required": [
+            "format",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          }
+        }
+      }
+    },
+    "data reconstruct": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "type": "string",
+              "known": [
+                "array",
+                "source_csv"
+              ]
+            },
+            "key": {
+              "type": "string"
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          },
+          "required": [
+            "mode",
+            "key",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts"
+            }
+          }
+        }
+      }
     }
   }
 }

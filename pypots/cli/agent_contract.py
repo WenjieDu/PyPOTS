@@ -93,6 +93,7 @@ class Response:
     next_steps: list = field(default_factory=list)
     detail_output: str = None
     backtest: object = None
+    data_files: list = field(default_factory=list)
     writes: list = field(default_factory=list)
     validation_files: list = field(default_factory=list)
     ran: bool = False  # a leaf command's callback was invoked
@@ -260,6 +261,10 @@ def _finish(response):
             raise RuntimeError("the response could not be collected")
         if response.backtest is not None and not _control(response):
             response.data = response.backtest.present(response)
+        if response.data_files and not _control(response):
+            from .data_payloads import artifacts
+
+            artifacts(response)
         if response.writes:
             from .model_payloads import config_artifacts
 

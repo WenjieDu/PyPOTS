@@ -1,0 +1,44 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "data load",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "dataset": "ett_h1",
+    "output_dir": {
+      "path": "out",
+      "base": "cwd"
+    },
+    "artifacts": [
+      {
+        "role": "data",
+        "access": "written",
+        "path": {
+          "path": "out/train.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "split_role": "train",
+        "n_samples": 3
+      },
+      {
+        "role": "data",
+        "access": "written",
+        "path": {
+          "path": "out/val.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "split_role": "val",
+        "n_samples": 1
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

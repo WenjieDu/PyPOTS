@@ -14,7 +14,10 @@ contains one ``tsa-cli/1`` response. Read the operation payload from ``data``,
 errors and remedies from ``diagnostics``, and follow-up commands from
 ``next_steps[].command``. The exit code distinguishes invalid command lines
 (2) from failed operations (1). A completed operation or request for input
-exits 0.
+exits 0. Read the envelope ``status`` for the outcome. For marked commands,
+use complete responses or verify the detail with
+``pypots.utils.tsa_cli_core.load_child``. Never repeat a writer to recover
+compact output.
 
 ``info --json`` publishes only three identity strings in ``data``: ``version``
 (PyPOTS), ``python`` (the interpreter version) and ``os`` (the operating system
@@ -425,6 +428,30 @@ exit 1). A held-out
 label class that is missing from the training classes gives
 ``TRAINING_CLASS_MISSING`` (``INPUT``, exit 1).
 
+The seven marked ``data`` commands have no lifecycle stage. On success,
+``data prepare --json`` reports the resolved ``data.task`` and effective
+``data.splits`` in train, validation and test order, skipping omitted inputs.
+Single-file mode returns one role, including an inferred role or explicit
+``full``. Check each ``split_role``, original ``n_samples``, packed ``n_windows``,
+``n_steps``, ``n_features``, ``strategy`` and ordered ``feature_columns`` when
+available. Natural and actual missing rates are fractions excluding padding.
+Only batch mode includes ``data.output_dir``.
+
+Read ``data.artifacts`` in handling order. Match the role and ``split_role``,
+and resolve each path by its base. The written ``data`` artifact locates the
+H5. Consult the registry for roles, targets and source bindings. Only usable
+written files are handoffs. Reads provide context. On error, a writer can
+identify current leftovers as ``left``, always unusable. Absence of a row
+does not prove that no file was touched.
+
+For ``data describe --json``, use the input artifact to locate the file.
+Count the ordered ``data.keys`` rows and select a member by its exact ``key``
+string. An empty file gives an empty list. Check array shape, dtype and
+numeric missing fraction. Diagnostics identify omitted reductions without
+finite real results. For non-array values, read the original member.
+The nullable X extents count packed samples, steps and features. A matrix
+has feature width on axis 1 and no step extent.
+
 You can also pass a ready AI4TS ingestion plan. Use the exact CSV that the plan
 describes and select its split explicitly. PyPOTS validates the ingestion
 plan before writing the H5 data.
@@ -537,7 +564,10 @@ Keep predictions paired with their prepared input. For imputation CSV export,
 predict on the complete matching source prepared with ``--set_type full``.
 Pass those predictions, the full-source window registry, and the original CSV
 to ``data reconstruct --source_csv``. The export fills natural gaps while
-preserving observed values and source order. A registry whose window IDs do
+preserving observed values and source order. In the complete JSON response,
+``data.key`` identifies the selected prediction array and ``data.mode`` is
+``source_csv`` for this export or ``array`` for generic feature columns.
+Use the written data artifact for the final CSV. A registry whose window IDs do
 not number the prediction windows 0 to n-1 exactly once, mixes text and
 numeric sample IDs, or (outside forecasting) does not cover each sample once is
 refused with ``DECLARATION_INVALID`` (``INPUT``, exit 1), with or without
@@ -941,7 +971,15 @@ Other commands
 
 * ``data load`` prepares a named benchmark dataset. ``data convert`` and
   ``data split`` handle supported file formats and H5 partitions. Inspect their
-  options with ``pypots-cli data --help``.
+  options with ``pypots-cli data --help``. In ``data list --json``, each
+  ``data.datasets`` row names a dataset and indicates callable loader
+  availability with ``h5_loader``. Loading can still fail. For load and split,
+  use ``data.output_dir`` and the actual H5 artifacts with split roles and
+  sample counts when known. Split reports its shuffle seed. Only standard-v1
+  load reports its masking seed and writes scaler and reference files.
+  Convert reports the destination ``data.format`` and actual written path,
+  including any NumPy suffix. Use trusted pickle inputs only. Conversion
+  does not establish source lineage.
 * ``benchmark --config comparison.yaml`` compares several configured models.
   For model selection, point its ``data.test_set`` at the comparison
   validation set and evaluate the selected model separately on the test set.

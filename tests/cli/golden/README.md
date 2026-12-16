@@ -44,3 +44,18 @@ for `conda` and `pytest` replace every installer, build and test run. The test
 checks `info`'s three strings against the running interpreter before masking
 them, and that every other response has empty data and no child output.
 Normalization replaces the working directory with `<cwd>`.
+
+# Data responses
+
+Run `tests/cli/test_data_payloads.py` to check the `data-*.json` generation 1
+responses in all three transports. They cover an inferred validation split,
+ordered H5 members, undefined reductions, an incomplete set of benchmark
+splits, seeded partitioning, NumPy suffix handling, semantic CSV export,
+a malformed X and an interrupted partition. Fixtures use local arrays and
+tables. Catalog and benchmark dependencies supply synthetic inputs.
+
+Verify the complete envelope or detail, marker, exit code, empty compact
+data, path bases, existence, access, split counts and every reported size
+and digest before comparison. Only the system-specific HDF5 error text
+for the occupied validation destination is normalized, after checking its
+filename. These commands have no lifecycle stage or question outcome.
