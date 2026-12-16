@@ -336,6 +336,20 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
             call(verb, word, word, "--run", other)
 
 
+def test_occupied_run_reports_only_its_refusal(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    source = _inputs("forecast")
+    select = ["backtest", "select", "--input", source, "--plan", PLAN, "--output_dir", RUN, "--baselines_only"]
+    assert CliRunner().invoke(cli, [*map(str, select), "--json"]).exit_code == 0
+    (RUN / ".selection-commit.json").write_text("{}")
+    with FileLock(RUN / ".lock"):
+        result = CliRunner().invoke(cli, ["backtest", "verify", "--run", str(RUN), "--json"])
+    doc = core.load_child(result.stdout)
+    assert result.exit_code == 1 and "stage" not in doc["data"]
+    # The occupied run is the whole refusal; no record-restore error contradicts it.
+    assert [(d["reason"], d["severity"]) for d in doc["diagnostics"]] == [("WORKFLOW_OCCUPIED", "error")]
+
+
 def _progress(call):
     run = Path("started")
     run.mkdir()
@@ -475,11 +489,25 @@ def test_current_receipts_only(tmp_path, monkeypatch):
         _save(manifest, m)
         refused()
     selection = RUN / "selection.json"
-    _save(selection, {**_read(selection), "selected_method": "unknown"})
+    original = _read(selection)
+    _save(selection, {**original, "selected_method": "unknown"})
     m = json.loads(untested)
     m["artifacts"]["selection.json"] = _digest(selection)
     _save(manifest, m)
     refused("selection.json", "selection")
+    # Digest-consistent selections whose published budget, validation or cost values have the wrong type.
+    failed = {"method": "DLinear/v1", "status": "failed", "message": "failed"}
+    for bad in (
+        {"budget": {**original["budget"], "training_seconds_used": "not-a-number"}},
+        {"candidates": [{**failed, "epochs": "three", "still_improving": "yes", "stop_reason": 42}]},
+        {"candidates": [{**failed, "seconds_per_epoch": "fast"}]},
+        {"candidates": [{**failed, "validation": {"macro_mae": None, "macro_rmse": "not-a-number"}}]},
+    ):
+        _save(selection, {**original, **bad})
+        m = json.loads(untested)
+        m["artifacts"]["selection.json"] = _digest(selection)
+        _save(manifest, m)
+        refused("selection.json", "selection")
     _save(RUN / "estimate.json", {"status": "estimated"})
     refused("selection.json", "selection")
     (RUN / "plan.json").write_text("{}")
