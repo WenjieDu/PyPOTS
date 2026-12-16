@@ -99,6 +99,7 @@ def test_config_reader_coverage():
         "compose/model.py": 2,
         "forecasting/backtest/candidates.py": 1,
         "forecasting/backtest/configuration.py": 4,
+        "forecasting/backtest/inputs.py": 1,
         "imputation/backtest/candidates.py": 1,
         "utils/probe.py": 3,
     }
