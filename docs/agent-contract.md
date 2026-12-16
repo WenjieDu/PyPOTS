@@ -147,6 +147,37 @@ identical in the three projects.
   or name them in an acceptance check.
 - Saved files have their own schemas. Read plans, manifests, receipts and artifacts by their documented field names.
 
+### Validate a complete payload
+
+First validate the [envelope](tsa-cli-1.schema.json). For a complete, marked response use this tool's
+[generated payload reader catalogue](tsa-cli-1.payloads.schema.json) (JSON Schema Draft 2020-12). Check that
+`tool` and `payloads` match `x-origin` and `x-generation`. The root alone does not validate `data`:
+`x-commands` is an index, not a validation keyword. Select the schema by the exact command path and status:
+
+```python
+from jsonschema import Draft202012Validator
+
+commands = catalogue["x-commands"]
+entry = commands[response["command"]]
+if "x-alias-of" in entry:
+    entry = commands[entry["x-alias-of"]]
+schema = {"$schema": catalogue["$schema"], "$defs": catalogue["$defs"], **entry[response["status"]]}
+Draft202012Validator(schema).validate(response["data"])
+```
+
+Do not substitute a different command, status or generation for a missing selection. Reader objects allow
+unknown fields. `x-known` lists familiar values, not a closed `enum`; `x-unit` names the unit. Apply the
+cross-field rules in the shared definitions' descriptions separately. For example, review keys must be unique,
+pending items have no value, and each decided item has a value. Validate a known key's value with its schema
+from `$defs.review.x-review-keys`, keeping the same `$defs`. An unknown key is not a recognized decision.
+
+For compact output, use an object with no required fields and copy only the selected outcome's `stage` property
+if declared. A producer can omit it even then; commands without a lifecycle object retain no fields. This
+preview never replaces the complete response or verified detail file for action or acceptance.
+
+From the repository root, `python scripts/generate_payload_schema.py` checks the committed bytes.
+Use `--write` to regenerate them from the registry.
+
 ## Compatibility
 
 Producers may add reasons, optional fields, optional `details` keys and values of open enums. They never rename,
