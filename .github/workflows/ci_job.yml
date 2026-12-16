@@ -88,6 +88,8 @@ jobs:
 
             - name: Full source regression
               if: inputs.suite == 'full'
+              env:
+                TSA_CONFORMANCE_STRICT: "1"
               run: |
                   python tests/global_test_config.py
                   python -m pytest -rA -s tests/*/*.py tests/*/llms/*.py -n 1 --dist=loadgroup --cov=pypots \

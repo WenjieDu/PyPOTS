@@ -26,24 +26,36 @@ core = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(core)
 
 
-def leaves():
-    module, name = ROOTS[REGISTRY["origin"]].split(":")
+def command_leaves(root):
     found = set()
 
     def walk(command, prefix):
         if isinstance(command, click.Group):
             context = click.Context(command)
-            for name in command.list_commands(context):
-                walk(command.get_command(context, name), [*prefix, name])
+            for name in set(command.list_commands(context)) | command.commands.keys():
+                child = command.get_command(context, name)
+                assert child is not None, f"{name} is listed but cannot be resolved"
+                walk(child, [*prefix, name])
         else:
             found.add(" ".join(prefix))
 
-    walk(getattr(importlib.import_module(module), name), [])
+    walk(root, [])
     return found
 
 
+def leaves():
+    module, name = ROOTS[REGISTRY["origin"]].split(":")
+    return command_leaves(getattr(importlib.import_module(module), name))
+
+
+def leaf_registry_diff(actual, declared):
+    return {"missing": sorted(actual - declared), "extra": sorted(declared - actual)}
+
+
 def test_the_payload_registry_declares_real_commands():
-    assert core.payload_problems(REGISTRY, leaves=leaves()) == []
+    real = leaves()
+    assert leaf_registry_diff(real, REGISTRY["commands"].keys()) == {"missing": [], "extra": []}
+    assert core.payload_problems(REGISTRY, leaves=real) == []
 
 
 def test_the_payload_lock_holds():
@@ -58,3 +70,22 @@ def test_the_payload_registry_ships_with_the_package():
         if line.startswith(f'"{package}" = [')
     )
     assert '"payloads.json"' in line and '"payloads.lock.json"' in line
+
+
+def test_a_missing_declaration_including_hidden_alias_is_rejected():
+    @click.group()
+    def root():
+        pass
+
+    @root.command("main")
+    def active():
+        pass
+
+    @root.command("old", hidden=True)
+    def hidden_alias():
+        pass
+
+    real = command_leaves(root)
+    assert real == {"main", "old"}
+    assert leaf_registry_diff(real, {"main", "stale"}) == {"missing": ["old"], "extra": ["stale"]}
+    assert leaf_registry_diff(real, {"main", "old"}) == {"missing": [], "extra": []}
