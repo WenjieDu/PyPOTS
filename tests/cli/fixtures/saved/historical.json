@@ -1,0 +1,48 @@
+{
+  "version": "2.1",
+  "writer_commit": "8609fbbcda82df93d7e8eb1710bede1051a10b89",
+  "environment": {
+    "python": "3.13.13",
+    "system": "Darwin",
+    "machine": "arm64",
+    "numpy": "2.5.5",
+    "pandas": "3.1.1"
+  },
+  "writer_sha256": "b0cd8d4f2b26d3d3a1fa7537f2e9c06e3fe9a63c25b764e52c5c26dab14c3be9",
+  "command": "forecast selection and test through the legacy workflow; run_benchmark(config.json, cpu, 2024, None, run)",
+  "sibling_commits": {
+    "AI4TS": "acc29a3b29637dd58307a2a13940d8375104453d",
+    "AgenticTSA": "d81e993cdd5e0fabdebef75488f65ee8cf5fcfa8"
+  },
+  "archive_sha256": "36ebe7330164a3b734ea5553f0b3b14eacb4038ac08cf5113abd06decb531d83",
+  "files": {
+    "api.json": "dcf337e841f9fe789a67064de14d5886b23d5c5fe94aa7aac78b1ade1063e5eb",
+    "backtest/.lock": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "backtest/manifest.json": "65c45671dd13fbeafc44716c30e057adeefdbdcfcae9041570f82dfe5fa0d038",
+    "backtest/plan.json": "fd9a390d93df34c485fa3741f5495a8c1e363ea34d1e0e846272c9bc4a2601b2",
+    "backtest/progress.jsonl": "108c5b1de6b264164065d22f2166fd8dba4f5de3e9478685feba2d5d1967924a",
+    "backtest/run.json": "d412a06e1655228099b912dfd5fb58918180eab27fcb34ba57cc1c7a7f241e0d",
+    "backtest/scaler.json": "b6c52bd288122e3a6515cb408f16e4dd6f061cf7ace468f115fb535317c8a226",
+    "backtest/selection.json": "0af7d2a4094600a9dd5dcfd44e64795f0a8f1065e1f0f29140e4a4f0b35268f9",
+    "backtest/task_state.json": "264953ab979e53db895b00c23437ab1ddcde8b18ce068be3f8a49b584db8d8c6",
+    "backtest/test.json": "ede5228674c6ee90788d6228e17c1782abbe3bcfa7aee7facb0162f43591e494",
+    "backtest/test_forecasts.csv": "904c814ff4e41a356372e8daa0bede2326f516ce2dca5b56f7df60f202de8a2a",
+    "backtest/test_registry.json": "c88fdc14c7bd9aa7bf8753044bd2252e5947c4da511a78b3d145389be99770fb",
+    "backtest/val_forecasts.csv": "72fd061b7467d86707dca57566710a1c85b6b67fdfac1119841593a8b4de737c",
+    "backtest/val_registry.json": "d26f17c05620894ef8288985e6f515a89bad9da346badc4760d9a6b25d936f68",
+    "bench/bench.json": "1e19d2b4f1cf54fc2cef1a2efaace50504eaf59d4bfc4629aaed726e7b6e4f27",
+    "bench/config.json": "055a89ef419032e7bfd85251e5f31d70d60e30c433e85c0a7b711d39510ac210",
+    "bench/run/Mean/config.json": "3ebbc7c02232a602ce4517fe2211e0613cb00084a429b11b9ab4d5afddfeb671",
+    "bench/run/Mean/metrics.json": "61f6d60aabc62a692ffb4e1008136ab0fea0f929eecf7022a7c1d275811d03db",
+    "bench/run/Mean/predictions.h5": "249f0dd3defd3bc4e5a23a9547c638b973bccd94ed11d5b6036c91bae982d3a6",
+    "bench/run/failures.json": "9b3e3f403150109b96352acad165a5e73e77299f2c2a07446dd4859ffc1851fb",
+    "bench/run/results.json": "226d388d8dd9ef9217a4633bd620c28c2f08775adafc00ff38be14c81fe5b44f",
+    "bench/test.h5": "bc1c10c6994cea8dfff57c5366329be905468ee7abcc0705986d5e03a465d89e",
+    "bench/train.h5": "c9695d2f9c8179b9fc5221687dd5e83dbc7c8ff88f6c0e153e9beefbe03a003d",
+    "legacy-show.json": "c1749b1097424f13dc56af719dcb8f0cb6f7d68201918ed5188013ca3bb7c057",
+    "legacy-status.json": "2d0bfd546397a347ea63b9f47543d16297e0212043ef0b49459d2bfec646ccdc",
+    "legacy-test.json": "dda56b8255b4a46735a6c702928e877feec98b7ab1eeb3fb93e039da7077ea46",
+    "legacy-verify.json": "9fa8d9aff3af72f195f71b512be0bf8cceaa131f8ca5fad8e8ec24e247d101d6",
+    "x.csv": "e041d15b2037f4b8a6951730714b6c5ec0e54358974040c73ce52efbe86b2bbc"
+  }
+}
