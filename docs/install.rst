@@ -70,7 +70,7 @@ The current list is:
 * tsdb>=0.8
 * pygrinder>=0.7
 * benchpots>=1
-* ai4ts>=0.1
+* ai4ts>=0.2
 
 Optional Dependencies
 """""""""""""""""""""
