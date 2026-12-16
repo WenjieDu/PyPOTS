@@ -24,6 +24,7 @@ CASES = {
     "env-outside": ("env --install dev --tool conda", "error", False, {"conda": 0}),
     "env-conda-fails": ("env --install dev --tool conda", "error", True, {"conda": 7}),
     "doc": ("doc", "ok", True, {}),
+    "doc-html-fails": ("doc --gene-html", "error", True, {"make": 2}),
     "doc-outside": ("doc", "error", False, {}),
     "dev": ("dev", "ok", True, {}),
     "dev-tests": ("dev --run-tests", "ok", True, {"pytest": 0}),
@@ -42,15 +43,16 @@ def _prepare(case, tmp_path, monkeypatch):
         for name in (".github", "docs", "pypots"):
             (work / name).mkdir()
         (work / "pyproject.toml").write_text("[project]\nname = 'fixture'\n")
-    if tools:
-        # Only the stand-ins are found: no real installer, build or test run is reachable.
-        bin_dir = tmp_path / "bin"
-        bin_dir.mkdir()
-        for tool, code in tools.items():
-            stand_in = bin_dir / tool
-            stand_in.write_text(f"#!/bin/sh\necho {tool} stand-in\nexit {code}\n")
-            stand_in.chmod(0o755)
-        monkeypatch.setenv("PATH", f"{bin_dir}{os.pathsep}{os.environ['PATH']}")
+    # Only the stand-ins are found: no real installer, build or test run is reachable. They use shell builtins only,
+    # say something on both streams, and leave a marker that they ran.
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    for tool, code in tools.items():
+        stand_in = bin_dir / tool
+        marker = tmp_path / f"{tool}.ran"
+        stand_in.write_text(f"#!/bin/sh\n: > '{marker}'\necho {tool} stand-in\necho {tool} stand-in >&2\nexit {code}\n")
+        stand_in.chmod(0o755)
+    monkeypatch.setenv("PATH", str(bin_dir))
     if case == "info-broken-import":
         # An optional accelerator package that fails with more than an ImportError.
         (work / "torch_npu.py").write_text("raise RuntimeError('broken optional package')\n")
@@ -104,8 +106,10 @@ def test_environment_payload(tmp_path, monkeypatch, case, transport):
         assert doc["data"] == {}
     if case.endswith("-outside"):
         assert errors[0]["category"] == "ENVIRONMENT"
-    if case == "env-conda-fails":
-        assert "conda stand-in" not in json.dumps(doc)  # child output is never republished
+    for tool in CASES[case][3]:
+        # Outside a checkout the command refuses before any tool; otherwise the stand-in, not a host tool, ran.
+        assert (tmp_path / f"{tool}.ran").exists() is not case.endswith("-outside")
+        assert "stand-in" not in json.dumps(doc)  # child output is never republished
     if case in GOLDENS:
         golden = GOLDEN / f"environment-{case}.json"
         if os.environ.get("PYPOTS_WRITE_GOLDEN") and transport == "in-process":
