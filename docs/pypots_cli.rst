@@ -140,10 +140,13 @@ imputation and anomaly-detection models, add ``channel_mixing`` and
 ``covariate_use``. Forecasting models add ``target_subset``: whether the model
 can forecast fewer channels than it takes as input. Support values are
 ``supported``, ``unsupported`` and ``unknown``; ``configurable`` marks channel
-mixing or covariate use that depends on a constructor argument. Every PyPOTS
-model takes missing values as NaN with an observation mask and needs a fixed
-input length, so these are not listed per model. Forecasting targets go in the
-first ``n_pred_features`` columns of ``X``.
+mixing or covariate use that depends on a constructor argument. Forecasting
+profiles also declare ``input_missingness``: whether the model consumes the
+observation mask, requires a documented option to do so, ignores the mask, or
+is unqualified for this backtest input path. NaN ingestion does not imply that
+a fitted model uses the mask. Check the resolved candidate configuration and
+target layout as well as its profile. Forecasting targets go in the first
+``n_pred_features`` columns of ``X``.
 
 Models treat unequal physical intervals as equal record steps. Unknown does
 not mean unsupported. These declarations
@@ -827,7 +830,14 @@ Loader startup and epoch-level work such as best-checkpoint selection can
 still affect measured epochs. A later
 ``select`` can use the estimate directory. Use ``--targets_only only`` to run
 just the target-only variant and ``--targets_only off`` to run just the full
-variant.
+variant. For a newly declared known-future plan, ``--targets_only scheduled``
+uses a versioned per-model schedule: DLinear, TEFN, FITS and SegRNN use
+``targets_only``; ModernTCN uses ``full`` with
+``model.apply_nonstationary_norm: true`` in its ``ModernTCN.full.json``
+override. Other included models retain both variants. The schedule is bound
+to the estimate and selection; reuse it and the same configs on resume.
+This scheduled path uses frozen overrides, not tuning. The default
+and previously saved selections do not change.
 
 ``selection.json`` records each candidate's ``stop_reason`` as ``patience``,
 ``max_epochs``, ``budget``, ``over_budget``, or ``failed``. A completed
