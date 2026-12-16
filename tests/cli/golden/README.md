@@ -32,3 +32,15 @@ large queries in either process. The compact route forces a 128-byte bound
 and verifies the full detail and empty compact data. An occupied detail file
 is a root control before the leaf runs and does not count as coverage. No command in this family asks
 a question or publishes a lifecycle stage.
+
+# Environment responses
+
+The `environment-*.json` files are complete generation 1 responses for
+`info` (success and a broken optional package), `env` (a Conda stand-in and a
+missing checkout), `doc` and `dev`. Run `tests/cli/test_environment_payloads.py`
+for these goldens and the other variants in `payload_coverage.json`. Each case
+runs in a fresh working directory; a synthetic checkout root and local stand-ins
+for `conda` and `pytest` replace every installer, build and test run. The test
+checks `info`'s three strings against the running interpreter before masking
+them, and that every other response has empty data and no child output.
+Normalization replaces the working directory with `<cwd>`.

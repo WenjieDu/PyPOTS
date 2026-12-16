@@ -6162,6 +6162,69 @@
           }
         }
       }
+    },
+    "env": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {}
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "info": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "python": {
+              "type": "string"
+            },
+            "os": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "version",
+            "python",
+            "os"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "doc": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {}
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "dev": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {}
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
     }
   }
 }

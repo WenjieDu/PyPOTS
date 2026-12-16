@@ -1,0 +1,19 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "info",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {},
+  "diagnostics": [
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "INTERNAL",
+      "message": "broken optional package"
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

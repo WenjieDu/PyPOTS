@@ -1588,6 +1588,142 @@
       "compact": {
         "unreachable": "recommend publishes its result or refuses without adding questions. Missing required options are usage controls."
       }
+    },
+    {
+      "command": "info",
+      "variant": "info",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[info-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[info-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[info-compact]"
+    },
+    {
+      "command": "info",
+      "variant": "info-broken-import",
+      "outcome": "error",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[info-broken-import-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[info-broken-import-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[info-broken-import-compact]"
+    },
+    {
+      "command": "env",
+      "variant": "env-conda",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[env-conda-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[env-conda-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[env-conda-compact]"
+    },
+    {
+      "command": "env",
+      "variant": "env-outside",
+      "outcome": "error",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[env-outside-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[env-outside-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[env-outside-compact]"
+    },
+    {
+      "command": "env",
+      "variant": "env-conda-fails",
+      "outcome": "error",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[env-conda-fails-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[env-conda-fails-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[env-conda-fails-compact]"
+    },
+    {
+      "command": "doc",
+      "variant": "doc",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-compact]"
+    },
+    {
+      "command": "doc",
+      "variant": "doc-outside",
+      "outcome": "error",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-outside-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-outside-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-outside-compact]"
+    },
+    {
+      "command": "dev",
+      "variant": "dev",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[dev-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[dev-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[dev-compact]"
+    },
+    {
+      "command": "dev",
+      "variant": "dev-tests",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[dev-tests-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[dev-tests-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[dev-tests-compact]"
+    },
+    {
+      "command": "dev",
+      "variant": "dev-outside",
+      "outcome": "error",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[dev-outside-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[dev-outside-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[dev-outside-compact]"
+    },
+    {
+      "command": "env",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "env publishes or refuses without adding questions; missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "env publishes or refuses without adding questions; missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "env publishes or refuses without adding questions; missing required options are usage controls."
+      }
+    },
+    {
+      "command": "info",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "info publishes or refuses without adding questions; missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "info publishes or refuses without adding questions; missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "info publishes or refuses without adding questions; missing required options are usage controls."
+      }
+    },
+    {
+      "command": "doc",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "doc publishes or refuses without adding questions; missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "doc publishes or refuses without adding questions; missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "doc publishes or refuses without adding questions; missing required options are usage controls."
+      }
+    },
+    {
+      "command": "dev",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "dev publishes or refuses without adding questions; missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "dev publishes or refuses without adding questions; missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "dev publishes or refuses without adding questions; missing required options are usage controls."
+      }
     }
   ]
 }
