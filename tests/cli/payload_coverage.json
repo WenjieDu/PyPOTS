@@ -1663,6 +1663,14 @@
     },
     {
       "command": "doc",
+      "variant": "doc-html-fails",
+      "outcome": "error",
+      "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-html-fails-in-process]",
+      "subprocess": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-html-fails-subprocess]",
+      "compact": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-html-fails-compact]"
+    },
+    {
+      "command": "doc",
       "variant": "doc-outside",
       "outcome": "error",
       "in-process": "tests/cli/test_environment_payloads.py::test_environment_payload[doc-outside-in-process]",

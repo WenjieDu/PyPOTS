@@ -1,0 +1,26 @@
+[
+  [
+    "from ai4ts import cli as app; app.cli.main()",
+    "ai4ts-cli"
+  ],
+  [
+    "from pypots.cli import pypots_cli as app; app.cli.main()",
+    "pypots-cli"
+  ],
+  [
+    "import agentictsa.cli as a; a.main()",
+    "agentictsa"
+  ],
+  [
+    "# from ai4ts import cli\npass",
+    null
+  ],
+  [
+    "name = 'import ai4ts.cli'",
+    null
+  ],
+  [
+    "from agentictsa import __version__",
+    null
+  ]
+]

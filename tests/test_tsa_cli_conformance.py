@@ -405,16 +405,9 @@ def test_a_runner_problem_names_the_response_it_concerns(tmp_path):
     assert producers == []
 
 
+# These snippets are parser data, not imports executed by the tests.
 @pytest.mark.parametrize(
-    ("source", "expected"),
-    [
-        ("from ai4ts import cli as app; app.cli.main()", "ai4ts-cli"),
-        ("from pypots.cli import pypots_cli as app; app.cli.main()", "pypots-cli"),
-        ("import agentictsa.cli as a; a.main()", "agentictsa"),
-        ("# from ai4ts import cli\npass", None),
-        ("name = 'import ai4ts.cli'", None),
-        ("from agentictsa import __version__", None),
-    ],
+    ("source", "expected"), json.loads(Path(__file__).with_name("tsa_cli_launcher_vectors.json").read_bytes())
 )
 def test_python_launcher_uses_import_syntax_not_text(source, expected):
     call = hooks._invocation([sys.executable, "-c", source, "version", "--json"])
@@ -567,8 +560,10 @@ def test_journal_uses_physical_lines_not_unicode_separators(tmp_path):
 def test_a_real_leaf_missing_its_declaration_is_rejected_at_finish(tmp_path, monkeypatch):
     _, command = _child_command()
     tool = hooks.TOOLS[OWN[0]]
-    registry = CORE.load_registry(Path(CORE.__file__).with_name("payloads.json"))
-    assert CORE.payload_generation(registry, command) is not None
+    trusted = Path(CORE.__file__).with_name("payloads.json")
+    registry = json.loads(trusted.read_bytes())  # isolating the negative must not mutate the adapter's cached dict
+    expected = CORE.payload_generation(registry, command)
+    assert expected is not None
     del registry["commands"][command]
     monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
     monkeypatch.setenv(hooks.RELEASE, "1")
@@ -577,3 +572,21 @@ def test_a_real_leaf_missing_its_declaration_is_rejected_at_finish(tmp_path, mon
     problems, producers = hooks.aggregate(tmp_path)
     assert not producers
     assert any(p["command"] == command and "inactive command" in p["problem"] for p in problems)
+    assert CORE.payload_generation(CORE.load_registry(trusted), command) == expected
+
+
+def test_release_does_not_treat_an_injected_test_leaf_as_production(tmp_path, monkeypatch):
+    tool = hooks.TOOLS[OWN[0]]
+    module, name = hooks.ROOTS[tool]
+    root = getattr(import_module(module), name)
+
+    @click.command("fixture-leaf")
+    def temporary_test_leaf():
+        pass
+
+    monkeypatch.setitem(root.commands, temporary_test_leaf.name, temporary_test_leaf)
+    registry = CORE.load_registry(Path(CORE.__file__).with_name("payloads.json"))
+    monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
+    monkeypatch.setenv(hooks.RELEASE, "1")
+    CORE.render(CORE.finish(tool, temporary_test_leaf.name, registry, data={}))
+    assert hooks.aggregate(tmp_path)[0] == []

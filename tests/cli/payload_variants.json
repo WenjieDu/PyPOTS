@@ -184,6 +184,7 @@
     "dev | dev-outside | error",
     "dev | dev-tests | ok",
     "doc | doc | ok",
+    "doc | doc-html-fails | error",
     "doc | doc-outside | error",
     "env | env-conda | ok",
     "env | env-conda-fails | error",

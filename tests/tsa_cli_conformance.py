@@ -31,6 +31,7 @@ import ast
 import hashlib
 import importlib
 import importlib.abc
+import inspect
 import json
 import os
 import re
@@ -219,8 +220,9 @@ def wrap(core, where):
                 and document["tool"] in ROOTS
                 and core.payload_generation(registry, document["command"]) is None
             ):
-                command = document["command"]
-                production = bool(command and command_of([document["tool"], *command.split()]) == command)
+                production = _production_leaf(document["tool"], document["command"])
+                if not production:
+                    disposition = "helper"
             problems = payload_problems(core, registry, document, disposition, production=production)
         except Exception as error:  # noqa: BLE001 - an instrumentation failure is itself a finding
             disposition, problems = "producer", [f"instrumentation: {type(error).__name__}: {error}"]
@@ -330,22 +332,50 @@ def _invocation(args):
 
 
 def _machine(words, *, tool=None, root=None):
-    """Identify actual machine options using the adapter's passive transport rules."""
+    """Identify actual machine options using passive Click metadata, not sibling adapter internals."""
     options = words[: words.index("--")] if "--" in words else words
-    if tool == "ai4ts-cli" or type(root).__module__ == "ai4ts.cli.agent_contract":
-        # Apply the same arity-aware walk even after a group terminator. No callback is run.
-        if any(word.partition("=")[0] in {"--json", "--detail-output", "--record-output"} for word in words):
-            from ai4ts.cli.agent_contract import machine_options
+    if tool != "ai4ts-cli" and type(root).__module__ != "ai4ts.cli.agent_contract":
+        return "--json" in options or any(
+            word.startswith("--detail-output=") or (word == "--detail-output" and index + 1 < len(options))
+            for index, word in enumerate(options)
+        )
 
-            if root is None:
-                module, attribute = ROOTS["ai4ts-cli"]
-                root = getattr(importlib.import_module(module), attribute)
-            return machine_options(root, words)
+    switches = {"--json", "--detail-output", "--record-output"}
+    if not any(word.partition("=")[0] in switches for word in words):
         return False
-    return "--json" in options or any(
-        word.startswith("--detail-output=") or (word == "--detail-output" and index + 1 < len(options))
-        for index, word in enumerate(options)
-    )
+    import click
+
+    if root is None:
+        module, attribute = ROOTS["ai4ts-cli"]
+        root = getattr(importlib.import_module(module), attribute)
+    node = root
+    index = 0
+    while index < len(words):
+        word = words[index]
+        index += 1
+        if word == "--":
+            if not isinstance(node, click.Group) or index == len(words) or words[index] not in node.commands:
+                return False
+            # The terminator protects the group command name, not that child's options.
+            node = node.commands[words[index]]
+            index += 1
+            continue
+        name, equal, _ = word.partition("=")
+        if name in switches:
+            return True
+        option = next(
+            (
+                param
+                for param in node.params
+                if isinstance(param, click.Option) and name in (*param.opts, *param.secondary_opts)
+            ),
+            None,
+        )
+        if option is not None and not (option.is_flag or option.count):
+            index += option.nargs - bool(equal)
+        elif isinstance(node, click.Group) and word in node.commands:
+            node = node.commands[word]
+    return False
 
 
 def cli_child(args):
@@ -356,6 +386,23 @@ def cli_child(args):
 
 def command_of(args):
     """The command path that ARGS run, as its response names it; None when they name no leaf command."""
+    return _resolve_leaf(args)[0]
+
+
+def _production_leaf(tool, command):
+    """An actual adapter leaf, not a temporary command a test registered on its root."""
+    if not command:
+        return False
+    path, node = _resolve_leaf([tool, *command.split()])
+    if path != command or node is None or node.callback is None:
+        return False
+    module = inspect.getmodule(inspect.unwrap(node.callback))
+    package = ROOTS[tool][0].split(".", 1)[0]
+    return module is not None and module.__name__.split(".", 1)[0] == package
+
+
+def _resolve_leaf(args):
+    """Return the typed path and registered Click leaf without invoking parser callbacks."""
     import click
 
     tool, words = _invocation(args)
@@ -374,7 +421,7 @@ def command_of(args):
             if word == "--":
                 # A group's options end here; its command is the next word, and the command parses its own options.
                 if (word := next(tokens, None)) is None:
-                    return None
+                    return None, None
             elif word.startswith("-"):
                 name, inline, _ = word.partition("=")
                 option = options.get(name)
@@ -384,13 +431,13 @@ def command_of(args):
                 continue
             found = node.get_command(ctx, word)
             if found is None:
-                return None
+                return None, None
             path.append(word)  # Click names a context by the word that resolved it
             node, ctx = found, click.Context(found, info_name=word, parent=ctx)
             break
         else:
-            return None
-    return " ".join(path) if path else None
+            return None, None
+    return (" ".join(path), node) if path else (None, None)
 
 
 def _register_children():
