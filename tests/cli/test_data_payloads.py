@@ -359,6 +359,40 @@ def test_replaced_before_append(tmp_path, monkeypatch):
         assert not h.attrs and h["X"][0] == 42
 
 
+def test_load_outputs_removed_before_finalization(tmp_path, monkeypatch):
+    from pypots.cli.workflows.data_operations import benchmarks
+
+    monkeypatch.chdir(tmp_path)
+    offline("plain", monkeypatch)
+    save = benchmarks.save_h5
+
+    def remove(data, file, **kwargs):
+        save(data, file, **kwargs)
+        Path(file).unlink()
+
+    monkeypatch.setattr(benchmarks, "save_h5", remove)
+    doc = run_payload(["data", *CASES["plain"].split(), "--json"], "in-process")
+    assert doc["status"] == "error" and doc["data"] == {}
+    assert "File changed during processing" in doc["diagnostics"][0]["message"]
+
+
+def test_h5_input_gone_before_read(tmp_path, monkeypatch):
+    from pypots.cli import data_payloads
+
+    monkeypatch.chdir(tmp_path)
+    _fixtures("members", "describe")
+    original = data_payloads.read
+
+    def vanish(file, *args, **kwargs):
+        Path(file).unlink()
+        return original(file, *args, **kwargs)
+
+    monkeypatch.setattr(data_payloads, "read", vanish)
+    doc = run_payload(["data", *CASES["members"].split(), "--json"], "in-process")
+    assert doc["status"] == "error" and doc["data"] == {}
+    assert doc["diagnostics"][0]["reason"] == "FILE_INACCESSIBLE"
+
+
 def test_repeated_input_does_not_replace_first_observation(tmp_path, monkeypatch):
     from pypots.cli.workflows.data_operations import preparation
 

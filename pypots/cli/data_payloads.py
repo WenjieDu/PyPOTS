@@ -70,6 +70,8 @@ def artifacts(response):
             row.pop("n_samples", None)
     if rows or not failed:
         response.data["artifacts"] = rows
+    else:
+        response.data.pop("artifacts", None)  # a writer may have published an empty list before it wrote
 
 
 @contextmanager
@@ -164,8 +166,8 @@ def load_h5(file, check=None):
             if getattr(kind, "ndim", None) != 0 or kind.dtype.kind not in "SU":
                 invalid(key + "._type_")
 
-    read(file)
     try:
+        read(file)  # an input gone since the option check is a read refusal too
         with h5py.File(file, "r") as handle:
             if check is not None:
                 check(handle)
