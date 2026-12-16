@@ -73,7 +73,7 @@
         "--json"
       ],
       "requires_approval": false,
-      "why": "Read saved test results."
+      "why": "Read saved test metrics."
     }
   ]
 }

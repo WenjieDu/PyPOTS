@@ -203,6 +203,7 @@
     ["ContractGroup.main", "CommandError", "none", 1],
     ["ContractGroup.main", "SystemExit", "none", 1],
     ["_finish", "RuntimeError", "none", 1],
+    ["_settle", "ValueError", "none", 2],
     ["verification_failure.invoke", "verifier_error", "none", 1]
   ],
   "cli/backtest/__init__.py": [],
@@ -225,6 +226,7 @@
     ["test_mode", "click.UsageError", "TEST_ATTEMPT_OPTIONS_INVALID", 2]
   ],
   "cli/backtest/payloads.py": [],
+  "cli/backtest/recovery.py": [],
   "cli/backtest/report.py": [
     ["report", "ValueError", "OUTPUT_PATH_UNSAFE", 1],
     ["report", "ValueError", "REPORT_MISMATCH", 1],
@@ -331,6 +333,16 @@
     ["save_yaml", "ImportError", "none", 1]
   ],
   "cli/model_payloads.py": [],
+  "cli/next_steps.py": [
+    ["_arguments", "ValueError", "none", 8],
+    ["_operand_groups", "ValueError", "none", 2],
+    ["_value", "TypeError", "none", 1],
+    ["_value", "ValueError", "none", 4],
+    ["_vector", "ValueError", "none", 2],
+    ["check_notes", "ValueError", "none", 1],
+    ["step_vector", "ValueError", "none", 1],
+    ["validate_route", "ValueError", "none", 4]
+  ],
   "cli/predict.py": [],
   "cli/pypots_cli.py": [],
   "cli/recommend.py": [

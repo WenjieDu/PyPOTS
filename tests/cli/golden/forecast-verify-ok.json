@@ -54,7 +54,7 @@
         "--json"
       ],
       "requires_approval": false,
-      "why": "Read saved validation results."
+      "why": "Inspect the verified results."
     }
   ]
 }

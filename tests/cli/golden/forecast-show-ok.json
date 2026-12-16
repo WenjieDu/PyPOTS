@@ -51,7 +51,7 @@
     "remaining_seconds": "<time>",
     "notes": [
       {
-        "text": "No trained model took part. Use a new run directory to add candidates after test use."
+        "text": "No trained model took part."
       }
     ],
     "unstable": {
@@ -66,35 +66,5 @@
   },
   "diagnostics": [],
   "questions": [],
-  "next_steps": [
-    {
-      "command": "pypots-cli backtest select --input '<cwd>/input.csv' --plan '<cwd>/plan.json' --budget_seconds 1800.0 --max_epochs 1 --device cpu --seed 2024 --candidates DLinear --targets_only auto --output_dir '<cwd>/trial' --resume",
-      "argv": [
-        "pypots-cli",
-        "backtest",
-        "select",
-        "--input",
-        "<cwd>/input.csv",
-        "--plan",
-        "<cwd>/plan.json",
-        "--budget_seconds",
-        "1800.0",
-        "--max_epochs",
-        "1",
-        "--device",
-        "cpu",
-        "--seed",
-        "2024",
-        "--candidates",
-        "DLinear",
-        "--targets_only",
-        "auto",
-        "--output_dir",
-        "<cwd>/trial",
-        "--resume"
-      ],
-      "requires_approval": true,
-      "why": "Add candidates to the previous selection."
-    }
-  ]
+  "next_steps": []
 }

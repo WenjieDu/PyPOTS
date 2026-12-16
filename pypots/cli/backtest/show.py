@@ -23,10 +23,6 @@ def show(output, section, offset, json_output):
         result = show_run(output, section, offset)
     except (ValueError, OSError, KeyError) as error:
         raise record_error(error, target="--run", fix="Pass a valid saved backtest run.") from error
-    if result.get("status") == "not_tested":
-        result["next_steps"] = {
-            "command": shlex.join(["pypots-cli", "backtest", "test", "--run", str(output)]),
-        }
     if json_output:
         echo_json(result)
     elif section == "summary" or section in GUIDANCE:
@@ -45,7 +41,7 @@ def show(output, section, offset, json_output):
                 click.echo(f"{key}: {value}")
     elif result.get("status") == "not_tested":
         click.echo("No completed test receipt.")
-        click.echo(result["next_steps"]["command"])
+        click.echo(shlex.join(["pypots-cli", "backtest", "test", "--run", str(output)]))
     else:
         click.echo(table(section, result["rows"]))
         if section == "validation":

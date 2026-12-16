@@ -3,7 +3,6 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import shlex
 import sys
 from contextlib import redirect_stdout, suppress
 from contextvars import ContextVar
@@ -14,6 +13,7 @@ from pathlib import Path
 import click
 
 from ..utils import tsa_cli_core as core
+from . import next_steps
 
 TOOL = "pypots-cli"
 PAYLOADS = Path(core.__file__).with_name("payloads.json")
@@ -91,6 +91,7 @@ class Response:
     diagnostics: list = field(default_factory=list)
     questions: list = field(default_factory=list)
     next_steps: list = field(default_factory=list)
+    leaf_context: click.Context | None = None
     detail_output: str = None
     backtest: object = None
     data_files: list = field(default_factory=list)
@@ -98,6 +99,14 @@ class Response:
     validation_files: list = field(default_factory=list)
     ran: bool = False  # a leaf command's callback was invoked
     broken: bool = False  # collecting the response failed
+
+    def offer(self, argv, *, why, requires_approval):
+        """Record a typed candidate from this response's verified producer."""
+        self.next_steps.append((argv, why, requires_approval))
+
+    def collect_step(self, ctx, argv, why, requires_approval):
+        if ctx is not None and ctx is self.leaf_context:
+            self.offer(argv, why=why, requires_approval=requires_approval)
 
 
 def machine_requested():
@@ -133,42 +142,18 @@ def report(diagnostics):
         response.diagnostics.extend(diagnostics)
 
 
-def _step(command, why):
-    # shortcut: steps recovered from guidance need approval until producers emit typed steps (round 7, semantics).
-    return core.step(shlex.split(command), requires_approval=True, why=why)
-
-
 def publish(data):
     """Collect the command payload for the root renderer."""
     response = _active.get()
     if response is None:
         return False
     response.data = dict(data)
-    if response.backtest is not None:
-        response.backtest.hints = response.data.get("next_steps", {})
-        return True
-    # data.stage: the command's own lifecycle position (an open enum), independent of the response status.
-    if isinstance(data.get("status"), str):
+    # Saved/API and human hints are data, never execution input for the response renderer.
+    response.data.pop("next_steps", None)
+    response.data.pop("next_step", None)
+    # Backtest supplies its stage only after validating the current receipt.
+    if response.backtest is None and isinstance(data.get("status"), str):
         response.data.setdefault("stage", data["status"])
-    if hints := response.data.pop("next_steps", None):
-        # Commands become next steps, explanations become notes, and structured suggestions stay in data.guidance.
-        texts = ("message", "tuning", "budget", "retry")
-        commands = ("command", "add_candidates", "inconclusive_candidates")
-        if notes := [{"text": hints[key]} for key in texts if isinstance(hints.get(key), str)]:
-            response.data["notes"] = notes
-        if rest := {key: value for key, value in hints.items() if key not in (*texts, *commands)}:
-            response.data["guidance"] = rest
-        for key, why in (
-            ("command", "Inspect the saved result or continue the backtest."),
-            ("add_candidates", "Add candidates to the previous selection."),
-        ):
-            if (command := hints.get(key)) and command.startswith(f"{TOOL} "):
-                response.next_steps.append(_step(command, why))
-        for candidate in hints.get("inconclusive_candidates", ()):
-            if candidate.get("command", "").startswith(f"{TOOL} "):
-                response.next_steps.append(
-                    _step(candidate["command"], candidate.get("message") or "Retry this candidate.")
-                )
     return True
 
 
@@ -187,7 +172,8 @@ class ContractContext(click.Context):
     def invoke(self, callback, *args, **kwargs):
         response = _active.get()
         leaf = callback is getattr(self.command, "callback", None) and not isinstance(self.command, click.Group)
-        if response is not None and leaf:
+        if response is not None and leaf and not response.ran:
+            response.leaf_context = self
             response.ran = True  # the parsed command reached its leaf: not a control response
         if response is not None and response.detail_output and callback is getattr(self.command, "callback", None):
             outputs = [str(value) for name, value in self.params.items() if "output" in name and value]
@@ -239,26 +225,37 @@ def _detail_requested(options):
     return None
 
 
-def _settle(response):
-    """An error response carries no next steps: they become the primary error's recovery path, or notes."""
-    if not response.next_steps or not any(item["severity"] == "error" for item in response.diagnostics):
-        return
+def _settle(response, tree):
+    """Publish the outer refusal's typed recovery or a single continuation on ok."""
     primary = core.primary_error(response.diagnostics)
-    if primary["category"] != "INTERNAL" and "fix_commands" not in primary and primary["origin"] == TOOL:
-        primary["fix_commands"] = [
-            {key: step[key] for key in ("command", "argv", "requires_approval")} for step in response.next_steps
-        ]
-        primary["requires_approval"] = True
-    else:
-        response.data.setdefault("notes", []).extend({"text": step["command"]} for step in response.next_steps)
-    response.next_steps = []
+    for diagnostic in response.diagnostics:
+        if "fix_commands" not in diagnostic:
+            continue
+        if diagnostic is not primary or diagnostic["origin"] != TOOL:
+            diagnostic.pop("fix_commands")
+            continue
+        for fix in diagnostic["fix_commands"]:
+            if type(fix.get("requires_approval")) is not bool:
+                raise ValueError("A recovery requires explicit approval semantics.")
+            next_steps.validate_route(tree, fix["argv"], require_json=True)
+    if primary or response.questions or _control(response):
+        return []
+    if len(response.next_steps) > 1:
+        raise ValueError("A producer offered multiple continuations.")
+    steps = []
+    for argv, why, approval in response.next_steps:
+        step = next_steps.step_vector(argv, why, approval)
+        next_steps.validate_route(tree, step["argv"], require_json=True)
+        steps.append(step)
+    return steps
 
 
-def _finish(response):
+def _finish(response, tree=None):
     """Settle the response and finish it in the core (round 8 §2): any failure after collection is the fallback."""
     try:
         if response.broken:
             raise RuntimeError("the response could not be collected")
+        next_steps.check_notes(response.data)
         if response.backtest is not None and not _control(response):
             response.data = response.backtest.present(response)
         if response.data_files and not _control(response):
@@ -269,7 +266,8 @@ def _finish(response):
             from .model_payloads import config_artifacts
 
             config_artifacts(response)
-        _settle(response)
+        steps = _settle(response, tree)
+        next_steps.check_notes(response.data)
         document = core.finish(
             TOOL,
             response.command,
@@ -277,7 +275,7 @@ def _finish(response):
             data=response.data,
             diagnostics=response.diagnostics,
             questions=response.questions,
-            next_steps=response.next_steps,
+            next_steps=steps,
             control=_control(response),
         )
     except Exception:  # noqa: BLE001 - one valid document whatever the failure
@@ -314,6 +312,7 @@ class ContractGroup(click.Group):
 
         response = Response(detail_output=detail_output)
         token = _active.set(response)
+        step_token = next_steps._collector.set(response.collect_step)
         try:
             try:
                 with redirect_stdout(sys.stderr):
@@ -327,12 +326,13 @@ class ContractGroup(click.Group):
                         response.diagnostics.append(diagnostic(error))
             except Exception:  # noqa: BLE001 - a failure while collecting is a construction failure (round 8 §2)
                 response.broken = True
-            document = _finish(response)
+            document = _finish(response, self)
             keep = ("stage",) if "payloads" in document else ("stage", "status")
             payload, exit_code = core.render(
                 document, detail_output=response.detail_output, keep=keep, prefix=f"{TOOL}-"
             )
         finally:
+            next_steps._collector.reset(step_token)
             _active.reset(token)
         # UTF-8 bytes whatever the console encoding, so the byte bound and the digest hold.
         click.echo(payload.encode("utf-8"))

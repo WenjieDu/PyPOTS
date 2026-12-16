@@ -10,14 +10,27 @@ Check the installation
 
 Use ``info`` to see the installed PyPOTS version and available devices.
 Each command and subgroup has its own ``--help``. With ``--json``, stdout
-contains one ``tsa-cli/1`` response. Read the operation payload from ``data``,
-errors and remedies from ``diagnostics``, and follow-up commands from
-``next_steps[].command``. The exit code distinguishes invalid command lines
-(2) from failed operations (1). A completed operation or request for input
-exits 0. Read the envelope ``status`` for the outcome. For marked commands,
-use complete responses or verify the detail with
-``pypots.utils.tsa_cli_core.load_child``. Never repeat a writer to recover
-compact output.
+contains one ``tsa-cli/1`` response. The exit code distinguishes invalid
+command lines (2) from failed operations (1). A completed operation or
+request for input exits 0. Use a complete response or verify the detail
+with ``pypots.utils.tsa_cli_core.load_child``. Never repeat a writer to
+recover compact output. Read the result from ``data`` and branch on the
+envelope's ``status``:
+
+* On ``ok``, read ``why`` and use ``next_steps[].argv`` for a suggested
+  continuation, if present.
+* On ``error``, read ``diagnostics``. Only the outermost error's
+  ``fix_commands[].argv`` can supply recovery commands. If absent, explain
+  the problem and stop. Do not run a cause's commands.
+* On ``needs_input``, put the questions to the user and apply one answer
+  at a time. There is no continuation to run while waiting.
+
+Check ``requires_approval`` on the diagnostic and each proposed step as
+applicable. Ask first if true, missing or invalid. A false flag never
+extends the user's authorization. Pass the argument vector as supplied
+without a shell. Never parse ``command``, notes, prose or saved receipts to
+construct a step. Read each new response before proceeding. A new
+continuation replaces any remaining steps from an earlier response.
 
 ``info --json`` publishes only three identity strings in ``data``: ``version``
 (PyPOTS), ``python`` (the interpreter version) and ``os`` (the operating system
@@ -697,15 +710,23 @@ report returns a report artifact. Verification and report comparisons return
 named ``data.checks`` and leave the lifecycle unchanged.
 
 Forecasting selection previews up to 18 validation rows including the winner.
-Follow read-only steps in ``next_steps`` to see the full validation table.
+A completed selection offers one read-only ``backtest show`` step: validation
+from offset zero if the preview is incomplete, otherwise the summary.
+An estimate does not start a selection.
+
 Use ``backtest show --run run --section SECTION --offset N --json`` for
 validation, cost or entities (ten rows per page) and for untried or
 inconclusive guidance (eight per page). Start at zero and use the matching
-collection's ``next_offset`` in ``data.pages`` until null. The guidance lists
-advance independently. Offsets beyond the total are refused. The entities
-data artifact holds the entire CSV. Test comparisons are ordered by baseline.
-Keep full method and entity strings when joining rows. Get approval before
-changing a selection or running another test.
+collection's ``next_offset`` in ``data.pages`` until null. Offsets beyond the
+total are refused. A page offers at most one continuation for the requested
+collection. The summary prefers the next inconclusive page over the next
+untried page. Track the two lists independently, even when both have more
+rows. The entities data artifact holds the entire CSV. Test comparisons are
+ordered by baseline. Keep full method and entity strings when joining rows.
+
+Viewing an untested run does not prompt for or propose held-out scoring.
+Get approval before changing candidates, increasing a budget, retrying a
+selection or accessing held-out data.
 
 Use ``--validation-only`` to render the same report that the run produced before
 held-out scoring. Add ``--check`` to compare a saved validation report against
@@ -713,9 +734,9 @@ the run's validation receipts.
 
 Use ``--baselines_only`` in place of ``--candidates`` to score persistence and
 seasonal naive on the same validation windows without training or probing.
-This mode cannot be combined with ``--estimate_only``. The selection summary
-includes a command to add a candidate with ``--resume`` and the original
-settings. After held-out scoring produces metrics, the selection is frozen.
+This mode cannot be combined with ``--estimate_only``. The human summary's
+``--resume`` example is not a machine continuation. After held-out scoring
+produces metrics, the selection is frozen.
 Use a new ``--output_dir`` to compare another selection.
 
 External selectors can call ``commit_selection(run, receipt, selector)`` from
@@ -823,9 +844,10 @@ The top-level ``budget`` records the total wall-clock budget, the sum of fit
 times in completed receipts (including trials), the wall-clock time charged
 to selection, the remaining wall-clock time, and counts by stop reason.
 Older or interrupted attempts may have no recorded fit time.
-For still-improving budget stops,
-``next_steps`` marks the comparisons inconclusive and gives a command to
-retry just the affected variant in a new directory with a bigger budget.
+A budget stop while a variant is still improving makes its comparison
+inconclusive. The saved ``selection.json`` field ``next_steps`` can include
+retry examples. These are historical suggestions, not the envelope's
+``next_steps`` or permission to spend more.
 
 ``test`` records access before evaluating the frozen selection and both
 baselines. It writes ``test.json`` and ``test_forecasts.csv`` with test
@@ -846,15 +868,15 @@ a mismatch. Keep the original source CSV accessible for test and verification.
 
 ``show`` reads the saved result receipts. It works without the source CSV and
 does not record test access. ``--section summary`` shows the selection, budget
-and next steps, including a retry command when a comparison is inconclusive.
+and guidance. Human output can include retry examples.
 ``validation`` compares macro MAE and RMSE across baselines and candidate input
 variants. Older selections may lack validation RMSE. ``cost`` shows seconds per
 epoch, epoch counts and stopping reasons. ``test`` shows macro errors, skill
 relative to each baseline, and paired 95% intervals for the selected method's
 macro MAE minus each baseline's. ``entities`` shows a preview and exports all
 per-entity test metrics to the named temporary CSV. Both test views require a
-completed test access receipt. Use ``--offset`` to page through rows or retry
-commands, and ``--json`` for the same fields in machine-readable form.
+completed test access receipt. Use ``--offset`` to page through rows and
+``--json`` for structured results, not a list of retry commands.
 
 ``report`` writes the full validation and cost tables, the test comparison
 when available, and the list of inconclusive comparisons. The Markdown

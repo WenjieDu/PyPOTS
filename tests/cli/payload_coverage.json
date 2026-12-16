@@ -281,6 +281,30 @@
     },
     {
       "command": "backtest show",
+      "variant": "untried-first",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "inconclusive-first",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
+      "variant": "guidance-untried",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-compact]"
+    },
+    {
+      "command": "backtest show",
       "variant": "untried-next",
       "outcome": "ok",
       "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[forecast-in-process]",

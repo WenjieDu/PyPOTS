@@ -55,11 +55,6 @@ def test(ctx, output, replicates, block, retry, exploratory, reason, json_output
                     for name, row in result["comparison"].items()
                 },
                 "paths": {"test": test_path},
-                **(
-                    {}
-                    if exploratory
-                    else {"next_steps": {"show_section": "test", "command": show_command(output, "test")}}
-                ),
             }
         )
     else:
