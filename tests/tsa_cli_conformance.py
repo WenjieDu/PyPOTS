@@ -221,7 +221,9 @@ def wrap(core, where):
                 and core.payload_generation(registry, document["command"]) is None
             ):
                 production = _production_leaf(document["tool"], document["command"])
-                if not production:
+                # Only an in-process test may register a temporary leaf; a CLI child always answers as a producer,
+                # so the command its argv runs is still checked.
+                if not production and where == "process":
                     disposition = "helper"
             problems = payload_problems(core, registry, document, disposition, production=production)
         except Exception as error:  # noqa: BLE001 - an instrumentation failure is itself a finding

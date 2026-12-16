@@ -575,6 +575,32 @@ def test_a_real_leaf_missing_its_declaration_is_rejected_at_finish(tmp_path, mon
     assert CORE.payload_generation(CORE.load_registry(trusted), command) == expected
 
 
+def test_release_checks_a_child_that_names_an_undeclared_command(tmp_path, monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("tsa_cli_core_child_copy", CORE.__file__)
+    child_core = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(child_core)
+    hooks.wrap(child_core, "child")
+    tool = hooks.TOOLS[OWN[0]]
+    args, command = _child_command()
+    registry = child_core.load_registry(Path(CORE.__file__).with_name("payloads.json"))
+    monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
+    monkeypatch.setenv(hooks.RELEASE, "1")
+    monkeypatch.setattr(hooks, "CHILD_ID", "undeclared")
+    text, code = child_core.render(child_core.finish(tool, "not a real command", registry, data={}))
+    write(
+        tmp_path,
+        {"kind": "expected", "id": "undeclared", "argv": [tool, *args, "--json"], "test": "t::a", "exempt": []},
+        {"kind": "started", "id": "undeclared"},
+        {"kind": "transport", "id": "undeclared", "captured": True, "stdout_sha256": hooks._stdout_sha256(text),
+         "code": code},
+    )  # fmt: skip
+    problems, producers = hooks.aggregate(tmp_path)
+    assert not producers
+    assert f"child: the response names not a real command; the argv runs {command}" in [p["problem"] for p in problems]
+
+
 def test_release_does_not_treat_an_injected_test_leaf_as_production(tmp_path, monkeypatch):
     tool = hooks.TOOLS[OWN[0]]
     module, name = hooks.ROOTS[tool]
