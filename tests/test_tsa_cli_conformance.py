@@ -52,6 +52,15 @@ def test_cli_children_are_recognized_by_entry_point_and_machine_mode(argv, expec
     assert hooks.cli_child(argv) is expected
 
 
+def test_ai4ts_inherited_contract_respects_flag_shaped_operands():
+    root = pytest.importorskip("ai4ts.cli").cli
+    args = ["service", "--session-id", "--json", "absent"]
+    assert hooks.runner_problems(root, args, b"", 2, []) == []
+    assert hooks.runner_problems(root, [*args, "--json"], b"", 2, []) == [
+        "transport: a machine invocation rendered no response"
+    ]
+
+
 @pytest.mark.parametrize(
     ("argv", "expected"),
     [

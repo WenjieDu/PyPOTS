@@ -336,7 +336,8 @@ def _invocation(args):
 def _machine(words, *, tool=None, root=None):
     """Identify actual machine options using passive Click metadata, not sibling adapter internals."""
     options = words[: words.index("--")] if "--" in words else words
-    if tool != "ai4ts-cli" and type(root).__module__ != "ai4ts.cli.agent_contract":
+    ai4ts_root = any(cls.__module__ == "ai4ts.cli.agent_contract" for cls in type(root).__mro__)
+    if tool != "ai4ts-cli" and not ai4ts_root:
         return "--json" in options or any(
             word.startswith("--detail-output=") or (word == "--detail-output" and index + 1 < len(options))
             for index, word in enumerate(options)
