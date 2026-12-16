@@ -36,6 +36,13 @@ REGISTRY = {"origin": "t", "generation": 1, "commands": {
         ("agentictsa status x --json", True),
         (["/tmp/agentictsa-env/bin/python", "worker.py", "--json"], False),
         ([sys.executable, "-c", "import json", "--json"], False),
+        ([sys.executable, "-cfrom ai4ts.cli import cli; cli.main()", "version", "--json"], True),
+        ([sys.executable, "-mai4ts.cli", "version", "--json"], True),
+        ([sys.executable, "-m", "ai4ts.analysis", "--json"], False),
+        (["ai4ts-cli", "data", "compose", "--input", "--json"], False),
+        (["ai4ts-cli", "--", "version", "--json"], True),
+        (["agentictsa", "agents", "--record-output", "x.json"], False),
+        (["agentictsa", "agents", "--json=bad"], False),
         (["ai4ts-cli", "version"], False),
         (["ai4ts-cli", "run", "--", "--json"], False),
         (["git", "status"], False),
@@ -279,13 +286,13 @@ def write(directory, *records):
         stream.writelines(json.dumps(record) + "\n" for record in records)
 
 
-def child_records(correlation, *, stdout="s", code=0, test="t::a", exempt=(), captured=True, command="data plan"):
+def child_records(correlation, *, stdout="a" * 64, code=0, test="t::a", exempt=(), captured=True, command="data plan"):
     return [
         {"kind": "expected", "id": correlation, "argv": ["ai4ts-cli", "data", "plan", "--json"], "test": test,
          "exempt": list(exempt)},
         {"kind": "started", "id": correlation},
         {"kind": "response", "id": correlation, "where": "child", "command": command, "disposition": "producer",
-         "stdout_sha256": "s", "code": 0, "test": test, "exempt": list(exempt), "problems": [], "tool": "ai4ts-cli",
+         "stdout_sha256": "a" * 64, "code": 0, "test": test, "exempt": list(exempt), "problems": [], "tool": "ai4ts-cli",
          "status": "ok", "transport": "full"},
         {"kind": "transport", "id": correlation, "captured": captured, "stdout_sha256": stdout if captured else None,
          "code": code},
@@ -295,7 +302,7 @@ def child_records(correlation, *, stdout="s", code=0, test="t::a", exempt=(), ca
 def test_children_are_matched_exactly(tmp_path):
     write(tmp_path, *child_records("a"))
     assert hooks.aggregate(tmp_path)[0] == []
-    write(tmp_path, *child_records("b", stdout="other", code=2))
+    write(tmp_path, *child_records("b", stdout="b" * 64, code=2))
     write(tmp_path, *child_records("c")[:1], *child_records("d")[1:], child_records("e")[2])
     write(tmp_path, *child_records("f", captured=False, code=3), *child_records("g", command="data inspect"))
     write(tmp_path, *child_records("h"), child_records("h")[0])
@@ -313,11 +320,13 @@ def test_children_are_matched_exactly(tmp_path):
 
 
 def test_an_exemption_excuses_only_its_commands_and_must_be_used(tmp_path):
-    write(tmp_path, {"kind": "exemption", "test": "t::a", "commands": ["data plan"]}, *child_records("a", stdout="x",
+    write(tmp_path, {"kind": "exemption", "test": "t::a", "commands": ["data plan"]}, *child_records("a", stdout="c" * 64,
           exempt=["data plan"]), {"kind": "exemption", "test": "t::b", "commands": ["data plan"]})  # fmt: skip
-    write(tmp_path, {"kind": "response", "id": None, "command": "version", "disposition": "producer", "test": "t::a",
+    write(tmp_path, {"kind": "response", "id": None, "where": "process", "command": "version", "disposition": "producer", "test": "t::a", "status": "ok", "transport": "full",
+                     "tool": "ai4ts-cli", "stdout_sha256": "a" * 64, "code": 0,
                      "exempt": ["data plan"], "problems": ["transport: bad"]},
-          {"kind": "response", "id": None, "command": "version", "disposition": "producer", "test": "t::a",
+          {"kind": "response", "id": None, "where": "process", "command": "version", "disposition": "producer", "test": "t::a", "status": "ok", "transport": "full",
+                     "tool": "ai4ts-cli", "stdout_sha256": "a" * 64, "code": 0,
            "exempt": ["data plan"], "problems": []})  # fmt: skip
     problems, producers = hooks.aggregate(tmp_path)
     assert [(item["test"], item["problem"]) for item in problems] == [
@@ -388,8 +397,183 @@ def test_an_in_process_invocation_ends_with_the_response_it_rendered_last(
 
 def test_a_runner_problem_names_the_response_it_concerns(tmp_path):
     write(tmp_path, {"kind": "response", "id": None, "where": "process", "pid": 7, "render": 4, "command": "version",
-                     "disposition": "producer", "test": "t::a", "exempt": [], "problems": []},
+                     "disposition": "producer", "test": "t::a", "exempt": [], "problems": [], "status": "ok",
+                     "transport": "full", "tool": "ai4ts-cli", "stdout_sha256": "a" * 64, "code": 0},
           {"kind": "runner", "pid": 7, "render": 4, "test": "t::a", "exempt": [], "problem": "transport: bad"})  # fmt: skip
     problems, producers = hooks.aggregate(tmp_path)
     assert [(item["command"], item["problem"]) for item in problems] == [("version", "transport: bad")]
     assert producers == []
+
+
+@pytest.mark.parametrize(
+    ("source", "expected"),
+    [
+        ("from ai4ts import cli as app; app.cli.main()", "ai4ts-cli"),
+        ("from pypots.cli import pypots_cli as app; app.cli.main()", "pypots-cli"),
+        ("import agentictsa.cli as a; a.main()", "agentictsa"),
+        ("# from ai4ts import cli\npass", None),
+        ("name = 'import ai4ts.cli'", None),
+        ("from agentictsa import __version__", None),
+    ],
+)
+def test_python_launcher_uses_import_syntax_not_text(source, expected):
+    call = hooks._invocation([sys.executable, "-c", source, "version", "--json"])
+    assert (None if call is None else call[0]) == expected
+
+
+def test_invalid_and_unknown_capture_records_are_errors(tmp_path):
+    write(tmp_path, {"kind": "other", "problem": "lost otherwise"}, {"kind": "started"})
+    with (tmp_path / "1.jsonl").open("a", encoding="utf-8") as stream:
+        stream.write("not JSON\n")
+    problems, producers = hooks.aggregate(tmp_path)
+    assert not producers
+    for issue in ("unknown record kind", "malformed started", "invalid capture JSON"):
+        assert any(issue in item["problem"] for item in problems)
+
+
+def test_expected_cli_must_exit_after_start_and_capture_stdout(tmp_path):
+    expected, started, _, _ = child_records("unfinished")
+    write(tmp_path, expected, started)
+    problems, producers = hooks.aggregate(tmp_path)
+    assert not producers
+    assert len(problems) == 2 and all("0 " in item["problem"] for item in problems)
+
+
+def test_waiver_must_match_the_typed_command_not_option_values(tmp_path):
+    expected, started, _, _ = child_records("wrong-waiver", exempt=["data plan"])
+    expected["argv"] = ["ai4ts-cli", "version", "--json", "data", "plan"]
+    write(tmp_path, {"kind": "exemption", "test": "t::a", "commands": ["data plan"]}, expected, started)
+    problems, producers = hooks.aggregate(tmp_path)
+    assert not producers
+    assert len(problems) == 3
+    assert any("0 response records" in item["problem"] for item in problems)
+
+
+def test_a_waiver_for_each_command_must_be_used(tmp_path):
+    write(tmp_path, {"kind": "exemption", "test": "t::a", "commands": ["data plan", "version"]},
+          *child_records("a", stdout="c" * 64, exempt=["data plan", "version"]))  # fmt: skip
+    problems, producers = hooks.aggregate(tmp_path)
+    assert not producers
+    assert [(item["command"], item["problem"]) for item in problems] == [
+        ("version", "an exemption that excuses nothing")
+    ]
+
+
+@pytest.mark.parametrize("unexpected_crlf", [False, True])
+def test_binary_relay_observes_crlf_before_decoding(tmp_path, monkeypatch, unexpected_crlf):
+    monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
+    args, _ = _child_command()
+    script = f"from {OWN[1]} import cli; "
+    if unexpected_crlf:
+        script += (
+            "import os, sys, tempfile; saved = os.dup(1); raw = tempfile.TemporaryFile(); "
+            "os.dup2(raw.fileno(), 1); cli.main(standalone_mode=False); sys.stdout.flush(); "
+            "os.dup2(saved, 1); raw.seek(0); os.write(1, raw.read().replace(b'\\n', b'\\r\\n')); "
+        )
+    else:
+        script += "cli.main()"
+    result = subprocess.run(
+        [sys.executable, "-c", script, "--json", *args],
+        capture_output=True,
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        check=True,
+    )
+    assert result.stdout.endswith(b"\r\n" if unexpected_crlf else b"\n")
+    problems, producers = hooks.aggregate(tmp_path)
+    assert (len(problems), len(producers)) == ((1, 0) if unexpected_crlf else (0, 1))
+
+
+def test_a_text_mode_relay_cannot_attest_the_original_bytes(tmp_path, monkeypatch):
+    monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
+    args, _ = _child_command()
+    result = subprocess.run(
+        [sys.executable, "-c", f"from {OWN[1]} import cli; cli.main()", "--json", *args],
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONPATH": os.pathsep.join(sys.path)},
+        check=True,
+    )
+    assert isinstance(result.stdout, str)
+    problems, producers = hooks.aggregate(tmp_path)
+    assert not producers
+    assert any("decoded stdout" in item["problem"] for item in problems)
+
+
+def test_default_controller_turns_a_green_suite_red(tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    class Plugins:
+        def get_plugin(self, name):
+            return None
+
+    monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
+    monkeypatch.delenv("TSA_CONFORMANCE_STRICT", raising=False)
+    monkeypatch.delenv("TSA_CONFORMANCE_RELEASE", raising=False)
+    write(tmp_path, {"kind": "other"})
+    session = SimpleNamespace(config=SimpleNamespace(pluginmanager=Plugins()), exitstatus=0)
+    hooks.pytest_sessionfinish(session, 0)
+    assert session.exitstatus == 1
+    summary = json.loads((tmp_path / "summary.json").read_bytes())
+    assert summary["mode"] == "strict" and summary["pytest_exit"] == 1
+
+
+def test_release_cannot_be_downgraded(monkeypatch):
+    monkeypatch.setenv("TSA_CONFORMANCE_STRICT", "0")
+    monkeypatch.setenv("TSA_CONFORMANCE_RELEASE", "1")
+    with pytest.raises(pytest.UsageError, match="release"):
+        hooks.pytest_configure(None)
+
+
+def test_release_rejects_inactive_production_response(monkeypatch):
+    monkeypatch.setenv("TSA_CONFORMANCE_RELEASE", "1")
+    document = finished({}, payloads=None, command="inactive")
+    assert any(
+        "inactive command" in p for p in hooks.payload_problems(CORE, REGISTRY, document, "producer", production=True)
+    )
+
+
+def test_compaction_uses_top_level_flag(monkeypatch):
+    records = []
+    monkeypatch.setattr(hooks, "_write", records.append)
+    document = CORE.build("t", "x", data={"nested": {"complete": False}}, payloads=1)
+    CORE.render(document)
+    assert records[-1]["transport"] == "full"
+
+
+def test_required_capture_fields_cannot_match_as_null(tmp_path):
+    expected, started, response, sent = child_records("misleading")
+    response.pop("stdout_sha256")
+    response.pop("code")
+    sent.update(stdout_sha256=None, code=None)
+    write(tmp_path, expected, started, response, sent)
+    problems, producers = hooks.aggregate(tmp_path)
+    assert not producers
+    assert sum("malformed" in p["problem"] for p in problems) == 2
+
+
+def test_journal_uses_physical_lines_not_unicode_separators(tmp_path):
+    expected, started, response, sent = child_records("unicode")
+    response["notes_lint"] = ["a\u2028b"]
+    (tmp_path / "1.jsonl").write_text(
+        "".join(json.dumps(item, ensure_ascii=False) + "\n" for item in (expected, started, response, sent)),
+        encoding="utf-8",
+    )
+    problems, producers = hooks.aggregate(tmp_path)
+    assert not problems and len(producers) == 1
+
+
+def test_a_real_leaf_missing_its_declaration_is_rejected_at_finish(tmp_path, monkeypatch):
+    _, command = _child_command()
+    tool = hooks.TOOLS[OWN[0]]
+    registry = CORE.load_registry(Path(CORE.__file__).with_name("payloads.json"))
+    assert CORE.payload_generation(registry, command) is not None
+    del registry["commands"][command]
+    monkeypatch.setenv("TSA_CONFORMANCE_DIR", str(tmp_path))
+    monkeypatch.setenv(hooks.RELEASE, "1")
+    document = CORE.finish(tool, command, registry, data={})
+    CORE.render(document)
+    problems, producers = hooks.aggregate(tmp_path)
+    assert not producers
+    assert any(p["command"] == command and "inactive command" in p["problem"] for p in problems)
