@@ -546,6 +546,8 @@ def test_a_finished_response_is_projected_and_marked():
     "argv,flag,why",
     [
         ([], True, None),
+        ((item for item in ()), True, None),
+        (bytearray(b"tool"), True, None),
         ("tool leaf", True, None),
         (["tool", None], True, None),
         (["tool", True], True, None),

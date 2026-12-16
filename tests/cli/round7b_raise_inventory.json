@@ -1501,7 +1501,7 @@
     ["finish", "ValueError", "none", 1],
     ["load_child", "ValueError", "none", 9],
     ["reason_fields", "ValueError", "none", 5],
-    ["step", "TypeError", "none", 2],
+    ["step", "TypeError", "none", 3],
     ["step", "ValueError", "none", 3],
     ["write_detail", "<bare>", "none", 1]
   ],

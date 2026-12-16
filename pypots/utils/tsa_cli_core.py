@@ -136,8 +136,8 @@ def step(argv, *, requires_approval=True, why=None):
     """
     if not isinstance(requires_approval, bool):
         raise TypeError(f"requires_approval must be a boolean, not {type(requires_approval).__name__}")
-    if isinstance(argv, (str, bytes)) or not argv:
-        raise ValueError("argv must be a non-empty sequence of arguments")
+    if isinstance(argv, (str, bytes, bytearray)):
+        raise TypeError("argv must be a sequence of arguments, not text or bytes")
     items = []
     for item in argv:
         if isinstance(item, bool) or not isinstance(item, (str, int, os.PathLike)):
@@ -146,6 +146,8 @@ def step(argv, *, requires_approval=True, why=None):
         if not isinstance(text, str) or not text or "\0" in text:
             raise ValueError(f"argv item {item!r} is empty, not text, or holds NUL")
         items.append(text)
+    if not items:
+        raise ValueError("argv must hold at least one argument")
     if why is not None and (not isinstance(why, str) or not why.strip()):
         raise ValueError("why must be non-empty text when given")
     value = {"command": display(items), "argv": items, "requires_approval": requires_approval}
