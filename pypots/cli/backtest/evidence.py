@@ -167,8 +167,8 @@ def _estimate(run):
 
 
 def _receipt(task, plan, value, *, selected=None):
-    from ..workflows.backtest_presentation import GUIDANCE, test_comparisons
-    from .payloads import task_result
+    from ..workflows.backtest_presentation import GUIDANCE, _cost_rows, _validation_rows, test_comparisons
+    from .payloads import _budget, task_result
 
     testing = selected is not None
     schema = fields(task, "test" if testing else "select")
@@ -230,6 +230,14 @@ def _receipt(task, plan, value, *, selected=None):
         for row in rows:
             if row["status"] in ("trained", "evaluated"):
                 validate(fields(task, "test")["metrics"], pick(row["validation"], ("macro_mae", "macro_rmse")))
+        # Every value that select or show publishes from this record, as the section builders present it.
+        show = fields(task, "show")
+        for key, number in _budget(value["budget"]).items():
+            for published in (schema, show):
+                if key in published:
+                    validate(published[key], number)
+        for row in [*_validation_rows(value, machine=True), *_cost_rows(value)]:
+            validate(show["rows"]["items"], row)
         for key in GUIDANCE.values():
             entries = unique(value["next_steps"].get(key, []), "method")
             validate(schema[key], [pick(r, schema[key]["items"]["properties"]) for r in entries])

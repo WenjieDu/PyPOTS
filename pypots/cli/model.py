@@ -256,13 +256,13 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
                 from ..utils.checkpoint import checkpoint_tensor_shapes
 
                 shapes = checkpoint_tensor_shapes(path)
-        if not as_json:
-            click.echo(f"Model file: {path}")
-            click.echo(f"File size: {_format_file_size(os.path.getsize(path))}")
         if not trusted_legacy:
             metadata = found["metadata"] if checked else found
             if metadata is not None:
                 data["identity"] = _identity(metadata)
+        if not as_json:
+            click.echo(f"Model file: {path}")
+            click.echo(f"File size: {_format_file_size(os.path.getsize(path))}")
         if machine_requested():
             data["artifacts"] = [views.observed(path, "model")]
             data["checks"] = _checker_data(found, check_compatibility, verify_integrity) if checked else []

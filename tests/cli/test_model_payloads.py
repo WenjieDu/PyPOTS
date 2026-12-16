@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 from functools import partial
 from pathlib import Path
 
@@ -454,6 +455,27 @@ def test_malformed_recommendation(tmp_path, monkeypatch):
         assert not Path("unused.yaml").exists()
 
 
+def test_derived_validation_path_is_normalized(tmp_path, monkeypatch):
+    data, work = tmp_path / "data", tmp_path / "work"
+    data.mkdir()
+    work.mkdir()
+    with h5py.File(data / "train.h5", "w") as handle:
+        handle["X"] = np.arange(8, dtype="f").reshape(4, 1, 2)
+        handle["X_pred"] = np.arange(16, dtype="f").reshape(4, 2, 2)
+        handle.attrs["task_state"] = json.dumps({"target_features": ["001", "1"]})
+    with h5py.File(data / "val.h5", "w") as handle:
+        handle["X"] = np.ones((4, 1, 2))
+    monkeypatch.chdir(work)
+    doc = _run(
+        ["recommend", "--task", "forecasting", "--data", "../data/train.h5", "--model", "DLinear", "--json"],
+        "in-process",
+    )
+    paths = {
+        item.get("split_role"): item["path"]["path"] for item in doc["data"]["artifacts"] if item["role"] == "input"
+    }
+    assert paths["val"] == os.path.abspath("../data/val.h5")
+
+
 def test_bad_metadata(tmp_path, monkeypatch):
     from safetensors.torch import save_file
 
@@ -472,6 +494,12 @@ def test_bad_metadata(tmp_path, monkeypatch):
         save_file({}, "model.pypots", metadata={"format": FORMAT_ID, "metadata": json.dumps(metadata)})
         for flags in ([], ["--check-compatibility"]):
             _refused(["model", "inspect", "--path", "model.pypots", *flags], "ARTIFACT_METADATA_INVALID", field)
+    # A field only the identity reader checks: human output is refused before any partial report.
+    metadata = new_metadata()
+    metadata["model"]["restoration"]["reason"] = 123
+    save_file({}, "model.pypots", metadata={"format": FORMAT_ID, "metadata": json.dumps(metadata)})
+    human = CliRunner().invoke(cli, ["model", "inspect", "--path", "model.pypots"])
+    assert human.exit_code == 1 and "Model file:" not in human.stdout
     torch.save({"metadata": metadata}, "old.pypots")
     assert _run([*CASES["legacy"].split(), "--json"], "in-process")["data"].keys() == {"artifacts", "checks"}
     torch.save({"metadata": {"model_class": "001", "pypots_version": [1]}}, "old.pypots")
