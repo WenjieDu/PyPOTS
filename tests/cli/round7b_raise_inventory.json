@@ -294,6 +294,7 @@
     ["dev", "ImportError", "none", 1]
   ],
   "cli/doc.py": [
+    ["doc", "<bare>", "none", 1],
     ["doc", "ImportError", "none", 1],
     ["doc", "RuntimeError", "none", 1]
   ],
