@@ -540,3 +540,55 @@ def test_a_finished_response_is_projected_and_marked():
     document = core.finish("ai4ts-cli", "data compose", registry, data={"status": "success"})
     assert ("payloads" not in document, document["data"]) == (True, {"status": "success"})
     assert core.finish("ai4ts-cli", None, registry, data={})["command"] == "ai4ts-cli"
+
+
+@pytest.mark.parametrize(
+    "argv,flag,why",
+    [
+        ([], True, None),
+        ("tool leaf", True, None),
+        (["tool", None], True, None),
+        (["tool", True], True, None),
+        (["tool", ""], True, None),
+        (["tool", "a\0b"], True, None),
+        (["tool", "leaf"], 1, None),
+        (["tool", "leaf"], None, None),
+        (["tool", "leaf"], True, ""),
+    ],
+)
+def test_step_refuses_what_it_cannot_publish(argv, flag, why):
+    with pytest.raises((TypeError, ValueError)):
+        core.step(argv, requires_approval=flag, why=why)
+
+
+def test_step_defaults_to_approval_and_keeps_argument_boundaries():
+    assert core.step(["tool", "leaf"])["requires_approval"] is True
+    built = core.step(["tool", "leaf", "--input", Path("a b/c.csv"), "--n", 3], requires_approval=False, why="Next.")
+    assert built == {
+        "command": "tool leaf --input 'a b/c.csv' --n 3",
+        "argv": ["tool", "leaf", "--input", "a b/c.csv", "--n", "3"],
+        "requires_approval": False,
+        "why": "Next.",
+    }
+
+
+@pytest.mark.parametrize(
+    "text,quoted",
+    [
+        ("Run `pypots-cli backtest show --run r` next.", 1),
+        ("```\n$ ai4ts-cli data inspect --result r\n```", 1),
+        ("`python -m agentictsa.cli status`", 1),
+        ("`agentictsa forecast status --name 'a b'` and `ai4ts-cli data plan`", 2),
+        ("Use `pypots-cli` with `--json`.", 0),
+        ("Read `data.stage` in `out/pypots-cli/x`.", 0),
+        ("ai4ts-cli data inspect is not quoted here.", 0),
+    ],
+)
+def test_note_command_guard(text, quoted):
+    assert len(core.note_command_problems(text)) == quoted
+
+
+def test_note_command_lint_reports_unquoted_commands_only():
+    assert core.note_command_lint("Then ai4ts-cli data inspect, or `pypots-cli backtest show`.") == [
+        "a note may name the command 'ai4ts-cli data'"
+    ]

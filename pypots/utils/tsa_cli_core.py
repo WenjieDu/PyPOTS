@@ -128,13 +128,68 @@ def display(argv):
     return shlex.join(str(item) for item in argv)
 
 
-def step(argv, *, requires_approval, why=None):
-    """One fully instantiated command, for `fix_commands` or (with `why`) `next_steps`."""
-    argv = [str(item) for item in argv]
-    value = {"command": display(argv), "argv": argv, "requires_approval": bool(requires_approval)}
-    if why:
+def step(argv, *, requires_approval=True, why=None):
+    """One fully instantiated command, for `fix_commands` or (with `why`) `next_steps`.
+
+    ARGV is a non-empty sequence of text, integers or paths, none empty or holding NUL. REQUIRES_APPROVAL must be a
+    boolean: a missing flag never lowers approval, and an invalid one is the caller's defect, never coerced (D§8).
+    """
+    if not isinstance(requires_approval, bool):
+        raise TypeError(f"requires_approval must be a boolean, not {type(requires_approval).__name__}")
+    if isinstance(argv, (str, bytes)) or not argv:
+        raise ValueError("argv must be a non-empty sequence of arguments")
+    items = []
+    for item in argv:
+        if isinstance(item, bool) or not isinstance(item, (str, int, os.PathLike)):
+            raise TypeError(f"argv item {item!r} is not text, an integer or a path")
+        text = os.fspath(item) if isinstance(item, os.PathLike) else str(item)
+        if not isinstance(text, str) or not text or "\0" in text:
+            raise ValueError(f"argv item {item!r} is empty, not text, or holds NUL")
+        items.append(text)
+    if why is not None and (not isinstance(why, str) or not why.strip()):
+        raise ValueError("why must be non-empty text when given")
+    value = {"command": display(items), "argv": items, "requires_approval": requires_approval}
+    if why is not None:
         value["why"] = why
     return value
+
+
+CONSOLE_SCRIPTS = ("agentictsa", "ai4ts-cli", "pypots-cli")
+_PACKAGES = ("agentictsa", "ai4ts", "pypots")
+_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+_FENCE = re.compile(r"```[^\n]*\n(.*?)```", re.DOTALL)
+_PROMPT = re.compile(r"^\s*[$>]\s+")
+_BARE = re.compile(r"(?<![\w./-])(agentictsa|ai4ts-cli|pypots-cli)\s+[a-z][\w-]*")
+
+
+def _starts_command(text):
+    """Whether TEXT begins one of the three tools' commands: a console script, or `python -m` of its package, then at
+    least one more token. A tool name alone, a field, an option or a path is not a command."""
+    text = _PROMPT.sub("", text)
+    try:
+        tokens = shlex.split(text)
+    except ValueError:
+        tokens = text.split()
+    if len(tokens) >= 2 and os.path.basename(tokens[0]) in CONSOLE_SCRIPTS:
+        return True
+    return (
+        len(tokens) >= 3
+        and os.path.basename(tokens[0]).startswith("python")
+        and tokens[1] == "-m"
+        and tokens[2].split(".")[0] in _PACKAGES
+    )
+
+
+def note_command_problems(text):
+    """The commands a display note quotes in code spans or fenced lines; a note never carries one (round 8 §11)."""
+    quoted = _CODE_SPAN.findall(text) + [line for block in _FENCE.findall(text) for line in block.splitlines()]
+    return [f"a note quotes the command `{item.strip()}`" for item in quoted if _starts_command(item)]
+
+
+def note_command_lint(text):
+    """Unquoted command-like phrases in a display note, for review only: they never fail a response or a record."""
+    plain = _CODE_SPAN.sub(" ", _FENCE.sub(" ", text))
+    return [f"a note may name the command {match.group(0)!r}" for match in _BARE.finditer(plain)]
 
 
 def diagnostic(

@@ -87,6 +87,16 @@ def _fallback(document):
     )
 
 
+def _notes(document):
+    """(where, text) of every display note in DOCUMENT's data, public or unstable: moving a note does not hide it."""
+    data = document.get("data") if isinstance(document.get("data"), dict) else {}
+    unstable = data.get("unstable") if isinstance(data.get("unstable"), dict) else {}
+    for prefix, notes in (("data.notes", data.get("notes")), ("data.unstable.notes", unstable.get("notes"))):
+        for index, note in enumerate(notes if isinstance(notes, list) else []):
+            if isinstance(note, dict) and isinstance(note.get("text"), str):
+                yield f"{prefix}[{index}].text", note["text"]
+
+
 def payload_problems(core, registry, document, disposition):
     """Problems of a finished DOCUMENT's marker and data against the REGISTRY that finished it."""
     marked = "payloads" in document
@@ -100,6 +110,11 @@ def payload_problems(core, registry, document, disposition):
     if schema is None:
         return [*problems, f"payload: {document['command']} declares no {document['status']} outcome"]
     data = dict(document["data"])
+    problems += [
+        f"payload (producer): {where}: {item}"
+        for where, text in _notes(document)
+        for item in core.note_command_problems(text)
+    ]
     if "unstable" in data:
         unstable = data.pop("unstable")
         if document["status"] == "error" or not isinstance(unstable, dict) or not unstable:
@@ -151,6 +166,7 @@ def _record(core, document, text, code, where, detail_output):
     if _fallback(document):
         disposition = "fallback"
     problems = [*problems, *transport_problems(core, document, text, code, detail_output)]
+    lint = [f"{where}: {item}" for where, note in _notes(document) for item in core.note_command_lint(note)]
     _write(
         {
             "kind": "response",
@@ -168,6 +184,7 @@ def _record(core, document, text, code, where, detail_output):
             "test": _test(),
             "exempt": _exempt(),
             "problems": problems,
+            **({"notes_lint": lint} if lint else {}),  # for review only; never a problem
         }
     )
 
