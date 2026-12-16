@@ -110,7 +110,7 @@ def test_models_list_success():
     ("path", "field"),
     [
         (("block", "list"), "blocks"),
-        (("compose", "schema"), "properties"),
+        (("compose", "schema"), "schema_json"),
     ],
 )
 def test_catalogue_group_success(path, field):

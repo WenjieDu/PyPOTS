@@ -7,12 +7,12 @@ import json
 import shlex
 import sys
 from contextlib import nullcontext, redirect_stdout
-from pathlib import Path
 
 import click
 
 from .agent_contract import machine_requested, publish
 from .base import safe_print
+from .model_payloads import recommendations
 from .workflows.recommendation import (
     DEFAULT_MODELS,
     bind_config_data,
@@ -53,7 +53,7 @@ __all__ = [
     "--model", "model_name", default=None, type=str, help="Model name (default: recommended model for the task)"
 )
 @click.option("--models", help="Comma-separated forecasting model names, or all")
-@click.option("--output_dir", type=click.Path(file_okay=False, path_type=Path), help="Directory for validated configs")
+@click.option("--output_dir", type=click.Path(file_okay=False), help="Directory for validated configs")
 @click.option("--device", default="cpu", show_default=True, help="Device for forecasting configuration validation")
 @click.option("--json", "json_output", is_flag=True, help="Emit a JSON summary")
 @click.option(
@@ -102,7 +102,9 @@ def recommend(
         except (OSError, ValueError) as error:
             raise click.ClickException(str(error)) from error
         if json_output:
-            if not publish(summary):
+            if machine_requested():
+                publish(recommendations(task, summary, data_path))
+            else:
                 click.echo(json.dumps(summary, allow_nan=False))
         else:
             for record in summary["models"]:
@@ -122,7 +124,9 @@ def recommend(
         task, model_name, data_path, n_steps, n_features, n_samples, n_classes, output_path
     )
     if json_output:
-        if not publish(config):
+        if machine_requested():
+            publish(recommendations(task, config, data_path))
+        else:
             click.echo(json.dumps(config, allow_nan=False))
         return
 

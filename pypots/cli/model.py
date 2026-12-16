@@ -13,6 +13,7 @@ import click
 
 from pypots.utils.refusals import refusal
 
+from . import model_payloads as views
 from .agent_contract import CommandError, machine_requested, publish, report
 from .base import safe_print
 
@@ -25,7 +26,7 @@ def save_yaml(data: dict, path: str):
         import yaml
     except ImportError:
         raise ImportError("PyYAML is required to save YAML config files. Install it with: pip install pyyaml")
-    with open(path, "w", encoding="utf-8") as f:
+    with views.config_writer(open(path, "w", encoding="utf-8"), data, path) as f:
         yaml.dump(data, f, default_flow_style=False, sort_keys=False, allow_unicode=True)
 
     from ..utils.logging import logger
@@ -75,14 +76,15 @@ def model_profile(ctx, task, name, json_output):
     except (ImportError, OSError, ValueError) as error:
         if json_output:
             if machine_requested():
-                publish({"status": "error", "error": str(error)})
                 raise CommandError(str(error), target="--name", fix="Run pypots-cli model list --json.") from error
             click.echo(json.dumps({"status": "error", "error": str(error)}))
         else:
             safe_print(str(error))
         ctx.exit(1)
     if json_output:
-        if not publish(capabilities):
+        if machine_requested():
+            publish({"capabilities": views.capabilities(capabilities)})
+        else:
             click.echo(json.dumps(capabilities, ensure_ascii=False, allow_nan=False))
     else:
         _print_capabilities(capabilities)
@@ -98,7 +100,11 @@ def model_list(task, json_output):
         from ..model_docs import list_model_docs
 
         models = list_model_docs(task)
-        if not publish({"models": models}):
+        if machine_requested():
+            for row in models:
+                row["capabilities"] = views.capabilities(row["capabilities"])
+            publish({"models": models})
+        else:
             click.echo(json.dumps(models, ensure_ascii=False, allow_nan=False))
         return
 
@@ -134,11 +140,12 @@ def model_describe(ctx, name, task, json_output):
             value = describe_model(task, name)
         except (ImportError, OSError, ValueError) as error:
             if machine_requested():
-                publish({"status": "error", "error": str(error)})
                 raise CommandError(str(error), target="--name", fix="Run pypots-cli model list --json.") from error
             click.echo(json.dumps({"status": "error", "error": str(error)}, ensure_ascii=False))
             ctx.exit(1)
-        if not publish(value):
+        if machine_requested():
+            publish(views.description(value))
+        else:
             click.echo(json.dumps(value, ensure_ascii=False, allow_nan=False))
         return
 
@@ -187,8 +194,21 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
     as_json = as_json or machine_requested()
     from ..utils.model_artifact import inspect_model
 
+    checked = check_compatibility or verify_integrity
+    data = {}
     try:
         shapes = {}
+        if trusted_legacy and machine_requested() and not checked:
+            # A pickle dictionary can imitate a v1 header. Only a static read establishes identity.
+            from ..utils.checkpoint import LegacyCheckpointError
+
+            try:
+                found = inspect_model(path)
+            except LegacyCheckpointError:
+                pass
+            else:
+                publish({"artifacts": [views.observed(path, "model")], "checks": [], "identity": _identity(found)})
+                return
         if trusted_legacy:
             if check_compatibility or verify_integrity:
                 raise click.UsageError("Static compatibility and integrity checks require a new-format artifact.")
@@ -202,13 +222,24 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
                     variant="recover",
                 )
             found = checkpoint.get("metadata")
+            legacy = checkpoint if found is None else found
+            if not isinstance(legacy, dict):
+                raise refusal(ValueError("Invalid legacy metadata mapping."), "ARTIFACT_METADATA_INVALID")
+            for key in ("model_class", "pypots_version"):
+                if key in legacy and not isinstance(legacy[key], str):
+                    raise refusal(ValueError(f"Invalid legacy {key}."), "ARTIFACT_METADATA_INVALID")
+            if "model_class" in legacy:
+                data["legacy"] = {"model": legacy["model_class"]}
+                if "pypots_version" in legacy:
+                    data["legacy"]["package_version"] = legacy["pypots_version"]
+                _text_fields(data["legacy"], "legacy")
             if not as_json:
                 shapes = {
                     name: list(tensor.shape)
                     for name, tensor in checkpoint.get("model_state_dict", {}).items()
                     if hasattr(tensor, "shape")
                 }
-            if found is None:
+            if found is None and not machine_requested():
                 # Only the old descriptive fields, never arbitrary object conversion.
                 from ..utils.artifact import normalize_metadata
 
@@ -228,12 +259,17 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
         if not as_json:
             click.echo(f"Model file: {path}")
             click.echo(f"File size: {_format_file_size(os.path.getsize(path))}")
-        checked = not trusted_legacy and (check_compatibility or verify_integrity)
-        if checked and machine_requested():
-            # A checker reports each finding as a diagnostic, and each check's state in data.checks.
-            report(found["compatibility"]["diagnostics"])
-            publish(_checker_data(found, check_compatibility, verify_integrity))
-        elif not publish(found):
+        if not trusted_legacy:
+            metadata = found["metadata"] if checked else found
+            if metadata is not None:
+                data["identity"] = _identity(metadata)
+        if machine_requested():
+            data["artifacts"] = [views.observed(path, "model")]
+            data["checks"] = _checker_data(found, check_compatibility, verify_integrity) if checked else []
+            if checked:
+                report([_finding(item) for item in found["compatibility"]["diagnostics"]])
+            publish(data)
+        else:
             click.echo(json.dumps(found, indent=2, ensure_ascii=True, allow_nan=False))
         if shapes:
             size = sum(prod(shape) for shape in shapes.values())
@@ -244,9 +280,11 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
         raise
     except Exception as e:
         if reason := getattr(e, "reason", None):
-            # A classified refusal of the artifact keeps its reason, category and details.
+            if machine_requested() and reason.startswith("ARTIFACT_"):
+                publish({"artifacts": [views.observed(path, "model")]})
+            message = _metadata_message(str(e)) if reason == "ARTIFACT_METADATA_INVALID" else str(e)
             raise CommandError(
-                f"Cannot read model file '{path}': {e}",
+                f"Cannot read model file '{path}': {message}",
                 category=e.category,
                 reason=reason,
                 target="--path",
@@ -255,15 +293,69 @@ def model_inspect(path, trusted_legacy, check_compatibility, verify_integrity, a
                 fix=getattr(e, "fix", None),
                 requires_approval=getattr(e, "requires_approval", None),
                 fix_commands=getattr(e, "fix_commands", None),
-            ) from e
+            ) from None
         if not trusted_legacy and not isinstance(e, (OSError, ValueError)):
             raise  # a defect, not an unreadable file: reported as INTERNAL
+        if trusted_legacy and not isinstance(e, OSError):
+            raise refusal(
+                click.ClickException("Cannot read legacy checkpoint metadata."), "ARTIFACT_METADATA_INVALID"
+            ) from None
         raise click.ClickException(
             f"Failed to inspect model file '{path}': {e}. Check that --path points to a readable PyPOTS checkpoint."
         ) from e
     failed = checked and any(item["severity"] == "error" for item in found["compatibility"]["diagnostics"])
     if failed and not machine_requested():
         raise click.exceptions.Exit(1)
+
+
+def _text_fields(value, field):
+    try:
+        json.dumps(value, ensure_ascii=False, allow_nan=False).encode("utf-8")
+    except ValueError:
+        raise refusal(ValueError(f"Invalid text in {field}."), "ARTIFACT_METADATA_INVALID") from None
+
+
+def _identity(metadata):
+    model = metadata["model"]
+    restoration = model["restoration"]
+    if restoration.get("reason") is not None and not isinstance(restoration["reason"], str):
+        raise refusal(ValueError("Invalid model.restoration.reason."), "ARTIFACT_METADATA_INVALID")
+    identity = {
+        **metadata["identity"],
+        "model": model["name"],
+        "task": model["task"],
+        "format_version": metadata["format"]["version"],
+        "restoration_supported": restoration["supported"],
+        "state_type": metadata["state"]["type"],
+        "software": [{"package": key, "version": value} for key, value in metadata["environment"]["software"].items()],
+    }
+    _text_fields(identity, "identity")
+    return identity
+
+
+def _metadata_message(message):
+    if "Duplicate checkpoint metadata key" in message:
+        return "Duplicate checkpoint metadata key."
+    return message
+
+
+def _finding(item):
+    # Keep the finding, never copy caller-supplied constructor or dependency details into the envelope.
+    reason = item["reason"]
+    if reason == "ARTIFACT_METADATA_INVALID":
+        return {**item, "message": _metadata_message(item["message"])}
+    if reason in {"MODEL_RESTORATION_UNSUPPORTED", "EXTERNAL_WEIGHTS_REQUIRED"}:
+        return {
+            **item,
+            "details": {key: value for key, value in item.get("details", {}).items() if key.endswith("_total")},
+        }
+    if reason in {"MODEL_PARAMETER_UNKNOWN", "MODEL_PARAMETER_INVALID"}:
+        return {
+            **item,
+            "message": "Check model.hyperparameters against the installed constructor.",
+            "details": {key: value for key, value in item.get("details", {}).items() if key != "parameter"},
+        }
+    return item
 
 
 def _checker_data(found, check_compatibility, verify_integrity):
@@ -280,7 +372,7 @@ def _checker_data(found, check_compatibility, verify_integrity):
     for item in found["compatibility"]["diagnostics"]:
         if (check := CHECK_OF.get(item.get("reason"))) in counts and item["severity"] in ("error", "warning"):
             counts[check][f"{item['severity']}s"] += 1
-    checks, blocking = {}, None
+    checks, blocking = [], None
     for name in requested:
         errors, warnings = counts[name]["errors"], counts[name]["warnings"]
         if values[name] == "not_checked":
@@ -291,13 +383,14 @@ def _checker_data(found, check_compatibility, verify_integrity):
             state = "inconclusive"
         else:
             state = "findings" if warnings else "passed"
-        checks[name] = {"state": state, "errors": errors, "warnings": warnings}
+        checks.append(
+            {"check": name, "state": state, "errors": errors, "warnings": warnings, "compatibility": values[name]}
+        )
         if state == "not_executed" and not errors and blocking:
-            checks[name]["blocked_by"] = blocking
+            checks[-1]["blocked_by"] = blocking
         if name in ("format", "metadata") and errors and blocking is None:
             blocking = name
-    compatibility = {key: value for key, value in found["compatibility"].items() if key != "diagnostics"}
-    return {"metadata": found["metadata"], "compatibility": compatibility, "checks": checks}
+    return checks
 
 
 @model.command(name="config", help="Generate a template configuration file for a model")
@@ -308,8 +401,12 @@ def _checker_data(found, check_compatibility, verify_integrity):
 )
 def model_config(name, task, output):
     """Generate a template configuration file for a model."""
-    from .utils import generate_model_config_template
+    from .utils import generate_model_config_template, list_available_models
 
+    if name not in list_available_models(task)[task]:
+        raise CommandError(
+            f"Unknown model name {name!r} for {task}.", target="--name", fix="Run pypots-cli model list --json."
+        )
     template = generate_model_config_template(task, name)
 
     if output:
@@ -317,7 +414,7 @@ def model_config(name, task, output):
         if ext in (".yaml", ".yml"):
             save_yaml(template, output)
         elif ext == ".json":
-            with open(output, "w", encoding="utf-8") as f:
+            with views.config_writer(open(output, "w", encoding="utf-8"), template, output) as f:
                 json.dump(template, f, indent=2, default=str)
 
             from ..utils.logging import logger
@@ -325,7 +422,10 @@ def model_config(name, task, output):
             logger.info(f"Config template saved to {output}")
         else:
             raise ValueError(f"Unsupported output format '{ext}'. Use .yaml, .yml, or .json.")
-    elif not publish(template):
+        publish({"task": template["task"], "model": template["model"]["name"], "artifacts": []})
+    elif machine_requested():
+        publish({"task": template["task"], **views.configuration(template), "artifacts": []})
+    else:
         # Print to stdout: prefer YAML, fall back to JSON
         try:
             import yaml

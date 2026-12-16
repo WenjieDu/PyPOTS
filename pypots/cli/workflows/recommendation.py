@@ -3,7 +3,6 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import json
 import os
 from pathlib import Path
 
@@ -11,6 +10,10 @@ import click
 
 from pypots.data.saving.h5 import _recorded_registry, h5_read_refusal
 from pypots.utils.refusals import refusal
+
+from ..agent_contract import _active
+from ..model_payloads import config_writer
+from .composition import json_record
 
 
 def _dataset_refusal(error, check, *, field=None, bound=False):
@@ -37,6 +40,22 @@ def _h5_read_refusal(data_path, error):
     raise h5_read_refusal(problem, data_path, error) from error
 
 
+def _split_role(handle, data_path):
+    role = handle.attrs.get("split_role", "train")
+    if isinstance(role, bytes):
+        try:
+            role = role.decode()
+        except UnicodeError:
+            role = None
+    if not isinstance(role, str) or not role.isprintable():
+        _dataset_refusal(
+            click.BadParameter("Invalid split_role.", param_hint="--data"),
+            "split_role",
+            bound=_recorded_registry(handle, data_path) is not None,
+        )
+    return role
+
+
 def get_data_properties(data_path):
     """Extract dimensions and missingness from prepared training windows."""
     import h5py
@@ -46,9 +65,7 @@ def get_data_properties(data_path):
         raise click.BadParameter("provide a prepared training H5 file (.h5 or .hdf5)", param_hint="--data")
     try:
         with h5py.File(data_path, "r") as handle:
-            split_role = handle.attrs.get("split_role", "train")
-            if isinstance(split_role, bytes):
-                split_role = split_role.decode()
+            split_role = _split_role(handle, data_path)
             if split_role != "train":
                 _dataset_refusal(
                     click.BadParameter(
@@ -76,7 +93,19 @@ def get_data_properties(data_path):
                 )
             X = dataset[()]
             labels = handle.get("y")
-            if isinstance(labels, h5py.Dataset) and labels.dtype.kind in "biuf":
+            if "y" in handle:
+                if (
+                    not isinstance(labels, h5py.Dataset)
+                    or not labels.size
+                    or labels.shape not in ((len(X),), (len(X), 1))
+                    or labels.dtype.kind not in "biuf"
+                ):
+                    _dataset_refusal(
+                        click.BadParameter("Expected one numeric y label per training sample.", param_hint="--data"),
+                        "dtype" if isinstance(labels, h5py.Dataset) and labels.dtype.kind not in "biuf" else "rank",
+                        field="y",
+                        bound=_recorded_registry(handle, data_path) is not None,
+                    )
                 y = np.asarray(labels[()])
                 n_classes = int(np.unique(y[np.isfinite(y)]).size) or None
             else:
@@ -107,11 +136,15 @@ def recommend_configuration(task, model_name, data_path, n_steps, n_features, n_
     """Resolve features and persist a recommendation when requested."""
     from ...model_recommendation import recommend_hyperparams
     from ...utils.logging import logger
+    from .model_registry import list_available_models
 
     # resolve model name
     if model_name is None:
         model_name = DEFAULT_MODELS.get(task, "SAITS")
         logger.info(f"No model specified. Using default for '{task}': {model_name}")
+
+    if model_name not in list_available_models(task)[task]:
+        raise click.BadParameter(f"Unknown model {model_name!r} for {task}.", param_hint="--model")
 
     # get data properties
     if data_path is not None:
@@ -144,7 +177,7 @@ def recommend_configuration(task, model_name, data_path, n_steps, n_features, n_
     if data_path is not None:
         bind_config_data(config, data_path)
     if output_path:
-        save_config(config, Path(output_path))
+        save_config(config, output_path)
 
     return config, model_name, n_steps, n_features, n_samples, n_classes, missing_rate
 
@@ -156,13 +189,17 @@ def bind_config_data(config, data_path):
     config["data"]["val_set"] = (
         str(validation_path) if validation_path != training_path and validation_path.is_file() else None
     )
+    sibling = config["data"]["val_set"]
+    if sibling and (response := _active.get()) is not None and sibling not in response.validation_files:
+        response.validation_files.append(sibling)
 
 
 def save_config(config, path):
     import yaml
 
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as stream:
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with config_writer(destination.open("w", encoding="utf-8"), config, path) as stream:
         yaml.safe_dump(config, stream, sort_keys=False, allow_unicode=True)
 
 
@@ -174,8 +211,6 @@ def _recorded_forecast_binding(handle, data_path):
 def _recorded_role_changed(handle, data_path, split_role):
     registry = _recorded_registry(handle, data_path)
     role = registry.split_info.get("role") if registry is not None else None
-    if isinstance(split_role, bytes):
-        split_role = split_role.decode()
     return role is not None and role != split_role
 
 
@@ -212,11 +247,15 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
         raise click.BadParameter("set --data to prepared forecasting train.h5 or train.hdf5", param_hint="--data")
     try:
         with h5py.File(data_path) as handle:
-            if handle.attrs.get("split_role", "train") not in ("train", b"train"):
+            split_role = _split_role(handle, data_path)
+            if split_role != "train":
                 _dataset_refusal(
-                    click.BadParameter("set --data to train.h5 from pypots-cli data prepare", param_hint="--data"),
+                    click.BadParameter(
+                        "set --data to train.h5 from pypots-cli data prepare",
+                        param_hint="--data",
+                    ),
                     "split_role",
-                    bound=_recorded_role_changed(handle, data_path, handle.attrs.get("split_role", "train")),
+                    bound=_recorded_role_changed(handle, data_path, split_role),
                 )
             data = {}
             for key in ("X", "X_pred"):
@@ -247,8 +286,13 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
                     bound=_recorded_forecast_binding(handle, data_path),
                 )
             if "X_pred_valid_mask" in handle:
-                valid = handle["X_pred_valid_mask"][()]
-                if valid.shape != data["X_pred"].shape or not np.isin(valid, (0, 1)).all():
+                mask = handle.get("X_pred_valid_mask")
+                if (
+                    not isinstance(mask, h5py.Dataset)
+                    or mask.shape != data["X_pred"].shape
+                    or mask.dtype.kind not in "biuf"
+                    or not np.isin(valid := mask[()], (0, 1)).all()
+                ):
                     _dataset_refusal(
                         click.BadParameter(
                             "invalid X_pred_valid_mask. Regenerate train.h5 with pypots-cli data prepare.",
@@ -258,13 +302,21 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
                         bound=_recorded_forecast_binding(handle, data_path),
                     )
                 data["X_pred"] = np.where(valid, data["X_pred"], np.nan)
-            task_state = json.loads(handle.attrs.get("task_state", "{}"))
-            if (
-                not isinstance(task_state, dict)
-                or task_state.get("n_pred_steps", data["X_pred"].shape[1]) != data["X_pred"].shape[1]
-            ):
+            try:
+                task_state = json_record(handle.attrs.get("task_state", "{}"))
+            except (TypeError, ValueError, RecursionError):
+                _dataset_refusal(
+                    click.BadParameter("Invalid task_state JSON.", param_hint="--data"),
+                    "format",
+                    field="task_state",
+                    bound=_recorded_forecast_binding(handle, data_path),
+                )
+            horizon = data["X_pred"].shape[1]
+            steps = task_state.get("n_pred_steps", horizon) if isinstance(task_state, dict) else None
+            if type(steps) is not int or steps != horizon:
+                field = "task state" if type(steps) is int else "task_state.n_pred_steps"
                 error = click.BadParameter(
-                    "task state does not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
+                    f"{field} does not match X_pred. Regenerate train.h5 with pypots-cli data prepare.",
                     param_hint="--data",
                 )
                 if _recorded_forecast_binding(handle, data_path):
@@ -273,14 +325,14 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
                         "PREDICTION_BINDING_MISMATCH",
                         variant="recover",
                         details={"field": "horizon"},
-                        message="The recorded task horizon differs from X_pred.",
+                        message="The recorded task_state.n_pred_steps differs from X_pred.",
                     )
                 raise refusal(
                     error,
                     "DATASET_INVALID",
                     variant="correct_input",
                     details={"check": "horizon"},
-                    message="The supplied task state differs from the X_pred horizon.",
+                    message="The supplied task_state.n_pred_steps differs from the X_pred horizon.",
                 )
             targets = task_state.get("target_features")
             if targets is not None and (
@@ -305,24 +357,31 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
     for name in names:
         record = {"model": name}
         model = None
+        phase = "configuration"
         try:
             config = forecast_config(name, properties)
             bind_config_data(config, data_path)
             config["device"] = device
+            phase = "construction"
             model = build_candidate(name, config, data, device, seed=2024)
+            phase = "forecasting probe"
             record.update(probe_candidate(model, data), status="ok")
         except Exception as error:  # noqa: BLE001 - isolate candidate configuration and probe failures
             record.update(
                 status="ineligible" if isinstance(error, IneligibleCandidate) else "invalid_config",
                 error_type=type(error).__name__,
-                message=str(error) or type(error).__name__,
+                message=(
+                    f"{name} failed during {phase}. Check the generated settings against the training dimensions."
+                    if _active.get() is not None and not isinstance(error, IneligibleCandidate)
+                    else str(error) or type(error).__name__
+                ),
             )
         finally:
             del model
         if record["status"] == "ok":
-            path = output_dir / f"{name}.yaml" if output_dir else Path(output_path) if output_path else None
+            path = os.path.join(output_dir, f"{name}.yaml") if output_dir else output_path or None
             if path is not None:
                 save_config(config, path)
-            record.update(config=config, config_path=str(path) if path else None)
+            record.update(config=config, config_path=str(Path(path)) if path else None)
         records.append(record)
     return {"data_properties": dict(properties, target_features=targets), "device": device, "models": records}

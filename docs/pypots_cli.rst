@@ -68,24 +68,32 @@ These commands can run offline and do not construct models or fetch weights.
    pypots-cli model list --task imputation --json
    pypots-cli model describe --task imputation --name SAITS --json
 
-The list is an array of ``task``, ``model``, ``summary``, and ``capabilities`` records. The
-description includes the model identity, class path, package version, summary,
-references, and constructor parameters in signature order. Each parameter
-records its name, type, default, whether it is required, its description, and
-whether it is documented. Types come from annotations or documented types
-when available. Unknown types and absent defaults are ``null``. Use
-``required`` to distinguish an absent default from an explicit ``None``.
+For model, block, compose and recommend commands, the envelope's ``status``
+is the operation outcome. These commands have no lifecycle stage. Generation 1
+responses carry ``payloads: 1``. If ``complete`` is false, the data on stdout
+is empty. Read the full response with
+``pypots.utils.tsa_cli_core.load_child(stdout, detail_path)``, which verifies
+the requested detail location, byte count and SHA-256. Omit the second
+argument for an automatic detail file. Never repeat a write to recover data.
+
+Read ``data.models`` in registry order and match ``task`` and ``model`` exactly.
+Each entry includes a summary and capabilities. The description adds class
+path, package version, references and ``parameters`` in signature order.
+Check ``name``, ``type`` (null if unknown), ``required``, ``description`` and
+``documented``. A required parameter has null ``default_text``. The string
+``"null"`` displays an explicit None. Text values preserve JSON spelling,
+including quotation marks around strings. Use these for display and comparison.
 
 ``io.fit`` gives ``train_keys`` and ``validation_keys``. ``io.predict`` gives
 ``input_keys``, default ``output_keys``, and, where available, optional input
-keys and outputs for specific options. ``io.source`` is ``task_contract``:
+keys and ``output_keys_by_option`` rows keyed by ``option`` with ``output_keys``. ``io.source`` is ``task_contract``:
 these keys describe the task, not every model-specific exception. Consult the
 model docstring for additional inputs, outputs and exceptions.
 
 In a source checkout, citation keys resolve against ``docs/references.bib``.
 When that file is absent, each reference contains the citation ``key`` and
-``"resolved": false``. An unknown model in JSON mode returns an error object
-and a nonzero exit code. Python callers can use ``pypots.model_docs.list_model_docs``
+``"resolved": false``. Resolved rows add authors, title, year, venue and URL.
+For an unknown model, read the envelope diagnostics. Python callers can use ``pypots.model_docs.list_model_docs``
 and ``pypots.model_docs.describe_model``.
 
 .. _pypots-cli-model-profiles:
@@ -93,11 +101,9 @@ and ``pypots.model_docs.describe_model``.
 Model capabilities
 ~~~~~~~~~~~~~~~~~~
 
-Model class docstrings are the source of capability facts. Query them through
-``model describe``; the ``capabilities`` object maps each declared key to
-a ``value`` and ``note``. Models without a declaration return an empty object.
-The ``model profile`` command is a compatibility alias for this object alone
-and requires both task and model.
+Model class docstrings supply the ``data.capabilities`` list. Match the exact
+``capability`` and read its ``value`` and ``note``. An empty list means no
+declaration. ``model profile`` returns only these rows for a task and model.
 
 .. code-block:: bash
 
@@ -128,8 +134,13 @@ Composable neural network blocks
 Use ``block list`` for block names and applicable tasks and ``block describe``
 for a block's constructor parameters, input order, output shape, and mask
 requirements. These queries load only catalog metadata. A task filter with
-no matches returns an empty list in JSON mode. An unknown block name exits
-with code 1 and includes suggested names in the error.
+no matches returns an empty ``data.blocks`` list. An unknown block gives a
+usage diagnostic with suggestions and exit 2. Match ``block`` in the list,
+then use describe for ``layout``, ordered ``inputs`` and ``outputs`` with
+symbolic shapes and any named ``port``. In ``params`` and ``derived_params``,
+look up ``parameter``. Check declared bounds in ``min_text`` and ``max_text``,
+choices and ``default_text``. Missing defaults mean required parameters.
+Derived expressions are fixed by the graph.
 
 .. code-block:: bash
 
@@ -137,9 +148,10 @@ with code 1 and includes suggested names in the error.
    pypots-cli block describe saits_embedding --json
 
 ``block coverage`` reports every module class in ``pypots.nn.modules`` as
-catalogued, excluded (with the reason), or pending triage. A test keeps the
-inventory complete, so a class that is missing from the catalog is a recorded
-decision rather than an oversight.
+a ``module_class`` in ``data.catalogued`` with its ``block``, in
+``data.excluded`` with its ``reason``, or in ``data.pending`` or
+``data.unaccounted``. Check ``data.stale`` for obsolete entries.
+Derive totals from these complete lists.
 
 .. code-block:: bash
 
@@ -197,11 +209,19 @@ PatchTST imputer, reach ``D`` channels first: ``saits_embedding`` (``dims.D``),
    pypots-cli compose validate forecast.json --json
    pypots-cli compose validate forecast.json --count-params
 
-Validation reports each stage's input and output shapes and resolved
-constructor parameters. It builds blocks only with ``--count-params``.
-JSON validation errors exit with status 1 and contain ``valid: false`` and
-an ``error`` message. Stage errors identify the zero-based stage index,
-its block and field, and shape errors include the expected and actual shapes.
+Check ``data.task`` and ``data.spec_version`` and decode ``data.schema_json``
+once as the complete JSON Schema document. Use a local schema reader
+with remote resolution disabled. Validation succeeds when the envelope
+status is ``ok``. For a failure read ``diagnostics`` for the field, stage
+and any expected and actual shapes.
+
+Check ``data.dims`` for ``n_steps``, ``n_features`` and the task-specific
+``n_pred_steps``, ``n_pred_features`` or ``n_classes``. Follow ``data.stages``
+in order to ``data.output``. Each stage lists positional ``inputs`` with
+their ``source``, ``outputs`` with optional ``port``, symbolic batch and
+integer extents in each shape, and ``resolved_params`` with ``parameter``
+and ``value_text``. A pretrained path records a reference only. Validation
+builds blocks for ``parameter_count`` only with ``--count-params``.
 
 For training, the HDF5 files contain ``X`` of shape ``[N, T, F]`` and
 ``X_pred`` of shape ``[N, H, K]``. Prediction only needs ``X``. Missing
@@ -228,14 +248,15 @@ Derive the profile a spec implies:
 
    pypots-cli compose profile forecast.json --json
 
-The result contains task, model, capabilities and spec_sha256, derived from
-the spec and catalog contracts without building modules. The notes state whether the
-model is mask-aware, whether columns that are not forecast (covariates) can
-affect the target forecasts and from which stage, and that physical
-timestamps are not used. It binds the exact architecture through
-``spec_sha256``. It asserts no forecast quality; compare backtests against
-baselines for that. ``ComposedForecaster.profile()`` returns the same record
-for a built or restored model.
+The profile gives the task, model, capability rows, ``mask_readers`` and
+``spec_sha256`` of the canonical spec. Both commands identify the read spec
+in ``data.artifacts``. For classification or explicit frozen or pretrained
+stages the profile lists ``frozen_stages`` and computes ``parameter_count``
+and ``trainable_parameter_count``. Counted validation also reports both in
+these cases. Look for ``pretrained_stages`` when weights are referenced.
+Check covariate use and the first mixing stage in the notes, then measure
+quality against backtest baselines. The Python method
+``ComposedForecaster.profile()`` retains the Python capability mapping.
 
 Wire stages as a graph
 ~~~~~~~~~~~~~~~~~~~~~~
@@ -442,9 +463,20 @@ derived from the horizon as placeholders. For data-specific target dimensions,
 pass a training H5 with both ``X`` and ``X_pred``. The
 recommendation derives the target width and horizon from ``X_pred`` and
 validates each configuration with a forward and backward pass on a real
-training batch. The JSON summary includes the configuration status, parameter
-count and measured epoch estimate. Only configurations with status ``ok``
-are written. Use a comma-separated model list or ``all``.
+training batch. In ``data.models``, check each ``model`` and ``outcome``.
+A simple recommendation is ``suggested``. Forecasting H5 probes report
+``ok`` with ``parameter_count`` and estimated ``seconds_per_epoch``, or
+``ineligible`` or ``invalid_config`` with a ``message``. The command can
+succeed even when every candidate fails. Only successful probes can write
+configs. The probe uses training data even when a validation file is bound.
+
+Inline settings are rows of ``section``, ``parameter`` and ``value_text``.
+A proposed ``saving_path`` is a future destination. Use ``--output`` or
+the forecasting ``--models`` and ``--output_dir`` pair for editable files.
+Inspect ``data.artifacts`` for read inputs by ``split_role`` and written
+configs by model. Read each path using its ``base`` (``cwd`` or ``absolute``).
+Only a usable written config is a handoff. A file left on failure has
+``access`` set to ``left`` and cannot be used as a result.
 
 .. code-block:: bash
 

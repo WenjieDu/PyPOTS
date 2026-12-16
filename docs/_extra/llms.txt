@@ -4,9 +4,13 @@
 
 Agents: read model facts from the installed package, not from these pages. The pages describe `latest`, which may differ from the installed version, and they are large. With the same Python that runs the analysis, use the commands below.
 
-- `pypots-cli model list --json`: every model with its task and a one-line summary.
-- `pypots-cli model describe --task TASK --name MODEL --json`: constructor documentation, references, task I/O and docstring capabilities. `model profile` with task and name is an alias for capabilities alone.
-- `pypots-cli block list --json`, `pypots-cli compose schema --json`, `pypots-cli compose validate SPEC --json` and `pypots-cli compose profile SPEC --json`: assemble a forecaster from catalog blocks.
+For marked model, block, compose and recommend responses, read envelope status and diagnostics. These queries have no lifecycle stage. Use complete output or verify the detail with `pypots.utils.tsa_cli_core.load_child`. Never repeat a writer to recover a list.
+
+- `pypots-cli model list --json` returns data.models keyed by task and model. Use `model describe --task TASK --name MODEL --json` for references, task I/O and parameters with display-only default_text. Match capability, value and note in data.capabilities. `model profile` returns these rows alone.
+- `pypots-cli model inspect --path FILE --json` gives validated header identity when available. Read data.checks by check, including on checker failure. An identity cannot certify weights.
+- `pypots-cli block list --json` returns data.blocks. Use block describe for layout, ports in outputs and parameter rows. Check coverage by module_class.
+- Decode data.schema_json from `pypots-cli compose schema --json` locally with remote resolution disabled. Use `compose validate SPEC --json` for data.stages and `compose profile SPEC --json` for capability rows and the canonical spec digest.
+- Use model config or recommend to write editable configs. Check each outcome in recommend's data.models. Only successful forecasting probes report parameter_count and estimated seconds_per_epoch. Use usable written configs in data.artifacts after review.
 - `pypots-cli backtest select --help`, `backtest test --run DIR`, and `backtest verify --run DIR` cover validation selection, held-out evaluation, and artifact verification for forecasting. In marked backtest JSON, envelope status is the outcome, data.stage the verified run position, and data.process.state the forecasting status signal. Read complete results or verified detail. Use read-only show steps for pages and previews, and the estimate artifact for all candidates. Read paths by base in data.artifacts, inline Markdown in data.report and verification results in data.checks.
 
 ## Docs

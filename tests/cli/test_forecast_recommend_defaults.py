@@ -19,6 +19,7 @@ from pypots.forecasting.backtest.candidates import (
 )
 from pypots.model_docs import parse_model_docstring
 from pypots.model_recommendation import recommend_hyperparams
+from pypots.utils.tsa_cli_core import load_child
 
 
 def _from_scratch_forecasters():
@@ -80,7 +81,8 @@ def test_forecasting_defaults_in_text_and_json():
     assert "n_encoder_layers: 6" in text.stdout
     result = runner.invoke(cli, [*args, "--json"])
     assert result.exit_code == 0, result.output
-    config = json.loads(result.stdout)["data"]
+    settings = load_child(result.stdout)["data"]["models"][0]["settings"]
+    config = {"model": {s["parameter"]: json.loads(s["value_text"]) for s in settings if s["section"] == "model"}}
     # Without --data the CLI has no horizon, so it leaves the task's own placeholders for the user.
     assert all(str(config["model"].pop(key)).startswith("<") for key in ("n_pred_steps", "n_pred_features"))
     _assert_no_architecture_placeholders(config["model"])

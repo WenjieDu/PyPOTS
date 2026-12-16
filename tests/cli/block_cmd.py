@@ -3,7 +3,6 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import json
 import subprocess
 import sys
 
@@ -18,7 +17,7 @@ def test_block_list_json_and_task_filter():
     result = runner.invoke(cli, ["block", "list", "--json"])
     assert result.exit_code == 0, result.output
     all_blocks = load_child(result.stdout)["data"]["blocks"]
-    assert {"saits_embedding", "transformer_encoder", "time_linear"} <= {entry["name"] for entry in all_blocks}
+    assert {"saits_embedding", "transformer_encoder", "time_linear"} <= {entry["block"] for entry in all_blocks}
     filtered = runner.invoke(cli, ["block", "list", "--task", "classification", "--json"])
     assert filtered.exit_code == 0, filtered.output
     entries = load_child(filtered.stdout)["data"]["blocks"]
@@ -30,13 +29,13 @@ def test_block_describe_json_and_unknown_name():
     runner = CliRunner()
     result = runner.invoke(cli, ["block", "describe", "transformer_encoder", "--json"])
     assert result.exit_code == 0, result.output
-    entry = json.loads(result.stdout)["data"]
+    entry = load_child(result.stdout)["data"]
     assert entry["target"] == "pypots.nn.modules.transformer:TransformerEncoder"
     assert entry["inputs"] == [{"name": "x", "shape": ["B", "L", "D"]}]
-    assert entry["output"] == {"shape": ["B", "L", "D"], "select": 0}
+    assert entry["outputs"] == [{"shape": ["B", "L", "D"], "select": 0}]
     missing = runner.invoke(cli, ["block", "describe", "transformer_encodr", "--json"])
     assert missing.exit_code == 2
-    diagnostic = json.loads(missing.stdout)["diagnostics"][0]
+    diagnostic = load_child(missing.stdout)["diagnostics"][0]
     assert diagnostic["category"] == "USAGE" and "transformer_encoder" in diagnostic["message"]
     human = runner.invoke(cli, ["block", "describe", "transformer_encodr"])
     assert human.exit_code == 2 and "transformer_encoder" in human.output

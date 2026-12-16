@@ -8,7 +8,10 @@ from pathlib import Path
 
 import click
 
-from .agent_contract import CommandError, machine_requested, publish
+from ..utils.refusals import refusal
+from ..utils.tsa_cli_core import encode
+from .agent_contract import machine_requested, publish
+from .model_payloads import capabilities, graph, observed
 from .workflows.composition import read_spec, resolve_model_spec
 
 __all__ = [
@@ -35,7 +38,7 @@ def compose():
     help="Check a forecasting, imputation, or classification spec before building the model",
     short_help="Validate a model specification",
 )
-@click.argument("spec_path", type=SPEC_PATH)
+@click.argument("spec_path", type=click.Path(exists=True, dir_okay=False))
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
 @click.option("--count-params", is_flag=True, help="Build blocks after validation to count parameters")
 @click.pass_context
@@ -43,20 +46,24 @@ def compose_validate(ctx, spec_path, json_output, count_params):
     from ..compose import validate_spec
 
     try:
-        report = validate_spec(read_spec(spec_path), count_params=count_params)
+        report = validate_spec(read_spec(Path(spec_path), strict=True), count_params=count_params)
     except (OSError, ValueError) as error:
         if machine_requested():
-            publish({"valid": False, "error": str(error)})
             if getattr(error, "reason", None):
                 raise  # already a typed refusal
-            raise CommandError(
-                str(error), target="SPEC", fix="Correct the model composition and validate it again."
-            ) from error
+            raise refusal(
+                error,
+                "CONFIGURATION_INVALID",
+                variant="correct",
+                details={"field": "model_spec", "check": "composition"},
+            )
         if not json_output:
             raise click.ClickException(str(error)) from error
         click.echo(json.dumps({"valid": False, "error": str(error)}))
         ctx.exit(1)
-    if not publish(report):
+    if machine_requested():
+        publish(graph(report, spec_path))
+    else:
         click.echo(json.dumps(report, indent=None if json_output else 2, allow_nan=False))
 
 
@@ -76,7 +83,11 @@ def compose_schema(task, json_output):
     from ..compose import spec_json_schema
 
     schema = spec_json_schema(task)
-    if not publish(schema):
+    if machine_requested():
+        publish(
+            {"task": task, "spec_version": schema["properties"]["spec_version"]["const"], "schema_json": encode(schema)}
+        )
+    else:
         click.echo(json.dumps(schema, indent=None if json_output else 2, allow_nan=False))
 
 
@@ -85,25 +96,30 @@ def compose_schema(task, json_output):
     help="Derive capabilities from a forecasting, imputation, or classification spec",
     short_help="Derive model capabilities from a spec",
 )
-@click.argument("spec_path", type=SPEC_PATH)
+@click.argument("spec_path", type=click.Path(exists=True, dir_okay=False))
 @click.option("--json", "json_output", is_flag=True, help="Emit a compact JSON object")
 @click.pass_context
 def compose_profile(ctx, spec_path, json_output):
     from ..compose import derive_profile
 
     try:
-        profile = derive_profile(read_spec(spec_path))
+        profile = derive_profile(read_spec(Path(spec_path), strict=True))
     except (OSError, ValueError) as error:
         if machine_requested():
-            publish({"status": "invalid", "error": str(error)})
             if getattr(error, "reason", None):
                 raise  # already a typed refusal
-            raise CommandError(
-                str(error), target="SPEC", fix="Correct the model composition and validate it again."
-            ) from error
+            raise refusal(
+                error,
+                "CONFIGURATION_INVALID",
+                variant="correct",
+                details={"field": "model_spec", "check": "composition"},
+            )
         if not json_output:
             raise click.ClickException(str(error)) from error
         click.echo(json.dumps({"status": "invalid", "error": str(error)}))
         ctx.exit(1)
-    if not publish(profile):
+    if machine_requested():
+        profile["capabilities"] = capabilities(profile["capabilities"])
+        publish({**profile, "artifacts": [observed(spec_path, "input")]})
+    else:
         click.echo(json.dumps(profile, indent=None if json_output else 2, allow_nan=False))

@@ -265,10 +265,10 @@
   ],
   "cli/compose.py": [
     ["compose_profile", "<bare>", "none", 1],
-    ["compose_profile", "CommandError", "none", 1],
+    ["compose_profile", "<value error>", "CONFIGURATION_INVALID", 1],
     ["compose_profile", "click.ClickException", "none", 1],
     ["compose_validate", "<bare>", "none", 1],
-    ["compose_validate", "CommandError", "none", 1],
+    ["compose_validate", "<value error>", "CONFIGURATION_INVALID", 1],
     ["compose_validate", "click.ClickException", "none", 1]
   ],
   "cli/data/__init__.py": [],
@@ -306,17 +306,23 @@
   ],
   "cli/info.py": [],
   "cli/model.py": [
+    ["_identity", "ValueError", "ARTIFACT_METADATA_INVALID", 1],
+    ["_text_fields", "ValueError", "ARTIFACT_METADATA_INVALID", 1],
+    ["model_config", "CommandError", "none", 1],
     ["model_config", "ValueError", "none", 1],
     ["model_describe", "CommandError", "none", 1],
     ["model_inspect", "<bare>", "none", 2],
     ["model_inspect", "CommandError", "<dynamic>", 1],
     ["model_inspect", "TypeError", "ARTIFACT_FORMAT_LEGACY", 1],
+    ["model_inspect", "ValueError", "ARTIFACT_METADATA_INVALID", 2],
+    ["model_inspect", "click.ClickException", "ARTIFACT_METADATA_INVALID", 1],
     ["model_inspect", "click.ClickException", "none", 1],
     ["model_inspect", "click.UsageError", "none", 1],
     ["model_inspect", "click.exceptions.Exit", "none", 1],
     ["model_profile", "CommandError", "none", 1],
     ["save_yaml", "ImportError", "none", 1]
   ],
+  "cli/model_payloads.py": [],
   "cli/predict.py": [],
   "cli/pypots_cli.py": [],
   "cli/recommend.py": [
@@ -338,8 +344,10 @@
     ["run_benchmark", "ValueError", "none", 1]
   ],
   "cli/workflows/composition.py": [
-    ["read_spec", "<value error>", "CONFIGURATION_INVALID", 1],
+    ["_unique_fields", "ValueError", "none", 1],
+    ["read_spec", "<value ValueError('Invalid model_spec JSON. Check duplicate fields, text and finite literals.') if strict else error>", "CONFIGURATION_INVALID", 1],
     ["read_spec", "ValueError", "CONFIGURATION_INVALID", 1],
+    ["read_spec", "ValueError", "none", 1],
     ["resolve_model_spec", "<bare>", "none", 1],
     ["resolve_model_spec", "<value error>", "<dynamic>", 1],
     ["resolve_model_spec", "<value error>", "CONFIGURATION_INVALID", 1],
@@ -423,7 +431,7 @@
     ["_dataset_refusal", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],
     ["_h5_read_refusal", "h5_read_refusal", "none", 1],
     ["get_data_properties", "click.BadParameter", "none", 1],
-    ["recommend_configuration", "click.BadParameter", "none", 1],
+    ["recommend_configuration", "click.BadParameter", "none", 2],
     ["recommend_configuration", "click.UsageError", "none", 1],
     ["validate_forecasting_configs", "<value error>", "DATASET_INVALID", 1],
     ["validate_forecasting_configs", "<value error>", "PREDICTION_BINDING_MISMATCH", 1],

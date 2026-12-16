@@ -214,19 +214,20 @@ def test_forecasting_recommend_validates_models_on_h5(tmp_path):
     )
     assert result.exit_code == 0, result.output
     records = {row["model"]: row for row in load_child(result.stdout)["data"]["models"]}
+    details = {row["model"]: row for row in load_child(result.stdout)["data"]["unstable"]["probe_details"]}
     tefn = records["TEFN"]
-    assert tefn["status"] == "ok"
-    assert tefn["n_parameters"] > 0
-    assert tefn["seconds_per_epoch"] == tefn["train_seconds_per_epoch"] > 0
-    assert tefn["validation_seconds_per_epoch"] == 0
+    assert tefn["outcome"] == "ok"
+    assert tefn["parameter_count"] > 0
+    assert tefn["seconds_per_epoch"] == details["TEFN"]["train_seconds_per_epoch"] > 0
+    assert details["TEFN"]["validation_seconds_per_epoch"] == 0
     # DLinear forecasts every channel and returns the leading target channels (PyPOTS #978)
-    assert records["DLinear"]["status"] == "ok"
+    assert records["DLinear"]["outcome"] == "ok"
     assert yaml.safe_load((output / "DLinear.yaml").read_text())["model"]["n_pred_features"] == 1
     config = yaml.safe_load((output / "TEFN.yaml").read_text())
     assert config["model"]["n_pred_steps"] == 3
     assert config["model"]["n_pred_features"] == 1
     assert config["data"]["train_set"] == str(train_path)
-    assert json.loads(result.stdout)["data"]["data_properties"]["target_features"] == ["pm"]
+    assert load_child(result.stdout)["data"]["data_properties"]["target_features"] == ["pm"]
 
 
 def test_model_list_reports_capabilities():
@@ -236,20 +237,25 @@ def test_model_list_reports_capabilities():
     result = CliRunner().invoke(cli, ["model", "list", "--task", "forecasting", "--json"])
     assert result.exit_code == 0, result.output
     records = {row["model"]: row for row in load_child(result.stdout)["data"]["models"]}
-    assert records["TEFN"]["capabilities"] == describe_model("forecasting", "TEFN")["capabilities"]
-    assert records["DLinear"]["capabilities"]["channel_mixing"]["value"] == "unsupported"
+    assert records["TEFN"]["capabilities"] == [
+        {"capability": k, **v} for k, v in describe_model("forecasting", "TEFN")["capabilities"].items()
+    ]
+    assert (
+        next(row for row in records["DLinear"]["capabilities"] if row["capability"] == "channel_mixing")["value"]
+        == "unsupported"
+    )
     result = CliRunner().invoke(cli, ["model", "list", "--task", "imputation", "--json"])
     assert result.exit_code == 0, result.output
     records = {row["model"]: row for row in load_child(result.stdout)["data"]["models"]}
-    assert records["BRITS"]["capabilities"] == {}
+    assert records["BRITS"]["capabilities"] == []
 
 
 def test_tide_recommendation_disables_the_deprecated_width():
-    import json
 
     result = CliRunner().invoke(
         cli,
         ["recommend", "--task", "imputation", "--model", "TiDE", "--n_steps", "24", "--n_features", "3", "--json"],
     )
     assert result.exit_code == 0, (result.output, result.exception)
-    assert json.loads(result.stdout)["data"]["model"]["d_model"] is None
+    row = load_child(result.stdout)["data"]["models"][0]
+    assert {"section": "model", "parameter": "d_model", "value_text": "null"} in row["settings"]

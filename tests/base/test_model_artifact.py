@@ -175,10 +175,16 @@ def test_checker_states_follow_the_outcome_table(tmp_path):
     response = load_child(result.stdout)
     assert result.exit_code == 1 and response["status"] == "error"
     assert [item["reason"] for item in response["diagnostics"]] == ["ARTIFACT_DIGEST_MISSING"]
-    checks = response["data"]["checks"]
-    assert checks["integrity"] == {"state": "not_executed", "errors": 1, "warnings": 0}
+    checks = {row["check"]: row for row in response["data"]["checks"]}
+    assert checks["integrity"] == {
+        "check": "integrity",
+        "compatibility": "not_checked",
+        "state": "not_executed",
+        "errors": 1,
+        "warnings": 0,
+    }
     assert checks["format"]["state"] == checks["metadata"]["state"] == "passed"
-    assert "architecture" not in checks and "diagnostics" not in response["data"]["compatibility"]
+    assert "architecture" not in checks and "compatibility" not in response["data"]
 
     broken = tmp_path / "broken.pypots"
     broken.write_bytes(b"\x00" * 16)
@@ -188,9 +194,16 @@ def test_checker_states_follow_the_outcome_table(tmp_path):
     response = load_child(result.stdout)
     assert result.exit_code == 1
     assert [item["reason"] for item in response["diagnostics"]] == ["ARTIFACT_PAYLOAD_INVALID"]
-    checks = response["data"]["checks"]
+    checks = {row["check"]: row for row in response["data"]["checks"]}
     assert checks["format"]["state"] == "findings"
-    assert checks["architecture"] == {"state": "not_executed", "errors": 0, "warnings": 0, "blocked_by": "format"}
+    assert checks["architecture"] == {
+        "check": "architecture",
+        "compatibility": "not_checked",
+        "state": "not_executed",
+        "errors": 0,
+        "warnings": 0,
+        "blocked_by": "format",
+    }
     assert checks["integrity"]["blocked_by"] == "format"
 
     # Integrity alone on a file that cannot be parsed: the requested check is blocked, not silently absent.
@@ -199,9 +212,16 @@ def test_checker_states_follow_the_outcome_table(tmp_path):
     assert result.exit_code == 1 and [item["reason"] for item in response["diagnostics"]] == [
         "ARTIFACT_PAYLOAD_INVALID"
     ]
-    checks = response["data"]["checks"]
+    checks = {row["check"]: row for row in response["data"]["checks"]}
     assert checks["format"]["state"] == "findings" and "architecture" not in checks
-    assert checks["integrity"] == {"state": "not_executed", "errors": 0, "warnings": 0, "blocked_by": "format"}
+    assert checks["integrity"] == {
+        "check": "integrity",
+        "compatibility": "not_checked",
+        "state": "not_executed",
+        "errors": 0,
+        "warnings": 0,
+        "blocked_by": "format",
+    }
 
 
 def test_an_unexpected_inspect_failure_is_internal(tmp_path, monkeypatch):

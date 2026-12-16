@@ -4716,6 +4716,1452 @@
           }
         }
       }
+    },
+    "model list": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "models": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "task": {
+                    "type": "string",
+                    "known": [
+                      "imputation",
+                      "forecasting",
+                      "classification",
+                      "clustering",
+                      "anomaly_detection",
+                      "representation"
+                    ]
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "summary": {
+                    "type": "string"
+                  },
+                  "capabilities": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "capability": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "string"
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "capability",
+                        "value",
+                        "note"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "task",
+                  "model",
+                  "summary",
+                  "capabilities"
+                ]
+              }
+            }
+          },
+          "required": [
+            "models"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "model describe": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string",
+              "known": [
+                "imputation",
+                "forecasting",
+                "classification",
+                "clustering",
+                "anomaly_detection",
+                "representation"
+              ]
+            },
+            "model": {
+              "type": "string"
+            },
+            "summary": {
+              "type": "string"
+            },
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "capability": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "capability",
+                  "value",
+                  "note"
+                ]
+              }
+            },
+            "class_path": {
+              "type": "string"
+            },
+            "package_version": {
+              "type": "string"
+            },
+            "references": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string"
+                  },
+                  "resolved": {
+                    "type": "boolean"
+                  },
+                  "title": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "authors": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "year": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "venue": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "url": {
+                    "type": "string",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "key",
+                  "resolved"
+                ]
+              }
+            },
+            "parameters": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "required": {
+                    "type": "boolean"
+                  },
+                  "default_text": {
+                    "type": "string",
+                    "nullable": true
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "documented": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name",
+                  "type",
+                  "required",
+                  "default_text",
+                  "description",
+                  "documented"
+                ]
+              }
+            },
+            "io": {
+              "type": "object",
+              "properties": {
+                "source": {
+                  "type": "string",
+                  "const": "task_contract"
+                },
+                "fit": {
+                  "type": "object",
+                  "properties": {
+                    "train_keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "validation_keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "required": [
+                    "train_keys",
+                    "validation_keys"
+                  ]
+                },
+                "predict": {
+                  "type": "object",
+                  "properties": {
+                    "input_keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "output_keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "optional_input_keys": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "output_keys_by_option": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "option": {
+                            "type": "string"
+                          },
+                          "output_keys": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "required": [
+                          "option",
+                          "output_keys"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "input_keys",
+                    "output_keys"
+                  ]
+                }
+              },
+              "required": [
+                "source",
+                "fit",
+                "predict"
+              ]
+            }
+          },
+          "required": [
+            "task",
+            "model",
+            "summary",
+            "capabilities",
+            "class_path",
+            "package_version",
+            "references",
+            "parameters",
+            "io"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "model profile": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "capability": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "capability",
+                  "value",
+                  "note"
+                ]
+              }
+            }
+          },
+          "required": [
+            "capabilities"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "model config": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string",
+              "known": [
+                "imputation",
+                "forecasting",
+                "classification",
+                "clustering",
+                "anomaly_detection",
+                "representation"
+              ]
+            },
+            "model": {
+              "type": "string"
+            },
+            "device": {
+              "type": "string"
+            },
+            "seed": {
+              "type": "integer"
+            },
+            "settings": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "section": {
+                    "type": "string",
+                    "known": [
+                      "model",
+                      "training",
+                      "data"
+                    ]
+                  },
+                  "parameter": {
+                    "type": "string"
+                  },
+                  "value_text": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "section",
+                  "parameter",
+                  "value_text"
+                ]
+              }
+            },
+            "saving_path": {
+              "shared": "path"
+            },
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val"
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "task",
+            "model",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "model inspect": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "checks": {
+              "shared": "checks",
+              "properties": {
+                "compatibility": {
+                  "type": "string",
+                  "known": [
+                    "compatible",
+                    "warning",
+                    "incompatible",
+                    "unknown",
+                    "not_checked"
+                  ]
+                }
+              }
+            },
+            "identity": {
+              "type": "object",
+              "properties": {
+                "artifact_id": {
+                  "type": "string"
+                },
+                "training_run_id": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "parent_artifact_id": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "model": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "task": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "format_version": {
+                  "type": "integer",
+                  "unit": "versions",
+                  "minimum": 0
+                },
+                "restoration_supported": {
+                  "type": "boolean"
+                },
+                "state_type": {
+                  "type": "string",
+                  "known": [
+                    "full",
+                    "partial",
+                    "unknown"
+                  ]
+                },
+                "software": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "package": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "package",
+                      "version"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "artifact_id",
+                "training_run_id",
+                "parent_artifact_id",
+                "model",
+                "task",
+                "format_version",
+                "restoration_supported",
+                "state_type",
+                "software"
+              ]
+            },
+            "legacy": {
+              "type": "object",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "package_version": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "model"
+              ]
+            }
+          },
+          "required": [
+            "artifacts",
+            "checks"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "checks": {
+              "shared": "checks",
+              "properties": {
+                "compatibility": {
+                  "type": "string",
+                  "known": [
+                    "compatible",
+                    "warning",
+                    "incompatible",
+                    "unknown",
+                    "not_checked"
+                  ]
+                }
+              }
+            },
+            "identity": {
+              "type": "object",
+              "properties": {
+                "artifact_id": {
+                  "type": "string"
+                },
+                "training_run_id": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "parent_artifact_id": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "model": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "task": {
+                  "type": "string",
+                  "nullable": true
+                },
+                "format_version": {
+                  "type": "integer",
+                  "unit": "versions",
+                  "minimum": 0
+                },
+                "restoration_supported": {
+                  "type": "boolean"
+                },
+                "state_type": {
+                  "type": "string",
+                  "known": [
+                    "full",
+                    "partial",
+                    "unknown"
+                  ]
+                },
+                "software": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "package": {
+                        "type": "string"
+                      },
+                      "version": {
+                        "type": "string",
+                        "nullable": true
+                      }
+                    },
+                    "required": [
+                      "package",
+                      "version"
+                    ]
+                  }
+                }
+              },
+              "required": [
+                "artifact_id",
+                "training_run_id",
+                "parent_artifact_id",
+                "model",
+                "task",
+                "format_version",
+                "restoration_supported",
+                "state_type",
+                "software"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "block list": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "blocks": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "block": {
+                    "type": "string"
+                  },
+                  "tasks": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "summary": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "block",
+                  "tasks",
+                  "summary"
+                ]
+              }
+            }
+          },
+          "required": [
+            "blocks"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "block describe": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "block": {
+              "type": "string"
+            },
+            "tasks": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "summary": {
+              "type": "string"
+            },
+            "target": {
+              "type": "string"
+            },
+            "layout": {
+              "type": "string"
+            },
+            "wraps": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "mask_role": {
+              "type": "string"
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "shape": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "name",
+                  "shape"
+                ]
+              }
+            },
+            "outputs": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "port": {
+                    "type": "string"
+                  },
+                  "shape": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "select": {
+                    "type": "integer",
+                    "unit": "index",
+                    "minimum": 0,
+                    "nullable": true
+                  },
+                  "layout": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "shape",
+                  "select"
+                ]
+              }
+            },
+            "params": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "parameter": {
+                    "type": "string"
+                  },
+                  "type": {
+                    "type": "string",
+                    "known": [
+                      "int",
+                      "float",
+                      "bool",
+                      "str"
+                    ]
+                  },
+                  "min_text": {
+                    "type": "string"
+                  },
+                  "max_text": {
+                    "type": "string"
+                  },
+                  "default_text": {
+                    "type": "string"
+                  },
+                  "choices": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "required": [
+                  "parameter",
+                  "type"
+                ]
+              }
+            },
+            "derived_params": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "parameter": {
+                    "type": "string"
+                  },
+                  "expression": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "parameter",
+                  "expression"
+                ]
+              }
+            },
+            "constraints": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "mixes_channels": {
+              "type": "boolean"
+            },
+            "notes": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "block",
+            "tasks",
+            "summary",
+            "target",
+            "layout",
+            "inputs",
+            "outputs",
+            "params",
+            "derived_params",
+            "constraints",
+            "mixes_channels",
+            "notes"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "block coverage": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "catalogued": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "module_class": {
+                    "type": "string"
+                  },
+                  "block": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module_class",
+                  "block"
+                ]
+              }
+            },
+            "excluded": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "module_class": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "module_class",
+                  "reason"
+                ]
+              }
+            },
+            "pending": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "unaccounted": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "stale": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          },
+          "required": [
+            "catalogued",
+            "excluded",
+            "pending",
+            "unaccounted",
+            "stale"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "compose schema": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string",
+              "known": [
+                "forecasting",
+                "imputation",
+                "classification"
+              ]
+            },
+            "spec_version": {
+              "type": "integer",
+              "unit": "versions",
+              "minimum": 0
+            },
+            "schema_json": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "task",
+            "spec_version",
+            "schema_json"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "compose validate": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string",
+              "known": [
+                "forecasting",
+                "imputation",
+                "classification"
+              ]
+            },
+            "spec_version": {
+              "type": "integer",
+              "unit": "versions",
+              "minimum": 0
+            },
+            "dims": {
+              "type": "object",
+              "properties": {
+                "n_steps": {
+                  "type": "integer",
+                  "unit": "steps",
+                  "minimum": 0
+                },
+                "n_features": {
+                  "type": "integer",
+                  "unit": "features",
+                  "minimum": 0
+                },
+                "n_pred_steps": {
+                  "type": "integer",
+                  "unit": "steps",
+                  "minimum": 0
+                },
+                "n_pred_features": {
+                  "type": "integer",
+                  "unit": "features",
+                  "minimum": 0
+                },
+                "n_classes": {
+                  "type": "integer",
+                  "unit": "classes",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "n_steps",
+                "n_features"
+              ]
+            },
+            "stages": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "index": {
+                    "type": "integer",
+                    "unit": "index",
+                    "minimum": 0
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "block": {
+                    "type": "string"
+                  },
+                  "inputs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "source": {
+                          "type": "string"
+                        },
+                        "shape": {
+                          "type": "object",
+                          "properties": {
+                            "batch": {
+                              "type": "string"
+                            },
+                            "extents": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "unit": "elements",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "required": [
+                            "batch",
+                            "extents"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "source",
+                        "shape"
+                      ]
+                    }
+                  },
+                  "outputs": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "port": {
+                          "type": "string"
+                        },
+                        "shape": {
+                          "type": "object",
+                          "properties": {
+                            "batch": {
+                              "type": "string"
+                            },
+                            "extents": {
+                              "type": "array",
+                              "items": {
+                                "type": "integer",
+                                "unit": "elements",
+                                "minimum": 0
+                              }
+                            }
+                          },
+                          "required": [
+                            "batch",
+                            "extents"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "shape"
+                      ]
+                    }
+                  },
+                  "resolved_params": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "parameter": {
+                          "type": "string"
+                        },
+                        "value_text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "parameter",
+                        "value_text"
+                      ]
+                    }
+                  },
+                  "frozen": {
+                    "type": "boolean"
+                  },
+                  "pretrained": {
+                    "shared": "path"
+                  }
+                },
+                "required": [
+                  "index",
+                  "id",
+                  "block",
+                  "inputs",
+                  "outputs",
+                  "resolved_params"
+                ]
+              }
+            },
+            "output": {
+              "type": "string"
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "parameter_count": {
+              "type": "integer",
+              "unit": "parameters",
+              "minimum": 0
+            },
+            "trainable_parameter_count": {
+              "type": "integer",
+              "unit": "parameters",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "task",
+            "spec_version",
+            "dims",
+            "stages",
+            "output",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "compose profile": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string",
+              "known": [
+                "forecasting",
+                "imputation",
+                "classification"
+              ]
+            },
+            "model": {
+              "type": "string"
+            },
+            "capabilities": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "capability": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": "string"
+                  },
+                  "note": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "capability",
+                  "value",
+                  "note"
+                ]
+              }
+            },
+            "mask_readers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "spec_sha256": {
+              "type": "string",
+              "pattern": "[0-9a-f]{64}"
+            },
+            "artifacts": {
+              "shared": "artifacts"
+            },
+            "pretrained_stages": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "frozen_stages": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "parameter_count": {
+              "type": "integer",
+              "unit": "parameters",
+              "minimum": 0
+            },
+            "trainable_parameter_count": {
+              "type": "integer",
+              "unit": "parameters",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "task",
+            "model",
+            "capabilities",
+            "mask_readers",
+            "spec_sha256",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {}
+        }
+      }
+    },
+    "recommend": {
+      "outcomes": {
+        "ok": {
+          "type": "object",
+          "properties": {
+            "task": {
+              "type": "string",
+              "known": [
+                "imputation",
+                "forecasting",
+                "classification",
+                "clustering",
+                "anomaly_detection",
+                "representation"
+              ]
+            },
+            "models": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "model": {
+                    "type": "string"
+                  },
+                  "device": {
+                    "type": "string"
+                  },
+                  "seed": {
+                    "type": "integer"
+                  },
+                  "settings": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "section": {
+                          "type": "string",
+                          "known": [
+                            "model",
+                            "training",
+                            "data"
+                          ]
+                        },
+                        "parameter": {
+                          "type": "string"
+                        },
+                        "value_text": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "section",
+                        "parameter",
+                        "value_text"
+                      ]
+                    }
+                  },
+                  "saving_path": {
+                    "shared": "path"
+                  },
+                  "outcome": {
+                    "type": "string",
+                    "known": [
+                      "suggested",
+                      "ok",
+                      "ineligible",
+                      "invalid_config"
+                    ]
+                  },
+                  "message": {
+                    "type": "string"
+                  },
+                  "parameter_count": {
+                    "type": "integer",
+                    "unit": "parameters",
+                    "minimum": 0
+                  },
+                  "seconds_per_epoch": {
+                    "type": "number",
+                    "unit": "seconds/epoch",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "model",
+                  "outcome"
+                ]
+              }
+            },
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val"
+                  ]
+                }
+              }
+            },
+            "data_properties": {
+              "type": "object",
+              "properties": {
+                "n_samples": {
+                  "type": "integer",
+                  "unit": "samples",
+                  "minimum": 0
+                },
+                "n_steps": {
+                  "type": "integer",
+                  "unit": "steps",
+                  "minimum": 0
+                },
+                "n_features": {
+                  "type": "integer",
+                  "unit": "features",
+                  "minimum": 0
+                },
+                "n_pred_steps": {
+                  "type": "integer",
+                  "unit": "steps",
+                  "minimum": 0
+                },
+                "n_pred_features": {
+                  "type": "integer",
+                  "unit": "features",
+                  "minimum": 0
+                },
+                "missing_rate": {
+                  "type": "number",
+                  "unit": "fraction",
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "target_features": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "nullable": true
+                }
+              },
+              "required": [
+                "n_samples",
+                "n_steps",
+                "n_features",
+                "n_pred_steps",
+                "n_pred_features",
+                "missing_rate",
+                "target_features"
+              ]
+            },
+            "device": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "task",
+            "models",
+            "artifacts"
+          ]
+        },
+        "error": {
+          "type": "object",
+          "properties": {
+            "artifacts": {
+              "shared": "artifacts",
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "split_role": {
+                  "type": "string",
+                  "known": [
+                    "train",
+                    "val"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }

@@ -301,11 +301,22 @@ CLI and legacy migration
    pypots-cli predict --model_path model.pypots --test_set test.h5 --config model.yaml
 
 The text inspection output includes tensor names and shapes from the header.
-With checks, ``--json`` follows the tsa-cli/1 contract of checker commands:
-each finding is a top-level diagnostic, ``data.checks`` gives each requested
-check's state (``passed``, ``findings``, ``not_executed`` with an optional
-``blocked_by``, or ``inconclusive``), and any error finding makes the status
-``error`` with exit code 1. Configuration-based
+In a marked ``--json`` response, inspect envelope ``status`` and
+``diagnostics``. Inspection has no lifecycle stage. Use a complete response
+or verify the detail with ``pypots.utils.tsa_cli_core.load_child``.
+The read model in ``data.artifacts`` identifies the inspected file.
+A validated v1 header supplies ``data.identity`` with lineage, model, task,
+format version, software rows by package, state type and declared restoration
+support. This can survive a failed integrity check. It does not prove that
+weights can be loaded. For full metadata use Python's ``inspect_model``.
+Trusted legacy descriptions may supply ``data.legacy`` only.
+
+Read ``data.checks`` as an ordered list on success and on checker failure.
+Each requested ``check`` has a ``state`` (passed, findings, not_executed or
+inconclusive), compatibility value and error and warning counts. A blocked
+check can name its prerequisite in ``blocked_by``. No checks requested
+gives an empty list on success. A refusal before the checker runs has no
+check rows. Error findings give exit code 1. Configuration-based
 prediction continues to use the supplied model constructor settings.
 
 For a legacy file whose provenance you have verified, construct the matching

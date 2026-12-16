@@ -1,0 +1,134 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "recommend",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "task": "forecasting",
+    "artifacts": [],
+    "models": [
+      {
+        "outcome": "suggested",
+        "model": "DLinear",
+        "device": "cpu",
+        "seed": 2024,
+        "settings": [
+          {
+            "section": "model",
+            "parameter": "n_steps",
+            "value_text": "5"
+          },
+          {
+            "section": "model",
+            "parameter": "n_features",
+            "value_text": "2"
+          },
+          {
+            "section": "model",
+            "parameter": "n_pred_steps",
+            "value_text": "\"<<class 'int'>>\""
+          },
+          {
+            "section": "model",
+            "parameter": "n_pred_features",
+            "value_text": "\"<<class 'int'>>\""
+          },
+          {
+            "section": "model",
+            "parameter": "moving_avg_window_size",
+            "value_text": "3"
+          },
+          {
+            "section": "model",
+            "parameter": "individual",
+            "value_text": "false"
+          },
+          {
+            "section": "model",
+            "parameter": "d_model",
+            "value_text": "null"
+          },
+          {
+            "section": "model",
+            "parameter": "training_time_limit",
+            "value_text": "null"
+          },
+          {
+            "section": "model",
+            "parameter": "device",
+            "value_text": "null"
+          },
+          {
+            "section": "training",
+            "parameter": "batch_size",
+            "value_text": "32"
+          },
+          {
+            "section": "training",
+            "parameter": "epochs",
+            "value_text": "100"
+          },
+          {
+            "section": "training",
+            "parameter": "patience",
+            "value_text": "15"
+          },
+          {
+            "section": "training",
+            "parameter": "training_loss",
+            "value_text": "\"<class 'pypots.nn.modules.loss.MSE'>\""
+          },
+          {
+            "section": "training",
+            "parameter": "validation_metric",
+            "value_text": "\"<class 'pypots.nn.modules.loss.MSE'>\""
+          },
+          {
+            "section": "training",
+            "parameter": "optimizer",
+            "value_text": "null"
+          },
+          {
+            "section": "training",
+            "parameter": "num_workers",
+            "value_text": "0"
+          },
+          {
+            "section": "training",
+            "parameter": "model_saving_strategy",
+            "value_text": "\"best\""
+          },
+          {
+            "section": "training",
+            "parameter": "verbose",
+            "value_text": "true"
+          },
+          {
+            "section": "data",
+            "parameter": "train_set",
+            "value_text": "\"<path_to_train_data.h5>\""
+          },
+          {
+            "section": "data",
+            "parameter": "val_set",
+            "value_text": "\"<path_to_val_data.h5>\""
+          },
+          {
+            "section": "data",
+            "parameter": "file_type",
+            "value_text": "\"hdf5\""
+          }
+        ],
+        "saving_path": {
+          "path": "./results/dlinear",
+          "base": "cwd"
+        }
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

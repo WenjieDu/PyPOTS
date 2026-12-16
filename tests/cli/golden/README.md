@@ -14,3 +14,21 @@ Normalize only after these checks. Replace the working directory in strings,
 rebuild command displays from normalized argv, and mask artifact sizes,
 digests and elapsed or consumed time. Recorded plans, scores, ordered list
 keys, stages and process states remain part of the comparison.
+
+# Model and block responses
+
+The `models-*.json` files are complete generation 1 responses. They cover
+editable config output and refusal, trusted legacy inspection and a blocked
+checker, named block ports, graph validation and refusal, and a dimension
+recommendation. Run `tests/cli/test_model_payloads.py` for these goldens and
+the other variants in `payload_coverage.json`.
+
+Each case invokes the contract root. The test verifies the response and any
+detail bytes and digest with `load_child`, then checks artifact roles, paths,
+existence, usability and saved model names. It compares static identities to
+the header and profile digests to the canonical input. The goldens use stable
+relative paths and require no normalization. The production bound can compact
+large queries in either process. The compact route forces a 128-byte bound
+and verifies the full detail and empty compact data. An occupied detail file
+is a root control before the leaf runs and does not count as coverage. No command in this family asks
+a question or publishes a lifecycle stage.

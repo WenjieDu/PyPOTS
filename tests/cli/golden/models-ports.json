@@ -1,0 +1,76 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "block describe",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "layout": "time-first",
+    "target": "pypots.nn.modules.autoformer:SeriesDecompositionBlock",
+    "summary": "Split a series into a moving-average trend and the seasonal remainder.",
+    "mixes_channels": false,
+    "tasks": [
+      "forecasting",
+      "imputation"
+    ],
+    "derived_params": [],
+    "constraints": [
+      "kernel_size % 2 == 1"
+    ],
+    "inputs": [
+      {
+        "name": "x",
+        "shape": [
+          "B",
+          "L",
+          "D"
+        ]
+      }
+    ],
+    "notes": "Reference the outputs as ID.seasonal and ID.trend. The moving average pads both ends with edge values; an odd kernel_size keeps the length.",
+    "block": "series_decomposition",
+    "outputs": [
+      {
+        "shape": [
+          "B",
+          "L",
+          "D"
+        ],
+        "select": 0,
+        "port": "seasonal"
+      },
+      {
+        "shape": [
+          "B",
+          "L",
+          "D"
+        ],
+        "select": 1,
+        "port": "trend"
+      }
+    ],
+    "params": [
+      {
+        "parameter": "kernel_size",
+        "type": "int",
+        "min_text": "1",
+        "default_text": "25"
+      }
+    ],
+    "unstable": {
+      "call_kwargs": {},
+      "test_dims": {
+        "B": 3,
+        "L": 9,
+        "D": 5
+      },
+      "test_params": {
+        "kernel_size": 3
+      }
+    }
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

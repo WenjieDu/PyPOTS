@@ -5,7 +5,6 @@ Test cases for the CLI command `pypots.cli.model`.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import json
 import os
 import unittest
 from collections import Counter
@@ -84,7 +83,7 @@ def test_model_describe_json_with_reference_and_capabilities(monkeypatch):
     result = CliRunner().invoke(cli, ["model", "describe", "--task", "imputation", "--name", "SAITS", "--json"])
 
     assert result.exit_code == 0, result.output
-    info = json.loads(result.stdout)["data"]
+    info = load_child(result.stdout)["data"]
     assert (info["task"], info["model"], info["class_path"], info["package_version"]) == (
         "imputation",
         "SAITS",
@@ -95,6 +94,7 @@ def test_model_describe_json_with_reference_and_capabilities(monkeypatch):
     assert info["references"] == [
         {
             "key": "du2023SAITS",
+            "resolved": True,
             "title": "SAITS: Self-Attention-based Imputation for Time Series",
             "authors": ["Wenjie Du", "David Cote", "Yan Liu"],
             "year": "2023",
@@ -106,19 +106,22 @@ def test_model_describe_json_with_reference_and_capabilities(monkeypatch):
         "name": "n_steps",
         "type": "int",
         "required": True,
-        "default": None,
+        "default_text": None,
         "description": "The number of time steps in the time-series data sample.",
         "documented": True,
     }
     params = {param["name"]: param for param in info["parameters"]}
     assert params["training_loss"]["type"] == "Criterion | type"
-    assert params["training_loss"]["default"] == "MAE"
+    assert params["training_loss"]["default_text"] == '"MAE"'
+    assert params["patience"]["default_text"] == "null"
     assert params["patience"]["type"] == "int | None"
     assert params["patience"]["required"] is False
     assert "torch.device" in params["device"]["description"]
     assert ":class:" not in params["device"]["description"]
-    assert info["capabilities"] == describe_model("imputation", "SAITS")["capabilities"]
-    assert info["capabilities"]["training"]["value"] == "from_scratch"
+    assert info["capabilities"] == [
+        {"capability": k, **v} for k, v in describe_model("imputation", "SAITS")["capabilities"].items()
+    ]
+    assert next(row for row in info["capabilities"] if row["capability"] == "training")["value"] == "from_scratch"
     assert info["io"]["source"] == "task_contract"
     assert info["io"]["fit"] == {"train_keys": ["X"], "validation_keys": ["X"]}
     assert info["io"]["predict"] == {"input_keys": ["X"], "output_keys": ["imputation"]}
@@ -128,8 +131,8 @@ def test_model_describe_json_without_capabilities():
     result = CliRunner().invoke(cli, ["model", "describe", "--task", "imputation", "--name", "BRITS", "--json"])
 
     assert result.exit_code == 0, result.output
-    info = json.loads(result.stdout)["data"]
-    assert info["capabilities"] == {}
+    info = load_child(result.stdout)["data"]
+    assert info["capabilities"] == []
     assert info["io"] == {
         "source": "task_contract",
         "fit": {"train_keys": ["X"], "validation_keys": ["X"]},
@@ -142,19 +145,23 @@ def test_model_describe_json_unknown_model(name):
     result = CliRunner().invoke(cli, ["model", "describe", "--task", "imputation", "--name", name, "--json"])
 
     assert result.exit_code != 0
-    assert name in json.loads(result.stdout)["data"]["error"]
+    assert name in load_child(result.stdout)["diagnostics"][0]["message"]
 
 
 if __name__ == "__main__":
     unittest.main()
 
 
-def test_capabilities_alias_and_text():
+def test_capabilities_profile_and_text():
     runner = CliRunner()
     args = ["--task", "forecasting", "--name", "FITS"]
     result = runner.invoke(cli, ["model", "profile", *args, "--json"])
     assert result.exit_code == 0, result.output
-    assert json.loads(result.stdout)["data"] == describe_model("forecasting", "FITS")["capabilities"]
+    assert load_child(result.stdout)["data"] == {
+        "capabilities": [
+            {"capability": k, **v} for k, v in describe_model("forecasting", "FITS")["capabilities"].items()
+        ]
+    }
     result = runner.invoke(cli, ["model", "describe", *args])
     assert result.exit_code == 0, result.output
     assert result.output.count("Capabilities:") == 1
@@ -191,7 +198,7 @@ def test_model_describe_displays_parameter_guidance_as_text(name, parameter, lin
 
     result = runner.invoke(cli, [*args, "--json"])
     assert result.exit_code == 0, result.output
-    document = json.loads(result.stdout)["data"]
+    document = load_child(result.stdout)["data"]
     parameters = {item["name"]: item for item in document["parameters"]}
     assert line in parameters[parameter]["description"]
     assert "Suggested tuning range:" not in parameters["d_model"]["description"]

@@ -35,9 +35,9 @@ def test_compose_validate_and_count(spec_path):
     args = ["compose", "validate", str(spec_path)]
     result = runner.invoke(cli, [*args, "--json", "--count-params"])
     assert result.exit_code == 0, result.output
-    value = json.loads(result.stdout)["data"]
-    assert value["valid"] and value["parameter_count"] == 16
-    assert value["stages"][-1]["output_shape"] == ["B", 2, 1]
+    value = load_child(result.stdout)["data"]
+    assert "valid" not in value and value["parameter_count"] == 16
+    assert value["stages"][-1]["outputs"] == [{"shape": {"batch": "B", "extents": [2, 1]}}]
     human = runner.invoke(cli, args)
     assert human.exit_code == 0 and "time_linear" in human.output
 
@@ -50,18 +50,23 @@ def test_compose_validate_invalid_spec_and_json(spec_path):
     args = ["compose", "validate", str(spec_path), "--json"]
     result = runner.invoke(cli, args)
     assert result.exit_code == 1
-    report = json.loads(result.stdout)["data"]
-    assert not report["valid"] and "stage 1" in report["error"] and "d_in" in report["error"]
-    assert "Remove those keys from params" in report["error"]
+    report = load_child(result.stdout)
+    message = report["diagnostics"][0]["message"]
+    assert report["data"] == {} and "stage 1" in message and "d_in" in message
+    assert "Remove those keys from params" in message
     spec_path.write_text("{broken", encoding="utf-8")
     result = runner.invoke(cli, args)
-    assert result.exit_code == 1 and not json.loads(result.stdout)["data"]["valid"]
+    assert result.exit_code == 1 and load_child(result.stdout)["data"] == {}
 
 
 def test_compose_schema_cli():
     result = CliRunner().invoke(cli, ["compose", "schema", "--json"])
     assert result.exit_code == 0, result.output
-    assert load_child(result.stdout)["data"]["properties"]["task"]["const"] == "forecasting"
+    from pypots.compose import spec_json_schema
+
+    data = load_child(result.stdout)["data"]
+    assert (data["task"], data["spec_version"]) == ("forecasting", 1)
+    assert json.loads(data["schema_json"]) == spec_json_schema()
 
 
 def test_model_spec_cli_h5_train_and_predict(tmp_path, spec_path):

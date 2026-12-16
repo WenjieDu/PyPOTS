@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "description": "Each command, variant and outcome has one cell per transport. Each named lifecycle test asserts its variants in order. Error variants include the recovery code. Controls are excluded.",
+  "description": "Each row gives one cell per transport for a command, presentation variant and outcome. Named tests verify complete responses, including automatic compaction of large queries. Controls are excluded.",
   "transports": {
     "in-process": "Click runner at production bound",
     "subprocess": "CLI interpreter at production bound",
@@ -1014,6 +1014,580 @@
       "in-process": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-in-process]",
       "subprocess": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-subprocess]",
       "compact": "tests/cli/test_backtest_payloads.py::test_backtest_payload[anomaly-compact]"
+    },
+    {
+      "command": "model list",
+      "variant": "registry",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[registry-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[registry-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[registry-compact]"
+    },
+    {
+      "command": "model list",
+      "variant": "all",
+      "outcome": "error",
+      "in-process": {
+        "unreachable": "Click validates the task before model_list runs. list_model_docs iterates installed models and the callback always publishes the resulting list. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "subprocess": {
+        "unreachable": "Click validates the task before model_list runs. list_model_docs iterates installed models and the callback always publishes the resulting list. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "compact": {
+        "unreachable": "Click validates the task before model_list runs. list_model_docs iterates installed models and the callback always publishes the resulting list. Occupied detail paths are refused by the root before the leaf runs."
+      }
+    },
+    {
+      "command": "model describe",
+      "variant": "anomaly",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[anomaly-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[anomaly-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[anomaly-compact]"
+    },
+    {
+      "command": "model describe",
+      "variant": "documented",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[documented-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[documented-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[documented-compact]"
+    },
+    {
+      "command": "model describe",
+      "variant": "undocumented",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[undocumented-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[undocumented-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[undocumented-compact]"
+    },
+    {
+      "command": "model describe",
+      "variant": "unknown-model",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[unknown-model-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[unknown-model-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[unknown-model-compact]"
+    },
+    {
+      "command": "model profile",
+      "variant": "capabilities",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[capabilities-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[capabilities-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[capabilities-compact]"
+    },
+    {
+      "command": "model profile",
+      "variant": "unknown-profile",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[unknown-profile-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[unknown-profile-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[unknown-profile-compact]"
+    },
+    {
+      "command": "model config",
+      "variant": "inline",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[inline-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[inline-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[inline-compact]"
+    },
+    {
+      "command": "model config",
+      "variant": "template",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[template-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[template-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[template-compact]"
+    },
+    {
+      "command": "model config",
+      "variant": "yaml",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[yaml-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[yaml-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[yaml-compact]"
+    },
+    {
+      "command": "model config",
+      "variant": "extension",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[extension-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[extension-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[extension-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "metadata",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[metadata-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[metadata-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[metadata-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "legacy",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[legacy-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[legacy-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[legacy-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "legacy-invalid",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[legacy-invalid-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[legacy-invalid-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[legacy-invalid-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "unchecked-invalid",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[unchecked-invalid-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[unchecked-invalid-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[unchecked-invalid-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "compatibility",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[compatibility-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[compatibility-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[compatibility-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "malformed",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[malformed-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[malformed-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[malformed-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "integrity",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[integrity-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[integrity-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[integrity-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "corrupt",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[corrupt-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[corrupt-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[corrupt-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "both",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[both-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[both-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[both-compact]"
+    },
+    {
+      "command": "model inspect",
+      "variant": "blocked",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[blocked-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[blocked-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[blocked-compact]"
+    },
+    {
+      "command": "block list",
+      "variant": "catalog",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[catalog-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[catalog-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[catalog-compact]"
+    },
+    {
+      "command": "block list",
+      "variant": "all",
+      "outcome": "error",
+      "in-process": {
+        "unreachable": "block_list accepts arbitrary task text and always publishes a list, including an empty list for no matches. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "subprocess": {
+        "unreachable": "block_list accepts arbitrary task text and always publishes a list, including an empty list for no matches. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "compact": {
+        "unreachable": "block_list accepts arbitrary task text and always publishes a list, including an empty list for no matches. Occupied detail paths are refused by the root before the leaf runs."
+      }
+    },
+    {
+      "command": "block list",
+      "variant": "empty",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[empty-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[empty-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[empty-compact]"
+    },
+    {
+      "command": "block describe",
+      "variant": "single",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[single-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[single-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[single-compact]"
+    },
+    {
+      "command": "block describe",
+      "variant": "all",
+      "outcome": "error",
+      "in-process": {
+        "unreachable": "block_describe publishes the contract or raises a USAGE diagnostic for an unknown name. Missing names are also usage controls. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "subprocess": {
+        "unreachable": "block_describe publishes the contract or raises a USAGE diagnostic for an unknown name. Missing names are also usage controls. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "compact": {
+        "unreachable": "block_describe publishes the contract or raises a USAGE diagnostic for an unknown name. Missing names are also usage controls. Occupied detail paths are refused by the root before the leaf runs."
+      }
+    },
+    {
+      "command": "block describe",
+      "variant": "ports",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[ports-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[ports-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[ports-compact]"
+    },
+    {
+      "command": "block coverage",
+      "variant": "inventory",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[inventory-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[inventory-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[inventory-compact]"
+    },
+    {
+      "command": "block coverage",
+      "variant": "all",
+      "outcome": "error",
+      "in-process": {
+        "unreachable": "block_coverage has no query arguments. It publishes the installed inventory, including any pending, stale or unaccounted entries. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "subprocess": {
+        "unreachable": "block_coverage has no query arguments. It publishes the installed inventory, including any pending, stale or unaccounted entries. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "compact": {
+        "unreachable": "block_coverage has no query arguments. It publishes the installed inventory, including any pending, stale or unaccounted entries. Occupied detail paths are refused by the root before the leaf runs."
+      }
+    },
+    {
+      "command": "compose schema",
+      "variant": "schema",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[schema-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[schema-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[schema-compact]"
+    },
+    {
+      "command": "compose schema",
+      "variant": "all",
+      "outcome": "error",
+      "in-process": {
+        "unreachable": "Click restricts the task to the schema generator's three supported tasks. compose_schema always publishes that document. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "subprocess": {
+        "unreachable": "Click restricts the task to the schema generator's three supported tasks. compose_schema always publishes that document. Occupied detail paths are refused by the root before the leaf runs."
+      },
+      "compact": {
+        "unreachable": "Click restricts the task to the schema generator's three supported tasks. compose_schema always publishes that document. Occupied detail paths are refused by the root before the leaf runs."
+      }
+    },
+    {
+      "command": "compose validate",
+      "variant": "linear",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[linear-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[linear-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[linear-compact]"
+    },
+    {
+      "command": "compose validate",
+      "variant": "count",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[count-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[count-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[count-compact]"
+    },
+    {
+      "command": "compose validate",
+      "variant": "branch",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[branch-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[branch-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[branch-compact]"
+    },
+    {
+      "command": "compose validate",
+      "variant": "frozen",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[frozen-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[frozen-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[frozen-compact]"
+    },
+    {
+      "command": "compose validate",
+      "variant": "bad-stage",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[bad-stage-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[bad-stage-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[bad-stage-compact]"
+    },
+    {
+      "command": "compose profile",
+      "variant": "forecast",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[forecast-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[forecast-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[forecast-compact]"
+    },
+    {
+      "command": "compose profile",
+      "variant": "classifier",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[classifier-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[classifier-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[classifier-compact]"
+    },
+    {
+      "command": "compose profile",
+      "variant": "bad-profile",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[bad-profile-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[bad-profile-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[bad-profile-compact]"
+    },
+    {
+      "command": "recommend",
+      "variant": "dimensions",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[dimensions-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[dimensions-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[dimensions-compact]"
+    },
+    {
+      "command": "recommend",
+      "variant": "suggestion",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[suggestion-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[suggestion-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[suggestion-compact]"
+    },
+    {
+      "command": "recommend",
+      "variant": "probe",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[probe-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[probe-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[probe-compact]"
+    },
+    {
+      "command": "recommend",
+      "variant": "mixed",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[mixed-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[mixed-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[mixed-compact]"
+    },
+    {
+      "command": "recommend",
+      "variant": "ineligible",
+      "outcome": "ok",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[ineligible-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[ineligible-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[ineligible-compact]"
+    },
+    {
+      "command": "recommend",
+      "variant": "left",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[left-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[left-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[left-compact]"
+    },
+    {
+      "command": "recommend",
+      "variant": "dataset",
+      "outcome": "error",
+      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[dataset-in-process]",
+      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[dataset-subprocess]",
+      "compact": "tests/cli/test_model_payloads.py::test_model_payload[dataset-compact]"
+    },
+    {
+      "command": "model list",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "model list publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "model list publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "model list publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "model describe",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "model describe publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "model describe publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "model describe publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "model profile",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "model profile publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "model profile publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "model profile publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "model config",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "model config publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "model config publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "model config publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "model inspect",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "model inspect publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "model inspect publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "model inspect publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "block list",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "block list publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "block list publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "block list publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "block describe",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "block describe publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "block describe publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "block describe publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "block coverage",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "block coverage publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "block coverage publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "block coverage publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "compose schema",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "compose schema publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "compose schema publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "compose schema publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "compose validate",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "compose validate publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "compose validate publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "compose validate publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "compose profile",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "compose profile publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "compose profile publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "compose profile publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
+    },
+    {
+      "command": "recommend",
+      "variant": "all",
+      "outcome": "needs_input",
+      "in-process": {
+        "unreachable": "recommend publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "subprocess": {
+        "unreachable": "recommend publishes its result or refuses without adding questions. Missing required options are usage controls."
+      },
+      "compact": {
+        "unreachable": "recommend publishes its result or refuses without adding questions. Missing required options are usage controls."
+      }
     }
   ]
 }

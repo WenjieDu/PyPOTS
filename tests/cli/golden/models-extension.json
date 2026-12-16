@@ -1,0 +1,19 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "model config",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {},
+  "diagnostics": [
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Unsupported output format '.txt'. Use .yaml, .yml, or .json."
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

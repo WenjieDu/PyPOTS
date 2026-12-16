@@ -52,10 +52,45 @@
   ],
   "cli/model.py": [
     [
+      "_identity",
+      "refusal",
+      "ARTIFACT_METADATA_INVALID",
+      "3cb731e36e0d1ca24ef7",
+      1
+    ],
+    [
+      "_text_fields",
+      "refusal",
+      "ARTIFACT_METADATA_INVALID",
+      "151ee95536eb631deafb",
+      1
+    ],
+    [
       "model_inspect",
       "refusal",
       "ARTIFACT_FORMAT_LEGACY",
       "3c1c7761f77baf8f9938",
+      1
+    ],
+    [
+      "model_inspect",
+      "refusal",
+      "ARTIFACT_METADATA_INVALID",
+      "eab0fdc229c99e57f217",
+      1
+    ],
+    [
+      "model_inspect",
+      "refusal",
+      "ARTIFACT_METADATA_INVALID",
+      "eba1cd3cbe7fd573838a",
+      1
+    ],
+    [
+      "model_inspect",
+      "refusal",
+      "ARTIFACT_METADATA_INVALID",
+      "fe1d48a32a86ded46fd5",
       1
     ]
   ],
