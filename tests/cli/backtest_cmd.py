@@ -88,11 +88,6 @@ def _invoke(args, *, response=False):
     return document if response else document["data"]
 
 
-def _step(document, word):
-    """The argv of the next step whose command adds or retries, from a full response."""
-    return next(step["argv"] for step in document["next_steps"] if word in step["argv"])
-
-
 def _read(path):
     return json.loads(path.read_text())
 
@@ -504,9 +499,13 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     assert receipt["baselines_only"] is True and receipt["candidates"] == []
     assert {row["method"] for row in summary["validation"]} == {"persistence", "seasonal_naive"}
     assert summary["training_seconds_used"] == 0
-    # Explanations are notes; the command that adds candidates is a next step.
+    # Only inspection is offered. Adding a model is a separate choice, even before test use.
     assert any("No trained model took part" in note["text"] for note in summary["notes"])
-    add_candidates = _step(document, "--resume")
+    add_candidates = shlex.split(receipt["next_steps"]["add_candidates"])
+    assert "--resume" in add_candidates
+    (step,) = document["next_steps"]
+    assert step["requires_approval"] is False and step["why"]
+    assert step["argv"] == ["pypots-cli", "backtest", "show", "--run", str(run), "--section", "summary", "--json"]
     assert not _read(run / "manifest.json")["test_access"]
 
     resumed = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"] + ["--resume"])
@@ -515,13 +514,18 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     show = ["backtest", "show", "--run", str(run), "--section"]
     shown = _invoke([*show, "summary", "--json"], response=True)
     assert shown["data"]["baselines_only"] is True
-    assert _step(shown, "--resume") == add_candidates
+    assert not shown["next_steps"] and not shown["questions"]
     assert len(_invoke([*show, "validation", "--json"])["rows"]) == 2
     assert _invoke([*show, "cost", "--json"])["rows"] == []
     for section in ("test", "entities"):
         shown_section = _invoke([*show, section, "--json"], response=True)
         # A read-only view of an untested run is ok; the run's position is the stage.
         assert shown_section["status"] == "ok" and shown_section["data"]["stage"] == "selected"
+        assert not shown_section["next_steps"] and not shown_section["questions"]
+        human = CliRunner().invoke(cli, [*show, section])
+        assert (
+            human.exit_code == 0 and shlex.join(["pypots-cli", "backtest", "test", "--run", str(run)]) in human.stdout
+        )
 
     tested = _invoke(_test_args(run))
     assert tested["selected_method"] == summary["selected_method"]
@@ -533,6 +537,7 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     assert CliRunner().invoke(cli, report).exit_code == 0
     assert CliRunner().invoke(cli, [*report, "--check"]).exit_code == 0
 
+    assert not _invoke([*show, "summary", "--json"], response=True)["next_steps"]
     denied = CliRunner().invoke(cli, add_candidates[1:])
     assert denied.exit_code != 0 and "new run directory" in denied.output
     assert len(_read(run / "manifest.json")["test_access"]) == 1
@@ -1152,6 +1157,9 @@ def test_budget_stop_metadata_and_exact_variant_retry(source_plan, tmp_path, mon
     assert report["budget"]["stop_reasons"]["budget"] == 1
     suggestion = report["next_steps"]["inconclusive_candidates"][0]
     assert "inconclusive" in suggestion["message"]
+    shown = _invoke(["backtest", "show", "--run", str(output), "--section", "inconclusive", "--json"], response=True)
+    assert not shown["next_steps"] and not shown["questions"]
+    assert shown["data"]["inconclusive_candidates"] == [{"method": row["method"], "message": suggestion["message"]}]
     retry = shlex.split(suggestion["command"])
     assert retry[0] == "pypots-cli"
     retry_dir = output.parent / "original run-MixLinear-targets_only-retry"
@@ -1277,9 +1285,12 @@ def test_show_and_report_use_only_receipts(source_plan, tmp_path):
     }
     document = _invoke([*show, "entities", "--json"], response=True)
     entities = document["data"]
-    step = next(item for item in document["next_steps"] if "entities" in item["argv"])
-    assert not step["requires_approval"] and step["argv"][:3] == ["pypots-cli", "backtest", "show"]
-    last = _invoke(step["argv"][1:])
+    (step,) = document["next_steps"]
+    assert step["requires_approval"] is False and step["why"]
+    assert step["argv"] == ["pypots-cli", *show, "entities", "--offset", "10", "--json"]
+    completed = _invoke(step["argv"][1:], response=True)
+    assert not completed["next_steps"]
+    last = completed["data"]
     assert last["pages"][0]["next_offset"] is None
     assert 0 < len(entities["rows"]) < entities["pages"][0]["total"]
     with open(entities["artifacts"][-1]["path"]["path"], newline="", encoding="utf-8") as stream:

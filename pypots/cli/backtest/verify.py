@@ -9,7 +9,7 @@ from contextlib import redirect_stdout
 import click
 
 from ..agent_contract import machine_requested, verifier_error
-from ..workflows.backtest_presentation import echo_json, show_command
+from ..workflows.backtest_presentation import echo_json
 from .options import JSON_OPTION, RUN_OPTION
 
 
@@ -25,14 +25,7 @@ def verify(output, json_output):
             result = verify_run(output)
     except (ValueError, OSError, KeyError, TypeError) as error:
         raise verifier_error(error) from error
-    section = "test" if result["test"] else "validation"
     if json_output:
-        echo_json(
-            {
-                **result,
-                "paths": {"manifest": str(output.resolve() / "manifest.json")},
-                "next_steps": {"show_section": section, "command": show_command(output, section)},
-            }
-        )
+        echo_json({**result, "paths": {"manifest": str(output.resolve() / "manifest.json")}})
     else:
         click.echo(f"Verified {result['artifacts']} artifacts and forecast metrics.")

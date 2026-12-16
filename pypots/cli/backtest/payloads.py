@@ -5,9 +5,10 @@ import os
 from pathlib import Path
 
 from ...utils import tsa_cli_core as core
-from ..agent_contract import TOOL, _active, _step
+from ..agent_contract import TOOL, _active
 from ..workflows.backtest_presentation import GUIDANCE, PAGE_SIZE, test_comparisons
 from .evidence import INVALID, fields, inspect, pick, read, require, unique, validate
+from .recovery import occupied_forecast, run_args, status_fix
 
 
 def path(value):
@@ -159,7 +160,6 @@ class Backtest:
         self.params = params
         self.run = params.get("output")
         self.argv = argv
-        self.hints = {}
         self.compared = False
         self.section = params.get("section")
         self.offset = params.get("offset", 0)
@@ -169,38 +169,61 @@ class Backtest:
             self.selection = _stamp(self.run / "selection.json")
         self.manifest = _stamp(self.run / "manifest.json") if self.run else None
 
-    def _show(self, response, section, offset=None):
-        argv = [TOOL, "backtest", "show", "--run", str(self.run), "--section", section]
+    def _show(self, response, section, why, offset=None):
+        # The run is the parsed --output_dir / --run of this leaf, not a path in a receipt.
+        # Inspection is read-only except for entities' deterministic export to a fresh temp directory.
+        argv = [TOOL, "backtest", "show", *run_args(self.run), "--section", section]
         if offset is not None:
             argv.extend(["--offset", str(offset)])
-        response.next_steps.append(
-            core.step([*argv, "--json"], requires_approval=False, why=f"Read saved {section} results.")
-        )
+        response.offer([*argv, "--json"], why=why, requires_approval=False)
 
-    def _page(self, response, data, key, rows, limit, section=None):
+    def _page(self, data, key, rows, limit, section=None):
         offset = self.offset if self.section == section and section else 0
         require(offset <= len(rows), "page offset")
         end = offset + limit
         data[key] = rows[offset:end]
+        following = end if end < len(rows) else None
         data.setdefault("pages", []).append(
-            {
-                "collection": key,
-                "offset": offset,
-                "limit": limit,
-                "total": len(rows),
-                "next_offset": end if end < len(rows) else None,
-            }
+            {"collection": key, "offset": offset, "limit": limit, "total": len(rows), "next_offset": following}
         )
-        if section and end < len(rows):
-            self._show(response, section, end)
+        return following
+
+    def _guidance(self, response, data, selection):
+        # Only the validated fact rows are public. Saved prose and suggested commands
+        # have no authority, even if re-sealed or if only one candidate remains.
+        collections = selection["next_steps"]
+        following = {}
+        for section, key in GUIDANCE.items():
+            if self.section == section or self.section in (None, "summary") and key in collections:
+                keys = fields("forecast", "show")[key]["items"]["properties"]
+                rows = [pick(r, keys) for r in collections.get(key, [])]
+                following[section] = self._page(data, key, rows, 8, section)
+        if self.section in (None, "summary"):
+            if selection.get("baselines_only") is True:
+                data["notes"] = [{"text": "No trained model took part."}]
+            elif selection["status"] == "baseline_selected" and "untried_eligible_models" in data:
+                data["notes"] = [
+                    {"text": "Tuning could improve validation macro MAE."},
+                    {"text": "A larger budget could allow higher-cost configurations."},
+                ]
+        if self.verb == "show":
+            # Explicit sections expose only their own page. On summary both offsets
+            # remain discoverable, but only one continuation is actionable.
+            for section in ("inconclusive", "untried"):
+                if following.get(section) is not None:
+                    self._show(
+                        response, section, "Read remaining candidate facts for this section.", following[section]
+                    )
+                    break
 
     def _forecast(self, response, data, evidence):
         source = response.data
         if "estimate" in evidence:
             estimate = evidence["estimate"]
+            data["notes"] = [{"text": "This estimate does not select a model or authorize training."}]
             data.update(pick(estimate, ("budget_seconds", "estimated_seconds", "estimate_scope")))
             keys = fields("forecast", "select")["candidates"]["items"]["properties"]
-            self._page(response, data, "candidates", [pick(r, keys) for r in estimate["candidates"]], 6)
+            self._page(data, "candidates", [pick(r, keys) for r in estimate["candidates"]], 6)
             extra = [
                 {"method": r["method"], **{k: v for k, v in r.items() if k not in keys}}
                 for r in estimate["candidates"][:6]
@@ -213,7 +236,7 @@ class Backtest:
             data.update(_budget(source["budget"]))
         if "comparison" in source:
             data["comparisons"] = test_comparisons(source["comparison"])
-        if "validation" in source:
+        if self.verb == "select" and "selection" in evidence:
             rows = source["validation"]
             total = source["validation_total"]
             data.update(
@@ -228,48 +251,41 @@ class Backtest:
                 ],
             )
             if len(rows) < total:
-                self._show(response, "validation", 0)
-            self._show(response, "summary")
-        if "total" in source:
+                self._show(response, "validation", "Read the complete validation order from its first page.", 0)
+            else:
+                self._show(response, "summary", "Inspect the selected method and budget.")
+        if self.verb == "show" and self.section in ("validation", "cost", "entities") and "total" in source:
             require(self.offset <= source["total"], "page offset")
+            following = source.get("next_offset")
             data["pages"] = [
                 {
                     "collection": "rows",
                     "offset": self.offset,
                     "limit": PAGE_SIZE,
                     "total": source["total"],
-                    "next_offset": source["next_offset"],
+                    "next_offset": following,
                 }
             ]
-            if source["next_offset"] is not None:
-                self._show(response, self.section, source["next_offset"])
+            if following is not None:
+                # The requested Click section and the live ten-row slice determine this page.
+                why = (
+                    "Read the next page and export all entities to a fresh temporary CSV."
+                    if self.section == "entities"
+                    else "Read the next page of the requested collection."
+                )
+                self._show(response, self.section, why, following)
             if "csv" in source:
                 data["artifacts"].append(artifact(Path(source["csv"]), "data", "written"))
-        if self.hints.get("show_section"):
-            self._show(response, self.hints["show_section"])
         if self.section in ("summary", *GUIDANCE) or self.verb == "select" and "selection" in evidence:
-            hints = evidence["selection"]["next_steps"]
-            for section, key in GUIDANCE.items():
-                if self.section == section or self.section in (None, "summary") and key in hints:
-                    rows = hints.get(key, [])
-                    keys = fields("forecast", "show")[key]["items"]["properties"]
-                    self._page(response, data, key, [pick(r, keys) for r in rows], 8, section)
-                    if section == "inconclusive":
-                        start = self.offset if self.section == section else 0
-                        for row in rows[start : start + 8]:
-                            if row.get("command", "").startswith(TOOL + " "):
-                                response.next_steps.append(_step(row["command"], row["message"]))
-            if self.hints.get("add_candidates", "").startswith(TOOL + " "):
-                response.next_steps.append(
-                    _step(self.hints["add_candidates"], "Add candidates to the previous selection.")
-                )
-        notes = [
-            {"text": self.hints[k]}
-            for k in ("message", "tuning", "budget", "retry")
-            if isinstance(self.hints.get(k), str)
-        ]
-        if notes:
-            data["notes"] = notes
+            self._guidance(response, data, evidence["selection"])
+        elif self.verb == "test" and data.get("exploratory") is False:
+            # _written_test bound the current non-exploratory output to its verified receipt.
+            self._show(response, "test", "Read saved test metrics.")
+        elif self.verb == "verify":
+            # The verifier reports whether a completed test was checked, not merely attempted.
+            tested = source.get("test")
+            require(tested is ("test" in evidence), "verified test presence")
+            self._show(response, "test" if tested else "validation", "Inspect the verified results.")
 
     def _checks(self, response, data, failed):
         if self.verb == "verify":
@@ -296,7 +312,8 @@ class Backtest:
         evidence = {"written_exploratory": verb == "test" and not failed and self.params.get("exploratory")}
         if run is None:
             return data
-        if verb == "select" and failed:
+        busy = occupied_forecast(response.diagnostics, task, verb) if failed else None
+        if verb == "select" and failed and busy is None:
             if self.before == _stamp(run / "run.json"):
                 return data
             try:
@@ -332,8 +349,12 @@ class Backtest:
             if verb == "report" and self.compared and failed:
                 data["artifacts"] = [artifact(self.params["path"], "report", usable=False)]
             stage = inspect(run, task, evidence)
-            if verb in ("show", "report", "verify", "status"):
+            if verb in ("show", "report", "verify", "status") or busy is not None:
                 require(self.manifest == _stamp(run / "manifest.json"), "manifest changed during command")
+            if busy is not None:
+                status_fix(busy, run, stage)
+                if verb == "select":  # The other process owns all writes.
+                    return data
             if stage:
                 data.update(stage=stage, run_dir=path(run))
             if verb in ("verify", "test", "show") and (not failed or verb != "show"):

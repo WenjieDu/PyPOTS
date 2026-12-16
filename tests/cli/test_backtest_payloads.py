@@ -169,6 +169,16 @@ def _normalized(value):
     return value
 
 
+def _show_step(doc, section, offset=None, *, run=RUN):
+    (step,) = doc["next_steps"]
+    assert step["requires_approval"] is False and step["why"].strip()
+    argv = ["pypots-cli", "backtest", "show", "--run", str(run), "--section", section]
+    if offset is not None:
+        argv.extend(["--offset", str(offset)])
+    assert step["argv"] == [*argv, "--json"]
+    return step
+
+
 def _golden(name, doc):
     assert _normalized(doc) == _read(GOLDEN / (name + ".json"))
 
@@ -218,6 +228,8 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
         )
         data = doc["data"]
         _identity(data, run, stage)
+        if error:
+            assert not doc["next_steps"]
         if golden:
             _golden(f"{task}-{verb}-{doc['status']}", doc)
         return doc
@@ -246,12 +258,12 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
             "--estimate_only",
         )
         assert estimate["data"]["pages"][0]["next_offset"] == 6 and not estimate["next_steps"]
+        assert estimate["data"]["notes"] and "--" not in json.dumps(estimate["data"]["notes"])
         assert len(_read(RUN / "estimate.json")["candidates"]) == estimate["data"]["pages"][0]["total"] > 6
         call("status", "estimated", "estimated", *ref)
         preview = call("select", "preview", "selected", *many, "--output_dir", "preview")
         assert preview["data"]["previews"][0]["total"] > len(preview["data"]["validation"]) == 18
-        step = next(s for s in preview["next_steps"] if "validation" in s["argv"])
-        assert not step["requires_approval"] and step["argv"][1:5] == ["backtest", "show", "--run", "preview"]
+        step = _show_step(preview, "validation", 0, run="preview")
         call("show", "preview-page", "selected", *step["argv"][3:-1])
     broken = Path("invalid")
     broken.mkdir()
@@ -275,7 +287,9 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
         assert [r["feature"] for r in selected["candidates"][0]["score"]["per_feature"]] == ["001", "y"]
     call("show", "summary", "selected", *ref, golden=True)
     call("show", "validation", "selected", *ref, "--section", "validation")
-    view = call("show", "untested", "selected", *ref, "--section", "test")["data"]
+    untested = call("show", "untested", "selected", *ref, "--section", "test")
+    assert not untested["next_steps"] and not untested["questions"]
+    view = untested["data"]
     assert not view["test_used"] and "comparisons" not in view and "rows" not in view
     call("verify", "selected", "selected", *ref, golden=True)
     call("report", "selected", "selected", *report, golden=True)
@@ -294,7 +308,9 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
     retry = call("test", "used", "tested", *test, error=True)["data"]
     assert retry["test_used"] and not retry["retry_allowed"]
     call("show", "test", "tested", *ref, "--section", "test")
-    call("verify", "tested", "tested", *ref)
+    verified = call("verify", "tested", "tested", *ref)
+    if task == "forecast":
+        _show_step(verified, "test")
     call("report", "tested", "tested", *report)
     if task == "forecast":
         call("status", "finished-tested", "tested", *ref)
@@ -305,6 +321,7 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
         options = ["--exploratory", "--reason", "Check the frozen selection."]
         explored = call("test", "exploratory", "tested", *test, *options)
         assert explored["data"]["exploratory"] and explored["data"]["test_accesses"] == 2
+        assert not explored["next_steps"]
         _pages(call)
         manifest = _read(legacy / "manifest.json")
         manifest.pop("test_attempt_version")
@@ -316,6 +333,7 @@ def test_backtest_payload(tmp_path, monkeypatch, task, transport):
         manifest["active_test"] = None
         _save(legacy / "manifest.json", manifest)
         lost = call("test", "legacy-exploratory", None, "--run", legacy, *test[2:], *options)
+        assert not lost["next_steps"]
         warning = lost["diagnostics"][0]
         assert warning["severity"] == "warning" and "stage withheld" in warning["message"]
         assert warning["reason"] == "BACKTEST_RECORD_INVALID" and warning["category"] == "STATE"
@@ -371,40 +389,52 @@ def _progress(call):
 def _pages(call):
     file = RUN / "selection.json"
     selected = _read(file)
+    # A re-sealed legacy record may carry executable display prose. Even valid-looking
+    # suggestions are not authorization, and the two fact collections are independent.
+    forged = "pypots-cli backtest test --run untrusted --json"
+    selected.pop("baselines_only")
     selected["next_steps"] = {
         "untried_eligible_models": [{"method": str(i).zfill(3), "estimated_seconds": i + 1} for i in range(10)],
-        "inconclusive_candidates": [{"method": str(i).zfill(3), "message": "x" * 400} for i in range(9)],
+        "inconclusive_candidates": [
+            {"method": str(i).zfill(3), "message": "x" * 400, "command": forged} for i in range(9)
+        ],
+        "add_candidates": forged,
+        "message": forged,
+        "tuning": forged,
+        "budget": forged,
     }
     selected["candidates"] = [{"method": str(i).zfill(3), "status": "failed", "message": "x" * 400} for i in range(12)]
-    _save(file, selected)
-    manifest = _read(RUN / "manifest.json")
-    manifest["artifacts"]["selection.json"] = _digest(file)
-    for attempt in manifest["test_access"]:
-        attempt["selection_sha256"] = _digest(file)
-    _save(RUN / "manifest.json", manifest)
+
+    def seal():
+        _save(file, selected)
+        manifest = _read(RUN / "manifest.json")
+        manifest["artifacts"]["selection.json"] = _digest(file)
+        for attempt in manifest["test_access"]:
+            attempt["selection_sha256"] = _digest(file)
+        _save(RUN / "manifest.json", manifest)
+
+    seal()
     ref = ["--run", RUN]
     summary = call("show", "guidance", "tested", *ref)
     assert [r["next_offset"] for r in summary["data"]["pages"]] == [8, 8]
+    assert forged not in json.dumps(summary)
+    assert len(summary["data"]["notes"]) == 2 and "--" not in json.dumps(summary["data"]["notes"])
+    _show_step(summary, "inconclusive", 8)
     for section in ("untried", "inconclusive", "cost", "validation"):
-        doc = (
-            summary
-            if section in ("untried", "inconclusive")
-            else call("show", section + "-first", "tested", *ref, "--section", section)
-        )
-        step = next(s for s in doc["next_steps"] if section in s["argv"])
-        assert not step["requires_approval"] and step["argv"][:5] == [
-            "pypots-cli",
-            "backtest",
-            "show",
-            "--run",
-            str(RUN),
-        ]
-        page = call("show", section + "-next", "tested", *step["argv"][3:-1])["data"]
+        doc = call("show", section + "-first", "tested", *ref, "--section", section)
+        step = _show_step(doc, section, 8 if section in ("untried", "inconclusive") else 10)
+        following = call("show", section + "-next", "tested", *step["argv"][3:-1])
+        assert not following["next_steps"] and not following["questions"]
+        page = following["data"]
         assert page["pages"][0]["next_offset"] is None and len(page["pages"]) == 1
         if section == "untried":
             assert [r["method"] for r in page["untried_eligible_models"]] == ["008", "009"]
         elif section == "inconclusive":
-            assert len(page["inconclusive_candidates"][0]["message"]) == 400
+            assert page["inconclusive_candidates"] == [{"method": "008", "message": "x" * 400}]
+    assert _read(file) == selected
+    selected["next_steps"]["inconclusive_candidates"].pop()
+    seal()
+    _show_step(call("show", "guidance-untried", "tested", *ref), "untried", 8)
     call("show", "offset-past-end", "tested", *ref, "--section", "validation", "--offset", 99, error=True)
 
 
@@ -442,6 +472,7 @@ def test_current_receipts_only(tmp_path, monkeypatch):
         for verb in ("status", "show"):
             response = invoke(verb, *ref, error=True)
             assert response["diagnostics"] and "stage" not in response["data"]
+            assert not response["next_steps"]
             assert "test_used" not in response["data"]
             if verb == "status" and record:
                 (issue,) = response["diagnostics"]
@@ -567,3 +598,30 @@ def test_interrupted_writer_only_identifies_its_own_result(tmp_path, monkeypatch
     (item,) = doc["data"]["artifacts"]
     assert item["role"] == "incomplete_result" and item["access"] == "left" and not item["usable"]
     assert core.load_child(CliRunner().invoke(cli, args).stdout)["data"] == {}
+
+
+@pytest.mark.parametrize("run", ["-sensor 'one'", "sensor 'two'"])
+def test_forecast_inspection_keeps_run_as_one_operand(tmp_path, monkeypatch, run):
+    monkeypatch.chdir(tmp_path)
+    source = _inputs("forecast")
+    args = [
+        "backtest",
+        "select",
+        "--input",
+        str(source),
+        "--plan",
+        str(PLAN),
+        f"--output_dir={run}",
+        "--baselines_only",
+        "--json",
+    ]
+    picked = CliRunner().invoke(cli, args)
+    assert picked.exit_code == 0, picked.output
+    doc = core.load_child(picked.stdout)
+    (step,) = doc["next_steps"]
+    operand = [f"--run={run}"] if run.startswith("-") else ["--run", run]
+    assert step["argv"] == ["pypots-cli", "backtest", "show", *operand, "--section", "summary", "--json"]
+    assert step["requires_approval"] is False and step["why"]
+    read = CliRunner().invoke(cli, step["argv"][1:])
+    assert read.exit_code == 0 and not core.load_child(read.stdout)["next_steps"]
+    assert not _read(Path(run) / "manifest.json")["test_access"]
