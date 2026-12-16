@@ -434,7 +434,12 @@ class Backtest:
             warning = True
         if self.verb == "verify" and not failed:
             result["checks"] = [_check("backtest", "findings")]
-        if failed and any(d.get("cause", {}).get("reason") for d in response.diagnostics if d["severity"] == "error"):
+        typed = (
+            d.get("reason") or d.get("cause", {}).get("reason")
+            for d in response.diagnostics
+            if d["severity"] == "error"
+        )
+        if failed and any(typed):  # a typed refusal is the whole error; no restore advice contradicts it
             return result
         if not failed or self.manifest or evidence.get("checking", (None,))[0] != "manifest.json":
             message = f"Run stage withheld because the deciding record could not be verified ({error})."

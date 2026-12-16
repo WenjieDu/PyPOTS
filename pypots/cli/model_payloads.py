@@ -147,7 +147,7 @@ def recommendations(task, summary, data_path):
     if data_path:
         result["artifacts"].append(observed(data_path, "input", split_role="train"))
         for sibling in _active.get().validation_files:
-            result["artifacts"].append(observed(sibling, "input", split_role="val"))
+            result["artifacts"].append(observed(os.path.abspath(sibling), "input", split_role="val"))
     if "models" not in summary:
         result["models"] = [{"outcome": "suggested", **configuration(summary)}]
         return result
