@@ -480,9 +480,9 @@ plan before writing the H5 data.
 For transformed inputs, pass the resulting ``data.csv`` and the matching
 ``--result`` or ``--result`` to the AI4TS plan creator.
 See the AI4TS guides for
-`long-to-wide ingestion <https://github.com/WenjieDu/ai4ts/blob/main/docs/long-format-ingestion.md>`_
+`long-to-wide ingestion <https://github.com/TimeSeries-AI/AI4TS/blob/main/docs/long-format-ingestion.md>`_
 and
-`temporal preprocessing <https://github.com/WenjieDu/ai4ts/blob/main/docs/temporal-preprocessing.md>`_.
+`temporal preprocessing <https://github.com/TimeSeries-AI/AI4TS/blob/main/docs/temporal-preprocessing.md>`_.
 
 Configure and train
 -------------------
