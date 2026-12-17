@@ -6,7 +6,7 @@ torch-geometric
 sentencepiece
 pre-commit
 jupyterlab
-ruff==0.17.6
+ruff==0.17.7
 coveralls
 pytest-cov
 pytest-xdist
