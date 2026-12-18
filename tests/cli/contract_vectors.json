@@ -41,9 +41,9 @@
            "protects": "Verification checks the evidence that was actually produced.",
            "fix": "Ask the user whether to restore the recorded output or to record a deviation.", "requires_approval": true,
            "details": {"task": "2.1", "file": "outputs/report.json", "receipt_sha256": "2b8e5f1c7a9d3e6b4c0f8a2d5e7b9c1f3a6d8e0b2c4f6a8d1e3b5c7f9a0d2e4b"}},
-          {"severity": "warning", "origin": "agentictsa", "category": "STATE", "reason": "SCENARIO_FAILED",
-           "message": "Scenario S1 failed.", "protects": "Every planned outcome is reported, including failures.",
-           "details": {"scenario": "S1"}}]}
+          {"severity": "warning", "origin": "agentictsa", "category": "STATE", "reason": "CONTINGENCY_FAILED",
+           "message": "Contingency S1 failed.", "protects": "Every planned outcome is reported, including failures.",
+           "details": {"contingency": "S1"}}]}
     },
     {
       "name": "environment refusal: a safe inspection step inside a recovery that needs approval",
