@@ -86,6 +86,10 @@ jobs:
               if: inputs.suite == 'package'
               run: python scripts/ci_pipeline.py package --output "$RUNNER_TEMP/pypots-ci"
 
+            - name: Check the built wheel and sdist contents
+              if: inputs.suite == 'package'
+              run: python scripts/check_package_contents.py --dist "$RUNNER_TEMP/pypots-ci/dist"
+
             - name: Full source regression
               if: inputs.suite == 'full'
               env:
