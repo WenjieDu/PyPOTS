@@ -23,5 +23,5 @@ dependencies:
     - conda-forge::pygrinder >=0.7
     - conda-forge::tsdb >=0.8
     - conda-forge::benchpots >=1
-    - conda-forge::ai4ts
+    - conda-forge::ai4ts >=0.2
     - pytorch::pytorch >=1.10.0
