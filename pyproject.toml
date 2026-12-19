@@ -61,6 +61,7 @@ Documentation = "https://docs.pypots.com"
 Download = "https://github.com/WenjieDu/PyPOTS/archive/main.zip"
 
 [tool.setuptools.packages.find]
+include = ["pypots*"]
 exclude = [
     "*template",
     "*README.md",
