@@ -1641,9 +1641,9 @@ def test_select_keeps_the_confirmed_units_of_a_derived_source(tmp_path):
          "UTC", "--units", tmp_path / "units.json", "--output", tmp_path / "tp"],
         ["data", "temporal", "run", "--input", tmp_path / "source.csv", "--plan", tmp_path / "tp" / "plan.json",
          "--output", tmp_path / "result"],
-        ["data", "plan", "--result", tmp_path / "result", "--task", "forecasting", "--sample_id", "sensor",
-         "--timestamp", "time", "--features", "y", "--target_features", "y", "--split_policy",
-         "entity_chronological", "--window_size", "6", "--n_pred_steps", "2", "--output", tmp_path / "fp"],
+        ["data", "plan", "--result", tmp_path / "result", "--task", "forecasting", "--sample-id", "sensor",
+         "--timestamp", "time", "--features", "y", "--target-features", "y", "--split-policy",
+         "entity_chronological", "--window-size", "6", "--n-pred-steps", "2", "--output", tmp_path / "fp"],
     ):  # fmt: skip
         reply = CliRunner().invoke(ai4ts_cli, [*map(str, args), "--json"])
         assert reply.exit_code == 0, reply.output

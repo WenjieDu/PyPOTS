@@ -73,7 +73,7 @@ def test_derived_cli_plan_prepare_and_train_analysis_scope(tmp_path):
             str(plan_dir),
             "--task",
             "imputation",
-            "--window_size",
+            "--window-size",
             "2",
             "--result",
             str(result_dir),

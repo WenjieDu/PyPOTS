@@ -64,8 +64,8 @@
           "question": "Which column identifies the series: store or region?",
           "why": "Series boundaries decide which rows form one history, and how the split treats each series.",
           "choices": [
-            {"id": "c1", "value": "store", "evidence": "40 values, each with one timeline", "args": ["--sample_id", "store"]},
-            {"id": "c2", "value": "region", "evidence": "4 values with repeated timestamps", "args": ["--sample_id", "region"]},
+            {"id": "c1", "value": "store", "evidence": "40 values, each with one timeline", "args": ["--sample-id", "store"]},
+            {"id": "c2", "value": "region", "evidence": "4 values with repeated timestamps", "args": ["--sample-id", "region"]},
             {"id": "c3", "value": "segments", "label": "The two sources are segments of one series",
              "argv": ["ai4ts-cli", "data", "compose", "--input", "jan.csv", "--input", "feb.csv", "--single-series", "--output", "composed-2", "--json"]},
             {"id": "c4", "value": "repair", "label": "The source file needs correcting first"}],
