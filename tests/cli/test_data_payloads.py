@@ -103,6 +103,7 @@ def _fixtures(case, leaf):
             horizon=2,
             targets=["b", "a"],
             split_policy="chronological",
+            rows_are_time=True,
         )
         assert plan["status"] == "ready"
         Path("plan.json").write_text(json.dumps(plan))

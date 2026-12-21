@@ -532,6 +532,7 @@ def _extra_binding_cases(root, witness):
         horizon=2,
         targets=["c", "a"],
         split_policy="chronological",
+        rows_are_time=True,
     )
     assert plan["status"] == "ready", plan
     path = root / "plan.json"

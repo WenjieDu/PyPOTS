@@ -40,6 +40,7 @@ def test_plan_prepare_and_clarification_do_not_train(tmp_path, monkeypatch):
             "temperature",
             "--split-policy",
             "entity_chronological",
+            "--rows-are-time",
             "--window-size",
             "3",
         ],
