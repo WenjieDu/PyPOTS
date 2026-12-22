@@ -8,7 +8,7 @@ from ai4ts.data_protocols.preparation.scaling import fit_scaler, transform_value
 from ai4ts.evaluation.anomaly import score
 from ai4ts.evaluation.tables import prediction_table
 
-from pypots.utils.refusals import refusal
+from pypots.utils.refusals import invalid_overrides, refusal
 
 from ...cli.workflows.model_registry import filter_model_kwargs, get_model_class
 from ...imputation.backtest.candidates import build_model
@@ -77,12 +77,7 @@ def validate_candidates(source, plan, candidates, *, configs=None, window=32, ma
 
     configs = configs or {}
     if set(configs) - set(candidates):
-        raise refusal(
-            ValueError("Only requested neural candidates accept constructor overrides."),
-            "CONFIGURATION_INVALID",
-            variant="correct",
-            details={"field": "candidate", "check": "requested"},
-        )
+        raise invalid_overrides("Only requested neural candidates accept constructor overrides.")
     if candidates:
         _, inputs = build_positions(source, plan, "val")
         for name in candidates:

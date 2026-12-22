@@ -26,6 +26,16 @@ def resume_variant(bound_plan, saved):
     return "invocation_mismatch" if intact else "bound_config_changed"
 
 
+def invalid_overrides(message, *, constructor=False):
+    """Keep candidate configuration errors consistent at validation and execution."""
+    return refusal(
+        ValueError(message),
+        "CONFIGURATION_INVALID",
+        variant="constructor" if constructor else "overrides",
+        details={"field": "candidate", "check": "constructor" if constructor else "requested"},
+    )
+
+
 def classified(error, category):
     """State a category at a producer without inventing a reason or recovery."""
     error.category = category

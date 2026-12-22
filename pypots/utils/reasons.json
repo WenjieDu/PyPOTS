@@ -1346,6 +1346,16 @@
           "when": "a configuration document conflicts with the selected operation",
           "fix": "Ask the user to identify the intended compatible configuration or approve any change to the declaration; preserve the original file.",
           "requires_approval": true
+        },
+        "constructor": {
+          "when": "Unknown constructor keys.",
+          "fix": "Remove the named unsupported keys from the model configuration or correct their spelling against the constructor.",
+          "requires_approval": true
+        },
+        "overrides": {
+          "when": "Overrides do not name requested neural models.",
+          "fix": "Limit overrides to a mapping of requested neural model names to constructor options. Remove entries for methods that take no overrides.",
+          "requires_approval": true
         }
       },
       "protects": "The command uses only the intended model, task and permitted output declaration."
@@ -1450,6 +1460,54 @@
       "retired": false,
       "module": "pypots/cli/workflows/data_operations/description.py",
       "fix_variants": {}
+    },
+    "MODEL_NAME_UNKNOWN": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The requested model name is not available for this task.",
+      "protects": "Only a model supported for the requested task can be constructed.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/_model_registry.py",
+      "retired": false,
+      "fix_variants": {
+        "correct": {
+          "when": "The requested model name is not available for this task.",
+          "fix": "Correct the spelling using the listed models for this task. Ask before substituting a different model.",
+          "requires_approval": true
+        }
+      },
+      "origin": "pypots-cli",
+      "groups": [
+        "reader_refusals"
+      ]
+    },
+    "VALIDATION_PREDICTIONS_MISSING": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "No candidate supplied validation predictions.",
+      "protects": "Selection requires validation predictions from at least one eligible candidate.",
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "module": "pypots/sample_backtest/run.py",
+      "retired": false,
+      "fix_variants": {
+        "correct": {
+          "when": "No candidate supplied validation predictions.",
+          "fix": "Review each candidate failure. Choose compatible --candidates or provide complete data if the method requires it. Obtain approval for the change.",
+          "requires_approval": true
+        }
+      },
+      "origin": "pypots-cli",
+      "groups": [
+        "reader_refusals"
+      ]
     }
   }
 }

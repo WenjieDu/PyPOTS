@@ -6,7 +6,7 @@ import numpy as np
 from ai4ts.data_protocols.preparation.scaling import transform_values
 from ai4ts.evaluation.tables import prediction_table
 
-from pypots.utils.refusals import refusal
+from pypots.utils.refusals import invalid_overrides, refusal
 
 from ...cli.workflows.model_registry import (
     filter_model_kwargs,
@@ -113,12 +113,7 @@ def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=20
 
     configs = configs or {}
     if set(configs) - set(candidates):
-        raise refusal(
-            ValueError("Model overrides must name a requested neural candidate."),
-            "CONFIGURATION_INVALID",
-            variant="correct",
-            details={"field": "candidate", "check": "requested"},
-        )
+        raise invalid_overrides("Model overrides must name a requested neural candidate.")
     if candidates:
         train, scaler = prepare_training(source, plan)
         values = transform_values(train.values, scaler)

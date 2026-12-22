@@ -9,6 +9,8 @@ import sys
 from importlib import import_module, util
 from types import ModuleType
 
+from pypots.utils.refusals import invalid_overrides
+
 # One registry: the library module owns these definitions and the CLI re-exports them.
 from ...utils._model_registry import (  # noqa: F401
     OPTIMIZER_REGISTRY,
@@ -49,9 +51,10 @@ def filter_model_kwargs(model_class, kwargs, *, strict=False):
     skipped = set(kwargs) - set(filtered)
     if skipped:
         if strict:
-            raise ValueError(
+            raise invalid_overrides(
                 f"Unknown {model_class.__name__} constructor options: {', '.join(sorted(skipped))}. "
-                "Remove these keys from the model or training configuration."
+                "Remove these keys from the model or training configuration.",
+                constructor=True,
             )
         get_logger().warning(f"Skipping parameters not accepted by {model_class.__name__}: {skipped}")
     return filtered

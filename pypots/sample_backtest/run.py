@@ -14,7 +14,7 @@ from ai4ts.evaluation.classification_bootstrap import plan_bootstrap
 from ai4ts.evaluation.receipts import check_artifacts, read_json, read_receipts, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
-from pypots.utils.refusals import refusal, resume_variant
+from pypots.utils.refusals import invalid_overrides, refusal, resume_variant
 
 from ..forecasting.backtest.artifacts import lock_run, progress, versions
 from ..forecasting.backtest.attempts import require_selection_open
@@ -88,7 +88,7 @@ def select(
     ):
         raise ValueError("Supply distinct candidate names using letters, numbers, underscores or hyphens.")
     if set(configs) - set(candidates) or any(not isinstance(value, dict) for value in configs.values()):
-        raise ValueError("Configs must map requested neural candidate names to constructor options.")
+        raise invalid_overrides("Configs must map requested neural candidate names to constructor options.")
     if type(max_epochs) is not int or max_epochs < 1 or not np.isfinite(budget_seconds) or budget_seconds <= 0:
         raise refusal(
             ValueError("Set positive max_epochs and a finite positive budget_seconds."),
@@ -169,7 +169,11 @@ def select(
                 tables[name] = table
         if not tables:
             errors = "; ".join(f"{row['method']}: {row.get('message', row['status'])}" for row in rows)
-            raise ValueError(f"No candidate produced validation predictions. {errors}")
+            raise refusal(
+                ValueError(f"No candidate produced validation predictions. {errors}"),
+                "VALIDATION_PREDICTIONS_MISSING",
+                variant="correct",
+            )
         ranked = _ranking(rows, plan)
         result = {
             "status": "selected" if plan["has_labels"] else "evaluated_without_selection",

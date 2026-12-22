@@ -86,7 +86,6 @@ def test_config_reader_coverage():
     from tests.cli.test_tsa_cli_reasons import assert_producing_coverage, coverage_problems
 
     expected = {
-        "anomaly_detection/backtest/candidates.py": 1,
         "cli/compose.py": 2,
         "cli/training_records.py": 2,
         "cli/workflows/benchmarking.py": 1,
@@ -100,8 +99,8 @@ def test_config_reader_coverage():
         "forecasting/backtest/candidates.py": 1,
         "forecasting/backtest/configuration.py": 4,
         "forecasting/backtest/inputs.py": 1,
-        "imputation/backtest/candidates.py": 1,
         "utils/probe.py": 3,
+        "utils/refusals.py": 1,
     }
     package = Path(__file__).resolve().parents[2] / "pypots"
     actual = {}
@@ -112,7 +111,17 @@ def test_config_reader_coverage():
             actual[file.relative_to(package).as_posix()] = sum(rows.values())
             assert not coverage_problems(source, set(REGISTRY["reasons"]), required_lines=raises)
     assert actual == expected
-    assert_producing_coverage(REGISTRY, {("CONFIGURATION_INVALID", "correct")}, ["reader_refusals"])
+    assert_producing_coverage(
+        REGISTRY,
+        {
+            ("CONFIGURATION_INVALID", "correct"),
+            ("CONFIGURATION_INVALID", "overrides"),
+            ("CONFIGURATION_INVALID", "constructor"),
+            ("MODEL_NAME_UNKNOWN", "correct"),
+            ("VALIDATION_PREDICTIONS_MISSING", "correct"),
+        },
+        ["reader_refusals"],
+    )
 
 
 @pytest.mark.parametrize(

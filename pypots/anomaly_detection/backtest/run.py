@@ -13,7 +13,7 @@ from ai4ts.evaluation.anomaly_bootstrap import plan_bootstrap as validate_bootst
 from ai4ts.evaluation.receipts import artifact_hashes, read_json, read_receipts, write_json, write_manifest
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
-from pypots.utils.refusals import refusal, resume_variant
+from pypots.utils.refusals import invalid_overrides, refusal, resume_variant
 
 from ...forecasting.backtest.artifacts import lock_run, read_candidate, versions
 from ...forecasting.backtest.attempts import require_selection_open
@@ -71,7 +71,7 @@ def select(
     ):
         raise ValueError("Use distinct nonempty anomaly candidate names with letters, numbers, underscores or hyphens.")
     if set(configs) - set(candidates):
-        raise ValueError("Only requested neural candidates accept constructor overrides.")
+        raise invalid_overrides("Only requested neural candidates accept constructor overrides.")
     if any(adapter.kind not in ("fit_free", "fitted") for adapter in external.values()):
         raise ValueError("External candidate kinds must be fit_free or fitted.")
     if type(window) is not int or window < 2 or type(max_epochs) is not int or max_epochs < 1:

@@ -14,7 +14,7 @@ from ai4ts.evaluation.imputation_bootstrap import plan_bootstrap
 from ai4ts.evaluation.receipts import read_json, read_receipts, write_bytes, write_json, write_manifest
 from ai4ts.evaluation.tables import write_tables
 
-from pypots.utils.refusals import refusal, resume_variant
+from pypots.utils.refusals import invalid_overrides, refusal, resume_variant
 
 from ...forecasting.backtest.artifacts import lock_run, recorded_budget, versions
 from ...forecasting.backtest.attempts import require_selection_open
@@ -86,7 +86,7 @@ def select(
             else {"field": "budget_seconds", "check": "finite_positive", "minimum": 0},
         )
     if set(configs) - set(candidates):
-        raise ValueError("Model overrides must name a requested neural candidate.")
+        raise invalid_overrides("Model overrides must name a requested neural candidate.")
     state = {
         "source": str(source),
         "holdout": holdout,

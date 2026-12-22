@@ -2,7 +2,10 @@
 
 # License: BSD-3-Clause
 
+from difflib import get_close_matches
 from importlib import import_module
+
+from .refusals import refusal
 
 SUPPORTED_TASKS = [
     "imputation",
@@ -57,7 +60,13 @@ def get_model_class(task: str, model_name: str):
 
     if not hasattr(module, model_name):
         available = list_available_models(task)
-        raise ValueError(f"Model '{model_name}' not found in task '{task}'. Available models: {available}")
+        closest = get_close_matches(model_name, available[task])
+        hint = f" Closest names: {', '.join(closest)}." if closest else ""
+        raise refusal(
+            ValueError(f"Model '{model_name}' not found in task '{task}'.{hint} Available models: {available}"),
+            "MODEL_NAME_UNKNOWN",
+            variant="correct",
+        )
     return getattr(module, model_name)
 
 

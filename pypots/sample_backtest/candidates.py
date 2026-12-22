@@ -9,7 +9,7 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression
 
-from pypots.utils.refusals import refusal
+from pypots.utils.refusals import invalid_overrides, refusal
 
 from ..cli.workflows.model_registry import instantiate_candidate
 from ..model_recommendation import recommend_hyperparams
@@ -53,6 +53,8 @@ def neural_class(task, name):
     try:
         return get_model_class(task, name)
     except ValueError as error:
+        if getattr(error, "reason", None) == "MODEL_NAME_UNKNOWN":
+            raise refusal(IneligibleSampleCandidate(str(error)), "MODEL_NAME_UNKNOWN", variant="correct") from error
         raise IneligibleSampleCandidate(str(error)) from error
 
 
@@ -85,7 +87,7 @@ def model_config(cls, task, name, train, plan, overrides, max_epochs):
         )
     unknown = overrides.keys() - accepted.keys()
     if unknown:
-        raise ValueError(f"Unknown {name} options: {', '.join(sorted(unknown))}.")
+        raise invalid_overrides(f"Unknown {name} options: {', '.join(sorted(unknown))}.", constructor=True)
     model = {
         key: value
         for key, value in recommended["model"].items()
@@ -158,7 +160,7 @@ def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=20
 
     configs = configs or {}
     if set(configs) - set(candidates) or any(not isinstance(value, dict) for value in configs.values()):
-        raise ValueError("Configs must map requested neural candidate names to constructor options.")
+        raise invalid_overrides("Configs must map requested neural candidate names to constructor options.")
     if candidates:
         task = plan["protocol"]
         train = load_split(source, plan, "train")

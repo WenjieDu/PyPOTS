@@ -133,7 +133,21 @@ def diagnostic(error):
         if isinstance(target, (tuple, list)):
             target = ", ".join(target)
         target = target.strip("'") if target else None
-    return core.from_error(error, TOOL, message=message, target=target, category=category)
+    entry = core.from_error(error, TOOL, message=message, target=target, category=category)
+    if (
+        isinstance(error, click.UsageError)
+        and entry["category"] == "USAGE"
+        and not entry.get("reason")
+        and not entry.get("fix")
+    ):
+        ctx = error.ctx or click.get_current_context(silent=True)
+        path = ctx.command_path.removeprefix(ctx.find_root().command_path) if ctx else ""
+        fix = (
+            f"Correct the option that the message names and rerun; {TOOL}{path} --help lists the options. "
+            "Ask the user before changing a value they chose."
+        )
+        entry.update(fix=fix if len(fix.encode()) <= 256 else fix.replace(TOOL + path, TOOL), requires_approval=False)
+    return entry
 
 
 def report(diagnostics):
