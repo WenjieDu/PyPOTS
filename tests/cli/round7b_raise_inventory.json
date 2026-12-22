@@ -16,7 +16,7 @@
     ["_run_one", "<bare>", "none", 1],
     ["_run_one", "ValueError", "none", 1],
     ["neural_scores", "ValueError", "none", 1],
-    ["validate_candidates", "ValueError", "CONFIGURATION_INVALID", 1]
+    ["validate_candidates", "invalid_overrides", "none", 1]
   ],
   "anomaly_detection/backtest/heldout.py": [
     ["test_run", "ValueError", "TEST_LABELS_MISSING", 1],
@@ -27,7 +27,8 @@
   "anomaly_detection/backtest/run.py": [
     ["select", "ValueError", "RUN_RESUME_MISMATCH", 2],
     ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 2],
-    ["select", "ValueError", "none", 4]
+    ["select", "ValueError", "none", 3],
+    ["select", "invalid_overrides", "none", 1]
   ],
   "anomaly_detection/backtest/views.py": [],
   "anomaly_detection/base.py": [
@@ -443,7 +444,7 @@
     ["score_predictions", "ValueError", "none", 1]
   ],
   "cli/workflows/model_registry.py": [
-    ["filter_model_kwargs", "ValueError", "none", 1],
+    ["filter_model_kwargs", "invalid_overrides", "none", 1],
     ["load_user_model_class", "<value error>", "<dynamic>", 1],
     ["load_user_model_class", "<value error>", "CONFIGURATION_INVALID", 1],
     ["load_user_model_class", "ImportError", "none", 1],
@@ -759,7 +760,7 @@
     ["candidate_config", "ValueError", "none", 1],
     ["causal_baseline_predictions", "ValueError", "none", 1],
     ["model_class", "IneligibleImputer", "none", 2],
-    ["validate_candidates", "ValueError", "CONFIGURATION_INVALID", 1]
+    ["validate_candidates", "invalid_overrides", "none", 1]
   ],
   "imputation/backtest/heldout.py": [
     ["score_heldout", "<bare>", "none", 1],
@@ -774,7 +775,8 @@
   "imputation/backtest/run.py": [
     ["select", "ValueError", "RUN_RESUME_MISMATCH", 1],
     ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
-    ["select", "ValueError", "none", 5]
+    ["select", "ValueError", "none", 4],
+    ["select", "invalid_overrides", "none", 1]
   ],
   "imputation/backtest/verification.py": [],
   "imputation/backtest/views.py": [],
@@ -1404,9 +1406,11 @@
   "sample_backtest/candidates.py": [
     ["model_config", "IneligibleSampleCandidate", "none", 2],
     ["model_config", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
-    ["model_config", "ValueError", "none", 2],
+    ["model_config", "ValueError", "none", 1],
+    ["model_config", "invalid_overrides", "none", 1],
+    ["neural_class", "IneligibleSampleCandidate", "MODEL_NAME_UNKNOWN", 1],
     ["neural_class", "IneligibleSampleCandidate", "none", 2],
-    ["validate_candidates", "ValueError", "none", 1]
+    ["validate_candidates", "invalid_overrides", "none", 1]
   ],
   "sample_backtest/heldout.py": [
     ["test_run", "ValueError", "TEST_RUNTIME_MISMATCH", 2],
@@ -1417,7 +1421,9 @@
     ["select", "ValueError", "BOOTSTRAP_DECLARATION_INVALID", 1],
     ["select", "ValueError", "RUN_RESUME_MISMATCH", 1],
     ["select", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
-    ["select", "ValueError", "none", 4]
+    ["select", "ValueError", "VALIDATION_PREDICTIONS_MISSING", 1],
+    ["select", "ValueError", "none", 2],
+    ["select", "invalid_overrides", "none", 1]
   ],
   "sample_backtest/views.py": [],
   "timeseries_ai/__init__.py": [],
@@ -1425,7 +1431,7 @@
   "utils/__init__.py": [],
   "utils/_model_registry.py": [
     ["get_model_class", "ImportError", "none", 1],
-    ["get_model_class", "ValueError", "none", 1]
+    ["get_model_class", "ValueError", "MODEL_NAME_UNKNOWN", 1]
   ],
   "utils/artifact.py": [
     ["_unique_object", "ValueError", "ARTIFACT_METADATA_INVALID", 1],
