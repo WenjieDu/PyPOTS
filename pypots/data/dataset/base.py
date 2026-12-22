@@ -101,14 +101,13 @@ class BaseDataset(Dataset):
         self.X_pred_missing_mask = None
         self.y = None
         self.file_handle = None
-        self.fetch_data = None
         self.n_samples: int = 0  # num of the samples in the dataset
         self.n_steps: int = 0  # num of the time steps in each sample
         self.n_features: int = 0  # num of the features in each sample
         self.n_pred_steps: int = 0  # num of the time steps in each forecasting sample
         self.n_pred_features: int = 0  # num of the features in each forecasting sample
 
-        # check the data type and set up the fetch_data function
+        # check the data type and initialize the data source
         if isinstance(self.data, str):  # data from file
             # check if the given file type is supported
             assert file_type in SUPPORTED_DATASET_FILE_FORMATS, (
@@ -131,9 +130,6 @@ class BaseDataset(Dataset):
                 )
             if self.return_y:
                 assert "y" in self.file_handle, "The given dataset file doesn't contains y. Please double check."
-
-            # set up the function fetch_data() to fetch data from file
-            self.fetch_data = self._fetch_data_from_file
 
         else:  # data from array
             # check if X exists in the dictionary
@@ -165,9 +161,6 @@ class BaseDataset(Dataset):
 
             if self.return_X_pred:
                 self.X_pred, self.X_pred_missing_mask = fill_and_get_mask_torch(self.X_pred)
-
-            # set up the function fetch_data() to fetch data from array
-            self.fetch_data = self._fetch_data_from_array
 
         # get the sizes of the dataset
         (
@@ -479,6 +472,14 @@ class BaseDataset(Dataset):
         else:
             data = self.data
         return data
+
+    def fetch_data(self, idx: int) -> Iterable:
+        """Fetch one sample using the dataset's file or array reader."""
+        # Caching a bound reader on self creates a cycle that keeps HDF5 files
+        # open until cyclic garbage collection, even after the loader is gone.
+        if isinstance(self.data, str):
+            return self._fetch_data_from_file(idx)
+        return self._fetch_data_from_array(idx)
 
     def __getitem__(self, idx: int) -> Iterable:
         """Fetch data according to index.
