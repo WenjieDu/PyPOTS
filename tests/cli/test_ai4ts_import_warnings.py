@@ -27,3 +27,10 @@ for package_name in (
 """
     result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=False)
     assert result.returncode == 0, result.stderr
+
+
+def test_importing_every_model_does_not_load_transformers():
+    # It takes about 1.5 seconds, which every backtest command would pay.
+    script = "import sys, pypots.forecasting, pypots.imputation; assert 'transformers' not in sys.modules"
+    result = subprocess.run([sys.executable, "-c", script], capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr

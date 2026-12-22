@@ -7,14 +7,6 @@ import os
 
 import torch
 from torch import nn
-from transformers import (
-    BertModel,
-    BertTokenizer,
-    GPT2Model,
-    GPT2Tokenizer,
-    LlamaModel,
-    LlamaTokenizer,
-)
 
 from ....utils.hf_offline import load_pretrained_backbone, resolve_hf_repo_id
 from ..patchtst.layers import FlattenHead, PatchEmbedding
@@ -54,6 +46,16 @@ class BackboneTimeLLM(nn.Module):
         domain_prompt_content: str,
         task_name: str,
     ):
+        # Loaded only when the model is built: importing PyPOTS imports every model.
+        from transformers import (
+            BertModel,
+            BertTokenizer,
+            GPT2Model,
+            GPT2Tokenizer,
+            LlamaModel,
+            LlamaTokenizer,
+        )
+
         super().__init__()
         self.n_features = n_features
         self.n_pred_steps = n_pred_steps

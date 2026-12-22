@@ -7,7 +7,6 @@ import torch
 import torch.nn.functional as F
 from einops import rearrange
 from torch import nn
-from transformers.models.gpt2.modeling_gpt2 import GPT2Model
 
 from ....utils.hf_offline import load_pretrained_backbone, resolve_hf_repo_id
 from ..transformer.embedding import DataEmbedding
@@ -31,6 +30,9 @@ class BackboneGPT4TS(nn.Module):
         freq,
         n_classes: int | None = None,
     ):
+        # Loaded only when the model is built: importing PyPOTS imports every model.
+        from transformers.models.gpt2.modeling_gpt2 import GPT2Model
+
         super().__init__()
         self.task_name = task_name
 
