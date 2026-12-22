@@ -12,6 +12,7 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.cli.model import model
+from pypots.cli.utils import generate_model_config_template, get_model_init_params, list_available_models
 from tests.cli.config import PROJECT_ROOT_DIR
 
 
@@ -49,6 +50,31 @@ class TestPyPOTSCLIModel(unittest.TestCase):
             catch_exceptions=False,
         )
         assert result.exit_code == 0, result.output
+
+    @pytest.mark.xdist_group(name="cli-model")
+    def test_4_config_values_are_loadable(self):
+        # class and tuple defaults must not be written as strings, `train` can't use those
+        template = generate_model_config_template("imputation", "SAITS")
+        assert template["training"]["optimizer"] == {"name": "Adam"}
+        assert "training_loss" not in template["training"]
+        assert "validation_metric" not in template["training"]
+
+        template = generate_model_config_template("imputation", "USGAN")
+        assert "G_optimizer" not in template["model"]
+        assert "D_optimizer" not in template["model"]
+
+        template = generate_model_config_template("imputation", "GPVAE")
+        assert template["model"]["encoder_sizes"] == [64, 64]
+
+    @pytest.mark.xdist_group(name="cli-model")
+    def test_5_config_lists_required_params(self):
+        for task, models in list_available_models().items():
+            for name in models:
+                template = generate_model_config_template(task, name)
+                params = get_model_init_params(task, name)
+                required = {k for k, v in params.items() if "default" not in v}
+                missing = required - set(template["model"]) - set(template["training"])
+                assert not missing, f"{task}/{name} misses {missing}"
 
 
 if __name__ == "__main__":
