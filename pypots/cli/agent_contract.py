@@ -143,7 +143,7 @@ def diagnostic(error):
         ctx = error.ctx or click.get_current_context(silent=True)
         path = ctx.command_path.removeprefix(ctx.find_root().command_path) if ctx else ""
         fix = (
-            f"Correct the option that the message names and rerun; {TOOL}{path} --help lists the options. "
+            f"Correct what the message names and rerun; {TOOL}{path} --help lists the commands and options. "
             "Ask the user before changing a value they chose."
         )
         entry.update(fix=fix if len(fix.encode()) <= 256 else fix.replace(TOOL + path, TOOL), requires_approval=False)

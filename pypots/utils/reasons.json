@@ -1477,7 +1477,7 @@
         "correct": {
           "when": "The requested model name is not available for this task.",
           "fix": "Correct the spelling using the listed models for this task. Ask before substituting a different model.",
-          "requires_approval": true
+          "requires_approval": false
         }
       },
       "origin": "pypots-cli",
