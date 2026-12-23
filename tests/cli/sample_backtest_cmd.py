@@ -81,7 +81,7 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
         assert test["bootstrap"]["scheme"] == "shared_time_blocks"
         assert test["bootstrap"]["block_count"] == 20
         report = run("report", "--run", output)["report"]
-        assert "The source gives no start times." in report
+        assert "The split places the windows on no common clock." in report
         assert "\n\nSample starts share a position axis." in report
         assert "remains valid for unrelated timelines" in report
     else:
@@ -147,7 +147,7 @@ def test_the_report_names_timelines_learned_from_while_another_is_tested(tmp_pat
         result = CliRunner().invoke(cli, ["backtest", "classification", *args, "--json"])
         assert result.exit_code == 0, result.output
     report = load_child(result.stdout)["data"]["report"]
-    assert "gives no start times" not in report
+    assert "no common clock" not in report
     assert (
         "Training or validation of second falls in a period in which another timeline is tested." in report
     ) == overlap

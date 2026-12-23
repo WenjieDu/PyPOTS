@@ -23,7 +23,7 @@ def render_report(output, *, validation_only=False):
         lines.append(f"Training or validation of {shown} falls in a period in which another timeline is tested.")
     elif "window_length" in plan and "cutoffs" not in plan and names is None:
         lines.append(
-            "The source gives no start times. If its windows come from several timelines, the split cannot tell whether one "
+            "The split places the windows on no common clock. If they come from several timelines, it cannot tell whether one "
             "is trained in a period in which another is tested."
         )
     if task == "clustering":
