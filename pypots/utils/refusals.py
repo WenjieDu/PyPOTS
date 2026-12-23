@@ -36,6 +36,16 @@ def invalid_overrides(message, *, constructor=False):
     )
 
 
+def missing_options(error, name, missing):
+    """The constructor options that a candidate needs from the user, as the caller's own exception type."""
+    return refusal(
+        error(f"{name} has constructor options without a default: {', '.join(missing)}."),
+        "CONFIGURATION_INVALID",
+        variant="required",
+        details={"field": "candidate", "check": "required"},
+    )
+
+
 def classified(error, category):
     """State a category at a producer without inventing a reason or recovery."""
     error.category = category

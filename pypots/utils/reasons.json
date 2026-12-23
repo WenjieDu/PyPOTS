@@ -1362,6 +1362,11 @@
           "when": "Overrides do not name requested neural models.",
           "fix": "Limit overrides to a mapping of requested neural model names to constructor options. Remove entries for methods that take no overrides.",
           "requires_approval": true
+        },
+        "required": {
+          "when": "A requested model has constructor options without a default.",
+          "fix": "Give each named option a value for this model through --configs, or leave the model out. pypots-cli model describe lists the options and their meaning.",
+          "requires_approval": true
         }
       },
       "protects": "The command uses only the intended model, task and permitted output declaration."

@@ -100,7 +100,7 @@ def test_config_reader_coverage():
         "forecasting/backtest/configuration.py": 4,
         "forecasting/backtest/inputs.py": 1,
         "utils/probe.py": 3,
-        "utils/refusals.py": 1,
+        "utils/refusals.py": 2,
     }
     package = Path(__file__).resolve().parents[2] / "pypots"
     actual = {}
@@ -117,6 +117,7 @@ def test_config_reader_coverage():
             ("CONFIGURATION_INVALID", "correct"),
             ("CONFIGURATION_INVALID", "overrides"),
             ("CONFIGURATION_INVALID", "constructor"),
+            ("CONFIGURATION_INVALID", "required"),
             ("MODEL_NAME_UNKNOWN", "correct"),
             ("VALIDATION_PREDICTIONS_MISSING", "correct"),
         },

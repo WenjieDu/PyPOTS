@@ -49,6 +49,10 @@ def test_overrides():
     with pytest.raises(ValueError) as caught:
         filter_model_kwargs(Model, {"widht": 2}, strict=True)
     assert "widht" in str(caught.value) and "constructor" in diagnostic(caught.value)["fix"]
+    with pytest.raises(ValueError, match="Model has constructor options without a default: width") as caught:
+        filter_model_kwargs(Model, {}, strict=True)
+    item = diagnostic(caught.value)
+    assert item["reason"] == "CONFIGURATION_INVALID" and "model describe" in item["fix"], item
     with pytest.raises(ValueError) as caught:
         validate_candidates(None, {}, [], configs={"baseline": {}})
     assert "no overrides" in diagnostic(caught.value)["fix"]

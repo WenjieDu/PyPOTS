@@ -445,6 +445,7 @@
   ],
   "cli/workflows/model_registry.py": [
     ["filter_model_kwargs", "invalid_overrides", "none", 1],
+    ["filter_model_kwargs", "missing_options", "none", 1],
     ["load_user_model_class", "<value error>", "<dynamic>", 1],
     ["load_user_model_class", "<value error>", "CONFIGURATION_INVALID", 1],
     ["load_user_model_class", "ImportError", "none", 1],
@@ -757,7 +758,6 @@
   "imputation/backtest/candidate_evaluation.py": [],
   "imputation/backtest/candidates.py": [
     ["candidate_config", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
-    ["candidate_config", "ValueError", "none", 1],
     ["causal_baseline_predictions", "ValueError", "none", 1],
     ["model_class", "IneligibleImputer", "none", 2],
     ["validate_candidates", "invalid_overrides", "none", 1]
@@ -1405,10 +1405,10 @@
   "sample_backtest/candidate_evaluation.py": [],
   "sample_backtest/candidates.py": [
     ["model_config", "IneligibleSampleCandidate", "DATASET_INVALID", 1],
-    ["model_config", "IneligibleSampleCandidate", "none", 1],
     ["model_config", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
     ["model_config", "ValueError", "none", 1],
     ["model_config", "invalid_overrides", "none", 1],
+    ["model_config", "missing_options", "none", 1],
     ["neural_class", "IneligibleSampleCandidate", "MODEL_NAME_UNKNOWN", 1],
     ["neural_class", "IneligibleSampleCandidate", "none", 2],
     ["validate_candidates", "invalid_overrides", "none", 1]

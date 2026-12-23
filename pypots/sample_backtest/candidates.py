@@ -9,7 +9,7 @@ import numpy as np
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression
 
-from pypots.utils.refusals import invalid_overrides, refusal
+from pypots.utils.refusals import invalid_overrides, missing_options, refusal
 
 from ..cli.workflows.model_registry import instantiate_candidate
 from ..model_recommendation import recommend_hyperparams
@@ -118,7 +118,7 @@ def model_config(cls, task, name, train, plan, overrides, max_epochs):
         and parameter.kind in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY)
     ]
     if required:
-        raise IneligibleSampleCandidate(f"Supply {name} constructor options in --configs: {', '.join(required)}.")
+        raise missing_options(IneligibleSampleCandidate, name, required)
     return config
 
 

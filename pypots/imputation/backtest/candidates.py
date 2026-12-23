@@ -65,15 +65,6 @@ def candidate_config(name, cls, train, overrides, max_epochs):
         "FiLM": {"window_size": [16], "multiscale": [1, 2], "modes1": min(8, n_steps // 2 + 1)},
     }
     params = {**defaults.get(name, {}), **params, **overrides}
-    missing = [
-        parameter.name
-        for parameter in accepted.values()
-        if parameter.default is parameter.empty
-        and parameter.kind in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY)
-        and parameter.name not in params
-    ]
-    if missing:
-        raise ValueError(f"Provide {name} constructor options in --configs: {', '.join(missing)}.")
     for key, size in (("n_steps", n_steps), ("n_features", n_features)):
         if key in accepted and params.get(key, size) != size:
             raise refusal(

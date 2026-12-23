@@ -9,7 +9,7 @@ import sys
 from importlib import import_module, util
 from types import ModuleType
 
-from pypots.utils.refusals import invalid_overrides
+from pypots.utils.refusals import invalid_overrides, missing_options
 
 # One registry: the library module owns these definitions and the CLI re-exports them.
 from ...utils._model_registry import (  # noqa: F401
@@ -57,6 +57,16 @@ def filter_model_kwargs(model_class, kwargs, *, strict=False):
                 constructor=True,
             )
         get_logger().warning(f"Skipping parameters not accepted by {model_class.__name__}: {skipped}")
+    missing = [
+        key
+        for key, parameter in signature.parameters.items()
+        if key != "self"
+        and key not in filtered
+        and parameter.default is parameter.empty
+        and parameter.kind in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY)
+    ]
+    if strict and missing:
+        raise missing_options(ValueError, model_class.__name__, missing)
     return filtered
 
 
