@@ -67,6 +67,12 @@ def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics
         test_data = load_dict_from_h5(test_set)
         X_ori = test_data["X_ori"]
         indicating_mask = test_data.get("indicating_mask")
+        if task == "imputation":
+            if indicating_mask is None and "X" in test_data:
+                # evaluate the positions observed in X_ori but masked in X
+                indicating_mask = ~np.isnan(X_ori) & np.isnan(test_data["X"])
+            if indicating_mask is not None:
+                X_ori = np.nan_to_num(X_ori)
 
         # Get predictions
         pred_key = TASK_PREDICTION_KEY.get(task, task)
@@ -92,9 +98,13 @@ def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics
             metrics[metric_name_lower] = float(value)
 
     elif task in ("classification", "anomaly_detection"):
-        from ..nn.functional import calc_binary_classification_metrics
+        from ..nn.functional import calc_acc, calc_binary_classification_metrics, calc_precision_recall_f1
 
-        prob_predictions = prediction_results.get("classification", prediction_results.get("anomaly_detection"))
+        # classification models return labels in "classification" and scores in "classification_proba"
+        prob_predictions = prediction_results.get(
+            "classification_proba",
+            prediction_results.get("classification", prediction_results.get("anomaly_detection")),
+        )
         test_data = load_dict_from_h5(test_set)
         targets = test_data.get("y", test_data.get("labels"))
 
@@ -102,15 +112,23 @@ def _compute_metrics(task: str, prediction_results: dict, test_set: str, metrics
             prob_predictions = prob_predictions.numpy()
         if isinstance(targets, torch.Tensor):
             targets = targets.numpy()
+        if task == "anomaly_detection":
+            targets = targets.reshape(-1)  # labels are [n_samples, n_steps], predictions are flattened
 
         cls_metrics = calc_binary_classification_metrics(prob_predictions, targets)
+        if "classification" in prediction_results:
+            # the scores of TS2Vec are SVM decision values, a threshold of 0.5 does not reproduce its labels
+            labels = prediction_results["classification"]
+            cls_metrics["accuracy"] = calc_acc(labels, targets)
+            precision, recall, f1 = calc_precision_recall_f1(labels, targets)
+            cls_metrics.update(precision=precision, recall=recall, f1=f1)
         # Filter to only requested metrics, or return all if none specifically match
         for metric_name in metrics_list:
             metric_name_lower = metric_name.lower()
             if metric_name_lower in cls_metrics:
                 metrics[metric_name_lower] = float(cls_metrics[metric_name_lower])
         if not metrics:
-            metrics = {k: float(v) for k, v in cls_metrics.items()}
+            metrics = {k: float(v) for k, v in cls_metrics.items() if np.ndim(v) == 0}
 
     elif task == "clustering":
         from ..nn.functional import calc_external_cluster_validation_metrics
