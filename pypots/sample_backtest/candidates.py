@@ -62,7 +62,12 @@ def model_config(cls, task, name, train, plan, overrides, max_epochs):
     samples, steps, features = train.shape
     encoder = name == REPRESENTATION[task]
     if encoder and steps < 2:
-        raise IneligibleSampleCandidate("TS2Vec requires at least two time steps.")
+        raise refusal(
+            IneligibleSampleCandidate(f"{name} requires samples of at least two time steps, and these hold {steps}."),
+            "DATASET_INVALID",
+            variant="sample_steps",
+            details={"check": "sample_steps", "expected": "at least 2", "actual": str(steps)},
+        )
     classes = len(plan["classes"])
     recommended = recommend_hyperparams(
         "representation" if encoder else task,

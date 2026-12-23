@@ -1202,7 +1202,8 @@
               "mask",
               "feature_width",
               "horizon",
-              "binding"
+              "binding",
+              "sample_steps"
             ]
           },
           "field": {
@@ -1235,6 +1236,11 @@
           "when": "user-supplied dataset does not satisfy the operation contract",
           "fix": "Pass the intended readable dataset to the original input option with the required contract; do not edit a recorded dataset.",
           "requires_approval": false
+        },
+        "sample_steps": {
+          "when": "each sample holds a single time step",
+          "fix": "Cut each recording into windows of several time steps, and agree the window length and the rule that labels a window with the user. To judge every time step by itself, use anomaly detection instead.",
+          "requires_approval": true
         }
       },
       "protects": "The command uses valid arrays, split roles, dimensions, target mappings and input bindings."

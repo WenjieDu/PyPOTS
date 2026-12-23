@@ -1404,7 +1404,8 @@
   ],
   "sample_backtest/candidate_evaluation.py": [],
   "sample_backtest/candidates.py": [
-    ["model_config", "IneligibleSampleCandidate", "none", 2],
+    ["model_config", "IneligibleSampleCandidate", "DATASET_INVALID", 1],
+    ["model_config", "IneligibleSampleCandidate", "none", 1],
     ["model_config", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
     ["model_config", "ValueError", "none", 1],
     ["model_config", "invalid_overrides", "none", 1],

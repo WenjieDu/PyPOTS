@@ -263,6 +263,15 @@ def _sample_cases(root, witness, monkeypatch):
         "CANDIDATE_OVERRIDE_INVALID",
         "rerun",
     )
+    np.save(root / "steps.npy", np.zeros((48, 1, 1)))
+    rows = root / "rows.json"
+    rows.write_text(json.dumps({**json.loads(source.read_text()), "values": "steps.npy"}))
+    witness(
+        _library_refusal(lambda: validate_candidates(rows, create_plan(rows, "classification"), ["TS2Vec-LR"])),
+        "DATASET_INVALID",
+        "sample_steps",
+        {"check": "sample_steps", "expected": "at least 2", "actual": "1"},
+    )
 
     def predict(train, values):
         return SamplePrediction(np.zeros(len(values), dtype=int), probabilities=np.tile([0.8, 0.2], (len(values), 1)))
@@ -398,7 +407,7 @@ def test_fingerprints_ast_coverage():
         "imputation/backtest/candidates.py": {"CANDIDATE_OVERRIDE_INVALID": 1},
         "imputation/backtest/heldout.py": {"PREDICTION_BINDING_MISMATCH": 1},
         "imputation/backtest/run.py": {"RUN_RESUME_MISMATCH": 1},
-        "sample_backtest/candidates.py": {"CANDIDATE_OVERRIDE_INVALID": 1},
+        "sample_backtest/candidates.py": {"CANDIDATE_OVERRIDE_INVALID": 1, "DATASET_INVALID": 1},
         "sample_backtest/heldout.py": {"TEST_RUNTIME_MISMATCH": 2},
         "sample_backtest/run.py": {"RUN_RESUME_MISMATCH": 1},
     }

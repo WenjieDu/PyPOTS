@@ -10,7 +10,7 @@ from pypots.cli.agent_contract import diagnostic
 from pypots.cli.pypots_cli import cli
 from pypots.cli.workflows.model_registry import filter_model_kwargs
 from pypots.model_registry import get_model_class
-from pypots.sample_backtest.candidates import neural_class, validate_candidates
+from pypots.sample_backtest.candidates import model_config, neural_class, validate_candidates
 
 
 def test_usage():
@@ -30,6 +30,15 @@ def test_suggestions_stay_in_task():
     with pytest.raises(ValueError) as caught:
         neural_class("classification", "unknown")
     assert diagnostic(caught.value)["reason"] == "MODEL_NAME_UNKNOWN"
+
+
+@pytest.mark.parametrize("task,name", [("classification", "TS2Vec-LR"), ("clustering", "TS2Vec-KMeans")])
+def test_samples_of_one_step_are_told_to_become_windows(task, name):
+    with pytest.raises(ValueError) as caught:
+        model_config(get_model_class("representation", "TS2Vec"), task, name, np.ones((30, 1, 2)), {}, {}, 1)
+    item = diagnostic(caught.value)
+    assert item["reason"] == "DATASET_INVALID" and item["requires_approval"], item
+    assert "windows" in item["fix"] and "anomaly detection" in item["fix"]
 
 
 def test_overrides():
