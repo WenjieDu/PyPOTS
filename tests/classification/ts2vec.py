@@ -119,6 +119,27 @@ class TestTS2Vec(unittest.TestCase):
         # test loading the saved model, not necessary, but need to test
         self.ts2vec.load(saved_model_path)
 
+        # A fresh instance loaded from the checkpoint must also be able to
+        # predict: predict() fits the downstream classifier on the training
+        # representations, so they have to be restored from the checkpoint.
+        # Loading into the same instance (above) would not catch their absence.
+        expected = self.ts2vec.predict(TEST_SET, classifier_type="svm")["classification"]
+        restored = TS2Vec(
+            DATA["n_steps"],
+            DATA["n_features"],
+            n_classes=DATA["n_classes"],
+            n_output_dims=self.d_vectorization,
+            d_hidden=64,
+            n_layers=2,
+            epochs=5,
+            device=DEVICE,
+        )
+        restored.load(saved_model_path)
+        assert restored.train_reprs is not None
+        assert restored.train_labels is not None
+        actual = restored.predict(TEST_SET, classifier_type="svm")["classification"]
+        assert (actual == expected).all()
+
     @pytest.mark.xdist_group(name="classification-ts2vec")
     def test_4_lazy_loading(self):
         self.ts2vec.fit(GENERAL_H5_TRAIN_SET_PATH, GENERAL_H5_VAL_SET_PATH)
