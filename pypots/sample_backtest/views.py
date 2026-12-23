@@ -57,12 +57,13 @@ def render_report(output, *, validation_only=False):
                     lines.extend(["", f"- {row['method']} silhouette space is {row['silhouette_space']}."])
     intervals = paired_interval_lines(test)
     if test and (test.get("bootstrap") or {}).get("scheme") == SHARED_TIME_BLOCKS:
-        intervals.extend(
-            [
-                "",
-                "Sample starts share a position axis. This remains valid for unrelated timelines, with lower efficiency.",
-            ]
+        axis = (
+            "Sample starts share the clock that start_times gives."
+            if "cutoffs" in plan
+            else "Sample starts share a position axis. This remains valid for unrelated timelines, with lower efficiency. "
+            "Timelines on one clock that start apart need start_times in the source."
         )
+        intervals.extend(["", axis])
     lines.extend(intervals)
     baselines = [
         row
