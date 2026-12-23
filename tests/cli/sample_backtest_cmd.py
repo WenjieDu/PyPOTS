@@ -81,6 +81,7 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
         assert test["bootstrap"]["scheme"] == "shared_time_blocks"
         assert test["bootstrap"]["block_count"] == 20
         report = run("report", "--run", output)["report"]
+        assert "The source gives no start times." in report
         assert "\n\nSample starts share a position axis." in report
         assert "remains valid for unrelated timelines" in report
     else:
@@ -117,6 +118,39 @@ def test_sample_plan_passes_the_embargo_through(tmp_path):
     assert json.loads((tmp_path / "plan.json").read_text())["embargo"] == 6
     refused = plan("--embargo", "2")
     assert refused.exit_code == 1 and "one window length" in json.loads(refused.stdout)["diagnostics"][0]["message"]
+
+
+@pytest.mark.parametrize("overlap", [False, True])
+def test_the_report_names_timelines_learned_from_while_another_is_tested(tmp_path, overlap):
+    count, starts = 80, [4 * i for i in range(80)]
+    y = np.tile([0, 1], count)
+    np.save(tmp_path / "values.npy", np.random.default_rng(0).normal(size=(2 * count, 4, 1)) + y[:, None, None])
+    hours = [start + 4 * 40 * shift for shift in (0, 1) for start in starts]
+    first = np.datetime64("2031-03-01T00:00:00")
+    source = {
+        "values": "values.npy",
+        "labels": y.tolist(),
+        "timelines": ["first"] * count + ["second"] * count,
+        "starts": starts * 2,
+        "start_times": [f"{first + np.timedelta64(hour, 'h')}Z" for hour in hours],
+    }
+    if overlap:
+        source["split"] = (["train"] * 50 + ["test"] * 30) * 2
+    (tmp_path / "source.json").write_text(json.dumps(source))
+    plan, run = str(tmp_path / "plan.json"), str(tmp_path / "run")
+    options = ("--candidates", "TS2Vec-LR", "--max_epochs", "1")
+    for args in (
+        ("plan", "--input", str(tmp_path / "source.json"), "--output", plan),
+        ("select", "--input", str(tmp_path / "source.json"), "--plan", plan, "--output_dir", run, *options),
+        ("report", "--run", run),
+    ):
+        result = CliRunner().invoke(cli, ["backtest", "classification", *args, "--json"])
+        assert result.exit_code == 0, result.output
+    report = load_child(result.stdout)["data"]["report"]
+    assert "gives no start times" not in report
+    assert (
+        "Training or validation of second falls in a period in which another timeline is tested." in report
+    ) == overlap
 
 
 @pytest.mark.parametrize("task", ["classification", "clustering"])

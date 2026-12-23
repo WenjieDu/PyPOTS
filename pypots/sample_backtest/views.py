@@ -18,6 +18,14 @@ def render_report(output, *, validation_only=False):
         f"Split from {plan['split_basis']}, seed {plan['seed']} ({counts}).",
         f"Validation stratification was {plan['stratification']}.",
     ]
+    if names := plan.get("period_overlap"):
+        shown = ", ".join(names[:20]) + (f" and {len(names) - 20} more" if len(names) > 20 else "")
+        lines.append(f"Training or validation of {shown} falls in a period in which another timeline is tested.")
+    elif "window_length" in plan and "cutoffs" not in plan and names is None:
+        lines.append(
+            "The source gives no start times. If its windows come from several timelines, the split cannot tell whether one "
+            "is trained in a period in which another is tested."
+        )
     if task == "clustering":
         lines.extend(
             [
