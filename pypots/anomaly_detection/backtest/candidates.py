@@ -62,13 +62,24 @@ def _candidate_settings(name, overrides):
     return cls, overrides, cap
 
 
-def _training_windows(train, width, cap):
-    scaler = fit_scaler(train, [str(i) for i in range(train.shape[1])])
-    windows = _windows(transform_values(train, scaler), width)
+def _groups(inputs, mode):
+    """Series that share one detector: all with the same number of features, or each alone if it has one anomaly."""
+    groups = {}
+    for index, item in enumerate(inputs):
+        groups.setdefault(index if mode == "single" else item.train.shape[1], []).append(item)
+    return list(groups.values())
+
+
+def _training_windows(group, width, cap):
+    """Windows of every series, each scaled by its own training values so that no series dominates by its units."""
+    scalers = [fit_scaler(item.train, [str(i) for i in range(item.train.shape[1])]) for item in group]
+    windows = np.concatenate(
+        [_windows(transform_values(item.train, scaler), width) for item, scaler in zip(group, scalers)]
+    )
     windows = windows[np.isfinite(windows).any(axis=(1, 2))]
     if cap is not None and len(windows) > cap:
         windows = windows[np.linspace(0, len(windows) - 1, cap, dtype=int)]
-    return windows, scaler
+    return windows, scalers
 
 
 def validate_candidates(source, plan, candidates, *, configs=None, window=32, max_epochs=10, device="cpu"):
@@ -82,28 +93,29 @@ def validate_candidates(source, plan, candidates, *, configs=None, window=32, ma
         _, inputs = build_positions(source, plan, "val")
         for name in candidates:
             cls, overrides, cap = _candidate_settings(name, configs.get(name, {}))
-            for item in inputs:
-                train, _ = _training_windows(item.train, window, cap)
+            for group in _groups(inputs, plan["mode"]):
+                train, _ = _training_windows(group, window, cap)
                 config = _config(name, cls, train, overrides, max_epochs)
                 build_model(cls, config, device, plan["seed"])
 
 
 def neural_scores(name, inputs, output, state, seconds, *, load=False):
-    """Fit one detector per entity or use its frozen point-protocol checkpoint."""
+    """Fit one detector for the series that share it, or use its frozen point-protocol checkpoint."""
     identity = state["identity"]
     cls, overrides, cap = _candidate_settings(name, state["configs"].get(name, {}))
     started = monotonic()
-    arrays, configurations = [], {}
-    for index, item in enumerate(inputs):
-        train, values = item.train, item.values
-        width = identity["window"]
-        train_windows, scaler = _training_windows(train, width, cap)
+    width = identity["window"]
+    groups = _groups(inputs, state["mode"])
+    arrays, models = {}, []
+    for index, group in enumerate(groups):
+        entities = [item.entity for item in group]
+        train_windows, scalers = _training_windows(group, width, cap)
         config = _config(name, cls, train_windows, overrides, identity["max_epochs"])
-        checkpoint = output / f"entity-{index}.pypots"
+        checkpoint = output / f"model-{index}.pypots"
         remaining = seconds - (monotonic() - started)
         if not load and remaining <= 0:
-            raise ValueError(f"Neural budget exhausted before fitting {item.entity}.")
-        share = remaining / (len(inputs) - index)
+            raise ValueError(f"Neural budget exhausted before fitting {', '.join(entities)}.")
+        share = remaining / (len(groups) - index)
         limit = max(1, int(share)) if not load else None
         deadline = monotonic() + share
         model = build_model(cls, config, identity["device"], identity["seed"], limit)
@@ -116,12 +128,14 @@ def neural_scores(name, inputs, output, state, seconds, *, load=False):
                 pending = checkpoint.with_name("." + checkpoint.name)
                 model.save(str(pending), overwrite=True)
                 pending.replace(checkpoint)
-        scores = model.predict({"X": _windows(transform_values(values, scaler), width)}, return_scores=True)
-        arrays.append(scores["anomaly_score"].ravel()[: len(values)])
-        configurations[item.entity] = {"parameters": config, "train_windows": len(train_windows)}
+        for item, scaler in zip(group, scalers):
+            windows = _windows(transform_values(item.values, scaler), width)
+            scores = model.predict({"X": windows}, return_scores=True)
+            arrays[item.entity] = scores["anomaly_score"].ravel()[: len(item.values)]
+        models.append({"entities": entities, "parameters": config, "train_windows": len(train_windows)})
         if not load:
-            configurations[item.entity].update(epochs=model._epochs_completed, best_epoch=model.best_epoch)
-    return np.concatenate(arrays), {"entity_configs": configurations}
+            models[-1].update(epochs=model._epochs_completed, best_epoch=model.best_epoch)
+    return np.concatenate([arrays[item.entity] for item in inputs]), {"models": models}
 
 
 def _identity(external):

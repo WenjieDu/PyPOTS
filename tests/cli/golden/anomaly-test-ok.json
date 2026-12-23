@@ -87,8 +87,11 @@
         {
           "method": "DLinear",
           "details": {
-            "entity_configs": {
-              "001": {
+            "models": [
+              {
+                "entities": [
+                  "001"
+                ],
                 "parameters": {
                   "n_steps": 8,
                   "n_features": 1,
@@ -111,7 +114,7 @@
                 },
                 "train_windows": 3
               }
-            }
+            ]
           }
         }
       ]

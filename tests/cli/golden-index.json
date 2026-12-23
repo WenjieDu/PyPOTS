@@ -59,7 +59,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "a5b123604c7d7dc9ef5ac8a5fca712a3d3e9aee0822dd2195d6ef844b5a08c7b"
+      "sha256": "7a0d31787cfd7a07093b4d976b65ada29dde064b4d9a095e440498dbe27d5da9"
     },
     "anomaly-show-error.json": {
       "family": "backtest",
@@ -96,7 +96,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "9e7b1f0bc74f7951cc211065000689ee2701d4dec7f1654b40b3f15f857bd484"
+      "sha256": "66d9330a828ee460b48a95a00b5c426953d84dd132cdfa4bbb83a6bf8a03eec9"
     },
     "anomaly-verify-error.json": {
       "family": "backtest",

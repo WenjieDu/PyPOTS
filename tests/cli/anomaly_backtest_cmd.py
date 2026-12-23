@@ -57,12 +57,8 @@ def test_anomaly_cli(tmp_path, version):
     selected = load_child(result.stdout)["data"]
     assert selected["selected_method"] == "DLinear"
     val_row = selected["candidates"][0]
-    assert (
-        json.loads((output / "selection.json").read_text())["candidates"][0]["details"]["entity_configs"]["normalized"][
-            "epochs"
-        ]
-        == 1
-    )
+    (model,) = json.loads((output / "selection.json").read_text())["candidates"][0]["details"]["models"]
+    assert model["entities"] == ["normalized"] and model["epochs"] == 1
     assert not (output / "test.json").exists()
     assert load_child(call("verify", "--run", output, "--json").stdout)["data"]["test_accesses"] == 0
     tested = load_child(call("test", "--run", output, "--json").stdout)["data"]
@@ -86,3 +82,47 @@ def test_anomaly_cli(tmp_path, version):
     assert ("composite_f1" in val_row["score"]) == (version == 2)
     assert ("event_f1" in val_row["score"]) == (version == 1)
     assert load_child(call("show", "--run", output, "--json").stdout)["data"]["stage"] == "tested"
+
+
+@pytest.mark.parametrize("mode", ["point", "single", "unlabelled"])
+def test_series_share_one_detector_unless_each_has_one_anomaly(tmp_path, mode):
+    from pypots.anomaly_detection.backtest.run import select, test_run
+
+    wave = np.sin(np.arange(48) / 3)[:, None]
+    marked = wave.copy()
+    marked[30] += 8
+    truth = (np.arange(48) == 30).astype(int)
+    # The same signal in other units, and a series with a second feature.
+    series = {"a": (wave, marked), "b": (1000 * wave + 5, 1000 * marked + 5), "c": (np.hstack([wave, wave]),) * 2}
+    entities = {}
+    for name, (train, held_out) in series.items():
+        arrays = {"train": train}
+        for role in {"point": ("val", "test"), "single": ("test",), "unlabelled": ("val",)}[mode]:
+            arrays[role] = held_out
+            if mode != "unlabelled":
+                arrays[role + "_truth"] = truth
+        entities[name] = {}
+        for role, array in arrays.items():
+            path = tmp_path / f"{name}-{role}.npy"
+            np.save(path, array)
+            digest = sha256(path.read_bytes()).hexdigest()
+            entities[name][role] = {"path": path.name, "rows": len(array), "sha256": digest}
+    source = tmp_path / "source.json"
+    source.write_text(json.dumps({"mode": mode, "entities": entities}))
+    output = tmp_path / "run"
+    result = select(source, output, candidates=("DLinear",), max_epochs=1, window=8)
+    models = result["candidates"][0]["details"]["models"]
+    names = result["plan"]["roles"]["val"]
+    if mode == "single":
+        assert [model["entities"] for model in models] == [[name] for name in names]
+        return
+    assert [(model["entities"], model["train_windows"]) for model in models] == [(["a", "b"], 12), (["c"], 6)]
+    scores = np.load(output / "candidates" / "DLinear" / "scores.npy").reshape(3, 48)
+    np.testing.assert_allclose(scores[0], scores[1], rtol=1e-3)
+    if mode == "point":
+        assert {path.name for path in (output / "candidates" / "DLinear").glob("*.pypots")} == {
+            "model-0.pypots",
+            "model-1.pypots",
+        }
+        tested = test_run(output)["candidates"][0]
+        assert tested["metrics"] == result["candidates"][0]["metrics"] and len(tested["details"]["models"]) == 2

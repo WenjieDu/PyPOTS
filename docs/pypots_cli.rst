@@ -1002,6 +1002,11 @@ arrays and a SHA-256 for each file. Point labels use chronological validation
 and test segments. Single-anomaly data split by series. Unlabelled sources
 produce per-entity ranks and optional expected-rate flags.
 
+Each candidate trains one detector on the windows of all entities that have the
+same number of features, with values scaled by each entity's own training rows.
+Give these features the same meaning and order in every entity. For
+single-anomaly data, each series trains its own detector.
+
 .. code-block:: bash
 
    pypots-cli backtest anomaly select --input source.json --output_dir detect-run \
