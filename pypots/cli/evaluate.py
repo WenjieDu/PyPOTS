@@ -84,15 +84,18 @@ def _evaluate_classification(pred_data, gt_data, metrics_to_compute):
 
     from ..nn.functional import calc_binary_classification_metrics
 
-    prob_key = "classification_proba" if "classification_proba" in pred_data else "classification"
-    assert prob_key in pred_data, (
-        f"Key 'classification' or 'classification_proba' not found in predictions file. "
-        f"Available keys: {list(pred_data.keys())}"
+    # anomaly detectors name their output "anomaly_detection", classifiers use the "classification*" keys
+    candidate_keys = ["classification_proba", "classification", "anomaly_detection"]
+    prob_key = next((key for key in candidate_keys if key in pred_data), None)
+    assert prob_key is not None, (
+        f"None of the keys {candidate_keys} found in predictions file. Available keys: {list(pred_data.keys())}"
     )
     assert "y" in gt_data, f"Key 'y' not found in ground truth file. Available keys: {list(gt_data.keys())}"
 
     prob_predictions = np.asarray(pred_data[prob_key], dtype=np.float64)
     targets = np.asarray(gt_data["y"], dtype=np.int64)
+    if prob_key == "anomaly_detection":
+        targets = targets.reshape(-1)  # labels are [n_samples, n_steps], predictions are flattened
 
     all_metrics = calc_binary_classification_metrics(prob_predictions, targets)
 
