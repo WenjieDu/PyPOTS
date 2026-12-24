@@ -4,12 +4,15 @@ import numpy as np
 import pytest
 import torch
 
+from pypots.anomaly_detection import SAITS as SAITSDetector
+from pypots.anomaly_detection import TEFN as TEFNDetector
 from pypots.anomaly_detection import TimeMixer as TimeMixerDetector
 from pypots.classification import CSAI as CSAIClassifier
 from pypots.classification import SAITS as SAITSClassifier
 from pypots.classification import TEFN as TEFNClassifier
+from pypots.classification import TS2Vec as TS2VecClassifier
 from pypots.classification.grud.data import DatasetForGRUD as GRUDClassifierData
-from pypots.clustering import CRLI
+from pypots.clustering import CRLI, VaDER
 from pypots.data.saving import save_dict_into_h5
 from pypots.forecasting import GPT4TS
 from pypots.imputation import (
@@ -19,6 +22,8 @@ from pypots.imputation import (
     SAITS,
     TEFN,
     TOTEM,
+    TRMF,
+    USGAN,
     Koopa,
     ModernTCN,
     NonstationaryTransformer,
@@ -28,9 +33,20 @@ from pypots.imputation import (
     TSLANet,
 )
 from pypots.imputation.grud.data import DatasetForGRUD
+from pypots.nn.modules.autoformer.layers import AutoCorrelation
 from pypots.nn.modules.crli.layers import MultiRNNCell
 from pypots.nn.modules.csai import BackboneBCSAI
+from pypots.nn.modules.fedformer.layers import FourierBlock, FourierCrossAttention, MultiWaveletTransform
+from pypots.nn.modules.informer.layers import ProbAttention
+from pypots.nn.modules.nonstationary_transformer.layers import DeStationaryAttention
+from pypots.nn.modules.pyraformer import PyraformerEncoder
+from pypots.nn.modules.pyraformer.layers import get_mask
+from pypots.nn.modules.stemgnn.layers import StockBlockLayer
+from pypots.nn.modules.tide.autoencoder import TiDE as TiDENetwork
+from pypots.nn.modules.transformer.attention import AttentionOperator, MultiHeadAttention, ScaledDotProductAttention
+from pypots.nn.modules.trmf.backbone import BackboneTRMF
 from pypots.nn.modules.tsicl import make_grid, prepare_context_tensors
+from pypots.nn.modules.vader.layers import ImplicitImputation, PeepholeLSTMCell
 from tests.tiny_llms import GPT4TS_WIDTH, TINY_T5_WIDTH, tiny_gpt2, tiny_t5
 
 N_STEPS, N_FEATURES = 16, 3
@@ -235,6 +251,62 @@ def test_gpvae_draws_from_its_posterior(kernel):
     assert torch.isfinite(network(inputs, calc_criterion=True)["loss"])
 
 
+class ReturnValues(AttentionOperator):
+    def forward(self, q, k, v, attn_mask=None, **kwargs):
+        return v, None
+
+
+def test_multi_head_attention_keeps_each_step_in_its_place():
+    attention = MultiHeadAttention(ReturnValues(), 8, 2, 4, 4)
+    for layer in (attention.w_vs, attention.fc):
+        torch.nn.init.eye_(layer.weight)
+    x = torch.randn(3, 6, 8)
+    assert torch.equal(attention(x, x, x, None)[0], x)
+
+
+@pytest.mark.parametrize(
+    "operator",
+    [
+        ScaledDotProductAttention(2.0),
+        AutoCorrelation(),
+        ProbAttention(),
+        DeStationaryAttention(),
+        FourierBlock(8, 8, 12, n_heads=2, modes=3),
+        MultiWaveletTransform(ich=8),
+        FourierCrossAttention(8, 8, 12, 12, num_heads=2),
+    ],
+    ids=lambda operator: type(operator).__name__,
+)
+def test_attention_operators_return_the_layout_of_their_inputs(operator):
+    x = torch.randn(3, 12, 2, 4)  # [batch, step, head, d_k]
+    output, _ = operator(x, x, x, tau=None, delta=None)
+    assert output.shape == x.shape
+    # a level that only one head has must stay in that head
+    x[:, :, 0] += 100
+    moved = operator(x, x, x, tau=None, delta=None)[0]
+    if not isinstance(operator, MultiWaveletTransform):  # it mixes the heads
+        assert (moved[:, :, 0] - output[:, :, 0]).abs().mean() > (moved[:, :, 1] - output[:, :, 1]).abs().mean()
+
+
+@pytest.mark.parametrize("n_steps,windows", [(16, [2, 2]), (24, [24])])
+def test_pyraformer_attends_along_its_pyramid(n_steps, windows):
+    encoder = PyraformerEncoder(n_steps, 1, 8, 2, 8, 0, 0, windows, 3)
+    output, (weights,) = encoder(torch.randn(2, n_steps, 8))
+    outside = get_mask(n_steps, windows, 3)[0].expand_as(weights)
+    assert torch.isfinite(output).all()
+    assert (weights[outside] == 0).all() and (weights[~outside] > 0).all()
+    assert not outside.diagonal(dim1=-2, dim2=-1).any()
+
+
+def test_fedformer_saves_the_modes_that_it_chose():
+    blocks = [FourierBlock(8, 8, 40, n_heads=2, modes=4) for _ in range(5)]
+    assert len({tuple(block.index.tolist()) for block in blocks}) > 1
+    blocks[1].load_state_dict(blocks[0].state_dict())
+    x = torch.randn(2, 40, 2, 4)
+    assert torch.equal(blocks[0](x, x, x)[0], blocks[1](x, x, x)[0])
+    assert "index" not in FourierBlock(8, 8, 8, n_heads=2, modes=4).state_dict()  # no choice, so old files still load
+
+
 def test_nonstationary_transformer_attends_to_all_steps_of_the_stationarized_series():
     network = NonstationaryTransformer(N_STEPS, N_FEATURES, 1, 8, 2, 8, [8], 1, **QUIET).model.eval()
     for learner in (network.tau_learner, network.delta_learner):  # tau = 1 and delta = 0: plain attention remains
@@ -243,7 +315,7 @@ def test_nonstationary_transformer_attends_to_all_steps_of_the_stationarized_ser
     q, k, v = torch.randn(3, 2, N_STEPS, 2, 4)  # [batch, step, head, d_k]
     output, _ = network.encoder.enc_layer_stack[0].slf_attn.attention_operator(q, k, v, tau=None, delta=None)
     expected = torch.nn.functional.scaled_dot_product_attention(*(x.transpose(1, 2) for x in (q, v, k)))
-    torch.testing.assert_close(output, expected)
+    torch.testing.assert_close(output, expected.transpose(1, 2))
 
     X, mask = torch.randn(2, N_STEPS, N_FEATURES), torch.ones(2, N_STEPS, N_FEATURES)
     base = network({"X": X, "missing_mask": mask})["reconstruction"]
@@ -296,3 +368,163 @@ def test_grud_reads_the_last_observation_from_arrays_and_files(tmp_path):
             # before the first observation comes the mean of all observations, 24 / 7
             np.testing.assert_allclose(samples[0][2].flatten(), [24 / 7, 5, 5, 5, 8, 8], rtol=1e-6)
             np.testing.assert_allclose(samples[0][5], [24 / 7], rtol=1e-6)
+
+
+@pytest.mark.parametrize("lags", [(1,), (1, 5), (1, 2, 8)])
+def test_trmf_gradients_follow_the_regularizer_of_all_lags(lags):
+    rng = np.random.default_rng(0)
+    model = BackboneTRMF(lags, 3, 0.5, 2.0, 0.3, 0.0, 0.4, 0)
+    model.F, model.X, model.W = rng.normal(size=(4, 3)), rng.normal(size=(3, 30)), rng.normal(size=(3, len(lags)))
+    model.Y, model.mask, model.L = rng.normal(size=(4, 30)), rng.integers(0, 2, (4, 30)), len(lags)
+
+    X, W = (torch.tensor(value, requires_grad=True) for value in (model.X, model.W))
+    start = max(lags)
+    residual = X[:, start:] - sum(W[:, [i]] * X[:, start - lag : 30 - lag] for i, lag in enumerate(lags))
+    regularizer = residual.square().sum() / 2
+    error = torch.from_numpy(model.mask) * (torch.from_numpy(model.Y) - torch.from_numpy(model.F) @ X)
+    (error.square().sum() + 2.0 * regularizer + 0.4 / 2 * X.square().sum()).backward()
+    np.testing.assert_allclose(model._grad_X(), X.grad.numpy())
+    (expected,) = torch.autograd.grad(
+        (X.detach()[:, start:] - sum(W[:, [i]] * X.detach()[:, start - lag : 30 - lag] for i, lag in enumerate(lags)))
+        .square()
+        .sum()
+        / 2
+        + 0.3 / 2.0 * W.square().sum(),
+        W,
+    )
+    np.testing.assert_allclose(model._grad_W(), expected.numpy())
+
+
+def test_trmf_keeps_the_fitted_factors_when_it_predicts():
+    X = np.random.default_rng(0).normal(size=(10, 6, 3))
+    X[0, 1, 0] = np.nan
+    model = TRMF((1, 5), 2, 0.1, 1, 0.1, 0.1, 0.1, max_iter=20, verbose=False)
+    model.fit({"X": X})
+    F, W = model.model.backbone.F.copy(), model.model.backbone.W.copy()
+    assert model.predict({"X": X[:4]})["imputation"].shape == (4, 6, 3)  # a period of another length
+    assert np.array_equal(F, model.model.backbone.F) and np.array_equal(W, model.model.backbone.W)
+
+
+def test_vader_keeps_observed_values_and_starts_the_others_from_the_training_means():
+    layer = ImplicitImputation(4, 2)
+    torch.nn.init.normal_(layer.expected_values)
+    X, mask = torch.randn(3, 4, 2), (torch.rand(3, 4, 2) > 0.5).float()
+    assert torch.equal(layer(X * mask, mask), torch.where(mask == 1, X, layer.expected_values))
+
+
+def test_vader_trains_the_mixture_with_the_latent_loss_of_the_paper():
+    X = np.random.default_rng(0).normal(size=(16, 5, 2)) + 3
+    X[0, 0, 0] = np.nan
+    model = VaDER(5, 2, 3, 8, 4, batch_size=8, epochs=2, pretrain_epochs=1, verbose=False)
+    started = {}
+    layer = model.model.backbone.gmm_layer
+    set_values = layer.set_values
+
+    def remember(mu, var, phi):
+        set_values(mu, var, phi)
+        started["mu"] = layer.mu_c_unscaled.detach().clone()
+
+    layer.set_values = remember
+    model.fit({"X": X})
+    assert not torch.equal(started["mu"], layer.mu_c_unscaled)
+    assert model.model.backbone.implicit_imputation_layer.expected_values.mean() > 2
+
+    network = model.model.eval()
+    torch.manual_seed(0)
+    inputs = {"X": torch.randn(6, 5, 2), "missing_mask": torch.ones(6, 5, 2)}
+    results = network(inputs)
+    mu, log_var, z = results["mu_tilde"], results["stddev_tilde"], results["z"]
+    mixture = torch.distributions.Normal(results["mu"], results["var"].sqrt())
+    joint = mixture.log_prob(z[:, None]).sum(-1) + results["phi"].log()
+    gamma = joint.softmax(1)
+    kl = torch.distributions.kl_divergence(
+        torch.distributions.Normal(mu[:, None], (log_var[:, None] / 2).exp()), mixture
+    )
+    latent = (gamma * (kl.sum(-1) + gamma.log() - results["phi"].log())).sum(1).mean()
+    reconstruction = (results["imputation_latent"] - inputs["X"]).square().sum((1, 2)).mean()
+    torch.testing.assert_close(results["loss"], reconstruction + latent, rtol=1e-4, atol=1e-4)
+
+
+def test_vader_cell_is_an_lstm_cell_when_its_peepholes_are_closed():
+    cell, reference = PeepholeLSTMCell(3, 4), torch.nn.LSTMCell(3, 4)
+    reference.load_state_dict({name: value for name, value in cell.state_dict().items() if name != "peepholes"})
+    x, state = torch.randn(2, 3), (torch.randn(2, 4), torch.randn(2, 4))
+    torch.nn.init.zeros_(cell.peepholes)
+    for ours, expected in zip(cell(x, state), reference(x, state), strict=True):
+        torch.testing.assert_close(ours, expected)
+    torch.nn.init.zeros_(cell.peepholes)
+    with torch.no_grad():
+        cell.peepholes[2] = 1  # the output gate reads the new cell state
+    h, c = cell(x, state)
+    gate = (x @ cell.weight_ih.T + state[0] @ cell.weight_hh.T + cell.bias_ih + cell.bias_hh)[:, 12:]
+    torch.testing.assert_close(h, torch.sigmoid(gate + c) * torch.tanh(c))
+
+
+def test_stemgnn_transforms_along_time():
+    block = StockBlockLayer(6, 3, 1)
+    seen = []
+    block.GLUs[0].register_forward_pre_hook(lambda module, args: seen.append(args[0].detach()))
+    x = torch.randn(2, 4, 1, 3, 6)  # [batch, order, 1, node, time]
+    output = block.spe_seq_cell(x)
+    spectrum = torch.fft.fft(x[:, :, 0], dim=-1).real.permute(0, 2, 1, 3).reshape(2, 3, -1)
+    torch.testing.assert_close(seen[0], spectrum)
+    assert output.shape[:3] == (2, 4, 3)
+
+
+def test_ts2vec_trains_its_classifier_on_complete_representations():
+    rng = np.random.default_rng(0)
+    data = {"X": rng.normal(size=(8, 6, 2)), "y": np.arange(8) % 2}
+    model = TS2VecClassifier(6, 2, 2, 4, 4, 1, epochs=1, batch_size=8, verbose=False)
+    model.fit(data)
+    assert not model.model.training
+
+
+def test_usgan_steps_count_the_updates_of_each_batch():
+    X_ori = np.random.default_rng(0).normal(size=(8, 5, 2))
+    X = X_ori.copy()
+    X[:, 0, 0] = np.nan
+    model = USGAN(5, 2, 4, D_steps=3, G_steps=2, epochs=1, batch_size=4, verbose=False)
+    counts = {"G": 0, "D": 0}
+    for name, optimizer in (("G", model.G_optimizer), ("D", model.D_optimizer)):
+        optimizer.torch_optimizer.register_step_post_hook(
+            lambda *_, name=name: counts.__setitem__(name, counts[name] + 1)
+        )
+    model.fit({"X": X})
+    assert counts == {"G": 4, "D": 6}
+
+
+def test_tide_passes_the_level_of_a_series_and_a_linear_model_across_time():
+    network = TiDENetwork(12, 1, 3, 16, 4, 8, 0.0).eval()
+    layers = [*network.encoder.encoder_layers, *network.decoder.decoder_layers]
+    assert len({id(layer) for layer in layers}) == 6
+    assert all(parameter.requires_grad for parameter in network.parameters())
+    x, mask = torch.randn(2, 12, 1), torch.ones(2, 12, 1)
+    network(x, mask).sum().backward()
+    assert all(parameter.grad is not None for parameter in network.parameters())  # no layer is left out
+    with torch.no_grad():
+        changed = x.clone()
+        changed[:, 3] += 1
+        network.temporal_decoder.ln.weight.zero_()
+        # the residual connection alone carries step 3 to the other steps
+        assert ((network(changed, mask) - network(x, mask)).abs() > 0).all()
+
+
+@pytest.mark.parametrize("detector", ["SAITS", "TEFN"])
+def test_default_threshold_scores_observed_values_only(detector):
+    rng = np.random.default_rng(0)
+    X = rng.normal(5, 1, size=(12, 8, 3)).astype("float32")
+    X[rng.random(X.shape) < 0.2] = np.nan
+    X[0, 0] = np.nan
+    if detector == "SAITS":
+        model = SAITSDetector(8, 3, 0.1, 1, 8, 2, 4, 4, 8, epochs=1, verbose=False)
+    else:
+        model = TEFNDetector(8, 3, 0.1, 2, epochs=1, verbose=False)
+    model.fit({"X": X[:8]})
+    scores = [model.predict({"X": part}, return_scores=True)["anomaly_score"].ravel() for part in (X[:8], X[8:])]
+    limit = np.nanpercentile(np.concatenate(scores), 90)
+    assert np.array_equal(model.predict({"X": X[8:]})["anomaly_detection"], (scores[1] > limit).astype(int))
+    assert model.predict({"X": X[:8]})["anomaly_detection"][0] == 0  # nothing was observed at this step
+
+    model.train_set = None  # as after loading
+    with pytest.raises(ValueError, match="does not contain"):
+        model.predict({"X": X[8:]})
