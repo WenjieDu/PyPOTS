@@ -83,6 +83,10 @@ class TestCSDI(unittest.TestCase):
         )
         logger.info(f"CSDI test_MSE: {test_MSE}, test_CRPS: {test_CRPS}")
 
+        # the values to forecast are unknown in use, so X alone is enough
+        unseen = self.csdi.predict({"X": FORECASTING_TEST_SET["X"]}, n_sampling_times=1)["forecasting"]
+        assert unseen.shape[0] == len(FORECASTING_TEST_SET["X"])
+
     @pytest.mark.xdist_group(name="forecasting-csdi")
     def test_2_parameters(self):
         assert hasattr(self.csdi, "model") and self.csdi.model is not None

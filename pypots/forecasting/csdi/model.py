@@ -140,7 +140,7 @@ class CSDI(BaseNNForecaster):
 
     Notes
     -----
-    The prediction dataset inherits the X_pred loading requirement even though prediction appends zero placeholders.
+    Prediction needs only X: it appends zero placeholders for the steps to forecast and never reads X_pred.
     Historical masking uses for_pattern_mask or a previous sample pattern.
 
     Capabilities

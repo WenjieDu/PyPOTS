@@ -188,6 +188,10 @@ Prediction estimates a new latent series for each input length. Keep variables
 in training order. If an older checkpoint lacks factors, fit again and save
 a new checkpoint. TRMF does not support ``pypots.load_model``.
 
+A TS2Vec classifier fits its classifier on the representations of the training
+samples, so its checkpoint stores them with the labels. If a checkpoint lacks
+them, fit again and save a new one.
+
 Basic inspection returns the metadata object. With compatibility or integrity
 checks enabled, it returns ``metadata`` and a ``compatibility`` object
 containing ``status``, ``checks``, and ``diagnostics``. For an invalid
