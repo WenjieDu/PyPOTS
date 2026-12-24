@@ -112,6 +112,22 @@
       1
     ]
   ],
+  "imputation/trmf/model.py": [
+    [
+      "_apply_checkpoint",
+      "refusal",
+      "ARTIFACT_PAYLOAD_INVALID",
+      "81189284afef6d25b887",
+      1
+    ],
+    [
+      "_apply_checkpoint",
+      "refusal",
+      "ARTIFACT_PAYLOAD_INVALID",
+      "bb7b883e4a90c8c9d591",
+      1
+    ]
+  ],
   "nn/modules/tsicl/inference_utils.py": [
     [
       "load_tsicl_checkpoint",

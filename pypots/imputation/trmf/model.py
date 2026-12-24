@@ -14,6 +14,7 @@ from pygrinder import fill_and_get_mask_numpy
 from ...data import inverse_sliding_window, sliding_window
 from ...data.dataset.base import BaseDataset
 from ...utils.logging import logger
+from ...utils.refusals import refusal
 from ..base import BaseImputer
 from .core import _TRMF
 from .data import DatasetForTRMF
@@ -25,6 +26,10 @@ class TRMF(BaseImputer):
     From the original paper: Temporal regularized matrix factorization jointly learns latent factors and temporal
     dependencies for high-dimensional time series. An autoregressive regularizer captures dependencies among latent
     temporal factors. The learned factors support both future prediction and reconstruction of missing observations.
+
+    After fitting, save the variable factors and autoregressive weights with their ordered lags.
+    Call ``load`` on a TRMF instance with matching settings. Each prediction estimates the latent
+    series for its own input length. Keep the same variables in the same order.
 
     See :ref:`hyperparameter-tuning` for common settings.
 
@@ -118,6 +123,7 @@ class TRMF(BaseImputer):
             verbose=verbose,
         )
 
+        self._fitted = False
         self.model = _TRMF(
             lags,
             K,
@@ -139,6 +145,49 @@ class TRMF(BaseImputer):
             "feature dim) and it assumes your samples window_len == sliding_len. If you generate samples "
             "using sliding_window func with window_len != sliding_len, it may produce non-ideal results."
         )
+
+    def _organize_content_to_save(self):
+        if not self._fitted:
+            raise ValueError("TRMF has no fitted factors. Run fit again before saving.")
+        backbone = self.model.backbone
+        return {
+            "model_state_dict": {
+                "F": torch.as_tensor(backbone.F, dtype=torch.float64),
+                "W": torch.as_tensor(backbone.W, dtype=torch.float64),
+                "lags": torch.as_tensor(backbone.lags, dtype=torch.int64),
+            }
+        }
+
+    def _apply_checkpoint(self, loaded_file):
+        state = loaded_file.get("model_state_dict") if isinstance(loaded_file, dict) else None
+        if not isinstance(state, dict) or set(state) != {"F", "W", "lags"}:
+            raise refusal(
+                ValueError("TRMF requires F, W and ordered lags. Run fit again and save a new checkpoint."),
+                "ARTIFACT_PAYLOAD_INVALID",
+            )
+        backbone = self.model.backbone
+        F, W, lags = state["F"], state["W"], state["lags"]
+        if (
+            not all(isinstance(t, torch.Tensor) for t in (F, W, lags))
+            or F.dtype != torch.float64
+            or W.dtype != torch.float64
+            or F.ndim != 2
+            or F.shape[0] == 0
+            or F.shape[1] != backbone.K
+            or W.shape != (backbone.K, backbone.L)
+            or lags.dtype != torch.int64
+            or not torch.equal(lags, torch.as_tensor(backbone.lags))
+            or not torch.isfinite(F).all()
+            or not torch.isfinite(W).all()
+        ):
+            raise refusal(ValueError("Invalid TRMF factors or mismatched ordered lags."), "ARTIFACT_PAYLOAD_INVALID")
+
+        factors, weights = F.numpy().copy(), W.numpy().copy()
+        # The NumPy factors are handled here. The base restores metadata and evaluation mode.
+        super()._apply_checkpoint({**loaded_file, "model_state_dict": {}})
+        backbone.F, backbone.W, backbone.N = factors, weights, factors.shape[0]
+        backbone.X = backbone.Y = backbone.mask = backbone.T = None
+        self._fitted = True
 
     def fit(
         self,
@@ -163,7 +212,9 @@ class TRMF(BaseImputer):
             "missing_mask": missing_mask,
         }
 
+        self._fitted = False
         self.model(inputs)
+        self._fitted = True
 
         # Step 3: save the model if necessary
         self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
@@ -193,6 +244,9 @@ class TRMF(BaseImputer):
             "X": X,
             "missing_mask": missing_mask,
         }
+
+        if self._fitted and X.shape[1] != self.model.backbone.N:
+            raise ValueError("TRMF requires the same variables in the same order as during fit.")
 
         # Step 3: output collection and return
         results = self.model(inputs, fit=False)

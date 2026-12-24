@@ -1041,7 +1041,11 @@
   "imputation/trmf/__init__.py": [],
   "imputation/trmf/core.py": [],
   "imputation/trmf/data.py": [],
-  "imputation/trmf/model.py": [],
+  "imputation/trmf/model.py": [
+    ["TRMF._apply_checkpoint", "ValueError", "ARTIFACT_PAYLOAD_INVALID", 2],
+    ["TRMF._organize_content_to_save", "ValueError", "none", 1],
+    ["TRMF.predict", "ValueError", "none", 1]
+  ],
   "imputation/tsicl/__init__.py": [],
   "imputation/tsicl/core.py": [],
   "imputation/tsicl/model.py": [

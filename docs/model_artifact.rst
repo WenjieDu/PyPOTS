@@ -182,6 +182,12 @@ The Python API supports instance-level save and artifact-only inspection and loa
    )
    restored = pypots.load_model("model.pypots", device="cpu")
 
+For TRMF, use ``model.load(path)`` on an instance with matching settings.
+The checkpoint stores the fitted factors ``F`` and ``W`` and the ordered lags.
+Prediction estimates a new latent series for each input length. Keep variables
+in training order. If an older checkpoint lacks factors, fit again and save
+a new checkpoint. TRMF does not support ``pypots.load_model``.
+
 Basic inspection returns the metadata object. With compatibility or integrity
 checks enabled, it returns ``metadata`` and a ``compatibility`` object
 containing ``status``, ``checks``, and ``diagnostics``. For an invalid
