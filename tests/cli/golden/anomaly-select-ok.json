@@ -105,6 +105,7 @@
                 "parameters": {
                   "n_steps": 8,
                   "n_features": 1,
+                  "moving_avg_window_size": 3,
                   "individual": false,
                   "d_model": null,
                   "ORT_weight": 1,
@@ -114,12 +115,13 @@
                   "batch_size": 8,
                   "epochs": 1,
                   "patience": 1,
-                  "optimizer": null,
+                  "optimizer": {
+                    "name": "Adam"
+                  },
                   "num_workers": 0,
                   "saving_path": "./results/dlinear",
                   "model_saving_strategy": "best",
                   "verbose": false,
-                  "moving_avg_window_size": 3,
                   "anomaly_rate": 0.01
                 },
                 "train_windows": 3,

@@ -904,6 +904,7 @@
     ["Mean.predict", "ValueError", "none", 1]
   ],
   "imputation/median/__init__.py": [],
+  "imputation/median/core.py": [],
   "imputation/median/model.py": [
     ["Median.predict", "ValueError", "none", 1]
   ],

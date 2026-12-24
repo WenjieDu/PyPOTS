@@ -77,18 +77,8 @@
           },
           {
             "section": "training",
-            "parameter": "training_loss",
-            "value_text": "\"<class 'pypots.nn.modules.loss.MSE'>\""
-          },
-          {
-            "section": "training",
-            "parameter": "validation_metric",
-            "value_text": "\"<class 'pypots.nn.modules.loss.MSE'>\""
-          },
-          {
-            "section": "training",
             "parameter": "optimizer",
-            "value_text": "null"
+            "value_text": "{\"name\":\"Adam\"}"
           },
           {
             "section": "training",
