@@ -38,6 +38,7 @@ from pypots.imputation import (
     TimeMixerPP,
     TimesNet,
     TSLANet,
+    iTransformer,
 )
 from pypots.imputation.backtest.candidates import build_model, candidate_config
 from pypots.imputation.grud.data import DatasetForGRUD
@@ -667,6 +668,17 @@ def test_a_prediction_does_not_depend_on_the_other_samples(model_class, params, 
     model.fit({"X": X, "y": np.arange(32) % 2})
     together, alone = (model.predict({"X": part})[key][0] for part in (X, X[:1]))
     np.testing.assert_allclose(alone, together, atol=1e-5)
+
+
+def test_itransformer_links_a_mask_to_its_variable():
+    model = iTransformer(N_STEPS, N_FEATURES, 1, 8, 2, 4, 4, 8, 0, 0, **QUIET).model.eval()
+    X, missing_mask = torch.randn(2, N_STEPS, N_FEATURES), torch.ones(2, N_STEPS, N_FEATURES)
+    missing_mask[:, 3, 0] = 0
+    with torch.no_grad():
+        own, other = (
+            model({"X": X, "missing_mask": m})["reconstruction"] for m in (missing_mask, missing_mask.flip(2))
+        )
+    assert not torch.allclose(own, other)
 
 
 def test_crossformer_keeps_the_variables_apart():

@@ -43,7 +43,7 @@ class _iTransformer(ModelCore):
         else:
             self.validation_metric = validation_metric
 
-        self.saits_embedding = SaitsEmbedding(n_steps, d_model, with_pos=False, dropout=dropout)
+        self.saits_embedding = SaitsEmbedding(n_steps * 2, d_model, with_pos=False, dropout=dropout)
         self.encoder = TransformerEncoder(
             n_layers,
             d_model,
@@ -56,7 +56,7 @@ class _iTransformer(ModelCore):
         )
         self.act = F.gelu
         self.dropout = nn.Dropout(dropout)
-        self.output_projection = nn.Linear(d_model * n_features * 2, n_classes)
+        self.output_projection = nn.Linear(d_model * n_features, n_classes)
 
     def forward(
         self,
@@ -65,8 +65,7 @@ class _iTransformer(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        input_X = torch.cat([X.permute(0, 2, 1), missing_mask.permute(0, 2, 1)], dim=1)
-        input_X = self.saits_embedding(input_X)
+        input_X = self.saits_embedding(X.permute(0, 2, 1), missing_mask.permute(0, 2, 1))
         bz = input_X.shape[0]
 
         # Transformer encoder processing
