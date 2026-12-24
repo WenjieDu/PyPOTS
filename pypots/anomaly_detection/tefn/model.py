@@ -46,7 +46,7 @@ class TEFN(BaseNNDetector):
         Suggested tuning range: 1 to 4 (linear).
 
     apply_nonstationary_norm :
-        Whether to apply non-stationary normalization to the input data for TimesNet.
+        Whether to apply non-stationary normalization to the input data for TEFN.
         Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization.
         Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
         uncertain, compare fixed alternatives on validation data before searching other settings.
