@@ -35,7 +35,8 @@
     ["BaseDetector.fit", "NotImplementedError", "none", 1],
     ["BaseDetector.predict", "NotImplementedError", "none", 1],
     ["BaseNNDetector._predict_observed_scores", "ValueError", "none", 4],
-    ["BaseNNDetector.fit", "NotImplementedError", "none", 1]
+    ["BaseNNDetector.fit", "NotImplementedError", "none", 1],
+    ["BaseNNDetector.predict", "ValueError", "none", 1]
   ],
   "anomaly_detection/crossformer/__init__.py": [],
   "anomaly_detection/crossformer/model.py": [

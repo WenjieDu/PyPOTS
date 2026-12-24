@@ -341,8 +341,9 @@ class BaseNNDetector(BaseNNModel):
 
         threshold :
             Optional finite, nonnegative saved threshold. Return fixed binary
-            decisions, with -1 for unscorable points. Without either option the
-            historical train-plus-test percentile protocol remains unchanged.
+            decisions, with -1 for unscorable points. Without either option, flag the
+            highest ``anomaly_rate`` share of the training and test scores together;
+            unscorable points are not flagged.
 
         Returns
         -------
@@ -353,75 +354,19 @@ class BaseNNDetector(BaseNNModel):
         """
         if return_scores or threshold is not None:
             return self._predict_observed_scores(test_set, file_type, threshold, **kwargs)
-        self.model.eval()  # set the model to evaluation mode
+        if self.train_set is None:
+            raise ValueError(
+                "The default threshold needs the scores of the training set, which a saved detector does not contain. "
+                "Set the detector's train_set, or call predict with threshold or return_scores=True."
+            )
 
-        # Step 1: wrap the input data with classes Dataset and DataLoader
-        train_dataset = BaseDataset(
-            self.train_set,
-            return_X_ori=False,
-            return_X_pred=False,
-            return_y=False,
-            file_type=file_type,
+        train_scores, test_scores = (
+            self._predict_observed_scores(dataset, file_type, None, **kwargs)["anomaly_score"].reshape(-1)
+            for dataset in (self.train_set, test_set)
         )
-        train_dataloader = DataLoader(
-            train_dataset,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=self.num_workers,
-        )
-        test_dataset = BaseDataset(
-            test_set,
-            return_X_ori=False,
-            return_X_pred=False,
-            return_y=False,
-            file_type=file_type,
-        )
-        test_dataloader = DataLoader(
-            test_dataset,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=self.num_workers,
-        )
-
-        # Step 2: process the data with the model
-        score_collector = []
-        anomaly_criterion = torch.nn.MSELoss(reduce=False)
-        for idx, data in enumerate(train_dataloader):
-            inputs = self._assemble_input_for_testing(data)
-            with autocast(self._autocast_device_type, enabled=self.amp_enabled):
-                results = self.model(inputs, **kwargs)
-            outputs = results["reconstruction"]
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
-            score = score.detach().cpu().numpy()
-            score_collector.append(score)
-
-        attens_energy = np.concatenate(score_collector, axis=0).reshape(-1)
-        train_energy = np.array(attens_energy)
-
-        # find the threshold
-        score_collector = []
-        for idx, data in enumerate(test_dataloader):
-            inputs = self._assemble_input_for_testing(data)
-            with autocast(self._autocast_device_type, enabled=self.amp_enabled):
-                results = self.model(inputs, **kwargs)
-            outputs = results["reconstruction"]
-            # criterion
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
-            score = score.detach().cpu().numpy()
-            score_collector.append(score)
-
-        attens_energy = np.concatenate(score_collector, axis=0).reshape(-1)
-        test_energy = np.array(attens_energy)
-        combined_energy = np.concatenate([train_energy, test_energy], axis=0)
-        threshold = np.percentile(combined_energy, 100 - self.anomaly_rate * 100)
+        threshold = np.nanpercentile(np.concatenate([train_scores, test_scores]), 100 - self.anomaly_rate * 100)
         logger.info(f"Threshold {threshold}")
-
-        anomaly_pred = (test_energy > threshold).astype(int)
-
-        result_dict = {
-            "anomaly_detection": anomaly_pred,
-        }
-        return result_dict
+        return {"anomaly_detection": (test_scores > threshold).astype(int)}
 
     def _predict_observed_scores(self, test_set, file_type, threshold, **kwargs):
         """Score observed, valid features without reading training data or calibrating."""
@@ -441,7 +386,7 @@ class BaseNNDetector(BaseNNModel):
         outputs = []
         for data in dataloader:
             inputs = self._assemble_input_for_testing(data)
-            with autocast(enabled=self.amp_enabled):
+            with autocast(self._autocast_device_type, enabled=self.amp_enabled):
                 result = self.model(inputs, **kwargs)
             outputs.append(result["reconstruction"].detach().cpu().numpy())
         reconstruction = np.concatenate(outputs)

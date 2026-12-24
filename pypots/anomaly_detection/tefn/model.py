@@ -6,18 +6,15 @@ The implementation of TEFN for the partially-observed time-series anomaly detect
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import numpy as np
 import torch
 from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
-from ...data.dataset.base import BaseDataset
 from ...imputation.saits.data import DatasetForSAITS
 from ...imputation.tefn.core import _TEFN
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
-from ...utils.logging import logger
 from ..base import BaseNNDetector
 
 
@@ -242,85 +239,3 @@ class TEFN(BaseNNDetector):
 
         # Step 3: save the model if necessary
         self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
-
-    @torch.no_grad()
-    def predict(
-        self,
-        test_set: dict | str,
-        file_type: str = "hdf5",
-        *,
-        return_scores: bool = False,
-        threshold: float | None = None,
-    ) -> dict:
-        """Return legacy detections or the shared threshold-free anomaly scores."""
-        if return_scores or threshold is not None:
-            return super().predict(test_set, file_type, return_scores=return_scores, threshold=threshold)
-
-        self.model.eval()  # set the model to evaluation mode
-
-        # Step 1: wrap the input data with classes Dataset and DataLoader
-        train_set = BaseDataset(
-            self.train_set,
-            return_X_ori=False,
-            return_X_pred=False,
-            return_y=False,
-            file_type=file_type,
-        )
-        train_loader = DataLoader(
-            train_set,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=self.num_workers,
-        )
-
-        test_dataset = BaseDataset(
-            test_set,
-            return_X_ori=False,
-            return_X_pred=False,
-            return_y=False,
-            file_type=file_type,
-        )
-        test_dataloader = DataLoader(
-            test_dataset,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=self.num_workers,
-        )
-
-        # Step 2: process the data with the model
-        score_collector = []
-        anomaly_criterion = torch.nn.MSELoss(reduce=False)
-        for idx, data in enumerate(train_loader):
-            inputs = self._assemble_input_for_testing(data)
-            results = self.model(inputs)
-            outputs = results["reconstruction"]
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
-            score = score.detach().cpu().numpy()
-            score_collector.append(score)
-
-        attens_energy = np.concatenate(score_collector, axis=0).reshape(-1)
-        train_energy = np.array(attens_energy)
-
-        # find the threshold
-        score_collector = []
-        for idx, data in enumerate(test_dataloader):
-            inputs = self._assemble_input_for_testing(data)
-            results = self.model(inputs)
-            outputs = results["reconstruction"]
-            # criterion
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
-            score = score.detach().cpu().numpy()
-            score_collector.append(score)
-
-        attens_energy = np.concatenate(score_collector, axis=0).reshape(-1)
-        test_energy = np.array(attens_energy)
-        combined_energy = np.concatenate([train_energy, test_energy], axis=0)
-        threshold = np.percentile(combined_energy, 100 - self.anomaly_rate * 100)
-        logger.info(f"Threshold {threshold}")
-
-        anomaly_pred = (test_energy > threshold).astype(int)
-
-        result_dict = {
-            "anomaly_detection": anomaly_pred,
-        }
-        return result_dict
