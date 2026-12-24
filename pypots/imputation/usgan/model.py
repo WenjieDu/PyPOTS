@@ -61,7 +61,9 @@ class USGAN(BaseNNImputer):
 
     D_steps : int
         The number of steps to train the discriminator in each iteration.
-        Suggested tuning range: 1 to 3 (linear).
+        The paper trains the discriminator five times for each step of the generator: set ``D_steps=5`` to follow it.
+        Training then takes longer.
+        Suggested tuning range: 1 to 5 (linear).
 
     batch_size : int
         The batch size for training and evaluating the model.
