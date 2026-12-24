@@ -67,12 +67,13 @@ class _TimesNet(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
+        X_in = X  # the model input; X stays on the original scale for the imputed data and the loss
         if self.apply_nonstationary_norm:
             # Normalization from Non-stationary Transformer
-            X, means, stdev = nonstationary_norm(X, missing_mask)
+            X_in, means, stdev = nonstationary_norm(X, missing_mask)
 
         # embedding
-        input_X = self.enc_embedding(X)  # [B,T,C]
+        input_X = self.enc_embedding(X_in)  # [B,T,C]
         # TimesNet processing
         enc_out = self.model(input_X)
 
