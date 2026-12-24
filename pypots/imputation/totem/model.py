@@ -62,7 +62,7 @@ class TOTEM(BaseNNImputer):
     compression_factor :
         The compression factor in the paper.
         Decision parameter: choose the supported factor that gives the desired token resolution and leaves at least one
-        encoded step. Fix this setting before hyperparameter search.
+        encoded step. ``n_steps`` must be a multiple of it. Fix this setting before hyperparameter search.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -145,6 +145,9 @@ class TOTEM(BaseNNImputer):
             saving_path=saving_path,
             model_saving_strategy=model_saving_strategy,
             verbose=verbose,
+        )
+        assert n_steps % compression_factor == 0, (
+            f"Sequence length ({n_steps}) needs to be divisible by compression_factor ({compression_factor})"
         )
         self.n_steps = n_steps
         self.n_features = n_features
