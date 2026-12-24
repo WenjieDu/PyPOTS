@@ -142,7 +142,7 @@ class BackboneCSAI(nn.Module):
 
             data = self.time_layer(data)
             data = self.output_projection1(data.permute(0, 2, 1)).permute(0, 2, 1)
-            h = self.output_projection2(data).squeeze()
+            h = self.output_projection2(data).squeeze(1)
 
         x_loss = 0
         x_imp = x.clone()

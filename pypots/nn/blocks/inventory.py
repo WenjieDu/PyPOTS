@@ -37,7 +37,7 @@ EXCLUDED = {
     "csai.Decay_obs": "Internal sublayer of BackboneCSAI: weights observation gaps relative to median intervals.",
     "csai.FeatureRegression": "Internal sublayer of BackboneCSAI: masked linear regression also available as brits_feature_regression.",
     "csai.PositionalEncoding": "Internal sublayer of BackboneCSAI: sequence-first sinusoidal positional encoding.",
-    "csai.TorchTransformerEncoder": "Internal sublayer of BackboneCSAI: stock sequence-first PyTorch encoder.",
+    "csai.TorchTransformerEncoder": "Internal sublayer of BackboneCSAI: stock PyTorch encoder.",
     "csdi.BackboneCSDI": "Training-specific: samples a stochastic reverse diffusion process conditioned on observations and side information.",
     "csdi.CsdiDiffusionEmbedding": "Training-specific: embeds discrete diffusion step indices.",
     "csdi.CsdiDiffusionModel": "Training-specific: denoising prediction requires noisy targets, conditioning and diffusion steps.",

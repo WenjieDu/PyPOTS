@@ -96,7 +96,7 @@ class TorchTransformerEncoder(nn.Module):
     def __init__(self, heads=8, layers=1, channels=64):
         super().__init__()
         self.encoder_layer = nn.TransformerEncoderLayer(
-            d_model=channels, nhead=heads, dim_feedforward=64, activation="gelu"
+            d_model=channels, nhead=heads, dim_feedforward=64, activation="gelu", batch_first=True
         )
         self.transformer_encoder = nn.TransformerEncoder(self.encoder_layer, num_layers=layers)
 
