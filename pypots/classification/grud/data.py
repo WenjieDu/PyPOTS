@@ -5,6 +5,8 @@ Dataset class for the classification model GRU-D.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import torch
+
 from ...imputation.grud.data import DatasetForGRUD as DatasetForGRUDImputation
 
 
@@ -33,6 +35,9 @@ class DatasetForGRUD(DatasetForGRUDImputation):
 
     file_type :
         The type of the given file if train_set and val_set are path strings.
+
+    empirical_mean :
+        The mean of each feature in the training data. It is computed from the given data if it is None.
     """
 
     def __init__(
@@ -40,5 +45,8 @@ class DatasetForGRUD(DatasetForGRUDImputation):
         data: dict | str,
         return_y: bool = True,
         file_type: str = "hdf5",
+        empirical_mean: torch.Tensor | None = None,
     ):
-        super().__init__(data, return_X_ori=False, return_y=return_y, file_type=file_type)
+        super().__init__(
+            data, return_X_ori=False, return_y=return_y, file_type=file_type, empirical_mean=empirical_mean
+        )

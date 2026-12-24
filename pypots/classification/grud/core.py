@@ -37,6 +37,9 @@ class _GRUD(ModelCore):
         else:
             self.validation_metric = validation_metric
 
+        # the mean of the training data (Eq. 11), set by fit() and saved with the weights
+        self.register_buffer("empirical_mean", torch.zeros(n_features))
+
         # create models
         self.model = BackboneGRUD(
             n_steps,

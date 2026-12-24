@@ -46,6 +46,9 @@ class DatasetForGRUD(BaseDataset):
 
     file_type :
         The type of the given file if train_set and val_set are path strings.
+
+    empirical_mean :
+        The mean of each feature in the training data. It is computed from the given data if it is None.
     """
 
     def __init__(
@@ -54,6 +57,7 @@ class DatasetForGRUD(BaseDataset):
         return_X_ori: bool,
         return_y: bool = False,
         file_type: str = "hdf5",
+        empirical_mean: torch.Tensor | None = None,
     ):
         super().__init__(
             data=data,
@@ -70,6 +74,9 @@ class DatasetForGRUD(BaseDataset):
                 X, missing_mask = fill_and_get_mask_torch(self.X)
                 self.X, self.missing_mask = X, missing_mask
 
+        if empirical_mean is not None:
+            self.empirical_mean = empirical_mean.cpu()
+        elif not isinstance(self.data, str):
             total, count = torch.sum(missing_mask * X, dim=[0, 1]), torch.sum(missing_mask, dim=[0, 1])
         else:  # data from file, read in parts
             total = count = 0
@@ -79,8 +86,8 @@ class DatasetForGRUD(BaseDataset):
                     total = total + torch.sum(missing_mask * X, dim=[0, 1])
                     count = count + torch.sum(missing_mask, dim=[0, 1])
 
-        # fill nan with 0, in case some features have no observations
-        self.empirical_mean = torch.nan_to_num(total / count, 0)
+        if empirical_mean is None:  # fill nan with 0, in case some features have no observations
+            self.empirical_mean = torch.nan_to_num(total / count, 0)
 
         if not isinstance(self.data, str):
             self.X_filledLOCF = _last_observations(X, missing_mask, self.empirical_mean)
