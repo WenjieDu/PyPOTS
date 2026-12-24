@@ -152,6 +152,7 @@ def generate_model_config_template(task: str, model_name: str) -> dict:
         A configuration template dictionary.
     """
     params = get_model_init_params(task, model_name)
+    signature = inspect.signature(get_model_class(task, model_name))
 
     model_params = {}
     training_params = {}
@@ -170,6 +171,16 @@ def generate_model_config_template(task: str, model_name: str) -> dict:
 
     for name, info in params.items():
         default_val = info.get("default", f"<{info.get('type', 'required')}>")
+
+        # `train` reads the file back, so class and tuple defaults can't be written as their string representation
+        default = signature.parameters[name].default
+        if isinstance(default, type) and default is not inspect.Parameter.empty:
+            if name != "optimizer":
+                continue  # leave it out so the model uses its own default
+            default_val = {"name": default.__name__}
+        elif isinstance(default, tuple):
+            default_val = list(default)
+
         if name in training_keys:
             training_params[name] = default_val
         else:
