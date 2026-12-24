@@ -72,12 +72,14 @@ class _TimeMixerPP(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
+        # keep X as given, for the returned observed values and the loss
+        input_X = X
         if self.apply_nonstationary_norm:
             # Normalization from Non-stationary Transformer
-            X, means, stdev = nonstationary_norm(X, missing_mask)
+            input_X, means, stdev = nonstationary_norm(X, missing_mask)
 
         # TimesMixer processing
-        reconstruction = self.model.imputation(X, None)
+        reconstruction = self.model.imputation(input_X, None)
 
         if self.apply_nonstationary_norm:
             # De-Normalization from Non-stationary Transformer

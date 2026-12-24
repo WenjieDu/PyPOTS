@@ -58,8 +58,8 @@ class _SegRNN(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        X = self.embedding(X, missing_mask)
-        reconstruction = self.backbone(X)
+        enc_out = self.embedding(X, missing_mask)
+        reconstruction = self.backbone(enc_out)
 
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
         results = {

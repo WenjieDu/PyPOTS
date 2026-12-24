@@ -56,12 +56,14 @@ class _FITS(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
+        # keep X as given, for the returned observed values and the loss
+        input_X = X
         if self.apply_nonstationary_norm:
             # Normalization from Non-stationary Transformer
-            X, means, stdev = nonstationary_norm(X, missing_mask)
+            input_X, means, stdev = nonstationary_norm(X, missing_mask)
 
         # Give the backbone the observation mask without mixing input channels.
-        enc_out = self.saits_embedding(X, missing_mask)
+        enc_out = self.saits_embedding(input_X, missing_mask)
 
         # FITS encoder processing
         reconstruction = self.backbone(enc_out)

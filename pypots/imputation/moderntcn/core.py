@@ -81,13 +81,14 @@ class _ModernTCN(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
+        # keep X as given, for the returned observed values and the loss
+        input_X = X
         if self.apply_nonstationary_norm:
             # Normalization from Non-stationary Transformer
-            X, means, stdev = nonstationary_norm(X, missing_mask)
+            input_X, means, stdev = nonstationary_norm(X, missing_mask)
 
-        in_X = X.permute(0, 2, 1)
-        in_X = self.backbone(in_X)
-        reconstruction = self.projection(in_X)
+        input_X = self.backbone(input_X.permute(0, 2, 1))
+        reconstruction = self.projection(input_X)
         reconstruction = reconstruction.permute(0, 2, 1)
 
         if self.apply_nonstationary_norm:
