@@ -70,9 +70,9 @@ class BackboneTRMF(nn.Module):
         alpha,
         eta,
         max_iter,
-        F_step=0.0001,
-        X_step=0.0001,
-        W_step=0.0001,
+        F_step=0.001,
+        X_step=0.001,
+        W_step=0.001,
     ):
         super().__init__()
 
@@ -151,7 +151,7 @@ class BackboneTRMF(nn.Module):
         Parameters
         ----------
         step : float
-            Step of gradient descent when updating matrix.
+            Step of gradient descent when updating matrix. Limited to 1 / curvature: a longer one can diverge.
 
         n_iter : int
             Number of gradient steps to be made.
@@ -163,7 +163,8 @@ class BackboneTRMF(nn.Module):
         """
 
         for _ in range(n_iter):
-            self.F -= step * self._grad_F()
+            curvature = 2 * np.linalg.norm(self.X @ self.X.T, 2) + 2 * self.lambda_f
+            self.F -= min(step, 1 / curvature) * self._grad_F()
 
     def _grad_F(self):
         """Gradient of matrix F.
@@ -196,7 +197,7 @@ class BackboneTRMF(nn.Module):
         Parameters
         ----------
         step : float
-            Step of gradient descent when updating matrix.
+            Step of gradient descent when updating matrix. Limited to 1 / curvature: a longer one can diverge.
 
         n_iter : int
             Number of gradient steps to be made.
@@ -208,7 +209,9 @@ class BackboneTRMF(nn.Module):
         """
 
         for _ in range(n_iter):
-            self.X -= step * self._grad_X()
+            lagged = (1 + np.abs(self.W).sum(axis=1).max()) ** 2
+            curvature = 2 * np.linalg.norm(self.F.T @ self.F, 2) + self.lambda_x * lagged + self.eta
+            self.X -= min(step, 1 / curvature) * self._grad_X()
 
     def _grad_X(self):
         """Gradient of matrix X.
@@ -242,7 +245,7 @@ class BackboneTRMF(nn.Module):
         Parameters
         ----------
         step : float
-            Step of gradient descent when updating matrix.
+            Step of gradient descent when updating matrix. Limited to 1 / curvature: a longer one can diverge.
 
         n_iter : int
             Number of gradient steps to be made.
@@ -254,7 +257,9 @@ class BackboneTRMF(nn.Module):
         """
 
         for _ in range(n_iter):
-            self.W -= step * self._grad_W()
+            data = (self.X**2).sum(axis=1).max()
+            curvature = self.L * (data + 2 * self.alpha) + 2 * self.lambda_w / self.lambda_x
+            self.W -= min(step, 1 / curvature) * self._grad_W()
 
     def _grad_W(self):
         """Gradient of matrix W.

@@ -19,9 +19,9 @@ class _TRMF(nn.Module):
         alpha,
         eta,
         max_iter,
-        F_step=0.0001,
-        X_step=0.0001,
-        W_step=0.0001,
+        F_step=0.001,
+        X_step=0.001,
+        W_step=0.001,
     ):
         super().__init__()
 
