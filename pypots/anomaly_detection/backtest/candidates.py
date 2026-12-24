@@ -34,10 +34,7 @@ def _config(name, cls, windows, overrides, limit):
         for key, value in recommendation[section].items()
         if key in accepted and not (isinstance(value, str) and value.startswith("<"))
     }
-    defaults = {
-        "DLinear": {"moving_avg_window_size": 3},
-        "SegRNN": {"seg_len": next(step for step in (8, 4, 2, 1) if width % step == 0), "d_model": 32},
-    }
+    defaults = {"SegRNN": {"d_model": 32}}
     params = {**params, **defaults.get(name, {}), **overrides}
     # The constructor requires this rate for its legacy binary API. Raw scoring never uses it.
     params.update(n_steps=width, n_features=features, anomaly_rate=0.01, epochs=min(params.get("epochs", limit), limit))

@@ -8,6 +8,85 @@ import math
 from .cli.utils import generate_model_config_template
 
 
+def _timemixerpp_scales(n_steps, most):
+    """Coarser scales of TimeMixer++, each exactly half of the finer one (Appendix A: 3 for long series, 1 for short)."""
+    return max((s for s in range(1, most + 1) if n_steps % 2**s == 0 and n_steps > 2**s), default=1)
+
+
+def _reconstruction_defaults(name, n_steps, attention):
+    """Settings that imputation and anomaly detection share, since both reconstruct their input window.
+
+    Most of these papers report forecasting only, so the values are starting points and not tuned for these tasks.
+    Lengths measured in time steps keep the published value and are capped at half the window.
+    """
+    half = max(1, n_steps // 2)
+    heads = {"n_heads": attention["n_heads"]}
+    if name == "AUTOFORMER":
+        # Paper §4 uses c from 1 to 3 and the official scripts use 3; run.py uses a moving average of 25.
+        return {**heads, "factor": 3, "moving_avg_window_size": min(25, half | 1)}
+    if name == "CROSSFORMER":
+        # Paper Appendix A.3.1: 10 routers and 4 heads. main_crossformer.py: segments of 6, merged in pairs.
+        return {"n_heads": 4, "factor": 10, "seg_len": min(6, half), "win_size": 2}
+    if name == "DLINEAR":
+        return {"moving_avg_window_size": 3}
+    if name == "ETSFORMER":
+        # Paper Table 5: 2 encoder layers, 2 decoder stacks, 8 heads and K up to 3. K cannot exceed the frequencies.
+        return {**heads, "n_encoder_layers": 2, "n_decoder_layers": 2, "top_k": min(3, (n_steps - 1) // 2)}
+    if name == "FEDFORMER":
+        # The official run.py averages over 24 steps. PyPOTS needs an odd window.
+        return {**heads, "moving_avg_window_size": min(25, half | 1)}
+    if name == "FILM":
+        # The paper's order of 256 compresses long histories (§3.1). Here the output is as long as the input, so a
+        # lower order leaves the compression that reconstruction needs.
+        return {"window_size": [16], "multiscale": [1, 2]}
+    if name == "IMPUTEFORMER":
+        # Paper Appendix A.2.1: input projection 32, node embedding 64, projected size 6. Official configs: 4 heads.
+        return {"d_input_embed": 32, "d_learnable_embed": 64, "d_proj": min(6, half), "n_temporal_heads": 4}
+    if name == "INFORMER":
+        # The paper's sensitivity study settles on a sampling factor of 5.
+        return {**heads, "factor": 5}
+    if name == "NONSTATIONARYTRANSFORMER":
+        # Paper §4, implementation details: a two-layer projector with hidden sizes of 64, 128 or 256.
+        return {**heads, "d_projector_hidden": [128, 128], "n_projector_hidden_layers": 2}
+    if name == "PATCHTST":
+        # Paper §4.1: patches of 16 steps with a stride of 8. The official model applies no attention dropout.
+        patch = min(16, half)
+        return {**attention, "patch_size": patch, "patch_stride": max(1, patch // 2), "attn_dropout": 0}
+    if name == "PYRAFORMER":
+        # Paper Table 5: 4 scales, 4 children per node and 3 adjacent nodes. Time-Series-Library uses pairs for
+        # short series.
+        scales = sum(4**scale <= n_steps for scale in (1, 2, 3))
+        return {**heads, "window_size": [4] * scales if scales > 1 else [2], "inner_size": 3}
+    if name == "REFORMER":
+        # Time-Series-Library uses buckets of 4, 4 hash rounds and attention in both directions. The paper's
+        # buckets of 64 suit thousands of steps. Twice the bucket size must divide the window.
+        bucket = min((b for b in range(1, half + 1) if half % b == 0), key=lambda b: (abs(b - 4), -b))
+        return {**heads, "bucket_size": bucket, "n_hashes": 4, "causal": False}
+    if name == "SCINET":
+        # Paper ablation study and run_ETTh.py: 1 stack, 3 levels, and a hidden size of 1 that multiplies the input
+        # width. Each level halves the window.
+        levels = max((level for level in (1, 2, 3) if n_steps % 2**level == 0), default=1)
+        return {"n_stacks": 1, "n_levels": levels, "n_groups": 1, "n_decoder_layers": 1, "d_hidden": 1}
+    if name == "SEGRNN":
+        return {"seg_len": next(length for length in (8, 4, 2, 1) if n_steps % length == 0)}
+    if name == "TIMEMIXERPP":
+        # The official scripts use widths of 16 and 64, and run_main.py 4 heads and 3 periods. The channel attention
+        # splits the coarsest scale into heads. run_main.py's 6 kernels triple the cost of the 3 used here.
+        scales = _timemixerpp_scales(n_steps, 3)
+        coarsest = max(1, n_steps // 2**scales)
+        return {
+            "d_model": 16,
+            "d_ffn": 64,
+            "n_heads": min(4, coarsest),
+            "n_kernels": 3,
+            "top_k": max(1, min(3, coarsest // 2)),
+            "downsampling_layers": scales,
+        }
+    if name in ("TRANSFORMER", "ITRANSFORMER"):
+        return attention
+    return {}
+
+
 def recommend_hyperparams(
     task,
     model_name,
@@ -176,6 +255,10 @@ def recommend_hyperparams(
     elif model_name_upper == "TIDE":
         model_config["d_model"] = None  # TiDE's constructor still requires the unused argument.
 
+    if task in ("imputation", "anomaly_detection"):
+        attention = {"n_heads": n_heads, "d_k": d_k, "d_v": d_v}
+        model_config.update(_reconstruction_defaults(model_name_upper, n_steps, attention))
+
     if task == "forecasting":
         # The horizon defines the task: without it, leave its placeholder and those of the arguments derived from it.
         horizon = n_pred_steps is not None
@@ -222,7 +305,7 @@ def recommend_hyperparams(
             # TimeMixer++ Appendix A and tests/forecasting/timemixerpp.py: cap K at the coarsest non-DC bins.
             model_config.update(n_heads=1, n_kernels=3)
         if model_name_upper == "TIMEMIXERPP" and horizon:
-            downsampling_layers = min(1 if term == "short" else 3, max(0, int(n_steps).bit_length() - 2))
+            downsampling_layers = _timemixerpp_scales(n_steps, 1 if term == "short" else 3)
             coarsest_steps = n_steps // 2**downsampling_layers
             model_config.update(
                 term=term,

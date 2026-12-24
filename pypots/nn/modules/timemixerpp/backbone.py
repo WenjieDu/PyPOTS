@@ -80,7 +80,11 @@ class BackboneTimeMixerPP(nn.Module):
         )
 
         if self.channel_mixing:
-            assert n_steps >= downsampling_window**downsampling_layers
+            if n_steps % downsampling_window**downsampling_layers:
+                raise ValueError(
+                    f"Sequence length ({n_steps}) needs to be divisible by downsampling_window ** downsampling_layers "
+                    f"({downsampling_window**downsampling_layers})."
+                )
             d_time_model = n_steps // (downsampling_window**downsampling_layers)
             d_kv = d_time_model // n_heads
             full_attn_operator = ScaledDotProductAttention(d_kv**0.5, dropout)

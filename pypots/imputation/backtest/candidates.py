@@ -59,11 +59,7 @@ def candidate_config(name, cls, train, overrides, max_epochs):
     }
     accepted = signature(cls).parameters
     params = {key: value for key, value in params.items() if key in accepted}
-    defaults = {
-        "DLinear": {"moving_avg_window_size": 3},
-        "FITS": {"cut_freq": min(16, n_steps // 2 + 1)},
-        "FiLM": {"window_size": [16], "multiscale": [1, 2], "modes1": min(8, n_steps // 2 + 1)},
-    }
+    defaults = {"FITS": {"cut_freq": min(16, n_steps // 2 + 1)}}
     params = {**defaults.get(name, {}), **params, **overrides}
     for key, size in (("n_steps", n_steps), ("n_features", n_features)):
         if key in accepted and params.get(key, size) != size:
