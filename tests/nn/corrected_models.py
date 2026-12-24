@@ -24,6 +24,7 @@ from pypots.imputation import (
     TOTEM,
     TRMF,
     USGAN,
+    ETSformer,
     Koopa,
     ModernTCN,
     NonstationaryTransformer,
@@ -546,3 +547,19 @@ def test_default_threshold_scores_observed_values_only(detector):
     model.train_set = None  # as after loading
     with pytest.raises(ValueError, match="does not contain"):
         model.predict({"X": X[8:]})
+
+
+def test_etsformer_rebuilds_the_window_from_its_own_components():
+    torch.manual_seed(0)
+    network = ETSformer(16, 2, 2, 2, 16, 2, 16, 1, epochs=1, verbose=False).model.eval()
+    X = torch.randn(3, 16, 2)
+    mask = (torch.rand(3, 16, 2) > 0.3).float()
+    seen = []
+    network.encoder.layers[0].level_layer.register_forward_pre_hook(lambda module, args: seen.append(args[0]))
+    reconstruction = network({"X": X * mask, "missing_mask": mask})["reconstruction"]
+    mean = (X * mask).sum(1, keepdim=True) / mask.sum(1, keepdim=True)
+    torch.testing.assert_close(seen[0], torch.where(mask == 1, X, mean))
+    # the level of every step reaches the output, not only the last one
+    level = network.encoder(network.saits_embedding(X * mask, mask), seen[0])[0]
+    assert (reconstruction - level).std() < (reconstruction - level[:, -1:]).std()
+    assert all(name.split(".")[0] != "decoder" for name in network.state_dict())
