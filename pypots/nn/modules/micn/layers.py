@@ -7,7 +7,22 @@ import torch
 import torch.fft
 from torch import nn
 
-from ..autoformer import SeriesDecompositionBlock
+from ..autoformer import MovingAvgBlock, SeriesDecompositionBlock
+
+
+class MultiScaleDecomposition(nn.Module):
+    """
+    Split a series into its seasonal part and its trend, the plain mean of the moving averages over all kernels.
+    MICN keeps this mean on purpose, where FEDformer learns the weights (equation 2 of the paper).
+    """
+
+    def __init__(self, kernels):
+        super().__init__()
+        self.moving_avg = nn.ModuleList([MovingAvgBlock(kernel, stride=1) for kernel in kernels])
+
+    def forward(self, x):
+        trend = torch.stack([moving_avg(x) for moving_avg in self.moving_avg]).mean(dim=0)
+        return x - trend, trend
 
 
 class MIC(nn.Module):
@@ -21,6 +36,7 @@ class MIC(nn.Module):
         decomp_kernel=None,
         conv_kernel=None,
         isometric_kernel=None,
+        dropout=0.05,
     ):
         if isometric_kernel is None:
             isometric_kernel = [18, 6]
@@ -81,10 +97,16 @@ class MIC(nn.Module):
         )
 
         # feedforward network
-        self.conv1 = nn.Conv1d(in_channels=feature_size, out_channels=feature_size * 4, kernel_size=1)
-        self.conv2 = nn.Conv1d(in_channels=feature_size * 4, out_channels=feature_size, kernel_size=1)
-        self.norm1 = nn.LayerNorm(feature_size)
-        self.norm2 = nn.LayerNorm(feature_size)
+        self.fnn = nn.Sequential(
+            nn.Linear(feature_size, feature_size * 4),
+            nn.ReLU(),
+            nn.Dropout(dropout),
+            nn.Linear(feature_size * 4, feature_size),
+        )
+        for layer in (self.fnn[0], self.fnn[3]):
+            nn.init.xavier_uniform_(layer.weight)
+            nn.init.zeros_(layer.bias)
+        self.fnn_norm = nn.LayerNorm(feature_size)
 
         self.norm = torch.nn.LayerNorm(feature_size)
         self.act = torch.nn.Tanh()
@@ -125,10 +147,7 @@ class MIC(nn.Module):
             mg = torch.cat((mg, multi[i].unsqueeze(1)), dim=1)
         mg = self.merge(mg.permute(0, 3, 1, 2)).squeeze(-2).permute(0, 2, 1)
 
-        y = self.norm1(mg)
-        y = self.conv2(self.conv1(y.transpose(-1, 1))).transpose(-1, 1)
-
-        return self.norm2(mg + y)
+        return self.fnn_norm(mg + self.fnn(mg))
 
 
 class SeasonalPrediction(nn.Module):
@@ -140,6 +159,7 @@ class SeasonalPrediction(nn.Module):
         c_out=1,
         conv_kernel=None,
         isometric_kernel=None,
+        dropout=0.05,
     ):
         if isometric_kernel is None:
             isometric_kernel = [18, 6]
@@ -156,6 +176,7 @@ class SeasonalPrediction(nn.Module):
                     decomp_kernel=decomp_kernel,
                     conv_kernel=conv_kernel,
                     isometric_kernel=isometric_kernel,
+                    dropout=dropout,
                 )
                 for _ in range(d_layers)
             ]

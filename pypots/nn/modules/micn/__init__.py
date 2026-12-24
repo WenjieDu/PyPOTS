@@ -17,7 +17,9 @@ This implementation is inspired by the official one https://github.com/wanghq21/
 # License: BSD-3-Clause
 
 from .backbone import BackboneMICN
+from .layers import MultiScaleDecomposition
 
 __all__ = [
     "BackboneMICN",
+    "MultiScaleDecomposition",
 ]

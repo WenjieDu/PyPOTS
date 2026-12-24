@@ -49,8 +49,7 @@ class MICN(BaseNNForecaster):
         The dimension of the model.
 
     conv_kernel :
-        The kernel size for the convolutional layers in the model. It should be a list of integers,
-        and the maximum value in the list should be less than or equal to the minimum value of n_steps and n_features.
+        The kernel sizes of the convolution scales, a list of integers in time steps. The paper uses [12, 16].
         Decision parameter: choose kernel sizes for the intended time scales, with each at most the input length. If the
         time scale is unclear, compare a few candidates on validation data.
 

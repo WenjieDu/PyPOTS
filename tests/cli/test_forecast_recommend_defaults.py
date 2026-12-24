@@ -38,7 +38,9 @@ def _assert_no_architecture_placeholders(model_config):
 
 @pytest.mark.parametrize("name", list(_from_scratch_forecasters()))
 @pytest.mark.parametrize("features,samples", [(1, 40), (11, 6000)])
-@pytest.mark.parametrize("steps,horizon", [(24, 6), (96, 24), (168, 48), pytest.param(512, 96, marks=pytest.mark.slow)])
+@pytest.mark.parametrize(
+    "steps,horizon", [(24, 6), (48, 96), (96, 24), (168, 48), pytest.param(512, 96, marks=pytest.mark.slow)]
+)
 def test_from_scratch_forecasting_defaults(name, features, samples, steps, horizon):
     rng = np.random.default_rng(42)
     data = {

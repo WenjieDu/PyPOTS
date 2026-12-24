@@ -3,11 +3,11 @@
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import torch
 from torch import nn
 
-from ...nn.modules.fedformer.layers import SeriesDecompositionMultiBlock
 from ...nn.modules.loss import Criterion
-from ...nn.modules.micn import BackboneMICN
+from ...nn.modules.micn import BackboneMICN, MultiScaleDecomposition
 from ...nn.modules.saits import SaitsEmbedding
 
 
@@ -43,30 +43,21 @@ class _MICN(nn.Module):
             n_features * 2,
             d_model,
             with_pos=True,
+            n_max_steps=n_steps + n_pred_steps,
             dropout=dropout,
         )
 
-        decomp_kernel = []  # kernel of decomposition operation
-        isometric_kernel = []  # kernel of isometric convolution
-        for ii in conv_kernel:
-            if ii % 2 == 0:  # the kernel of decomposition operation must be odd
-                decomp_kernel.append(ii + 1)
-                isometric_kernel.append((n_steps + n_steps + ii) // ii)
-            else:
-                decomp_kernel.append(ii)
-                isometric_kernel.append((n_steps + n_steps + ii - 1) // ii)
-
-        self.decomp_multi = SeriesDecompositionMultiBlock(decomp_kernel)
+        self.decomp_multi = MultiScaleDecomposition(BackboneMICN.decomposition_kernels(conv_kernel))
+        # trend prediction by linear regression over time (MICN-regre), starting from the mean of the window
+        self.trend_regression = nn.Linear(n_steps, n_pred_steps)
+        nn.init.constant_(self.trend_regression.weight, 1 / n_pred_steps)
         self.backbone = BackboneMICN(
-            n_steps,
-            n_features,
-            n_pred_steps,
+            n_steps + n_pred_steps,
             n_features,  # as in the original, the seasonal output matches the trend's channels
             n_layers,
             d_model,
-            decomp_kernel,
-            isometric_kernel,
             conv_kernel,
+            dropout,
         )
 
     def forward(
@@ -77,15 +68,19 @@ class _MICN(nn.Module):
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
         seasonal_init, trend_init = self.decomp_multi(X)
+        trend = self.trend_regression(trend_init.permute(0, 2, 1)).permute(0, 2, 1)
 
-        enc_out = self.saits_embedding(seasonal_init, missing_mask)
+        # zeros stand for the horizon, marked as unobserved
+        placeholder = X.new_zeros(X.shape[0], self.pred_len, X.shape[2])
+        enc_out = self.saits_embedding(
+            torch.cat([seasonal_init, placeholder], dim=1), torch.cat([missing_mask, placeholder], dim=1)
+        )
 
-        # MICN encoder processing
-        enc_out = self.backbone(enc_out)
-        enc_out = enc_out + trend_init
+        # MICN processing
+        seasonal = self.backbone(enc_out)[:, -self.pred_len :]
 
         # the original design forecasts every channel; X_pred holds the first n_pred_features of them (targets first)
-        forecasting_result = enc_out[:, -self.pred_len :, : self.n_pred_features]
+        forecasting_result = (seasonal + trend)[..., : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

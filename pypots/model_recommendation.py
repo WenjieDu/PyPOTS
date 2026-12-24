@@ -13,6 +13,12 @@ def _timemixerpp_scales(n_steps, most):
     return max((s for s in range(1, most + 1) if n_steps % 2**s == 0 and n_steps > 2**s), default=1)
 
 
+def _micn_kernels(n_steps):
+    """The two scales of MICN: 12 and 16 (paper Appendix A.2), and in the same proportion for short windows."""
+    longer = min(16, max(2, n_steps // 2))
+    return [3 * longer // 4, longer]
+
+
 def _reconstruction_defaults(name, n_steps, attention):
     """Settings that imputation and anomaly detection share, since both reconstruct their input window.
 
@@ -45,6 +51,8 @@ def _reconstruction_defaults(name, n_steps, attention):
     if name == "INFORMER":
         # The paper's sensitivity study settles on a sampling factor of 5.
         return {**heads, "factor": 5}
+    if name == "MICN":
+        return {"conv_kernel": _micn_kernels(n_steps)}
     if name == "NONSTATIONARYTRANSFORMER":
         # Paper §4, implementation details: a two-layer projector with hidden sizes of 64, 128 or 256.
         return {**heads, "d_projector_hidden": [128, 128], "n_projector_hidden_layers": 2}
@@ -281,14 +289,7 @@ def recommend_hyperparams(
             if horizon:
                 model_config["multiscale"] = [1, *(scale for scale in (2, 4) if scale * n_pred_steps <= n_steps)]
         elif model_name_upper == "MICN":
-            # MICN Appendix A.2 uses 12 and 16. An even kernel needs a remainder below half its size
-            # so PyPOTS's padded downsampling leaves enough samples for the isometric convolution.
-            kernels = [kernel for kernel in range(2, min(16, n_steps) + 1, 2) if n_steps % kernel < kernel // 2]
-            long_kernel = max(kernels, default=2 * (n_steps + 1))
-            short_kernel = max(
-                (kernel for kernel in kernels if kernel <= 12 and kernel < long_kernel), default=long_kernel
-            )
-            model_config["conv_kernel"] = [short_kernel, long_kernel]
+            model_config["conv_kernel"] = _micn_kernels(n_steps)
         elif model_name_upper == "MODERNTCN":
             # ModernTCN Appendix C.1 gives the single-stage defaults. The PyPOTS test uses downsampling ratio 2.
             model_config.update(
