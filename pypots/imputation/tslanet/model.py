@@ -10,11 +10,11 @@ import torch
 from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
-from ...data.dataset import BaseDataset
-from ...nn.modules.loss import Criterion
+from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ..base import BaseNNImputer
+from ..saits.data import DatasetForSAITS
 from .core import _TSLANet
 
 
@@ -24,6 +24,9 @@ class TSLANet(BaseNNImputer):
     From the original paper: TSLANet uses lightweight spectral and convolutional blocks to learn time series
     representations. Its adaptive spectral block filters frequency components and its interactive convolution block
     learns local interactions. The representations are used for classification, forecasting and anomaly detection.
+
+    As in the paper, training has two stages: the network first learns to reconstruct randomly masked patches, and is
+    then trained on the task itself, here with the loss of SAITS.
 
     See :ref:`hyperparameter-tuning` for common settings.
 
@@ -54,11 +57,21 @@ class TSLANet(BaseNNImputer):
     dropout :
         The dropout rate for the model.
 
+    ORT_weight :
+        The weight for the ORT loss, the same as SAITS.
+
+    MIT_weight :
+        The weight for the MIT loss, the same as SAITS.
+
     batch_size :
         The batch size for training and evaluating the model.
 
     epochs :
         The number of epochs for training the model.
+
+    pretrain_epochs :
+        The number of epochs for pretraining the model on masked patches, before the training epochs.
+        Suggested tuning range: 2 to 20 (linear).
 
     patience :
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
@@ -68,6 +81,14 @@ class TSLANet(BaseNNImputer):
     training_time_limit :
         The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
         and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
+    training_loss:
+        The customized loss function designed by users for training the model.
+        If not given, will use the default loss as claimed in the original paper.
+
+    validation_metric:
+        The customized metric function designed by users for validating the model.
+        If not given, will use the default MSE metric.
 
     optimizer :
         The optimizer for model training.
@@ -110,10 +131,15 @@ class TSLANet(BaseNNImputer):
         d_embedding: int,
         mask_ratio: float = 0.4,
         dropout: float = 0.15,
+        ORT_weight: float = 1,
+        MIT_weight: float = 1,
         batch_size: int = 32,
         epochs: int = 100,
+        pretrain_epochs: int = 10,
         patience: int | None = None,
         training_time_limit: int | None = None,
+        training_loss: Criterion | type = MAE,
+        validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
         num_workers: int = 0,
         device: str | torch.device | list | None = None,
@@ -122,8 +148,8 @@ class TSLANet(BaseNNImputer):
         verbose: bool = True,
     ):
         super().__init__(
-            training_loss=Criterion,
-            validation_metric=Criterion,
+            training_loss=training_loss,
+            validation_metric=validation_metric,
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
@@ -144,6 +170,9 @@ class TSLANet(BaseNNImputer):
         self.d_embedding = d_embedding
         self.dropout = dropout
         self.mask_ratio = mask_ratio
+        self.ORT_weight = ORT_weight
+        self.MIT_weight = MIT_weight
+        self.pretrain_epochs = pretrain_epochs
 
         # set up the model
         self.model = _TSLANet(
@@ -154,6 +183,10 @@ class TSLANet(BaseNNImputer):
             d_embedding=self.d_embedding,
             dropout=self.dropout,
             mask_ratio=self.mask_ratio,
+            ORT_weight=self.ORT_weight,
+            MIT_weight=self.MIT_weight,
+            training_loss=self.training_loss,
+            validation_metric=self.validation_metric,
         )
         self._send_model_to_given_device()
         self._print_model_size()
@@ -167,6 +200,27 @@ class TSLANet(BaseNNImputer):
         self.optimizer.init_optimizer(self.model.parameters())
 
     def _assemble_input_for_training(self, data: list) -> dict:
+        (
+            _indices,
+            X,
+            missing_mask,
+            X_ori,
+            indicating_mask,
+        ) = self._send_data_to_given_device(data)
+
+        inputs = {
+            "X": X,
+            "missing_mask": missing_mask,
+            "X_ori": X_ori,
+            "indicating_mask": indicating_mask,
+        }
+
+        return inputs
+
+    def _assemble_input_for_validating(self, data: list) -> dict:
+        return self._assemble_input_for_training(data)
+
+    def _assemble_input_for_testing(self, data: list) -> dict:
         _indices, X, missing_mask = self._send_data_to_given_device(data)
 
         inputs = {
@@ -176,11 +230,19 @@ class TSLANet(BaseNNImputer):
 
         return inputs
 
-    def _assemble_input_for_validating(self, data: list) -> dict:
-        return self._assemble_input_for_training(data)
-
-    def _assemble_input_for_testing(self, data: list) -> dict:
-        return self._assemble_input_for_training(data)
+    def _pretrain(self, train_dataloader: DataLoader, record) -> None:
+        record.phase("pretraining")
+        self.model.train()
+        for _ in range(self.pretrain_epochs):
+            if self._stop_before_backtest_epoch(record):
+                break  # the training loop meets the same limit and reports it
+            for data in train_dataloader:
+                self.optimizer.zero_grad()
+                results = self.model(self._assemble_input_for_training(data), pretrain=True)
+                results["loss"].sum().backward()
+                self.optimizer.step()
+                record.step(results)
+        record.phase("training")
 
     def fit(
         self,
@@ -189,13 +251,7 @@ class TSLANet(BaseNNImputer):
         file_type: str = "hdf5",
     ) -> None:
         # Step 1: wrap the input data with classes Dataset and DataLoader
-        train_dataset = BaseDataset(
-            train_set,
-            return_X_ori=False,
-            return_X_pred=False,
-            return_y=False,
-            file_type=file_type,
-        )
+        train_dataset = DatasetForSAITS(train_set, return_X_ori=False, return_y=False, file_type=file_type)
         train_dataloader = DataLoader(
             train_dataset,
             batch_size=self.batch_size,
@@ -206,13 +262,7 @@ class TSLANet(BaseNNImputer):
         if val_set is not None:
             if not key_in_data_set("X_ori", val_set):
                 raise ValueError("val_set must contain 'X_ori' for model validation.")
-            val_dataset = BaseDataset(
-                val_set,
-                return_X_ori=False,
-                return_X_pred=False,
-                return_y=False,
-                file_type=file_type,
-            )
+            val_dataset = DatasetForSAITS(val_set, return_X_ori=True, return_y=False, file_type=file_type)
             val_dataloader = DataLoader(
                 val_dataset,
                 batch_size=self.batch_size,
