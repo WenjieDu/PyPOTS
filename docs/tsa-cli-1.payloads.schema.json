@@ -3764,6 +3764,16 @@
                 "baseline": {
                   "type": "string"
                 },
+                "blocks": {
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-unit": "blocks"
+                },
+                "blocks_won": {
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-unit": "blocks"
+                },
                 "feature": {
                   "type": "string"
                 },
@@ -4180,6 +4190,16 @@
               "properties": {
                 "baseline": {
                   "type": "string"
+                },
+                "blocks": {
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-unit": "blocks"
+                },
+                "blocks_won": {
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-unit": "blocks"
                 },
                 "feature": {
                   "type": "string"
@@ -4755,6 +4775,16 @@
                 "baseline": {
                   "type": "string"
                 },
+                "blocks": {
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-unit": "blocks"
+                },
+                "blocks_won": {
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-unit": "blocks"
+                },
                 "interval_95": {
                   "items": {
                     "type": "number",
@@ -5162,6 +5192,16 @@
               "properties": {
                 "baseline": {
                   "type": "string"
+                },
+                "blocks": {
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-unit": "blocks"
+                },
+                "blocks_won": {
+                  "minimum": 0,
+                  "type": "integer",
+                  "x-unit": "blocks"
                 },
                 "interval_95": {
                   "items": {
