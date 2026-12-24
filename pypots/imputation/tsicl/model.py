@@ -172,6 +172,7 @@ class TSICL(BaseImputer):
         imputed_data = impute_with_tsicl(
             imputer=self.model,
             X=X,
+            max_context_length=self.max_context_length,
             batch_size=self.batch_size,
             device=self.device,
             point_estimator=self.point_estimator,

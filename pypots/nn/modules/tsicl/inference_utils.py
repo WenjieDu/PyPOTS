@@ -303,8 +303,8 @@ def prepare_context_tensors(grid: torch.Tensor, series_c: torch.Tensor) -> dict[
             grid_i = torch.cat(
                 [grid[idx][~is_missing_mask].squeeze(-1), torch.ones(mis_len).to(sample.device)]
             ).unsqueeze(-1)
-            out = complete_nans(series_i, grid_i)
-            series_i, grid_i = out["values"], out["coords"]
+            out = complete_nans(series_i[None], grid_i[None])
+            series_i, grid_i = out["values"][0], out["coords"][0]
         else:
             series_i, grid_i = series_c[idx][~is_missing_mask], grid[idx][~is_missing_mask]
 
