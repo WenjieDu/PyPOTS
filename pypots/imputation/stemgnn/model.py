@@ -45,14 +45,13 @@ class StemGNN(BaseNNImputer):
         block's residual. Fix this setting before hyperparameter search.
 
     d_model :
-        The dimension of the embedding layer and the model.
+        Hidden width of the temporal GRU and its query and key projections. Each variable is one graph node.
 
     dropout :
         The dropout rate for the model.
 
     leaky_rate :
-        Negative slope of the LeakyReLU used to compute graph attention scores.
-        Suggested tuning range: 0.01 to 0.3 (log).
+        Retained for compatibility. Scaled dot-product attention does not use a negative slope.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

@@ -110,6 +110,11 @@ or evaluate feasible pairs as separate fixed configurations.
   width per head. For models with explicit ``d_k`` and ``d_v``, start
   with positive widths of ``d_model // n_heads`` when the dimensions divide
   evenly and check the model's constructor before varying them.
+* **StemGNN graph.** Each variable is a node. A shared affine map combines
+  its value and observation mask. The last GRU state of each series supplies
+  the query and key for one graph per batch (Section 4.2). Set ``d_model``
+  for the hidden width. A single series has no edges and keeps its temporal
+  signal. Retrain checkpoints that used hidden channels as nodes.
 * **FEDformer decomposition.** Set ``moving_avg_window_size`` to a positive
   integer for one moving average or to ``[7, 12, 14, 24, 48]`` for the mixture
   in Appendix E.5. For imputation and anomaly detection, ``recommend``

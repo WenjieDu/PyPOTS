@@ -1772,7 +1772,8 @@ CATALOG = [
         "inputs": [{"name": "x", "shape": ["B", "L", "D"]}],
         "call_kwargs": {},
         "output": {"shape": ["B", "horizon", "D"], "select": 0},
-        "notes": "The channel graph is estimated for the batch. The selected output is the forecast.",
+        "notes": "Each input channel is a node in one graph per batch. The output is the forecast. "
+        "leaky_rate is accepted for compatibility and has no effect.",
         "test_dims": {"B": 3, "L": 7, "D": 5},
         "test_params": {"horizon": 3},
     },

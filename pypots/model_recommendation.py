@@ -396,6 +396,8 @@ def recommend_hyperparams(
         "saving_path": f"./results/{model_name.lower()}",
         "model_saving_strategy": "best",
     }
+    if model_name_upper == "STEMGNN":
+        config["model"].pop("leaky_rate", None)  # Eq. 3 uses scaled dot-product attention.
     if model_name_upper == "MRNN":
         # The default of main_mrnn.py. At the 0.001 of PyPOTS it hardly learns within these epochs.
         training_config["optimizer"] = {"name": "Adam", "lr": 0.01}
