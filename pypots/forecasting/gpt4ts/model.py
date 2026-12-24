@@ -121,11 +121,6 @@ class GPT4TS(BaseNNForecaster):
     verbose :
         Whether to print out the training logs during the training process.
 
-    Notes
-    -----
-    The temporal embedding receives the history mask; fixed embedding indexes at least four columns (five for
-    freq=t). Other embedding modes have their own width requirements.
-
     Capabilities
     ------------
     training : pretrained_finetune
