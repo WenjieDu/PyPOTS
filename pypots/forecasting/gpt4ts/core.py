@@ -69,7 +69,7 @@ class _GPT4TS(ModelCore):
 
         # GPT4TS backbone processing
         forecasting_result = self.backbone(X)
-        # the raw output has length = n_steps+n_pred_steps, we only need the last n_pred_steps
+        # the short-term output has length = n_steps+n_pred_steps, we only need the last n_pred_steps
         forecasting_result = forecasting_result[:, -self.n_pred_steps :]
 
         results = {

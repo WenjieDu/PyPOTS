@@ -49,13 +49,17 @@ class BackboneGPT4TS(nn.Module):
         d_model = 768  # GPT2's hidden size
 
         self.padding_patch_layer = nn.ReplicationPad1d((0, patch_stride))
-        self.enc_embedding = DataEmbedding(
-            n_features,
-            d_model,
-            embed,
-            freq,
-            dropout,
-        )
+        if task_name == "long_term_forecast":  # its tokens are patches of single channels
+            assert patch_size <= n_steps, f"patch_size {patch_size} must not be larger than n_steps {n_steps}"
+            self.n_patches = (n_steps - patch_size) // patch_stride + 2
+        else:
+            self.enc_embedding = DataEmbedding(
+                n_features,
+                d_model,
+                embed,
+                freq,
+                dropout,
+            )
 
         self.gpt2, source = load_pretrained_backbone(
             GPT2Model,
@@ -72,7 +76,10 @@ class BackboneGPT4TS(nn.Module):
             else:
                 param.requires_grad = False
 
-        if task_name == "long_term_forecast" or task_name == "short_term_forecast":
+        if task_name == "long_term_forecast":
+            self.in_layer = nn.Linear(patch_size, d_model)
+            self.out_layer = nn.Linear(d_model * self.n_patches, n_pred_steps)
+        elif task_name == "short_term_forecast":
             self.predict_linear_pre = nn.Linear(n_steps, n_pred_steps + n_steps)
             self.predict_linear = nn.Linear(patch_size, n_features)
             self.ln = nn.LayerNorm(d_ffn)
@@ -134,16 +141,19 @@ class BackboneGPT4TS(nn.Module):
         stdev = torch.sqrt(torch.var(x_enc, dim=1, keepdim=True, unbiased=False) + 1e-5)
         x_enc /= stdev
 
+        if self.task_name == "long_term_forecast":  # each channel alone, as a sequence of patches (App. D.2)
+            n_channels = x_enc.shape[-1]
+            patches = self.padding_patch_layer(rearrange(x_enc, "b l m -> b m l"))
+            patches = patches.unfold(dimension=-1, size=self.patch_size, step=self.patch_stride)
+            enc_out = self.in_layer(rearrange(patches, "b m n p -> (b m) n p"))
+            dec_out = self.gpt2(inputs_embeds=enc_out).last_hidden_state
+            dec_out = rearrange(self.out_layer(dec_out.flatten(1)), "(b m) l -> b l m", m=n_channels)
+            return (dec_out * stdev + means)[:, :, : self.n_pred_features]
+
         # embedding
         enc_out = self.enc_embedding(x_enc, x_mark_enc)  # [B,T,C]
         enc_out = self.predict_linear_pre(enc_out.permute(0, 2, 1)).permute(0, 2, 1)  # align temporal dimension
         enc_out = torch.nn.functional.pad(enc_out, (0, 768 - enc_out.shape[-1]))
-
-        # enc_out = rearrange(enc_out, 'b l m -> b m l')
-        # enc_out = self.padding_patch_layer(enc_out)
-        # enc_out = enc_out.unfold(dimension=-1, size=self.patch_size, step=self.patch_stride)
-        # enc_out = self.predict_linear(enc_out)
-        # enc_out = rearrange(enc_out, 'b m n p -> b n (m p)')
 
         dec_out = self.gpt2(inputs_embeds=enc_out).last_hidden_state
         dec_out = dec_out[:, :, : self.d_ffn]

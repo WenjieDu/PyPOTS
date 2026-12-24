@@ -377,6 +377,24 @@ def test_moment_hides_patches_in_training_only():
     assert torch.equal(network(inputs)["reconstruction"], network(inputs)["reconstruction"])
 
 
+@pytest.mark.parametrize("term, patch_size, mixes", [("long", 2, False), ("long", 4, False), ("short", 4, True)])
+def test_gpt4ts_reads_patches_of_single_channels_in_the_long_term(term, patch_size, mixes):
+    with tiny_gpt2(GPT4TS_WIDTH):
+        model = GPT4TS(N_STEPS, N_FEATURES, 4, 2, term, patch_size, 2, 1, True, 8, 0, **QUIET).model.eval()
+    lengths = []
+    model.backbone.gpt2.register_forward_pre_hook(
+        lambda module, args, kwargs: lengths.append(kwargs["inputs_embeds"].shape[1]), with_kwargs=True
+    )
+    X = torch.randn(2, N_STEPS, N_FEATURES)
+    changed = X.clone()
+    changed[..., 2] = torch.randn(2, N_STEPS)
+    with torch.no_grad():
+        before, after = model({"X": X})["forecasting"], model({"X": changed})["forecasting"]
+    assert before.shape == (2, 4, 2)
+    assert torch.equal(before, after) is not mixes
+    assert lengths[0] == (N_STEPS + 4 if mixes else (N_STEPS - patch_size) // 2 + 2)
+
+
 def test_gpt4ts_forecasts_a_single_variable():
     with tiny_gpt2(GPT4TS_WIDTH):
         model = GPT4TS(N_STEPS, 1, 4, 1, "short", 4, 2, 1, True, 8, 0, **QUIET)
