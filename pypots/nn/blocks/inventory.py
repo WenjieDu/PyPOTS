@@ -18,6 +18,7 @@ _MODULES_ROOT = Path(__file__).resolve().parents[1] / "modules"
 EXCLUDED = {
     "autoformer.AutoformerDecoderLayer": "Other: the constructor requires configured self- and cross-correlation operator modules.",
     "autoformer.AutoformerEncoderLayer": "Internal sublayer of autoformer_encoder: requires a configured correlation operator.",
+    "autoformer.DecompositionEncoder": "Internal part of autoformer_encoder and fedformer_encoder: takes configured decomposition layers.",
     "autoformer.SeasonalLayerNorm": "Internal sublayer of autoformer_encoder: channel normalization followed by temporal centering.",
     "brits.BackboneRITS": "Other: one direction of BRITS; brits_backbone runs both directions.",
     "crli.BackboneCRLI": "Training-specific: jointly returns adversarial predictions, reconstructions and clustering embeddings.",

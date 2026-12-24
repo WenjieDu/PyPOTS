@@ -33,9 +33,11 @@ from pypots.imputation import (
     TSLANet,
 )
 from pypots.imputation.grud.data import DatasetForGRUD
+from pypots.nn.modules.autoformer import AutoformerEncoder
 from pypots.nn.modules.autoformer.layers import AutoCorrelation
 from pypots.nn.modules.crli.layers import MultiRNNCell
 from pypots.nn.modules.csai import BackboneBCSAI
+from pypots.nn.modules.fedformer import FEDformerEncoder
 from pypots.nn.modules.fedformer.layers import FourierBlock, FourierCrossAttention, MultiWaveletTransform
 from pypots.nn.modules.informer.layers import ProbAttention
 from pypots.nn.modules.nonstationary_transformer.layers import DeStationaryAttention
@@ -286,6 +288,21 @@ def test_attention_operators_return_the_layout_of_their_inputs(operator):
     moved = operator(x, x, x, tau=None, delta=None)[0]
     if not isinstance(operator, MultiWaveletTransform):  # it mixes the heads
         assert (moved[:, :, 0] - output[:, :, 0]).abs().mean() > (moved[:, :, 1] - output[:, :, 1]).abs().mean()
+
+
+@pytest.mark.parametrize("model", ["Autoformer", "FEDformer"])
+def test_decomposition_encoders_return_the_trend_that_they_remove(model):
+    outputs = {}
+    for with_trend in (True, False):
+        torch.manual_seed(0)
+        if model == "Autoformer":
+            encoder = AutoformerEncoder(2, 8, 2, 16, 1, 3, 0.0, with_trend=with_trend)
+        else:
+            encoder = FEDformerEncoder(12, 2, 8, 2, 16, 3, 0.0, modes=3, mode_select="low", with_trend=with_trend)
+        x = torch.randn(4, 12, 8) + 5 * torch.randn(4, 1, 8)  # every sample has its own level
+        outputs[with_trend] = encoder.eval()(x)[0].mean(dim=1)
+    torch.testing.assert_close(outputs[False], torch.zeros(4, 8), atol=1e-5, rtol=0)  # what a decoder expects
+    assert outputs[True].std(dim=0).min() > 1
 
 
 @pytest.mark.parametrize("n_steps,windows", [(16, [2, 2]), (24, [24])])
