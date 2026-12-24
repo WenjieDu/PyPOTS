@@ -45,7 +45,7 @@ def compute_intervals(data):
                 all_intervals.extend(intervals)
 
         # Compute the median interval for the current variable
-        intervals_list[v] = np.median(all_intervals) if all_intervals else np.nan
+        intervals_list[v] = np.median(all_intervals) if all_intervals else 0.0
 
     return intervals_list
 
@@ -90,7 +90,7 @@ def non_uniform_sample(data, removal_percent, pre_replacement_probabilities=None
         and D is the number of features. Missing values should be indicated with NaNs.
 
     removal_percent : float
-        The percentage of observed values to be removed randomly from the dataset.
+        The fraction of observed values to be removed randomly from the dataset. With 0, all of them are kept.
 
     pre_replacement_probabilities : np.ndarray, optional
         Pre-defined replacement probabilities for each feature. If provided, this will be used to determine
@@ -113,9 +113,11 @@ def non_uniform_sample(data, removal_percent, pre_replacement_probabilities=None
     values = copy.deepcopy(data)
 
     # Generate missing values based on replacement probabilities
-    values, replacement_probabilities = mnar_nonuniform(
-        values, removal_percent, pre_replacement_probabilities, increase_factor
-    )
+    replacement_probabilities = pre_replacement_probabilities
+    if removal_percent:
+        values, replacement_probabilities = mnar_nonuniform(
+            values, removal_percent, pre_replacement_probabilities, increase_factor
+        )
 
     # Generate records and features for each sample
     for i in range(data.shape[0]):
@@ -309,11 +311,7 @@ class DatasetForCSAI(BaseDataset):
         if self.return_y:
             sample.append(self.y[idx].to(torch.long))
 
-        return {
-            "sample": sample,
-            "replacement_probabilities": self.replacement_probabilities,
-            "intervals": self.intervals,
-        }
+        return {"sample": sample}
 
     def _fetch_data_from_file(self, idx: int) -> Iterable:
         raise NotImplementedError(
