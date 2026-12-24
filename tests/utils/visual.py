@@ -12,6 +12,7 @@ import matplotlib
 import matplotlib.pyplot as plt
 import numpy as np
 import pytest
+import scipy.stats as st
 
 from pypots.utils import visual
 from pypots.utils.visual.attention_map import plot_attention
@@ -395,6 +396,16 @@ def test_clustering_helpers():
     half_width = 4 * np.tan(0.475 * np.pi)
     np.testing.assert_allclose(result["CI_high"], np.array([4, 6]) + half_width)
     np.testing.assert_allclose(result["CI_low"], np.array([4, 6]) - half_width)
+
+
+def test_cluster_means_interval_with_missing_values():
+    series = np.array([[1, 2], [2, np.nan], [4, 6], [7, np.nan], [8, 13]])
+    result = visual.clustering.get_cluster_means({0: {0: series.tolist()}})[0][0]
+
+    for step, observed in enumerate([series[:, 0], np.array([2, 6, 13])]):
+        low, high = st.t.interval(0.95, len(observed) - 1, loc=observed.mean(), scale=st.sem(observed))
+        np.testing.assert_allclose([result["CI_low"][step], result["CI_high"][step]], [low, high])
+    assert result["n"] == 5
 
 
 def test_plot_gap_lengths_without_missingness():
