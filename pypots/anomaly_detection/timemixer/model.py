@@ -213,6 +213,7 @@ class TimeMixer(BaseNNDetector):
             apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
+            task_name="anomaly_detection",
         )
 
         self._send_model_to_given_device()

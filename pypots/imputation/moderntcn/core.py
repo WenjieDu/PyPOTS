@@ -104,7 +104,8 @@ class _ModernTCN(ModelCore):
         if calc_criterion:
             if self.training:  # if in the training mode (the training stage), return loss result from training_loss
                 # `loss` is always the item for backward propagating to update the model
-                loss = self.training_loss(reconstruction, X, missing_mask)
+                # the values hidden from the network are the target, as in the paper and the official code
+                loss = self.training_loss(reconstruction, inputs["X_ori"], inputs["indicating_mask"])
                 results["loss"] = loss
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric
                 X_ori, indicating_mask = inputs["X_ori"], inputs["indicating_mask"]

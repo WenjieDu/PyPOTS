@@ -26,9 +26,11 @@ class _TimesNet(ModelCore):
         apply_nonstationary_norm,
         training_loss: Criterion,
         validation_metric: Criterion,
+        task_name: str = "imputation",
     ):
         super().__init__()
 
+        self.task_name = task_name
         self.seq_len = n_steps
         self.n_layers = n_layers
         self.apply_nonstationary_norm = apply_nonstationary_norm
@@ -94,7 +96,10 @@ class _TimesNet(ModelCore):
         if calc_criterion:
             if self.training:  # if in the training mode (the training stage), return loss result from training_loss
                 # `loss` is always the item for backward propagating to update the model
-                loss = self.training_loss(reconstruction, X, missing_mask)
+                if self.task_name == "anomaly_detection":  # a detector learns to reconstruct its input
+                    loss = self.training_loss(reconstruction, X, missing_mask)
+                else:  # an imputer learns from the values hidden from it, as in the official code
+                    loss = self.training_loss(reconstruction, inputs["X_ori"], inputs["indicating_mask"])
                 results["loss"] = loss
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric
                 X_ori, indicating_mask = inputs["X_ori"], inputs["indicating_mask"]
