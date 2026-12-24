@@ -25,7 +25,7 @@ class Reformer(BaseNNImputer):
     From the original paper: Reformer modifies Transformer architecture to reduce the computational and memory costs
     of long-sequence processing. Locality-sensitive hashing approximates attention by grouping similar queries and
     keys. Reversible residual layers reconstruct activations during backpropagation instead of storing every layer
-    output.
+    output. This implementation has the approximate attention with ordinary residual layers.
 
     See :ref:`hyperparameter-tuning` for common settings.
 

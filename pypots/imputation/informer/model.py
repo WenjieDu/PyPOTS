@@ -23,7 +23,8 @@ class Informer(BaseNNImputer):
 
     From the original paper: Informer is a Transformer architecture for long sequence forecasting. Its ProbSparse
     self-attention selects informative queries and the encoder distills representations between layers. A
-    generative-style decoder produces the output sequence in a single forward operation.
+    generative-style decoder produces the output sequence in a single forward operation. This implementation uses the
+    encoder only, without the distilling, because its output needs all time steps.
 
     See :ref:`hyperparameter-tuning` for common settings.
 
@@ -53,9 +54,6 @@ class Informer(BaseNNImputer):
 
     dropout :
         The dropout rate for the model.
-
-    distil :
-        Whether to use distilling in encoder.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
