@@ -15,9 +15,9 @@ from ..transformer.attention import AttentionOperator
 class DeStationaryAttention(AttentionOperator):
     """De-stationary Attention"""
 
-    def __init__(self, temperature: float, attn_dropout: float = 0.1):
+    def __init__(self, temperature: float | None = None, attn_dropout: float = 0.1):
         super().__init__()
-        self.temperature = temperature
+        self.temperature = temperature  # a factor of the scores, 1 / sqrt(d_k) by default
         self.dropout = nn.Dropout(attn_dropout)
 
     def forward(
@@ -46,8 +46,7 @@ class DeStationaryAttention(AttentionOperator):
             scores.masked_fill_(attn_mask, -torch.inf)
 
         attn = self.dropout(torch.softmax(temperature * scores, dim=-1))
-        V = torch.einsum("bhls,bshd->blhd", attn, v)
-        output = V.contiguous()
+        output = torch.einsum("bhls,bshd->bhld", attn, v)  # the layout that MultiHeadAttention merges the heads from
 
         return output, attn
 

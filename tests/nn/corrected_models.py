@@ -21,6 +21,7 @@ from pypots.imputation import (
     TOTEM,
     Koopa,
     ModernTCN,
+    NonstationaryTransformer,
     TimeMixer,
     TimeMixerPP,
     TimesNet,
@@ -232,6 +233,24 @@ def test_gpvae_draws_from_its_posterior(kernel):
     assert torch.equal(network(inputs)["imputation"], network(inputs)["imputation"])
     network.train()
     assert torch.isfinite(network(inputs, calc_criterion=True)["loss"])
+
+
+def test_nonstationary_transformer_attends_to_all_steps_of_the_stationarized_series():
+    network = NonstationaryTransformer(N_STEPS, N_FEATURES, 1, 8, 2, 8, [8], 1, **QUIET).model.eval()
+    for learner in (network.tau_learner, network.delta_learner):  # tau = 1 and delta = 0: plain attention remains
+        for weight in learner.parameters():
+            torch.nn.init.zeros_(weight)
+    q, k, v = torch.randn(3, 2, N_STEPS, 2, 4)  # [batch, step, head, d_k]
+    output, _ = network.encoder.enc_layer_stack[0].slf_attn.attention_operator(q, k, v, tau=None, delta=None)
+    expected = torch.nn.functional.scaled_dot_product_attention(*(x.transpose(1, 2) for x in (q, v, k)))
+    torch.testing.assert_close(output, expected)
+
+    X, mask = torch.randn(2, N_STEPS, N_FEATURES), torch.ones(2, N_STEPS, N_FEATURES)
+    base = network({"X": X, "missing_mask": mask})["reconstruction"]
+    moved = network({"X": 3 * X + 5, "missing_mask": mask})["reconstruction"]
+    torch.testing.assert_close(moved, 3 * base + 5, atol=1e-4, rtol=1e-4)
+    first = network.encoder(torch.eye(8)[None], tau=None, delta=None)[1][0][0, :, 0]
+    assert (first > 0).all()  # step 0 attends to the later steps too
 
 
 def test_moment_hides_patches_in_training_only():

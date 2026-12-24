@@ -89,7 +89,7 @@ class _NonstationaryTransformer(ModelCore):
         calc_criterion: bool = False,
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
-        _X_enc, means, stdev = nonstationary_norm(X, missing_mask)
+        X_enc, means, stdev = nonstationary_norm(X, missing_mask)
 
         tau = self.tau_learner(X, stdev).exp()
         delta = self.delta_learner(X, means)
@@ -99,7 +99,7 @@ class _NonstationaryTransformer(ModelCore):
         # the input data is missing, and this may hurt the model's imputation performance. Therefore, I apply the
         # SAITS embedding method to project the concatenation of features and masks into a hidden space, as well as
         # the output layers to project back from the hidden space to the original space.
-        enc_out = self.saits_embedding(X, missing_mask)
+        enc_out = self.saits_embedding(X_enc, missing_mask)
 
         # NonstationaryTransformer encoder processing
         enc_out, _attns = self.encoder(enc_out, tau=tau, delta=delta)
