@@ -7,9 +7,8 @@ for two-input blocks. Shapes list axes in tensor order.
 Layout describes the input and, unless overridden on the output, the result.
 The swap layout accepts either rank-three series layout and flips it.
 The any layout accepts inputs that share one layout and keeps it.
-Projected attention uses [batch, time, head, width] (heads-time-first),
-[batch, head, time, width] (heads-first), or [batch, head, width, time]
-(head-channels-first).
+Projected attention uses [batch, time, head, width] (heads-time-first) or
+[batch, head, time, width] (heads-first).
 
 ``mixes_channels`` states whether one output value can depend on more than one
 channel (feature) of the series the block receives. Blocks that fold channels
@@ -258,9 +257,8 @@ CATALOG = [
             {"name": "v", "shape": ["B", "M", "C", "D"]},
         ],
         "call_kwargs": {},
-        "output": {"shape": ["B", "C", "D", "L"], "select": 0, "layout": "head-channels-first"},
-        "notes": "Uses the key spectra as values. Wire the value input to the same reference as the key. The result is "
-        "[batch, head, width, time].",
+        "output": {"shape": ["B", "L", "C", "D"], "select": 0},
+        "notes": "Uses the key spectra as values. Wire the value input to the same reference as the key.",
         "test_dims": {"B": 3, "L": 7, "M": 9, "C": 2, "D": 4, "E": 3},
         "test_params": {},
     },
@@ -2212,8 +2210,8 @@ CATALOG = [
             {"name": "v", "shape": ["B", "M", "C", "E"]},
         ],
         "call_kwargs": {},
-        "output": {"shape": ["B", "C", "L", "E"], "select": 0, "layout": "heads-first"},
-        "notes": "Inputs are time-first within the batch. Output is [batch, head, time, value width].",
+        "output": {"shape": ["B", "L", "C", "E"], "select": 0},
+        "notes": "Inputs and output are time-first within the batch.",
         "test_dims": {"B": 3, "L": 7, "M": 9, "C": 2, "D": 4, "E": 3},
         "test_params": {},
     },

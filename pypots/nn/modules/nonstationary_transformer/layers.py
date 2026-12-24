@@ -46,7 +46,7 @@ class DeStationaryAttention(AttentionOperator):
             scores.masked_fill_(attn_mask, -torch.inf)
 
         attn = self.dropout(torch.softmax(temperature * scores, dim=-1))
-        output = torch.einsum("bhls,bshd->bhld", attn, v)  # the layout that MultiHeadAttention merges the heads from
+        output = torch.einsum("bhls,bshd->blhd", attn, v)
 
         return output, attn
 

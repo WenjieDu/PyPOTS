@@ -214,9 +214,8 @@ def _channel_lanes(tensor, layout, batch):
         return tensor[: tensor.shape[0] // batch].unbind()
     if layout == "heads-time-first":
         return tuple(lane for head in tensor[0].unbind(1) for lane in head.unbind(1))
-    if layout in {"heads-first", "head-channels-first"}:
-        axis = 1 if layout == "heads-first" else 0
-        return tuple(lane for head in tensor[0].unbind() for lane in head.unbind(axis))
+    if layout == "heads-first":
+        return tuple(lane for head in tensor[0].unbind() for lane in head.unbind(1))
     return tensor[0].unbind(1 if layout in {"time-first", "swap", "any"} else 0)
 
 
