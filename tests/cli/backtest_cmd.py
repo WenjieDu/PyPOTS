@@ -536,6 +536,8 @@ def test_baselines_only_lifecycle(source_plan, tmp_path, monkeypatch):
     report = ["backtest", "report", "--run", str(run), "--output", str(tmp_path / "report.md")]
     assert CliRunner().invoke(cli, report).exit_code == 0
     assert CliRunner().invoke(cli, [*report, "--check"]).exit_code == 0
+    opening = (tmp_path / "report.md").read_text().split("\n\n")[1]
+    assert opening.startswith("In the test period, the forecasts of `") and "`persistence`, which repeats" in opening
 
     assert not _invoke([*show, "summary", "--json"], response=True)["next_steps"]
     denied = CliRunner().invoke(cli, add_candidates[1:])
