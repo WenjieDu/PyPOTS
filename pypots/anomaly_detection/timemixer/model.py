@@ -48,8 +48,8 @@ class TimeMixer(BaseNNDetector):
         The dimension of the feed-forward network.
 
     top_k : int
-        The number of top-k frequency amplitudes selected in frequency domain operations.
-        Suggested tuning range: 1 to 6 (linear). For dft_decomp, cap at the number of bins on the transformed axis.
+        For dft_decomp, keep the strongest nonzero temporal frequencies per sample and channel.
+        Suggested tuning range: 1 to 6 (linear). Each scale uses at most half its length, rounded down.
 
     dropout : float, optional
         The dropout rate for the model. Default is 0.
