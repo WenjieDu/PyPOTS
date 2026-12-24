@@ -120,6 +120,15 @@ class TS2Vec(BaseNNClassifier):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Notes
+    -----
+    :meth:`predict` fits a downstream classifier on the training representations, so they are stored in the model
+    checkpoint together with the encoder weights. A checkpoint written during training, i.e. with
+    ``model_saving_strategy`` set to ``"better"`` or ``"all"``, is written before those representations are collected:
+    it can be loaded, but it cannot predict. Only the checkpoint saved after :meth:`fit` returns, which is what the
+    ``"best"`` strategy writes, contains them. Because the representations are stored with the weights, the file grows
+    with the training set.
     """
 
     def __init__(
@@ -259,6 +268,12 @@ class TS2Vec(BaseNNClassifier):
             The type of the given file if train_set and val_set are path strings.
 
         """
+        # Reset the fitted representations at the start of every fit: the "better" and "all" strategies write
+        # checkpoints during training, and those files must not carry the representations of a previous fit, which
+        # would pair them with an encoder trained on different data.
+        self.train_reprs = None
+        self.train_labels = None
+
         # Step 1: wrap the input data with classes Dataset and DataLoader
         train_dataset = BaseDataset(
             train_set,
@@ -325,6 +340,12 @@ class TS2Vec(BaseNNClassifier):
         if "train_reprs" in extra_tensors and "train_labels" in extra_tensors:
             self.train_reprs = extra_tensors["train_reprs"].cpu().numpy()
             self.train_labels = extra_tensors["train_labels"].cpu().numpy()
+        else:
+            # A file without stored representations must not keep the ones this instance already has: predict()
+            # would fit the downstream classifier on them while using the loaded encoder, and return wrong classes
+            # without a warning.
+            self.train_reprs = None
+            self.train_labels = None
 
     @torch.no_grad()
     def predict(
