@@ -6,37 +6,29 @@
 import torch
 import torch.nn.functional as F
 from torch import nn
-from torch.autograd import Variable
 from torch.nn.parameter import Parameter
 
 
 class ImplicitImputation(nn.Module):
-    def __init__(self, d_input: int):
+    """Fill the gaps with one learned value for each time step and feature, and keep the observed values (Eq. 5)."""
+
+    def __init__(self, n_steps: int, d_input: int):
         super().__init__()
-        self.projection_layer = nn.Linear(d_input, d_input, bias=False)
+        self.expected_values = Parameter(torch.zeros(n_steps, d_input))
 
     def forward(self, X: torch.Tensor, missing_mask: torch.Tensor) -> torch.Tensor:
-        imputation = self.projection_layer(X)
-        imputed_X = X * missing_mask + imputation * (1 - X)
-        return imputed_X
+        return X * missing_mask + self.expected_values * (1 - missing_mask)
 
 
 class PeepholeLSTMCell(nn.LSTMCell):
     """
-    Notes
-    -----
-    This implementation is adapted from https://gist.github.com/Kaixhin/57901e91e5c5a8bac3eb0cbbdd3aba81
-
+    An LSTM cell whose gates also see their own cell state, each through one weight (Gers et al., 2002). The input and
+    the forget gate see the previous cell state, and the output gate sees the new one.
     """
 
     def __init__(self, input_size: int, hidden_size: int, bias: bool = True):
         super().__init__(input_size, hidden_size, bias)
-        self.weight_ch = Parameter(torch.Tensor(3 * hidden_size, hidden_size))
-        if bias:
-            self.bias_ch = Parameter(torch.Tensor(3 * hidden_size))
-        else:
-            self.register_parameter("bias_ch", None)
-        self.register_buffer("wc_blank", torch.zeros(hidden_size))
+        self.peepholes = Parameter(torch.empty(3, hidden_size))  # of the input, the forget and the output gate
         self.reset_parameters()
 
     def forward(
@@ -49,31 +41,12 @@ class PeepholeLSTMCell(nn.LSTMCell):
             hx = (zeros, zeros)
 
         h, c = hx
+        weighted = F.linear(X, self.weight_ih, self.bias_ih) + F.linear(h, self.weight_hh, self.bias_hh)
+        i, f, g, o = weighted.chunk(4, dim=1)
+        peephole_i, peephole_f, peephole_o = self.peepholes
 
-        wx = F.linear(X, self.weight_ih, self.bias_ih)
-        wh = F.linear(h, self.weight_hh, self.bias_hh)
-        wc = F.linear(c, self.weight_ch, self.bias_ch)
-
-        wxhc = (
-            wx
-            + wh
-            + torch.cat(
-                (
-                    wc[:, : 2 * self.hidden_size],
-                    Variable(self.wc_blank).expand_as(h),
-                    wc[:, 2 * self.hidden_size :],
-                ),
-                dim=1,
-            )
-        )
-
-        i = torch.sigmoid(wxhc[:, : self.hidden_size])
-        f = torch.sigmoid(wxhc[:, self.hidden_size : 2 * self.hidden_size])
-        g = torch.tanh(wxhc[:, 2 * self.hidden_size : 3 * self.hidden_size])
-        o = torch.sigmoid(wxhc[:, 3 * self.hidden_size :])
-
-        c = f * c + i * g
-        h = o * torch.tanh(c)
+        c = torch.sigmoid(f + peephole_f * c) * c + torch.sigmoid(i + peephole_i * c) * torch.tanh(g)
+        h = torch.sigmoid(o + peephole_o * c) * torch.tanh(c)
         return h, c
 
 
@@ -93,9 +66,10 @@ class GMMLayer(nn.Module):
         assert mu.shape == self.mu_c_unscaled.shape
         assert var.shape == self.var_c_unscaled.shape
         assert phi.shape == self.phi_c_unscaled.shape
-        self.mu_c_unscaled = torch.nn.Parameter(mu)
-        self.var_c_unscaled = torch.nn.Parameter(var)
-        self.phi_c_unscaled = torch.nn.Parameter(phi)
+        with torch.no_grad():  # in place, so that the optimizer goes on training them
+            self.mu_c_unscaled.copy_(mu)
+            self.var_c_unscaled.copy_(var)
+            self.phi_c_unscaled.copy_(phi)
 
     def forward(self) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         mu_c = self.mu_c_unscaled

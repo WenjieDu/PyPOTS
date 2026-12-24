@@ -98,9 +98,8 @@ class _VaDER(nn.Module):
             "imputation_latent": X_reconstructed,
         }
 
-        # calculate the reconstruction loss
-        unscaled_reconstruction_loss = calc_mse(X_reconstructed, X, missing_mask)
-        reconstruction_loss = unscaled_reconstruction_loss * self.n_steps * self.d_input / missing_mask.sum()
+        # calculate the reconstruction loss over the observed values, in the scale of a whole sample (Eq. 4)
+        reconstruction_loss = calc_mse(X_reconstructed, X, missing_mask) * self.n_steps * self.d_input
 
         if pretrain:
             results["loss"] = reconstruction_loss
@@ -117,7 +116,7 @@ class _VaDER(nn.Module):
         ii, jj = torch.meshgrid(
             torch.arange(self.n_clusters, dtype=torch.int64, device=device),
             torch.arange(batch_size, dtype=torch.int64, device=device),
-            indexing="ij",
+            indexing="xy",  # all clusters of the first sample come first, as the shapes below expect
         )
         ii = ii.flatten()
         jj = jj.flatten()

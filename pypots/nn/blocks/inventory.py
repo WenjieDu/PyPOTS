@@ -163,7 +163,7 @@ EXCLUDED = {
     "usgan.UsganDiscriminator": "Training-specific: adversarial critic samples hint masks for missing-value discrimination.",
     "vader.BackboneVaDER": "Training-specific: samples a variational latent and returns mixture and posterior terms for clustering.",
     "vader.GMMLayer": "Training-specific: exposes mixture parameters initialized from a fitted GMM by a separate call.",
-    "vader.ImplicitImputation": "Other: multiplies the projected values by 1 - X, so it can change observed values.",
+    "vader.ImplicitImputation": "Other: holds one fill value per time step and feature, started from the means of the training set.",
     "vader.PeepholeLSTMCell": "Internal sublayer of BackboneVaDER: one recurrent step returning paired hidden and cell state.",
 }
 
