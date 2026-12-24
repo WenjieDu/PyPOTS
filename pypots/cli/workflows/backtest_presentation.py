@@ -167,12 +167,12 @@ def show_run(run, section, offset):
     return {**page, "csv": str(path)}
 
 
-def _value(value, markdown):
+def _value(value):
     if value is None:
         return "-"
     if isinstance(value, list):
-        return f"[{', '.join(_value(item, markdown) for item in value)}]"
-    if isinstance(value, float) and not markdown:
+        return f"[{', '.join(_value(item) for item in value)}]"
+    if isinstance(value, float):  # the receipts keep every digit
         return f"{value:.6g}"
     return str(value).replace("\r", " ").replace("\n", " ")
 
@@ -194,10 +194,7 @@ def table(section, rows, *, markdown=False):
     }
     titles = [labels.get(key, key.replace("_", " ").capitalize()) for key in columns]
     values = [
-        [
-            blocks_won(row) if key == "interval_95" and "blocks" in row else _value(row.get(key), markdown)
-            for key in columns
-        ]
+        [blocks_won(row) if key == "interval_95" and "blocks" in row else _value(row.get(key)) for key in columns]
         for row in rows
     ]
     if markdown:
@@ -210,6 +207,30 @@ def table(section, rows, *, markdown=False):
         "  ".join(cell.ljust(width) for cell, width in zip(row, widths, strict=True)).rstrip()
         for row in [titles, *values]
     )
+
+
+def _answer(tested):
+    """The test result in words, for a reader who knows none of the terms in the tables."""
+    name = tested["selected_method"]
+    simple = {"persistence": "repeats the last value", "seasonal_naive": "repeats the value one cycle earlier"}
+    error = tested["selected"]["metrics"]["macro_mae"]
+    lines = [
+        (
+            f"In the test period, the forecasts of `{name}` were off by {error:.4g} on average (macro MAE: in the units "
+            "of the data, and every series counts the same)."
+        )
+    ]
+    for baseline, row in tested["baselines"].items():
+        other = row["metrics"]["macro_mae"]
+        if baseline == name or not other:
+            continue
+        change = error / other - 1
+        verdict = f"{abs(change):.0%} {'smaller' if change < 0 else 'larger'} than that" if change else "the same"
+        lines.append(
+            f"`{baseline}`, which {simple.get(baseline, 'is a simple rule')}, was off by {other:.4g}: the error of "
+            f"`{name}` is {verdict}."
+        )
+    return " ".join([*lines, "The last table shows how sure each difference is."])
 
 
 def render_report(run, *, validation_only=False):
@@ -229,6 +250,7 @@ def render_report(run, *, validation_only=False):
     ]
     parts = [
         "## Backtest",
+        *([_answer(tested)] if tested else []),
         f"Selected method `{selection['selected_method']}`.",
         "### Validation",
         source("selection.json"),
