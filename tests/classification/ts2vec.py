@@ -8,6 +8,7 @@ Test cases for TS2Vec classification model.
 import os
 import unittest
 
+import numpy as np
 import pytest
 
 from pypots.classification import TS2Vec
@@ -118,6 +119,21 @@ class TestTS2Vec(unittest.TestCase):
 
         # test loading the saved model, not necessary, but need to test
         self.ts2vec.load(saved_model_path)
+
+        # a new instance classifies as the fitted one does, and an untrained one says what is missing
+        def small():
+            return TS2Vec(DATA["n_steps"], DATA["n_features"], 2, n_output_dims=8, d_hidden=8, n_layers=1, epochs=1)
+
+        fitted, restored = small(), small()
+        with self.assertRaisesRegex(ValueError, "Call fit"):
+            restored.predict(TEST_SET)
+        fitted.fit(TRAIN_SET)
+        path = os.path.join(self.saving_path, "small_ts2vec.pypots")
+        fitted.save(path, overwrite=True)
+        restored.load(path)
+        np.testing.assert_allclose(
+            restored.predict(TEST_SET)["classification_proba"], fitted.predict(TEST_SET)["classification_proba"]
+        )
 
     @pytest.mark.xdist_group(name="classification-ts2vec")
     def test_4_lazy_loading(self):

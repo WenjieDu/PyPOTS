@@ -197,7 +197,7 @@
   "classification/timesnet/model.py": [],
   "classification/ts2vec/__init__.py": [],
   "classification/ts2vec/model.py": [
-    ["TS2Vec.predict", "ValueError", "none", 1]
+    ["TS2Vec.predict", "ValueError", "none", 2]
   ],
   "cli/__init__.py": [],
   "cli/agent_contract.py": [

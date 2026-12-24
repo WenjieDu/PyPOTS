@@ -196,6 +196,23 @@ class TS2Vec(BaseNNClassifier):
         self.train_reprs = None
         self.train_labels = None
 
+    def _organize_content_to_save(self):
+        content = super()._organize_content_to_save()
+        if self.train_reprs is not None:  # predict() fits its classifier on them
+            content["model_state_dict"]["train_reprs"] = torch.from_numpy(self.train_reprs)
+            content["model_state_dict"]["train_labels"] = torch.from_numpy(self.train_labels)
+        return content
+
+    def _apply_checkpoint(self, loaded_file):
+        reprs = labels = None
+        if isinstance(loaded_file, dict) and isinstance(loaded_file.get("model_state_dict"), dict):
+            state = dict(loaded_file["model_state_dict"])
+            reprs, labels = state.pop("train_reprs", None), state.pop("train_labels", None)
+            loaded_file = {**loaded_file, "model_state_dict": state}
+        super()._apply_checkpoint(loaded_file)
+        self.train_reprs = None if reprs is None else reprs.cpu().numpy()
+        self.train_labels = None if labels is None else labels.cpu().numpy()
+
     def _assemble_input_for_training(self, data: list) -> dict:
         # fetch data
         (
@@ -296,13 +313,12 @@ class TS2Vec(BaseNNClassifier):
             )
 
         # Step 2: train the model and freeze it
+        self.train_reprs = self.train_labels = None  # those of an earlier fit do not belong to the new encoder
         self._train_model(train_dataloader, val_dataloader)
         self.model.load_state_dict(self.best_model_dict)
         self.model.eval()  # training masks half of the time steps, and the classifier needs the complete representations
 
-        # Step 3: save the model if necessary
-        self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
-
+        # Step 3: represent the training samples, for the classifier that predict() fits on them
         train_repr_collector = []
         train_label_collector = []
 
@@ -314,6 +330,9 @@ class TS2Vec(BaseNNClassifier):
 
         self.train_reprs = torch.cat(train_repr_collector, dim=0).cpu().numpy()
         self.train_labels = torch.cat(train_label_collector, dim=0).cpu().numpy()
+
+        # Step 4: save the model if necessary
+        self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
 
     @torch.no_grad()
     def predict(
@@ -352,6 +371,11 @@ class TS2Vec(BaseNNClassifier):
         assert classifier_type in SUPPORTED_CLASSIFIERS, (
             f"classifier_type should be one of {SUPPORTED_CLASSIFIERS}, but got {classifier_type}"
         )
+        if self.train_reprs is None:
+            raise ValueError(
+                "This TS2Vec classifier has no representations of its training samples. Call fit() first. A model "
+                "that was saved during training, or by an earlier version, has none either: fit and save it again."
+            )
 
         self.model.eval()  # set the model to evaluation mode
 
