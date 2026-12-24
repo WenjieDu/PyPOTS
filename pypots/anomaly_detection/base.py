@@ -18,6 +18,21 @@ from ..nn.modules.loss import Criterion
 from ..utils.logging import logger
 
 
+def _calc_anomaly_score(
+    X: torch.Tensor,
+    reconstruction: torch.Tensor,
+    missing_mask: torch.Tensor,
+) -> torch.Tensor:
+    """Calculate the per-step anomaly score as the reconstruction MSE over the observed features.
+
+    Missing values are filled with zeros in ``X``, so they are left out of the error,
+    as they are in the masked training loss. A step with no observed feature gets a score of 0.
+    """
+    squared_error = torch.square(X - reconstruction) * missing_mask
+    n_observed = torch.clamp(torch.sum(missing_mask, dim=-1), min=1)
+    return torch.sum(squared_error, dim=-1) / n_observed
+
+
 class BaseDetector(BaseModel):
     """Abstract class for all anomaly detection models.
 
@@ -371,13 +386,12 @@ class BaseNNDetector(BaseNNModel):
 
         # Step 2: process the data with the model
         score_collector = []
-        anomaly_criterion = torch.nn.MSELoss(reduce=False)
         for idx, data in enumerate(train_dataloader):
             inputs = self._assemble_input_for_testing(data)
             with autocast(self._autocast_device_type, enabled=self.amp_enabled):
                 results = self.model(inputs, **kwargs)
             outputs = results["reconstruction"]
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
+            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
             score = score.detach().cpu().numpy()
             score_collector.append(score)
 
@@ -392,7 +406,7 @@ class BaseNNDetector(BaseNNModel):
                 results = self.model(inputs, **kwargs)
             outputs = results["reconstruction"]
             # criterion
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
+            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
             score = score.detach().cpu().numpy()
             score_collector.append(score)
 
