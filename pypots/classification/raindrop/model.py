@@ -67,7 +67,7 @@ class Raindrop(BaseNNClassifier):
         n_heads. Fix this setting before hyperparameter search.
 
     static :
-        Whether to use the static features.
+        Whether to use the static features. PyPOTS data sets do not carry any yet, so it has to stay False.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -171,6 +171,8 @@ class Raindrop(BaseNNClassifier):
             model_saving_strategy=model_saving_strategy,
             verbose=verbose,
         )
+
+        assert not static, "Raindrop can't use static features yet: PyPOTS data sets do not carry them."
 
         self.n_features = n_features
         self.n_steps = n_steps
