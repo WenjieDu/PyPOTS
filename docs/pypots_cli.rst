@@ -514,7 +514,10 @@ weights and of how to train them is yours. The other values come from each paper
 and its official code where they state one. Most of these papers report another
 task, so treat the values as starting points and tune them on validation data.
 Reformer, RevIN_SCINet, SCINet and TimeMixerPP need a window with an even number
-of steps.
+of steps. TimeMixerPP uses the same learned temporal convolution at each
+scale. Its recommended stride (``downsampling_window``) is 2, as in Eq. 1.
+Earlier average-pooling checkpoints lack the convolution weights and need
+retraining.
 
 With explicit dimensions, forecasting recommendations leave the horizon
 (``n_pred_steps``), the target width (``n_pred_features``) and the arguments

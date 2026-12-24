@@ -63,7 +63,7 @@ class _TimeMixerPP(ModelCore):
             channel_independence=channel_independence,
             downsampling_layers=downsampling_layers,
             downsampling_window=downsampling_window,
-            downsampling_method="avg",
+            downsampling_method="conv",
             use_future_temporal_feature=False,
         )
 

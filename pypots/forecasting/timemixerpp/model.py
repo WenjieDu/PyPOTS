@@ -86,9 +86,8 @@ class TimeMixerPP(BaseNNForecaster):
         before hyperparameter search.
 
     downsampling_window :
-        The window size for downsampling.
-        Decision parameter: choose the aggregation window for the desired scale spacing and check the resulting coarsest
-        length. If the time scale is unclear, compare a few candidates on validation data.
+        Stride of the learned temporal convolution shared across scales. TimeMixer++ uses 2 (Eq. 1).
+        Decision parameter: keep 2 to halve the length at each scale and check the resulting coarsest length.
 
     use_norm :
         Whether to remove the mean and standard deviation of each input window before the network and to restore

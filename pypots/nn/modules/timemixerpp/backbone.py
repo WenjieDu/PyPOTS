@@ -148,40 +148,22 @@ class BackboneTimeMixerPP(nn.Module):
             raise NotImplementedError("Task not supported")
 
     def __multi_scale_process_inputs(self, x_enc, x_mark_enc):
-        # B,T,C -> B,C,T
-        B, T, N = x_enc.size()
-        x_enc = x_enc.permute(0, 2, 1)
-        x_enc_ori = x_enc
-        x_mark_enc_mark_ori = x_mark_enc
-        x_enc_sampling_list = []
-        x_mark_sampling_list = []
-        x_enc_sampling_list.append(x_enc.permute(0, 2, 1))
-        x_mark_sampling_list.append(x_mark_enc)
+        batch, steps, channels = x_enc.shape
+        scales = [x_enc]
+        marks = [x_mark_enc] if x_mark_enc is not None else None
+        x = x_enc.transpose(1, 2)
+        if self.downsampling_method == "conv" and self.channel_independence:
+            x = x.reshape(batch * channels, 1, steps)
 
-        for i in range(self.downsampling_layers):
-            if self.downsampling_method == "conv" and i == 0 and self.channel_independence:
-                x_enc_ori = x_enc_ori.contiguous().reshape(B * N, T, 1).permute(0, 2, 1).contiguous()
+        for _ in range(self.downsampling_layers):
+            steps //= self.downsampling_window
+            # The padded convolution rounds up on partial strides. Eq. 1 rounds down.
+            x = self.down_pool(x)[..., :steps]
+            scales.append(x.reshape(batch, channels, steps).transpose(1, 2))
+            if marks is not None:
+                marks.append(marks[-1][:, :: self.downsampling_window, :][:, :steps])
 
-            x_enc_sampling = self.down_pool(x_enc_ori)
-
-            if self.downsampling_method == "conv":
-                x_enc_sampling_list.append(
-                    x_enc_sampling.reshape(B, N, T // (self.downsampling_window ** (i + 1))).permute(0, 2, 1)
-                )
-            else:
-                x_enc_sampling_list.append(x_enc_sampling.permute(0, 2, 1))
-
-            x_enc_ori = x_enc_sampling
-
-            if x_mark_enc_mark_ori is not None:
-                x_mark_sampling_list.append(x_mark_enc_mark_ori[:, :: self.downsampling_window, :])
-                x_mark_enc_mark_ori = x_mark_enc_mark_ori[:, :: self.downsampling_window, :]
-
-        x_enc = x_enc_sampling_list
-        if x_mark_enc_mark_ori is not None:
-            x_mark_enc = x_mark_sampling_list
-
-        return x_enc, x_mark_enc
+        return scales, marks
 
     def forecast(self, x_enc, x_mark_enc, x_dec=None, x_mark_dec=None):
         B, T, N = x_enc.size()
