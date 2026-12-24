@@ -31,12 +31,11 @@ from .data import model_data, prepare_test
 from .inputs import check_schedule
 
 
-def validate_bootstrap(plan, *, replicates, block, source=None):
-    """Check settings against an ingestion plan and return the moving block length in planned origins.
+def validate_bootstrap(plan, *, replicates, block):
+    """Check declared settings against an ingestion plan and return the moving block length in planned origins.
 
-    A block is a positive origin count string or, for regular timestamps, a duration such as `"7d"`. Without one,
-    the default rule decides it from the test span, which needs SOURCE; without SOURCE the default is None.
-    This check only uses the plan and does not open the held-out split.
+    A block is a positive origin count string or, for regular timestamps, a duration such as `"7d"`. Without one, the
+    result is None, because the default rule needs the test span: see `plan_bootstrap`.
     """
     if isinstance(replicates, bool) or not isinstance(replicates, Integral) or replicates < 1:
         raise refusal(
@@ -45,12 +44,18 @@ def validate_bootstrap(plan, *, replicates, block, source=None):
             variant="correct",
             details={"field": "replicates", "check": "positive_integer", "task": "forecasting"},
         )
-    if source is None:
-        return None if block is None else block_steps(plan, block)
+    return None if block is None else block_steps(plan, block)
+
+
+def plan_bootstrap(source, plan, *, replicates, block):
+    """Return the settings the test will use, from the plan and the source's clock, without opening the held-out split.
+
+    A test too short for an interval has `scheme` None and a `reason`.
+    """
+    validate_bootstrap(plan, replicates=replicates, block=block)
     _, span = forecast_bootstrap_grid(source, plan)
     length, rule = forecast_block(plan, block, span)
-    bootstrap_settings(span, length, replicates, plan["parameters"]["seed"], rule=rule)
-    return length
+    return bootstrap_settings(span, length, replicates, plan["parameters"]["seed"], rule=rule)
 
 
 def test_run(
@@ -82,9 +87,7 @@ def test_run(
             # Decided before test access, from the plan, the test span and the frozen seasonal period.
             length, rule = forecast_block(plan, block, grid[1], selection["protocol"]["seasonal_period"]["steps"])
             bootstrap["block_origins"] = length
-            bootstrap.update(
-                bootstrap_settings(grid[1], length, replicates, manifest["seed"], require_minimum=False, rule=rule)
-            )
+            bootstrap.update(bootstrap_settings(grid[1], length, replicates, manifest["seed"], rule=rule))
         with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
             selected = selection["selected_method"]
             train_rows = plan["split"]["rows"]["train"]

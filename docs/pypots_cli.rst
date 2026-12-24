@@ -770,6 +770,9 @@ span, both in time steps, rounded up to whole seasonal periods when 20 blocks
 still fit. The stride does not change how long a block lasts.
 The receipt records it with ``block`` null and the rule's inputs in
 ``block_rule``. A declared ``--block`` wins.
+A test with fewer than 20 complete blocks is too short for an interval. The
+comparison then counts the blocks in which the selected method had the smaller
+error (``blocks_won`` of ``blocks``), and the report says why.
 Before it records test access, ``backtest test`` checks the run's recorded
 artifacts and its task state. A changed artifact gives
 ``ARTIFACT_DIGEST_MISMATCH``, and an invalid recorded task state gives

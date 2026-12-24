@@ -24,11 +24,12 @@ the same plans, receipts and output paths as the backtest commands.
 Each backtest package exports ``validate_candidates(source, plan, candidates, ...)``.
 It resolves the planned candidates and constructor overrides against the fitted input
 dimensions without training. Missing required constructor options are reported by name.
-For forecasting, supply the source to ``validate_bootstrap(plan, replicates=...,
-block=..., source=...)`` to check that the planned origin grid supports at least
-20 complete blocks.
-For imputation, ``validate_bootstrap(source, plan, ...)`` performs the same check
-on the held-out time grid and returns the settings that selection and test bind.
+For forecasting, ``validate_bootstrap(plan, replicates=..., block=...)`` checks
+declared settings, and ``plan_bootstrap(source, plan, replicates=..., block=...)``
+returns the settings that the test will use. For imputation,
+``validate_bootstrap(source, plan, ...)`` returns the settings that selection and
+test bind. When the test holds fewer than 20 complete blocks, ``scheme`` is
+``None`` and ``reason`` says why there is no interval.
 
 The Click integration points are ``pypots.cli.pypots_cli.cli``,
 ``pypots.cli.pypots_cli.main`` and ``pypots.cli.backtest.backtest``.

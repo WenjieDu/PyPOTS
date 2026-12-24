@@ -30,6 +30,11 @@ def _default_block(settings):
     return text
 
 
+def blocks_won(result):
+    """Say what a comparison shows when the test is too short for an interval."""
+    return f"none; better in {result['blocks_won']} of {result['blocks']} blocks"
+
+
 def bootstrap_summary(result):
     settings = (result or {}).get("bootstrap") or {}
     if "scheme" not in settings:
@@ -52,7 +57,8 @@ def paired_interval_lines(result):
     summary = bootstrap_summary(result)
     if summary is None:
         return []
-    lines = ["", "### Paired 95% intervals", "", summary]
+    title = "Paired 95% intervals" if result["bootstrap"]["scheme"] else "No interval"
+    lines = ["", f"### {title}", "", summary]
     if "longest_test_event" in result:
         lines.append(f"The longest labelled test event spans {result['longest_test_event']} steps.")
     if not (comparison := result.get("comparison")):
@@ -74,6 +80,8 @@ def paired_interval_lines(result):
             text = "—"
             if bounds := interval["interval_95"]:
                 text = f"[{bounds[0]:.6g}, {bounds[1]:.6g}]"
+            elif "blocks" in interval:
+                text = blocks_won(interval)
             label = label.replace("_", " ").replace("|", r"\|").replace("\n", " ")
             lines.append(f"| {name} | {label} | {text} | {interval['valid_replicates']} |")
     return lines

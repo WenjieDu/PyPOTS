@@ -21,6 +21,7 @@ _EXPORTS = {
     "test_result": ".attempts",
     "test_state": ".attempts",
     "test_run": ".heldout",
+    "plan_bootstrap": ".heldout",
     "validate_bootstrap": ".heldout",
     "validate_candidates": ".configuration",
     "verify_run": ".verification",
