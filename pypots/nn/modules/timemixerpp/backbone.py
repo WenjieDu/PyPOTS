@@ -237,6 +237,8 @@ class BackboneTimeMixerPP(nn.Module):
                 dec_out = dec_out.reshape(B, self.n_features, -1).permute(0, 2, 1).contiguous()
             dec_out_list.append(dec_out)
 
+        # the finest scale makes the forecast, as in the official code; the paper (Eq. 3) combines the heads of all scales
+        dec_out = dec_out_list[0]
         dec_out = self.revin_layers[0](dec_out, mode="denorm") if self.use_norm else dec_out
         return dec_out
 
