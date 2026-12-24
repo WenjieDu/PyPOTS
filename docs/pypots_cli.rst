@@ -675,8 +675,9 @@ plan. ``select`` trains candidates using the plan's training and validation
 windows and ranks their raw-unit validation macro MAE against persistence
 and seasonal naive. Each entity has equal weight. When the plan includes
 covariates, the default also runs each candidate with target-only history.
-A day supplies the default seasonal period when the regular cadence divides
-one day. Otherwise, supply ``--seasonal_period`` in observation steps.
+The default seasonal period is a day when the regular cadence divides one day,
+and a week for daily data. Otherwise, supply ``--seasonal_period`` in
+observation steps.
 
 .. code-block:: bash
 

@@ -7,7 +7,7 @@ from numbers import Integral
 from pathlib import Path
 
 from ai4ts.evaluation.bootstrap import bootstrap_settings
-from ai4ts.evaluation.positions import forecast_bootstrap_grid, positions_from_registry
+from ai4ts.evaluation.positions import forecast_bootstrap_grid, positions_from_registry, seasonal_period
 from ai4ts.evaluation.receipts import (
     check_artifacts,
     complete_test,
@@ -47,14 +47,15 @@ def validate_bootstrap(plan, *, replicates, block):
     return None if block is None else block_steps(plan, block)
 
 
-def plan_bootstrap(source, plan, *, replicates, block):
+def plan_bootstrap(source, plan, *, replicates, block, period=None):
     """Return the settings the test will use, from the plan and the source's clock, without opening the held-out split.
 
-    A test too short for an interval has `scheme` None and a `reason`.
+    PERIOD is the seasonal period that `select` gets, by default the plan's. A test too short for an interval has
+    `scheme` None and a `reason`.
     """
     validate_bootstrap(plan, replicates=replicates, block=block)
     _, span = forecast_bootstrap_grid(source, plan)
-    length, rule = forecast_block(plan, block, span)
+    length, rule = forecast_block(plan, block, span, seasonal_period(plan, period)["steps"])
     return bootstrap_settings(span, length, replicates, plan["parameters"]["seed"], rule=rule)
 
 

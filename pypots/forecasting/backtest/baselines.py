@@ -17,7 +17,10 @@ _PERSISTENCE = "persistence"
 _SEASONAL_NAIVE = "seasonal_naive"
 SCORED_BASELINES = (
     (_PERSISTENCE, "Carries forward the last finite observation, using a training mean when history is unavailable."),
-    (_SEASONAL_NAIVE, "Repeats the last season (24 hours by default), using persistence when a value is unavailable."),
+    (
+        _SEASONAL_NAIVE,
+        "Repeats the last season (a day, or a week of daily data, by default), using persistence when a value is unavailable.",
+    ),
 )
 
 
