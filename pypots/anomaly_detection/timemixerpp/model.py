@@ -140,6 +140,11 @@ class TimeMixerPP(BaseNNDetector):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Notes
+    -----
+    The periods come from the spectrum averaged over the whole batch, as in the official code, so a prediction can
+    change with the other samples of its batch. Set ``model.batch_size = 1`` before predicting to avoid that.
     """
 
     def __init__(

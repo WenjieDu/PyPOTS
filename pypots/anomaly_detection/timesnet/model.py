@@ -101,6 +101,11 @@ class TimesNet(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print training logs during execution.
+
+    Notes
+    -----
+    The periods come from the spectrum averaged over the whole batch, as in the official code, so a prediction can
+    change with the other samples of its batch. Set ``model.batch_size = 1`` before predicting to avoid that.
     """
 
     def __init__(

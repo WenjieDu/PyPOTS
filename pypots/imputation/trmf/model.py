@@ -98,6 +98,10 @@ class TRMF(BaseImputer):
     verbose :
         Whether to print out the training logs during the training process.
 
+    Notes
+    -----
+    Prediction joins all given samples into one series and estimates its latent factors together, so an imputation can
+    change with the other samples of the test set.
     """
 
     def __init__(
