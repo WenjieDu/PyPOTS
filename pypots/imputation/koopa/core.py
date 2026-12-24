@@ -73,7 +73,7 @@ class _Koopa(ModelCore):
         enc_out = self.saits_embedding(X, missing_mask)
 
         # Koopa processing
-        reconstruction = self.backbone(enc_out)
+        reconstruction = self.backbone(enc_out, reconstruct=True)
 
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
         results = {
