@@ -27,7 +27,7 @@ class FourierFilter(nn.Module):
         xf = torch.fft.rfft(x, dim=1)
         mask = torch.ones_like(xf)
         mask[:, self.mask_spectrum, :] = 0
-        x_var = torch.fft.irfft(xf * mask, dim=1)
+        x_var = torch.fft.irfft(xf * mask, n=x.shape[1], dim=1)
         x_inv = x - x_var
 
         return x_var, x_inv

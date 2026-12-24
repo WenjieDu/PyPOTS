@@ -61,7 +61,7 @@ class BackboneFITS(nn.Module):
             dtype=low_specxy_.dtype,
         ).to(low_specxy_.device)
         low_specxy[:, 0 : low_specxy_.size(1), :] = low_specxy_  # zero padding
-        low_xy = torch.fft.irfft(low_specxy, dim=1)
+        low_xy = torch.fft.irfft(low_specxy, n=self.n_steps + self.n_pred_steps, dim=1)
         low_xy = low_xy * self.length_ratio  # energy compensation for the length change
 
         return low_xy
