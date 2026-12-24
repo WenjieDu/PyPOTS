@@ -118,6 +118,7 @@ def test_config_reader_coverage():
             ("CONFIGURATION_INVALID", "overrides"),
             ("CONFIGURATION_INVALID", "constructor"),
             ("CONFIGURATION_INVALID", "required"),
+            ("CONFIGURATION_INVALID", "pretrained"),
             ("MODEL_NAME_UNKNOWN", "correct"),
             ("VALIDATION_PREDICTIONS_MISSING", "correct"),
         },

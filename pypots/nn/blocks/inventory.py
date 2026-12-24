@@ -79,6 +79,7 @@ EXCLUDED = {
     "lifts.SSM_Transition_G": "Other: the transition draws fresh noise during evaluation unless supplied explicitly.",
     "lifts._LIFTSDataParallel": "Other: wraps an existing module for device replication and accepts its input dictionary.",
     "micn.MIC": "Internal sublayer of micn_backbone: processes one set of configured convolution scales.",
+    "micn.MultiScaleDecomposition": "Other: series_decomposition averaged over several windows, without learned weights.",
     "micn.SeasonalPrediction": "Internal sublayer of micn_backbone: runs the MIC layers and output projection.",
     "moderntcn.Block": "Internal sublayer of moderntcn_stage: one residual block on the patch grid.",
     "moderntcn.LayerNorm": "Internal sublayer of ModernTCN: reshapes patch grids around ordinary layer normalization.",
