@@ -967,6 +967,12 @@ a supplied split, the plan partitions by entity.
    pypots-cli backtest classification test --run classification-run
    pypots-cli backtest classification verify --run classification-run
 
+Write the values in their own units. Every candidate reads inputs scaled by the
+training mean and standard deviation of each feature. The report names each
+candidate whose training the budget cut short, and says whether it was still
+improving; ``candidate_details`` records it as ``budget_stopped``. Imputation
+and anomaly detection reports do the same.
+
 Clustering supports CRLI, VaDER, and TS2Vec-KMeans. For clustering without
 labels, give ``--n_clusters`` to ``backtest clustering plan``. The run
 reports per-candidate silhouette without selecting a winner. Both tasks
@@ -978,7 +984,8 @@ Classification intervals resample the declared ``entities`` with replacement.
 With no entities, declare ``--independent-samples`` on selection only if the
 samples are independent. ``--bootstrap N`` sets the replicate count for paired
 95% accuracy and macro-F1 intervals. With neither declaration the report gives
-point estimates and states that the dependence structure was unspecified.
+point estimates and states that the dependence structure was unspecified. The
+same holds when the test has fewer than 20 entities or independent samples.
 
 Python integration
 ------------------
@@ -1036,7 +1043,7 @@ count and ``--block B`` for duration or steps. Without ``--block``, the block is
 the larger of the longest labelled pretest event and the cube root of the test
 span. Planning requires 20 complete blocks and a declared block at least as long
 as the longest labelled pretest event. Single-anomaly evaluation resamples entire test
-series. Point-labelled runs without either declaration give point estimates.
+series, and gives no interval for fewer than 20. Point-labelled runs without either declaration give point estimates.
 
 Other commands
 --------------

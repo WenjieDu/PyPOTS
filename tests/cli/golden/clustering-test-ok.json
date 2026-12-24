@@ -42,7 +42,7 @@
         "score": {
           "ari": 1.0,
           "nmi": 1.0,
-          "silhouette": 0.7406773926988688
+          "silhouette": 0.7557012029936203
         }
       }
     ],
@@ -63,6 +63,8 @@
             "epochs": 1,
             "batch_size": 8
           },
+          "budget_stopped": false,
+          "scaling": "training mean and standard deviation of each feature",
           "n_parameters": 19744,
           "missing_values": "native",
           "variable_length": false,

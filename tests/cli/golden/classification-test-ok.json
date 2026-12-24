@@ -31,9 +31,9 @@
     ],
     "selected_method": "TS2Vec-LR",
     "n_samples": 4,
-    "comparisons": [],
     "bootstrap": {
-      "scheme": "independent_sample_bootstrap",
+      "scheme": null,
+      "reason": "The test has 4 samples. An interval needs at least 20.",
       "seed": 2024,
       "replicates": 3,
       "block_length": 1,
@@ -66,6 +66,9 @@
       }
     ],
     "unstable": {
+      "bootstrap_details": {
+        "declared": "independent_sample_bootstrap"
+      },
       "candidate_details": [
         {
           "method": "TS2Vec-LR",
@@ -82,6 +85,8 @@
             "epochs": 1,
             "batch_size": 8
           },
+          "budget_stopped": false,
+          "scaling": "training mean and standard deviation of each feature",
           "n_parameters": 19744,
           "missing_values": "native",
           "variable_length": false,

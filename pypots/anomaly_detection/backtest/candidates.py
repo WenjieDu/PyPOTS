@@ -11,6 +11,7 @@ from ai4ts.evaluation.tables import prediction_table
 from pypots.utils.refusals import invalid_overrides, refusal
 
 from ...cli.workflows.model_registry import filter_model_kwargs, get_model_class
+from ...forecasting.backtest.budget import training_end
 from ...imputation.backtest.candidates import build_model
 from ...model_recommendation import recommend_hyperparams
 from ..base import BaseNNDetector
@@ -136,7 +137,7 @@ def neural_scores(name, inputs, output, state, seconds, *, load=False):
             arrays[item.entity] = scores["anomaly_score"].ravel()[: len(item.values)]
         models.append({"entities": entities, "parameters": config, "train_windows": len(train_windows)})
         if not load:
-            models[-1].update(epochs=model._epochs_completed, best_epoch=model.best_epoch)
+            models[-1].update(training_end(model, config["epochs"]))
     return np.concatenate([arrays[item.entity] for item in inputs]), {"models": models}
 
 

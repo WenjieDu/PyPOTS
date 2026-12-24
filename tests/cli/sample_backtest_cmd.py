@@ -85,8 +85,8 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
         assert "\n\nSample starts share a position axis." in report
         assert "remains valid for unrelated timelines" in report
     else:
-        assert test["bootstrap"]["scheme"] == "independent_sample_bootstrap"
-        assert test["bootstrap"]["independent_samples"] is True
+        assert test["bootstrap"]["scheme"] is None and test["bootstrap"]["independent_samples"] is True
+        assert "The test has 4 samples. An interval needs at least 20." in run("report", "--run", output)["report"]
     assert run("verify", "--run", output)["test_accesses"] == 1
     before = (output / "manifest.json").read_bytes()
     for mode in ([], ["--json"]):
@@ -151,6 +151,54 @@ def test_the_report_names_timelines_learned_from_while_another_is_tested(tmp_pat
     assert (
         "Training or validation of second falls in a period in which another timeline is tested." in report
     ) == overlap
+
+
+@pytest.mark.parametrize("task, name", [("classification", "BRITS"), ("clustering", "TS2Vec-KMeans")])
+def test_neural_candidates_learn_from_scaled_inputs(tmp_path, monkeypatch, task, name):
+    from ai4ts.evaluation.sample_data import SampleSplit
+
+    import pypots.sample_backtest.candidates as models
+
+    y = np.tile([0, 1], 20)
+    values = np.random.default_rng(0).normal(size=(40, 6, 3)) * [1, 100, 1] + [0, 5000, 0]
+    values[:, :, 2] = np.nan  # A feature that training never observes.
+    values[20:, 0, 2] = 7
+    values[0, 0, 0] = np.nan
+    train, held = SampleSplit(values[:20], y[:20]), SampleSplit(values[20:], y[20:])
+    seen, inputs = [], models._inputs
+    monkeypatch.setattr(models, "_inputs", lambda values, labels=None: seen.append(values) or inputs(values, labels))
+    plan = {"protocol": task, "classes": [0, 1] if task == "classification" else [], "n_clusters": 2, "seed": 0}
+    identity = {"max_epochs": 1, "device": "cpu"}
+    prediction, details = models.fit_neural(name, train, held, plan, identity, {}, tmp_path, 60)
+    fitted = len(seen)
+    again = models.predict_neural({"method": name, **details}, train, held.values, plan, identity, tmp_path)
+    np.testing.assert_array_equal(again.predictions, prediction.predictions)
+    assert 0 < fitted < len(seen)
+    for array in seen:
+        assert abs(np.nanmean(array[:, :, 1])) < 1 and 0.5 < np.nanstd(array[:, :, 1]) < 2
+        if len(array) and np.isfinite(array[:, 0, 2]).any():
+            assert np.nanmax(array[:, :, 2]) == 7
+    assert np.nanmean(train.values[:, :, 1]) > 4000  # The caller's split is untouched.
+
+
+def test_a_report_says_which_training_the_budget_cut_short():
+    from types import SimpleNamespace
+
+    from pypots.forecasting.backtest.budget import budget_stop_lines, training_end
+
+    def run(epochs, best, exceeded=True):
+        model = SimpleNamespace(_epochs_completed=epochs, best_epoch=best, training_time_exceeded=exceeded)
+        return training_end(model, 10), 10
+
+    assert run(6, 6)[0] == {"epochs": 6, "best_epoch": 6, "budget_stopped": True}
+    assert run(10, 10)[0]["budget_stopped"] is run(4, 2, exceeded=False)[0]["budget_stopped"] is False
+    assert budget_stop_lines("A", [run(10, 10), run(4, 2, exceeded=False)]) == []
+    (_, line) = budget_stop_lines("A", [run(6, 5)])
+    assert "after 6 of 10 epochs; the best epoch was 5. It was still improving. A lower score does not" in line
+    (_, line) = budget_stop_lines("A", [run(6, 1)])
+    assert line.endswith("the best epoch was 1.")
+    (_, line) = budget_stop_lines("A", [run(6, 6), run(10, 9), run(8, 2)])
+    assert "2 of its 3 models (1 still improving)." in line
 
 
 @pytest.mark.parametrize("task", ["classification", "clustering"])

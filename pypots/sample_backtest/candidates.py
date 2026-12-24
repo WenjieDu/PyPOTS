@@ -1,17 +1,19 @@
 """Adapt public PyPOTS models to keyed sample predictions."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from importlib.util import find_spec
 from inspect import signature
 from time import monotonic
 
 import numpy as np
+from ai4ts.data_protocols.preparation.scaling import fit_scaler, transform_values
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression
 
 from pypots.utils.refusals import invalid_overrides, missing_options, refusal
 
 from ..cli.workflows.model_registry import instantiate_candidate
+from ..forecasting.backtest.budget import training_end
 from ..model_recommendation import recommend_hyperparams
 from ..model_registry import get_model_class
 from ..utils.random import set_random_seed
@@ -122,6 +124,15 @@ def model_config(cls, task, name, train, plan, overrides, max_epochs):
     return config
 
 
+def _scaled(train, values):
+    """The training split and VALUES, scaled by each feature's training mean and standard deviation."""
+    rows = np.asarray(train.values, dtype=np.float64).reshape(-1, train.values.shape[-1])
+    # A feature that training never observes keeps its values: nothing is known about its scale.
+    rows = np.where(np.isfinite(rows).any(axis=0), rows, 0.0)
+    scaler = fit_scaler(rows, [str(index) for index in range(rows.shape[1])])
+    return replace(train, values=transform_values(train.values, scaler)), transform_values(values, scaler)
+
+
 def _inputs(values, labels=None):
     inputs = {"X": values.astype(np.float32, copy=False)}
     if labels is not None:
@@ -181,23 +192,24 @@ def fit_neural(name, train, validation, plan, identity, overrides, folder, secon
     task = plan["protocol"]
     cls = neural_class(task, name)
     config = model_config(cls, task, name, train.values, plan, overrides, identity["max_epochs"])
+    train, validation_values = _scaled(train, validation.values)
     model = _model(cls, config, identity["device"], plan["seed"], max(1, int(seconds)))
     model._backtest_budget_remaining = lambda: seconds - (monotonic() - started)
     encoder = name == REPRESENTATION[task]
     fit = _inputs(train.values, None if encoder else train.labels)
-    validation_set = None if encoder else _inputs(validation.values, validation.labels)
+    validation_set = None if encoder else _inputs(validation_values, validation.labels)
     model.fit(fit, validation_set)
     if name == "CRLI":
         # CRLI's public fit does not fit the downstream k-means estimator.
         model.predict(fit)
         core = model.model.module if isinstance(model.device, list) else model.model
         np.save(folder / "centers.npy", core.kmeans.cluster_centers_, allow_pickle=False)
-    result = _predict(model, name, task, train, validation.values, plan, folder)
+    result = _predict(model, name, task, train, validation_values, plan, folder)
     model.save(str(folder / "model.pypots"))
     details = {
         "config": config,
-        "best_epoch": model.best_epoch,
-        "epochs": getattr(model, "_epochs_completed", None),
+        **training_end(model, config["epochs"]),
+        "scaling": "training mean and standard deviation of each feature",
         "n_parameters": sum(parameter.numel() for parameter in model.model.parameters()),
         "missing_values": "native",
         "variable_length": False,
@@ -221,4 +233,6 @@ def predict_neural(record, train, values, plan, identity, folder):
     cls = neural_class(task, name)
     model = _model(cls, record["config"], identity["device"], plan["seed"])
     model.load(str(folder / "model.pypots"))
+    if "scaling" in record:  # A model selected before inputs were scaled reads the original values.
+        train, values = _scaled(train, values)
     return _predict(model, name, task, train, values, plan, folder)

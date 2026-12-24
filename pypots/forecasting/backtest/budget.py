@@ -62,6 +62,34 @@ def _measure(record, name, config, splits, device, seed, cap, *, build, probe):
     record["estimated_seconds"] = record["seconds_per_epoch"] * model.epochs
 
 
+def _improving(epochs, best):
+    """Whether the best epoch is among the last ones, so that more training might have helped."""
+    return best is not None and 0 <= epochs - best <= 2
+
+
+def training_end(model, max_epochs):
+    """How training ended. A model that completed its last epoch was not cut short by the budget."""
+    epochs = getattr(model, "_epochs_completed", None)
+    stopped = model.training_time_exceeded and epochs is not None and epochs < max_epochs
+    return {"epochs": epochs, "best_epoch": model.best_epoch, "budget_stopped": bool(stopped)}
+
+
+def budget_stop_lines(name, runs):
+    """Say in a report which training RUNS of a candidate, each a record with its epoch limit, the budget cut short."""
+    stopped = [(run["epochs"], run["best_epoch"], limit) for run, limit in runs if run.get("budget_stopped")]
+    if not stopped:
+        return []
+    improving = sum(_improving(epochs, best) for epochs, best, _ in stopped)
+    if len(runs) > 1:
+        text = f"The budget stopped the training of {len(stopped)} of its {len(runs)} models"
+        text += f" ({improving} still improving)." if improving else "."
+    else:
+        epochs, best, limit = stopped[0]
+        text = f"The budget stopped its training after {epochs} of {limit} epochs; the best epoch was {best}."
+        text += " It was still improving." if improving else ""
+    return ["", f"- {name}. {text}" + (" A lower score does not show that this method is worse." if improving else "")]
+
+
 def _record_cost(record):
     if record["status"] == "trained":
         run = record["trials"][record["best_trial"]] if "best_trial" in record else record
@@ -74,7 +102,7 @@ def _record_cost(record):
     else:
         reason = "over_budget" if record["status"] == "over_budget" else "failed"
     epochs, best = record["epochs"], record.get("best_epoch")
-    still_improving = reason == "budget" and best is not None and 0 <= epochs - best <= 2
+    still_improving = reason == "budget" and _improving(epochs, best)
     estimated = record.get("seconds_per_epoch")
     training_seconds = record.get("training_seconds")
     actual = training_seconds / epochs if training_seconds is not None and epochs else None

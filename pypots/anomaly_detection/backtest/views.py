@@ -4,6 +4,7 @@ from pathlib import Path
 
 from ai4ts.evaluation.receipts import read_receipts
 
+from ...forecasting.backtest.budget import budget_stop_lines
 from ...utils.interval_report import paired_interval_lines
 
 
@@ -86,6 +87,9 @@ def render_report(output, *, validation_only=False):
                 f1 = _metric(metrics.get(prefix + "event_f1"))
                 lines.append(f"| {row['method']} | {pr_auc} | {f1} |")
         for row in result["candidates"]:
+            if result is selection:
+                models = row.get("details", {}).get("models", ())
+                lines += budget_stop_lines(row["method"], [(model, model["parameters"]["epochs"]) for model in models])
             references = row.get("details", {}).get("reference_modes", {})
             if references:
                 full = sum(item["mode"] == "full" for item in references.values())

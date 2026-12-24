@@ -3,6 +3,7 @@
 from ai4ts.evaluation.bootstrap import SHARED_TIME_BLOCKS
 from ai4ts.evaluation.receipts import read_json, read_receipts
 
+from ..forecasting.backtest.budget import budget_stop_lines
 from ..utils.interval_report import paired_interval_lines
 
 
@@ -63,6 +64,8 @@ def render_report(output, *, validation_only=False):
                     lines.extend(["", f"- {row['method']}. {row['message']}"])
                 if row.get("silhouette_space"):
                     lines.extend(["", f"- {row['method']} silhouette space is {row['silhouette_space']}."])
+                if row.get("budget_stopped"):
+                    lines.extend(budget_stop_lines(row["method"], [(row, row["config"]["epochs"])]))
     intervals = paired_interval_lines(test)
     if test and (test.get("bootstrap") or {}).get("scheme") == SHARED_TIME_BLOCKS:
         axis = (

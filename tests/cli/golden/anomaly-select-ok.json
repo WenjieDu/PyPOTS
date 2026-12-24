@@ -124,7 +124,8 @@
                 },
                 "train_windows": 3,
                 "epochs": 1,
-                "best_epoch": 1
+                "best_epoch": 1,
+                "budget_stopped": false
               }
             ]
           }

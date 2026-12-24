@@ -11,6 +11,7 @@ from ai4ts.evaluation.receipts import artifact_hashes, write_json
 from ai4ts.evaluation.tables import prediction_table
 
 from ...forecasting.backtest.artifacts import progress, read_candidate
+from ...forecasting.backtest.budget import training_end
 from .candidates import IneligibleImputer, build_model, candidate_config, model_class, window_table
 
 
@@ -83,10 +84,8 @@ def _train_one(name, folder, train, val, positions, scaler, state, seconds, used
             record = _evaluated(record, table, positions, scaler)
             record.update(
                 config=config,
-                epochs=model._epochs_completed,
-                best_epoch=model.best_epoch,
                 n_parameters=sum(param.numel() for param in model.model.parameters()),
-                budget_stopped=model.training_time_exceeded,
+                **training_end(model, config["epochs"]),
             )
             model.save(str(folder / "model.pypots"))
             with (folder / "predictions.npy").open("wb") as stream:

@@ -2,6 +2,7 @@
 
 from ai4ts.evaluation.receipts import read_receipts
 
+from ...forecasting.backtest.budget import budget_stop_lines
 from ...utils.interval_report import paired_interval_lines
 from .candidates import BASELINES
 
@@ -92,6 +93,8 @@ def render_report(output, *, validation_only=False):
                     "",
                     f"- {row['method']} ({row['library']} {row['library_version']}) — {row['missing_values']}",
                 ]
+            if title == "Validation" and row.get("budget_stopped"):
+                lines += budget_stop_lines(row["method"], [(row, row["config"]["epochs"])])
         lines.append("")
     if intervals := paired_interval_lines(tested):
         lines.extend([*intervals, ""])
