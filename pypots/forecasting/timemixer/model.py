@@ -62,7 +62,7 @@ class TimeMixer(BaseNNForecaster):
         The dropout rate for the model.
 
     channel_independence :
-        Whether to use channel independence in the model.
+        Whether to encode each channel alone, as the original implementation does by default.
         Decision parameter: choose True when channels should be encoded separately based on their relationships. If
         uncertain, compare fixed alternatives on validation data before searching other settings.
 
@@ -179,7 +179,7 @@ class TimeMixer(BaseNNForecaster):
         d_ffn: int,
         top_k: int,
         dropout: float = 0,
-        channel_independence: bool = False,
+        channel_independence: bool = True,
         decomp_method: str = "moving_avg",
         moving_avg: int = 5,
         downsampling_layers: int = 3,

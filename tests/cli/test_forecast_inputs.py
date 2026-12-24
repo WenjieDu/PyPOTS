@@ -23,7 +23,7 @@ from pypots.forecasting import backtest
         ("ModernTCN", {"apply_nonstationary_norm": False}, "ignored", True),
         ("TimesNet", {}, "normalization_only", True),
         ("TimeMixer", {"channel_independence": False}, "normalization_only", True),
-        ("TimeMixer", {"channel_independence": True, "use_norm": False}, "ignored", False),
+        ("TimeMixer", {"use_norm": False}, "ignored", False),
         ("TimeMixerPP", {"channel_mixing": False}, "normalization_only", False),
         ("TimeMixerPP", {"channel_independence": False, "channel_mixing": False}, "normalization_only", True),
     ],

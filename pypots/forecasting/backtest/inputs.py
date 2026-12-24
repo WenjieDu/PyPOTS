@@ -70,7 +70,7 @@ def resolve_forecast_inputs(name, config, variant="full"):
                 return result("normalization_only" if enabled else "ignored", "no_mixing_blocks")
         return result("normalization_only" if enabled else "ignored", f"apply_nonstationary_norm={enabled}", True)
     if name in ("TimeMixer", "TimeMixerPP"):
-        independent = params.get("channel_independence", name == "TimeMixerPP")
+        independent = params.get("channel_independence", True)
         mixing = name == "TimeMixerPP" and params.get("channel_mixing", True)
         if type(independent) is not bool or type(mixing) is not bool:
             return unsupported("invalid_channel_option")
