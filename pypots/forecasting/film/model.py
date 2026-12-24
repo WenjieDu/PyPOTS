@@ -71,6 +71,12 @@ class FiLM(BaseNNForecaster):
     d_model :
         Deprecated and unused.
 
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        Decision parameter: keep True unless the level or scale of a window tells the model something it needs. If
+        uncertain, compare both on validation data before searching other settings.
+
     batch_size :
         The batch size for training and evaluating the model.
 
@@ -156,6 +162,7 @@ class FiLM(BaseNNForecaster):
         dropout: float = 0.5,
         mode_type: int = 0,
         d_model: int | None = None,
+        apply_nonstationary_norm: bool = True,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
@@ -197,6 +204,7 @@ class FiLM(BaseNNForecaster):
         if d_model is not None:
             warnings.warn("d_model is deprecated and unused by FiLM.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
+        self.apply_nonstationary_norm = apply_nonstationary_norm
 
         # set up the model
         self.model = _FiLM(
@@ -209,6 +217,7 @@ class FiLM(BaseNNForecaster):
             modes1=self.modes1,
             ratio=self.dropout,
             mode_type=self.mode_type,
+            apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

@@ -14,7 +14,7 @@ from ..inception import InceptionBlockV1, InceptionTransBlockV1
 def FFT_for_Period(x, k=2):
     xf = torch.fft.rfft(x, dim=1)
     frequency_list = abs(xf).mean(0).mean(-1)
-    frequency_list[0] = 0
+    frequency_list[0] = -1  # the level is no period, not even for a constant window
     k = min(k, len(frequency_list))
     _, top_list = torch.topk(frequency_list, k)
     top_list = top_list.detach().cpu().numpy()

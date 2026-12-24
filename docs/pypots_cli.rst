@@ -842,9 +842,8 @@ still affect measured epochs. A later
 just the target-only variant and ``--targets_only off`` to run just the full
 variant. For a newly declared known-future plan, ``--targets_only scheduled``
 uses a versioned per-model schedule: DLinear, TEFN, FITS and SegRNN use
-``targets_only``; ModernTCN uses ``full`` with
-``model.apply_nonstationary_norm: true`` in its ``ModernTCN.full.json``
-override. Other included models retain both variants. The schedule is bound
+``targets_only``; ModernTCN uses ``full`` and keeps
+``apply_nonstationary_norm`` on. Other included models retain both variants. The schedule is bound
 to the estimate and selection; reuse it and the same configs on resume.
 This scheduled path uses frozen overrides, not tuning. The default
 and previously saved selections do not change.

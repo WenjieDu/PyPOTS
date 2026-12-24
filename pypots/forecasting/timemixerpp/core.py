@@ -76,6 +76,10 @@ class _TimeMixerPP(ModelCore):
         calc_criterion: bool = False,
     ) -> dict:
         X = inputs["X"]
+        if self.model.use_norm:  # a gap holds 0, which would enter the statistics; use the mean of the observed values
+            missing_mask = inputs["missing_mask"]
+            observed_mean = (X * missing_mask).sum(1, keepdim=True) / missing_mask.sum(1, keepdim=True).clamp(min=1)
+            X = missing_mask * X + (1 - missing_mask) * observed_mean
 
         # TimeMixer++ forecasting; in channel-independent mode every channel is forecast as in the original, and
         # X_pred holds the first n_pred_features of them (targets first)

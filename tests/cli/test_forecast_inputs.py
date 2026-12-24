@@ -19,13 +19,13 @@ from pypots.forecasting import backtest
         ("Transformer", {}, "joint", True),
         ("MICN", {}, "joint", True),
         ("DLinear", {}, "joint", False),
-        ("ModernTCN", {}, "ignored", True),
-        ("ModernTCN", {"apply_nonstationary_norm": True}, "normalization_only", True),
-        ("TimesNet", {"apply_nonstationary_norm": True}, "normalization_only", True),
-        ("TimeMixer", {}, "ignored", True),
-        ("TimeMixer", {"channel_independence": True}, "ignored", False),
-        ("TimeMixerPP", {"channel_mixing": False}, "ignored", False),
-        ("TimeMixerPP", {"channel_independence": False, "channel_mixing": False}, "ignored", True),
+        ("ModernTCN", {}, "normalization_only", True),
+        ("ModernTCN", {"apply_nonstationary_norm": False}, "ignored", True),
+        ("TimesNet", {}, "normalization_only", True),
+        ("TimeMixer", {"channel_independence": False}, "normalization_only", True),
+        ("TimeMixer", {"channel_independence": True, "use_norm": False}, "ignored", False),
+        ("TimeMixerPP", {"channel_mixing": False}, "normalization_only", False),
+        ("TimeMixerPP", {"channel_independence": False, "channel_mixing": False}, "normalization_only", True),
     ],
 )
 def test_resolved_input_modes(name, options, mode, conditioning):
@@ -166,8 +166,9 @@ def test_schedule_across_apis(known, tmp_path, monkeypatch):
         backtest.select(**{**known, "resume": True, "targets_only": "on"}, output=output)
     with pytest.raises(ValueError):
         backtest.select(**known, output=tmp_path / "bad", variant_schedule={**schedule, "DLinear": ["full"]})
-    with pytest.raises(ValueError):
-        backtest.select(**{**known, "configs": None}, output=tmp_path / "invalid")
+    (known["configs"] / "ModernTCN.full.json").write_text('{"model": {"apply_nonstationary_norm": false}}')
+    with pytest.raises(ValueError, match="apply_nonstationary_norm"):
+        backtest.select(**known, output=tmp_path / "invalid")
     registry = _read(output / "val_registry.json")
     state = _read(output / "task_state.json")
     coverage = backtest.validation_lead_coverage(known["source"], plan, state, registry)
@@ -236,7 +237,10 @@ def test_cli_trace_and_configuration_failures(known, tmp_path, monkeypatch, tran
             assert not json.loads(raw)["complete"] and not json.loads(raw)["data"]
         return document
 
-    refused = invoke("E1-scheduled-config", error=True)
+    off = tmp_path / "off"
+    off.mkdir()
+    (off / "ModernTCN.full.json").write_text('{"model": {"apply_nonstationary_norm": false}}')
+    refused = invoke("E1-scheduled-config", "--configs", str(off), error=True)
     assert refused["diagnostics"][0]["reason"] == "CONFIGURATION_INVALID"
     assert not (output / "run.json").exists()
     configs = ["--configs", str(known["configs"])]

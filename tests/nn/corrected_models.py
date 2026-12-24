@@ -12,9 +12,11 @@ from pypots.classification import SAITS as SAITSClassifier
 from pypots.classification import TEFN as TEFNClassifier
 from pypots.classification import TS2Vec as TS2VecClassifier
 from pypots.classification.grud.data import DatasetForGRUD as GRUDClassifierData
+from pypots.cli.workflows.model_registry import get_model_class
 from pypots.clustering import CRLI, VaDER
 from pypots.data.saving import save_dict_into_h5
 from pypots.forecasting import GPT4TS
+from pypots.forecasting.backtest.candidates import build_candidate, forecast_config, forecast_properties
 from pypots.imputation import (
     CSAI,
     GPVAE,
@@ -34,6 +36,7 @@ from pypots.imputation import (
     TimesNet,
     TSLANet,
 )
+from pypots.imputation.backtest.candidates import build_model, candidate_config
 from pypots.imputation.grud.data import DatasetForGRUD
 from pypots.nn.modules.autoformer import AutoformerEncoder
 from pypots.nn.modules.autoformer.layers import AutoCorrelation
@@ -571,3 +574,54 @@ def test_reformer_knows_the_order_of_the_steps():
     network = Reformer(16, 2, 1, 15, 1, 4, 1, False, 16, epochs=1, verbose=False).model.eval()
     embedding = network.saits_embedding(torch.ones(1, 16, 2), torch.ones(1, 16, 2))
     assert not torch.allclose(embedding[:, 0], embedding[:, 1])  # equal values at two steps
+
+
+NO_RECOMMENDATION = {
+    "Koopa": {"n_seg_steps": 8, "d_dynamic": 8, "d_hidden": 8, "n_hidden_layers": 1, "n_blocks": 1},
+    "TSLANet": {"n_layers": 1, "patch_size": 8, "d_embedding": 8},
+}
+
+
+@pytest.mark.parametrize(
+    "task, name",
+    [
+        ("imputation", n)
+        for n in [
+            "FITS",
+            "FiLM",
+            "Koopa",
+            "ModernTCN",
+            "PatchTST",
+            "TEFN",
+            "TSLANet",
+            "TimeMixer",
+            "TimeMixerPP",
+            "TimesNet",
+        ]
+    ]
+    + [("forecasting", n) for n in ["FITS", "FiLM", "ModernTCN", "TEFN", "TimeMixer", "TimeMixerPP", "TimesNet"]],
+)
+def test_the_output_follows_the_level_and_scale_of_the_window(task, name):
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(4, 48, N_FEATURES)).astype("float32")
+    X[rng.random(X.shape) < 0.2] = np.nan
+    if task == "imputation":
+        cls = get_model_class(task, name)
+        model = build_model(cls, candidate_config(name, cls, X, NO_RECOMMENDATION.get(name, {}), 1), "cpu", 1)
+    else:  # fewer targets than features, which are the leading ones
+        data = {"X": X, "X_pred": np.zeros((4, 12, N_FEATURES - 1), "float32")}
+        config = forecast_config(name, forecast_properties(data))
+        if name == "TimeMixerPP":  # the branch whose output holds the targets only
+            config["model"]["channel_independence"] = False
+        model = build_candidate(name, config, data, "cpu", 1, 1)
+    if name == "Koopa":  # fit() sets the frequencies
+        model.model.backbone.disentanglement.mask_spectrum.clamp_(min=1)
+    mask = torch.from_numpy(~np.isnan(X)).float()
+
+    def run(values):
+        with torch.no_grad():
+            output = model.model.eval()({"X": values * mask, "missing_mask": mask})
+        return output["reconstruction" if task == "imputation" else "forecasting"]
+
+    X = torch.from_numpy(np.nan_to_num(X))
+    torch.testing.assert_close(run(X * 5 + 100), run(X) * 5 + 100, rtol=1e-4, atol=2e-2)

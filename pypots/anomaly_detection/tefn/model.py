@@ -43,10 +43,10 @@ class TEFN(BaseNNDetector):
         Suggested tuning range: 1 to 4 (linear).
 
     apply_nonstationary_norm :
-        Whether to apply non-stationary normalization to the input data for TEFN.
-        Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization.
-        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
-        uncertain, compare fixed alternatives on validation data before searching other settings.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

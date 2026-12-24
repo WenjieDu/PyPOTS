@@ -271,7 +271,6 @@ def recommend_hyperparams(
                 "n_steps": n_steps,
                 "n_features": n_features,
                 "n_fod": 2,
-                "apply_nonstationary_norm": False,
             }
         )
 

@@ -91,9 +91,10 @@ class TimeMixerPP(BaseNNForecaster):
         length. If the time scale is unclear, compare a few candidates on validation data.
 
     use_norm :
-        Whether to apply RevIN to the input data for TimeMixer++.
-        Decision parameter: choose True when location or scale changes across windows should be removed before
-        forecasting. If uncertain, compare fixed alternatives on validation data before searching other settings.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output, as the original implementation does.
+        Decision parameter: keep True unless the level or scale of a window tells the model something it needs. If
+        uncertain, compare both on validation data before searching other settings.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -149,11 +150,6 @@ class TimeMixerPP(BaseNNForecaster):
     verbose :
         Whether to print out the training logs during the training process.
 
-    Notes
-    -----
-    With use_norm=True, denormalization uses input-channel statistics; subset-output compatibility has not been
-    verified.
-
     Capabilities
     ------------
     training : from_scratch
@@ -167,8 +163,8 @@ class TimeMixerPP(BaseNNForecaster):
         Non-target history may affect forecasts with channel_independence=False or channel_mixing=True; otherwise
         channels are isolated.
 
-    input_missingness : ignored
-        Forecasting uses input values but not their observation mask.
+    input_missingness : configurable
+        With use_norm=True the observation mask only sets the normalization statistics; otherwise it is ignored.
 
     target_subset : supported
         Leading n_pred_features input channels in independent mode. Joint mode projects to n_pred_features
@@ -194,7 +190,7 @@ class TimeMixerPP(BaseNNForecaster):
         channel_independence: bool = True,
         downsampling_layers: int = 3,
         downsampling_window: int = 2,
-        use_norm: bool = False,
+        use_norm: bool = True,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,

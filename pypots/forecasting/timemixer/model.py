@@ -87,9 +87,10 @@ class TimeMixer(BaseNNForecaster):
         length. If the time scale is unclear, compare a few candidates on validation data.
 
     use_norm :
-        Whether to apply RevIN to the input data for TimeMixer.
-        Decision parameter: choose True when location or scale changes across windows should be removed before
-        forecasting. If uncertain, compare fixed alternatives on validation data before searching other settings.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output, as the original implementation does.
+        Decision parameter: keep True unless the level or scale of a window tells the model something it needs. If
+        uncertain, compare both on validation data before searching other settings.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -158,8 +159,8 @@ class TimeMixer(BaseNNForecaster):
         Non-target histories may affect the leading targets only with channel_independence=False; future temporal
         features are disabled.
 
-    input_missingness : ignored
-        Forecasting uses input values but not their observation mask.
+    input_missingness : configurable
+        With use_norm=True the observation mask only sets the normalization statistics; otherwise it is ignored.
 
     target_subset : supported
         Forecasts every input channel and returns the leading n_pred_features. Put targets first.
@@ -183,7 +184,7 @@ class TimeMixer(BaseNNForecaster):
         moving_avg: int = 5,
         downsampling_layers: int = 3,
         downsampling_window: int = 2,
-        use_norm: bool = False,
+        use_norm: bool = True,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,

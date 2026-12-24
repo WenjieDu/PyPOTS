@@ -6,6 +6,7 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+from ...nn.functional import nonstationary_denorm, nonstationary_norm
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
 from ...nn.modules.saits import SaitsLoss
@@ -24,10 +25,13 @@ class _TSLANet(ModelCore):
         mask_ratio: float,
         ORT_weight: float,
         MIT_weight: float,
+        apply_nonstationary_norm: bool,
         training_loss: Criterion,
         validation_metric: Criterion,
     ):
         super().__init__()
+
+        self.apply_nonstationary_norm = apply_nonstationary_norm
 
         self.n_steps = n_steps
 
@@ -65,7 +69,15 @@ class _TSLANet(ModelCore):
             loss = ((reconstruction - target) ** 2).mean(dim=-1)
             return {"loss": (loss * mask).sum() / mask.sum()}
 
-        reconstruction = self.backbone(X)
+        input_X = X
+        if self.apply_nonstationary_norm:
+            input_X, means, stdev = nonstationary_norm(X, missing_mask)
+
+        reconstruction = self.backbone(input_X)
+
+        if self.apply_nonstationary_norm:
+            reconstruction = nonstationary_denorm(reconstruction, means, stdev)
+
         results = {
             "imputation": missing_mask * X + (1 - missing_mask) * reconstruction,
             "reconstruction": reconstruction,

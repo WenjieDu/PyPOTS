@@ -80,9 +80,10 @@ class TimeMixer(BaseNNDetector):
         length. If the time scale is unclear, compare a few candidates on validation data.
 
     apply_nonstationary_norm : bool, optional
-        Whether to apply non-stationary normalization as described in :cite:`liu2022nonstationary`.
-        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
-        uncertain, compare fixed alternatives on validation data before searching other settings.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
 
     batch_size : int, optional
         The number of samples per batch during training and evaluation.
@@ -148,7 +149,7 @@ class TimeMixer(BaseNNDetector):
         moving_avg: int = 5,
         downsampling_layers: int = 3,
         downsampling_window: int = 2,
-        apply_nonstationary_norm: bool = False,
+        apply_nonstationary_norm: bool = True,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
