@@ -298,6 +298,7 @@ class TS2Vec(BaseNNClassifier):
         # Step 2: train the model and freeze it
         self._train_model(train_dataloader, val_dataloader)
         self.model.load_state_dict(self.best_model_dict)
+        self.model.eval()  # training masks half of the time steps, and the classifier needs the complete representations
 
         # Step 3: save the model if necessary
         self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
