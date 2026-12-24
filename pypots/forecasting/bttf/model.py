@@ -43,8 +43,8 @@ class BTTF(BaseForecaster):
 
     time_lags :
         The time lags.
-        Decision parameter: choose positive lags for recurring offsets in the series, each shorter than n_steps minus
-        pred_step. Fix this setting before hyperparameter search.
+        Decision parameter: choose positive lags for recurring offsets in the series, at most
+        n_steps. Fix this setting before hyperparameter search.
 
     burn_iter :
         The number of burn-in iterations.
@@ -57,14 +57,15 @@ class BTTF(BaseForecaster):
         Fix this setting before hyperparameter search.
 
     gamma :
-        The parameter for the prior distribution in the paper.
-        Decision parameter: choose the rolling history multiplier so gamma times multi_step stays within the history
-        before the forecast tail. Fix this setting before hyperparameter search.
+        The number of latest blocks of multi_step steps whose temporal factors are sampled again before each later
+        block of the forecast, gamma in the paper.
+        Decision parameter: choose how much of the recent history each later block updates; gamma times multi_step is
+        cut to the steps after max(time_lags). Fix this setting before hyperparameter search.
 
     multi_step :
         The number of time steps to forecast at each iteration.
-        Decision parameter: choose a rollout chunk that divides pred_step when the output must match the requested
-        horizon exactly. Fix this setting before hyperparameter search.
+        Decision parameter: choose the rollout chunk, up to pred_step for a forecast in one block. Fix this setting
+        before hyperparameter search.
 
     device :
         Device setting inherited from the base model. BTTF itself performs forecasting using NumPy
@@ -72,13 +73,10 @@ class BTTF(BaseForecaster):
 
     Notes
     -----
-    1). ``n_steps`` must be larger than ``pred_step``;
+    ``n_steps`` must be at least ``max(time_lags)``.
 
-    2). ``n_steps - pred_step`` must be larger than ``max(time_lags)``;
-
-
-    fit() is unnecessary; predict requires a NumPy array in a dictionary, not a file path. Later rolling blocks
-    consume earlier observed tail values; input length minus pred_step must be at least max(time_lags).
+    fit() is unnecessary; predict requires a NumPy array in a dictionary, not a file path. It returns the pred_step
+    steps after the input. Missing values are NaN; a zero is an observation.
 
     Capabilities
     ------------
@@ -96,8 +94,7 @@ class BTTF(BaseForecaster):
         No validation-based point-forecast adapter for known future inputs.
 
     target_subset : unsupported
-        All input features. Rolling predictions over the final pred_step positions of X, rounded up to a
-        multiple of multi_step.
+        All input features.
 
     """
 
@@ -156,7 +153,6 @@ class BTTF(BaseForecaster):
 
         pred = BTTF_forecast(
             X,
-            X.copy(),
             self.pred_step,
             self.multi_step,
             self.rank,

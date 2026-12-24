@@ -122,7 +122,6 @@ def sample_factor_x(tau_sparse_tensor, tau_ind, time_lags, U, V, X, A, Lambda_x)
         A0[k * rank : (k + 1) * rank, :, k] = 0
     mat0 = Lambda_x @ A.T
     mat1 = np.einsum("kij, jt -> kit", A.reshape([d, rank, rank]), Lambda_x)
-    mat2 = np.einsum("kit, kjt -> ij", mat1, A.reshape([d, rank, rank]))
 
     var1 = kr_prod(V, U).T
     var2 = kr_prod(var1, var1)
@@ -139,7 +138,7 @@ def sample_factor_x(tau_sparse_tensor, tau_ind, time_lags, U, V, X, A, Lambda_x)
             Qt = np.zeros(rank)
             index = next(iter(np.where(t + time_lags >= tmax)))
         if t < dim3 - tmin:
-            Mt = mat2.copy()
+            Mt = np.einsum("kit, kjt -> ij", mat1[index], A.reshape([d, rank, rank])[index])
             temp = np.zeros((rank * d, len(index)))
             for n, k in enumerate(index):
                 temp[:, n] = X[t + time_lags[k] - time_lags, :].reshape(rank * d)
