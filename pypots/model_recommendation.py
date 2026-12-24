@@ -19,7 +19,7 @@ def _micn_kernels(n_steps):
     return [3 * longer // 4, longer]
 
 
-def _reconstruction_defaults(name, n_steps, attention):
+def _reconstruction_defaults(name, n_steps, d_model, attention):
     """Settings that imputation and anomaly detection share, since both reconstruct their input window.
 
     Most of these papers report forecasting only, so the values are starting points and not tuned for these tasks.
@@ -30,6 +30,10 @@ def _reconstruction_defaults(name, n_steps, attention):
     if name == "AUTOFORMER":
         # Paper §4 uses c from 1 to 3 and the official scripts use 3; run.py uses a moving average of 25.
         return {**heads, "factor": 3, "moving_avg_window_size": min(25, half | 1)}
+    if name in ("BRITS", "GRUD", "MRNN", "USGAN"):
+        # The US-GAN paper gives every recurrent imputer of its comparison 64 hidden units, and so does the GRU-D paper
+        # to its plain GRU on PhysioNet. The M-RNN paper states no size.
+        return {"rnn_hidden_size": 64}
     if name == "CROSSFORMER":
         # Paper Appendix A.3.1: 10 routers and 4 heads. main_crossformer.py: segments of 6, merged in pairs.
         return {"n_heads": 4, "factor": 10, "seg_len": min(6, half), "win_size": 2}
@@ -51,8 +55,25 @@ def _reconstruction_defaults(name, n_steps, attention):
     if name == "INFORMER":
         # The paper's sensitivity study settles on a sampling factor of 5.
         return {**heads, "factor": 5}
+    if name == "KOOPA":
+        # Paper Appendix C: segments of half the window and 3 blocks, and little effect of the other sizes. Those are the
+        # defaults of Time-Series-Library.
+        return {"n_seg_steps": half, "d_dynamic": 128, "d_hidden": 64, "n_hidden_layers": 2, "n_blocks": 3}
     if name == "MICN":
         return {"conv_kernel": _micn_kernels(n_steps)}
+    if name == "MODERNTCN":
+        # Paper Appendix C.3, on imputation: 1 block, 128 channels, FFN ratio 1, kernels of 71 and 5, and patches of one
+        # step, which keep missing and observed steps apart. The downsampling ratio needs a second stage to matter.
+        return {
+            "patch_size": 1,
+            "patch_stride": 1,
+            "downsampling_ratio": 2,
+            "ffn_ratio": 1,
+            "num_blocks": [1],
+            "large_size": [71],
+            "small_size": [5],
+            "dims": [128],
+        }
     if name == "NONSTATIONARYTRANSFORMER":
         # Paper §4, implementation details: a two-layer projector with hidden sizes of 64, 128 or 256.
         return {**heads, "d_projector_hidden": [128, 128], "n_projector_hidden_layers": 2}
@@ -70,13 +91,26 @@ def _reconstruction_defaults(name, n_steps, attention):
         # buckets of 64 suit thousands of steps. Twice the bucket size must divide the window.
         bucket = min((b for b in range(1, half + 1) if half % b == 0), key=lambda b: (abs(b - 4), -b))
         return {**heads, "bucket_size": bucket, "n_hashes": 4, "causal": False}
-    if name == "SCINET":
+    if name in ("SCINET", "REVIN_SCINET"):
         # Paper ablation study and run_ETTh.py: 1 stack, 3 levels, and a hidden size of 1 that multiplies the input
-        # width. Each level halves the window.
+        # width. Each level halves the window. The RevIN paper keeps the settings of SCINet (Appendix A.12).
         levels = max((level for level in (1, 2, 3) if n_steps % 2**level == 0), default=1)
         return {"n_stacks": 1, "n_levels": levels, "n_groups": 1, "n_decoder_layers": 1, "d_hidden": 1}
     if name == "SEGRNN":
         return {"seg_len": next(length for length in (8, 4, 2, 1) if n_steps % length == 0)}
+    if name == "STEMGNN":
+        # Paper §4.3: two blocks, the second for the residual of the first.
+        return {"n_stacks": 2}
+    if name == "TCN":
+        # Paper §5: enough levels for the receptive field to cover the window, here with the kernel of 7 that Table 2 uses
+        # for sequences of pixels. The hidden sizes there follow the task, so the shared width applies.
+        kernel = min(7, max(2, n_steps))
+        levels = math.ceil(math.log2((n_steps - 1) / (2 * (kernel - 1)) + 1))
+        return {"n_levels": max(1, levels), "d_hidden": d_model, "kernel_size": kernel}
+    if name == "TIDE":
+        # Paper Appendix B.2: a temporal width of 4, 256 to 1024 hidden units and a temporal decoder of 16 to 128. For
+        # imputation, Time-Series-Library uses 256 hidden units.
+        return {"d_hidden": 256, "d_feature_encode": 4, "d_temporal_decoder_hidden": 64}
     if name == "TIMEMIXERPP":
         # The official scripts use widths of 16 and 64, and run_main.py 4 heads and 3 periods. The channel attention
         # splits the coarsest scale into heads. run_main.py's 6 kernels triple the cost of the 3 used here.
@@ -92,6 +126,36 @@ def _reconstruction_defaults(name, n_steps, attention):
         }
     if name in ("TRANSFORMER", "ITRANSFORMER"):
         return attention
+    return {}
+
+
+def _classification_defaults(name, n_steps, n_features, d_model, attention):
+    """Settings of the classifiers that the common ones leave open."""
+    if name == "CSAI":
+        # Paper §V-C: 108 recurrent units. It masks 5 to 20% of the values, sparse features less often, as a factor below
+        # 1 does. It states no loss weights: these and the factor come from the PyPOTS example, and 64 channels are the
+        # default of the encoder that takes them.
+        return {
+            "rnn_hidden_size": 108,
+            "imputation_weight": 0.7,
+            "consistency_weight": 0.3,
+            "classification_weight": 1.0,
+            "removal_percent": 0.1,
+            "increase_factor": 0.1,
+            "step_channels": 64,
+        }
+    if name == "GRUD":
+        # Paper, implementation details: 64 hidden units on PhysioNet for the plain GRU, and a similar size for GRU-D.
+        return {"rnn_hidden_size": 64}
+    if name == "RAINDROP":
+        # Paper Appendix A.6 and Raindrop.py: each sensor gets a width of 4, with 2 heads and an FFN of twice the width.
+        return {"d_model": 4 * n_features, "d_ffn": 8 * n_features, "n_heads": 2}
+    if name == "SEFT":
+        # The official hyperparameter search fixes 4 heads.
+        return {"n_heads": 4}
+    if name in ("AUTOFORMER", "ITRANSFORMER", "PATCHTST"):
+        # Only the output head differs from imputation.
+        return _reconstruction_defaults(name, n_steps, d_model, attention)
     return {}
 
 
@@ -263,9 +327,11 @@ def recommend_hyperparams(
     elif model_name_upper == "TIDE":
         model_config["d_model"] = None  # TiDE's constructor still requires the unused argument.
 
+    attention = {"n_heads": n_heads, "d_k": d_k, "d_v": d_v}
     if task in ("imputation", "anomaly_detection"):
-        attention = {"n_heads": n_heads, "d_k": d_k, "d_v": d_v}
-        model_config.update(_reconstruction_defaults(model_name_upper, n_steps, attention))
+        model_config.update(_reconstruction_defaults(model_name_upper, n_steps, d_model, attention))
+    elif task == "classification":
+        model_config.update(_classification_defaults(model_name_upper, n_steps, n_features, d_model, attention))
 
     if task == "forecasting":
         # The horizon defines the task: without it, leave its placeholder and those of the arguments derived from it.

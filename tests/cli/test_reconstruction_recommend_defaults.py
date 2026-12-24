@@ -1,4 +1,4 @@
-"""Check that the imputation and anomaly detection backtests can train these models without --configs."""
+"""Check that the backtests can train every model they admit without --configs, unless it is pretrained."""
 
 import numpy as np
 import pytest
@@ -6,26 +6,50 @@ import pytest
 from pypots.anomaly_detection.backtest.candidates import _config as detector_config
 from pypots.cli.utils import list_available_models
 from pypots.cli.workflows.model_registry import get_model_class
-from pypots.imputation.backtest.candidates import build_model
+from pypots.imputation.backtest.candidates import IneligibleImputer, build_model, model_class
 from pypots.imputation.backtest.candidates import candidate_config as imputer_config
+from pypots.sample_backtest.candidates import IneligibleSampleCandidate, neural_class
+from pypots.sample_backtest.candidates import model_config as classifier_config
+from pypots.utils.artifact_registry import _PRETRAINED
 
-CONFIGS = {"imputation": imputer_config, "anomaly_detection": detector_config}
-# Each detector is also an imputer, so one list covers both tasks.
-MODELS = list_available_models("anomaly_detection")["anomaly_detection"]
+ADMISSION = {
+    "imputation": model_class,
+    "anomaly_detection": lambda name: get_model_class("anomaly_detection", name),
+    "classification": lambda name: neural_class("classification", name),
+}
+CLASSES = {"classes": [0, 1], "n_clusters": None}
 # These architectures halve the window, so no setting fits an odd number of steps.
-EVEN_WINDOW_ONLY = ("Reformer", "SCINet", "TimeMixerPP")
+EVEN_WINDOW_ONLY = ("Reformer", "RevIN_SCINet", "SCINet", "TimeMixerPP")
+SIZES = [(4, 1), (24, 1), (25, 3), (96, 11), (100, 1), pytest.param(512, 3, marks=pytest.mark.slow)]
+
+
+def _admitted():
+    """Every model that a backtest admits, so that a new one without settings fails here."""
+    for task, admit in ADMISSION.items():
+        for name in list_available_models(task)[task]:
+            try:
+                admit(name)
+            except (IneligibleImputer, IneligibleSampleCandidate):
+                continue
+            yield task, name
+
+
+TRAINED = [(task, name) for task, name in _admitted() if name not in _PRETRAINED]
+
+
+def _config(task, name, windows):
+    cls = get_model_class(task, name)
+    if task == "classification":
+        return classifier_config(cls, task, name, windows, CLASSES, {}, 1)
+    return {"imputation": imputer_config, "anomaly_detection": detector_config}[task](name, cls, windows, {}, 1)
 
 
 def _build(task, name, windows):
-    cls = get_model_class(task, name)
-    return build_model(cls, CONFIGS[task](name, cls, windows, {}, 1), "cpu", seed=42)
+    return build_model(get_model_class(task, name), _config(task, name, windows), "cpu", seed=42)
 
 
-@pytest.mark.parametrize("task", CONFIGS)
-@pytest.mark.parametrize("name", MODELS)
-@pytest.mark.parametrize(
-    "steps,features", [(4, 1), (24, 1), (25, 3), (96, 11), (100, 1), pytest.param(512, 3, marks=pytest.mark.slow)]
-)
+@pytest.mark.parametrize("task,name", TRAINED)
+@pytest.mark.parametrize("steps,features", SIZES)
 def test_models_train_with_recommended_settings(task, name, steps, features):
     if steps % 2 and name in EVEN_WINDOW_ONLY:
         pytest.skip(f"{name} needs an even window")
@@ -33,11 +57,24 @@ def test_models_train_with_recommended_settings(task, name, steps, features):
     observed = windows.copy()
     observed[:, 1, 0] = np.nan
     model = _build(task, name, observed)
-    model.fit({"X": observed}, {"X": observed, "X_ori": windows})
-    if task == "imputation":
-        assert np.isfinite(model.predict({"X": observed})["imputation"]).all()
+    if task == "classification":
+        labelled = {"X": observed, "y": np.array([0, 1, 0, 1])}
+        model.fit(labelled, labelled)
+        output, shape = model.predict({"X": observed})["classification_proba"], (4, 2)
     else:
-        assert np.isfinite(model.predict({"X": windows}, return_scores=True)["anomaly_score"]).all()
+        model.fit({"X": observed}, {"X": observed, "X_ori": windows})
+        if task == "imputation":
+            output, shape = model.predict({"X": observed})["imputation"], windows.shape
+        else:
+            output = model.predict({"X": windows}, return_scores=True)["anomaly_score"]
+            shape = output.shape
+    assert output.shape == shape
+    assert np.isfinite(output).all()
+
+
+@pytest.mark.parametrize("task,name", TRAINED)
+def test_models_build_for_many_features(task, name):
+    _build(task, name, np.zeros((4, 48, 60), dtype="float32"))
 
 
 @pytest.mark.parametrize("name", EVEN_WINDOW_ONLY)

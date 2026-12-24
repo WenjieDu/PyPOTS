@@ -507,12 +507,14 @@ the supplied H5 becomes ``data.train_set``. A sibling ``val.h5`` or
 If the input declares a split, it must be the training split. Review the
 suggested values and fill in any remaining placeholders.
 
-Every anomaly detector, and the imputer of the same name, gets a complete
-configuration, so their backtests run without ``--configs``. The values come
-from each paper and its official code where they state one. Most of these papers
-report forecasting only, so treat the values as starting points and tune them
-on validation data. Reformer, SCINet and TimeMixerPP need a window with an even
-number of steps.
+Every imputer, anomaly detector and classifier that a backtest admits gets a
+complete configuration, so it runs without ``--configs``. GPT4TS, MOMENT and
+TimeLLM are the exceptions: they load pretrained weights, and the choice of
+weights and of how to train them is yours. The other values come from each paper
+and its official code where they state one. Most of these papers report another
+task, so treat the values as starting points and tune them on validation data.
+Reformer, RevIN_SCINet, SCINet and TimeMixerPP need a window with an even number
+of steps.
 
 With explicit dimensions, forecasting recommendations leave the horizon
 (``n_pred_steps``), the target width (``n_pred_features``) and the arguments
