@@ -53,7 +53,7 @@ class _MRNN(ModelCore):
             if self.training:  # if in the training mode (the training stage), return loss result from training_loss
                 # `loss` is always the item for backward propagating to update the model
                 RNN_loss = self.training_loss(RNN_estimation, X, M)
-                FCN_loss = self.training_loss(FCN_estimation, RNN_imputed_data)
+                FCN_loss = self.training_loss(FCN_estimation, X, M)
                 reconstruction_loss = RNN_loss + FCN_loss
                 results["loss"] = reconstruction_loss
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric

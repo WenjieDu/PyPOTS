@@ -390,6 +390,9 @@ def recommend_hyperparams(
         "saving_path": f"./results/{model_name.lower()}",
         "model_saving_strategy": "best",
     }
+    if model_name_upper == "MRNN":
+        # The default of main_mrnn.py. At the 0.001 of PyPOTS it hardly learns within these epochs.
+        training_config["optimizer"] = {"name": "Adam", "lr": 0.01}
     config["model"].update({key: value for key, value in model_config.items() if key in config["model"]})
     config["training"].update({key: value for key, value in training_config.items() if key in config["training"]})
     return config

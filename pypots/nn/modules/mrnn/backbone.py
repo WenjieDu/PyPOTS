@@ -18,44 +18,31 @@ class BackboneMRNN(nn.Module):
         self.n_features = n_features
         self.rnn_hidden_size = rnn_hidden_size
 
+        # The interpolation block learns the parameters of each feature separately (Section 4.2 of the paper).
         # fused nn.GRU on CUDA/CPU; unfused GRUCell step-loops on Ascend NPU (fp32-safe there)
-        self.f_rnn = device_adaptive_gru(3, self.rnn_hidden_size, batch_first=True)
-        self.b_rnn = device_adaptive_gru(3, self.rnn_hidden_size, batch_first=True)
-        self.concated_hidden_project = nn.Linear(self.rnn_hidden_size * 2, 1)
+        self.f_rnn = nn.ModuleList(device_adaptive_gru(3, rnn_hidden_size, batch_first=True) for _ in range(n_features))
+        self.b_rnn = nn.ModuleList(device_adaptive_gru(3, rnn_hidden_size, batch_first=True) for _ in range(n_features))
+        self.concated_hidden_project = nn.ModuleList(nn.Linear(rnn_hidden_size * 2, 1) for _ in range(n_features))
         self.fcn_regression = MrnnFcnRegression(n_features)
 
-    def gene_hidden_states(self, inputs, feature_idx):
-        X_f = inputs["forward"]["X"][:, :, feature_idx].unsqueeze(dim=2)
-        M_f = inputs["forward"]["missing_mask"][:, :, feature_idx].unsqueeze(dim=2)
-        D_f = inputs["forward"]["deltas"][:, :, feature_idx].unsqueeze(dim=2)
-        X_b = inputs["backward"]["X"][:, :, feature_idx].unsqueeze(dim=2)
-        M_b = inputs["backward"]["missing_mask"][:, :, feature_idx].unsqueeze(dim=2)
-        D_b = inputs["backward"]["deltas"][:, :, feature_idx].unsqueeze(dim=2)
-        device = X_f.device
-        batch_size = X_f.size()[0]
+    @staticmethod
+    def _hidden_states(rnn, inputs, feature_idx):
+        z = torch.stack([inputs[key][:, :, feature_idx] for key in ("X", "missing_mask", "deltas")], dim=2)
+        # Each state gets the inputs before its own step, so that a value is not used to estimate itself.
+        lagged = torch.cat([torch.zeros_like(z[:, :1]), z[:, :-1]], dim=1)
+        return rnn(lagged)[0]
 
-        f_hidden_state_0 = torch.zeros((1, batch_size, self.rnn_hidden_size), device=device)
-        b_hidden_state_0 = torch.zeros((1, batch_size, self.rnn_hidden_size), device=device)
-        f_input = torch.cat([X_f, M_f, D_f], dim=2)
-        b_input = torch.cat([X_b, M_b, D_b], dim=2)
-        hidden_states_f, _ = self.f_rnn(f_input, f_hidden_state_0)
-        hidden_states_b, _ = self.b_rnn(b_input, b_hidden_state_0)
-        hidden_states_b = torch.flip(hidden_states_b, dims=[1])
-
-        feature_estimation = self.concated_hidden_project(torch.cat([hidden_states_f, hidden_states_b], dim=2))
-
-        return feature_estimation, hidden_states_f, hidden_states_b
+    def interpolate(self, inputs, feature_idx):
+        hidden_states_f = self._hidden_states(self.f_rnn[feature_idx], inputs["forward"], feature_idx)
+        hidden_states_b = self._hidden_states(self.b_rnn[feature_idx], inputs["backward"], feature_idx)
+        hidden_states = torch.cat([hidden_states_f, torch.flip(hidden_states_b, dims=[1])], dim=2)
+        return self.concated_hidden_project[feature_idx](hidden_states)
 
     def forward(self, inputs: dict) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
         X = inputs["forward"]["X"]
         M = inputs["forward"]["missing_mask"]
 
-        feature_collector = []
-        for f in range(self.n_features):
-            feat_estimation, _hid_states_f, _hid_states_b = self.gene_hidden_states(inputs, f)
-            feature_collector.append(feat_estimation)
-
-        RNN_estimation = torch.concat(feature_collector, dim=2)
+        RNN_estimation = torch.concat([self.interpolate(inputs, f) for f in range(self.n_features)], dim=2)
         RNN_imputed_data = M * X + (1 - M) * RNN_estimation
-        FCN_estimation = self.fcn_regression(X, M, RNN_imputed_data)
+        FCN_estimation = self.fcn_regression(X, M, RNN_estimation)
         return RNN_estimation, RNN_imputed_data, FCN_estimation

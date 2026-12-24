@@ -623,7 +623,7 @@ CATALOG = [
         "name": "mrnn_feature_regression",
         "layout": "time-first",
         "target": "pypots.nn.modules.mrnn.layers:MrnnFcnRegression",
-        "summary": "Refine recurrent imputations using values and observed-feature indicators.",
+        "summary": "Estimate each feature from interpolated values, masks and the observed values of the other features.",
         "mixes_channels": True,
         "tasks": _TASKS,
         "params": {},
@@ -632,11 +632,12 @@ CATALOG = [
         "inputs": [
             {"name": "x", "shape": ["B", "L", "D"]},
             {"name": "missing_mask", "shape": ["B", "L", "D"]},
-            {"name": "target", "shape": ["B", "L", "D"]},
+            {"name": "interpolation", "shape": ["B", "L", "D"]},
         ],
         "call_kwargs": {},
         "output": {"shape": ["B", "L", "D"], "select": None},
-        "notes": "Pass a previous imputation as target. The original M-RNN backbone still needs directional time deltas.",
+        "notes": "Pass an estimate that was made without the value at the same step as interpolation, or the output sees "
+        "its own target. The original M-RNN backbone still needs directional time deltas.",
         "test_dims": {"B": 3, "L": 7, "D": 8},
         "test_params": {},
     },
