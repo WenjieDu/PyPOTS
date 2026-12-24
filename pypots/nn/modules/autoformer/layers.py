@@ -186,7 +186,7 @@ class MovingAvgBlock(nn.Module):
     def forward(self, x):
         # padding on the both ends of time series
         front = x[:, 0:1, :].repeat(1, (self.kernel_size - 1) // 2, 1)
-        end = x[:, -1:, :].repeat(1, (self.kernel_size - 1) // 2, 1)
+        end = x[:, -1:, :].repeat(1, self.kernel_size // 2, 1)
         x = torch.cat([front, x, end], dim=1)
         x = self.avg(x.permute(0, 2, 1))
         x = x.permute(0, 2, 1)
@@ -208,6 +208,14 @@ class SeriesDecompositionBlock(nn.Module):
         return res, moving_mean
 
 
+def _series_decomposition(window):
+    if isinstance(window, (list, tuple)):
+        from ..fedformer.layers import SeriesDecompositionMultiBlock
+
+        return SeriesDecompositionMultiBlock(window)
+    return SeriesDecompositionBlock(window)
+
+
 class AutoformerEncoderLayer(nn.Module):
     """Autoformer encoder layer with the progressive decomposition architecture."""
 
@@ -217,7 +225,7 @@ class AutoformerEncoderLayer(nn.Module):
         d_model: int,
         n_heads: int,
         d_ffn: int,
-        moving_avg: int = 25,
+        moving_avg: int | list[int] | tuple[int, ...] = 25,
         dropout: float = 0.1,
         activation="relu",
     ):
@@ -232,8 +240,8 @@ class AutoformerEncoderLayer(nn.Module):
         )
         self.conv1 = nn.Conv1d(in_channels=d_model, out_channels=d_ffn, kernel_size=1, bias=False)
         self.conv2 = nn.Conv1d(in_channels=d_ffn, out_channels=d_model, kernel_size=1, bias=False)
-        self.series_decomp1 = SeriesDecompositionBlock(moving_avg)
-        self.series_decomp2 = SeriesDecompositionBlock(moving_avg)
+        self.series_decomp1 = _series_decomposition(moving_avg)
+        self.series_decomp2 = _series_decomposition(moving_avg)
         self.dropout = nn.Dropout(dropout)
         self.activation = F.relu if activation == "relu" else F.gelu
 
@@ -283,9 +291,9 @@ class AutoformerDecoderLayer(nn.Module):
         )
         self.conv1 = nn.Conv1d(in_channels=d_model, out_channels=d_ff, kernel_size=1, bias=False)
         self.conv2 = nn.Conv1d(in_channels=d_ff, out_channels=d_model, kernel_size=1, bias=False)
-        self.series_decomp1 = SeriesDecompositionBlock(moving_avg)
-        self.series_decomp2 = SeriesDecompositionBlock(moving_avg)
-        self.series_decomp3 = SeriesDecompositionBlock(moving_avg)
+        self.series_decomp1 = _series_decomposition(moving_avg)
+        self.series_decomp2 = _series_decomposition(moving_avg)
+        self.series_decomp3 = _series_decomposition(moving_avg)
         self.dropout = nn.Dropout(dropout)
         self.projection = nn.Conv1d(
             in_channels=d_model,

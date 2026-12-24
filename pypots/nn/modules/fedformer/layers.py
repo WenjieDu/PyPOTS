@@ -863,14 +863,16 @@ class FourierCrossAttention(AttentionOperator):
 
 class SeriesDecompositionMultiBlock(nn.Module):
     """
-    Series decomposition block from FEDfromer,
+    FEDformer mixture of moving averages with per-value softmax weights (Eq. 8),
     i.e. series_decomp_multi from https://github.com/MAZiqing/FEDformer
 
     """
 
     def __init__(self, kernel_size):
         super().__init__()
-        self.moving_avg = [MovingAvgBlock(kernel, stride=1) for kernel in kernel_size]
+        if not kernel_size or any(type(k) is not int or k < 1 for k in kernel_size):
+            raise ValueError("FEDformer moving average windows must be positive integers.")
+        self.moving_avg = nn.ModuleList([MovingAvgBlock(kernel, stride=1) for kernel in kernel_size])
         self.layer = torch.nn.Linear(1, len(kernel_size))
 
     @classmethod

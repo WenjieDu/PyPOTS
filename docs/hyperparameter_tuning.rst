@@ -110,6 +110,15 @@ or evaluate feasible pairs as separate fixed configurations.
   width per head. For models with explicit ``d_k`` and ``d_v``, start
   with positive widths of ``d_model // n_heads`` when the dimensions divide
   evenly and check the model's constructor before varying them.
+* **FEDformer decomposition.** Set ``moving_avg_window_size`` to a positive
+  integer for one moving average or to ``[7, 12, 14, 24, 48]`` for the mixture
+  in Appendix E.5. For imputation and anomaly detection, ``recommend``
+  keeps every listed size up to the input length. Below seven steps it
+  falls back to a single odd window.
+  Each decomposition learns its own softmax weights for
+  each input value (Eq. 8). The averages repeat the endpoints, with one extra
+  step on the right for even windows. Restore a checkpoint with the same
+  window sizes in the same order.
 * **Patches.** PatchTST extracts patches from the input after adding one
   stride of right padding. The stride must be positive and the window
   must fit the padded sequence. Set the patch size for the temporal scale

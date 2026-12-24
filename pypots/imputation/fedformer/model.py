@@ -48,10 +48,9 @@ class FEDformer(BaseNNImputer):
     d_ffn :
         The dimension of the feed-forward network.
 
-    moving_avg_window_size :
-        The window size of moving average.
-        Decision parameter: choose an odd window on the time scale that separates the trend from shorter fluctuations.
-        If the time scale is unclear, compare a few candidates on validation data.
+    moving_avg_window_size : int or sequence of int
+        Pass a positive integer for a single moving average or a list or tuple of window sizes
+        for FEDformer's learned mixture. The paper uses [7, 12, 14, 24, 48] (Appendix E.5).
 
     dropout :
         The dropout rate for the model.
@@ -141,7 +140,7 @@ class FEDformer(BaseNNImputer):
         d_model: int,
         n_heads: int,
         d_ffn: int,
-        moving_avg_window_size: int,
+        moving_avg_window_size: int | list[int] | tuple[int, ...],
         dropout: float = 0,
         version="Fourier",
         modes=32,

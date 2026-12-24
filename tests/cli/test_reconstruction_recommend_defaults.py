@@ -90,3 +90,13 @@ def test_a_pretrained_model_leaves_its_weights_to_the_user(name, choice):
     with pytest.raises(ValueError, match=f"{name} loads pretrained weights .*{choice}") as caught:
         _config("imputation", name, np.zeros((4, 48, 3), dtype="float32"))
     assert "weights are downloaded" in caught.value.fix and caught.value.requires_approval
+
+
+@pytest.mark.parametrize("task", ["imputation", "anomaly_detection"])
+@pytest.mark.parametrize(
+    "steps,expected",
+    [(3, 1), (6, 3), (7, [7]), (12, [7, 12]), (14, [7, 12, 14]), (24, [7, 12, 14, 24]), (48, [7, 12, 14, 24, 48])],
+)
+def test_fedformer_recommends_paper_windows_that_fit(task, steps, expected):
+    config = _config(task, "FEDformer", np.zeros((4, steps, 3), dtype="float32"))
+    assert config["moving_avg_window_size"] == expected

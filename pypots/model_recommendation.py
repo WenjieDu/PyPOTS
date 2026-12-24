@@ -23,7 +23,7 @@ def _reconstruction_defaults(name, n_steps, d_model, attention):
     """Settings that imputation and anomaly detection share, since both reconstruct their input window.
 
     Most of these papers report forecasting only, so the values are starting points and not tuned for these tasks.
-    Lengths measured in time steps keep the published value and are capped at half the window.
+    Lengths measured in time steps are generally capped at half the window.
     """
     half = max(1, n_steps // 2)
     heads = {"n_heads": attention["n_heads"]}
@@ -43,8 +43,9 @@ def _reconstruction_defaults(name, n_steps, d_model, attention):
         # Paper Table 5: 2 encoder layers, 2 decoder stacks, 8 heads and K up to 3. K cannot exceed the frequencies.
         return {**heads, "n_encoder_layers": 2, "n_decoder_layers": 2, "top_k": min(3, (n_steps - 1) // 2)}
     if name == "FEDFORMER":
-        # The official run.py averages over 24 steps. PyPOTS needs an odd window.
-        return {**heads, "moving_avg_window_size": min(25, half | 1)}
+        # Appendix E.5 uses a learned mixture. Keep the single-window fallback if no paper filter fits.
+        windows = [size for size in (7, 12, 14, 24, 48) if size <= n_steps]
+        return {**heads, "moving_avg_window_size": windows or min(25, half | 1)}
     if name == "FILM":
         # The paper's order of 256 compresses long histories (§3.1). Here the output is as long as the input, so a
         # lower order leaves the compression that reconstruction needs.

@@ -1137,6 +1137,7 @@
     ["FourierBlock.__init__", "ValueError", "none", 1],
     ["FourierCrossAttention.forward", "NotImplementedError", "none", 1],
     ["FourierCrossAttentionW.forward", "NotImplementedError", "none", 1],
+    ["SeriesDecompositionMultiBlock.__init__", "ValueError", "none", 1],
     ["get_filter", "ValueError", "none", 1]
   ],
   "nn/modules/film/__init__.py": [],
