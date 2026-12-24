@@ -306,7 +306,7 @@ class SAITS(BaseNNImputer):
         self,
         test_set: dict | str,
         file_type: str = "hdf5",
-        diagonal_attention_mask: bool = True,
+        diagonal_attention_mask: bool | None = None,
     ) -> dict:
         """Make predictions for the input data with the trained model.
 
@@ -326,6 +326,7 @@ class SAITS(BaseNNImputer):
 
         diagonal_attention_mask :
             Whether to apply a diagonal attention mask to the self-attention mechanism in the testing stage.
+            Leave it as None to use the setting the model was built and trained with.
 
         Returns
         -------
@@ -345,7 +346,7 @@ class SAITS(BaseNNImputer):
         self,
         test_set: dict | str,
         file_type: str = "hdf5",
-        diagonal_attention_mask: bool = True,
+        diagonal_attention_mask: bool | None = None,
     ) -> np.ndarray:
         """Impute missing values in the given data with the trained model.
 
@@ -360,6 +361,7 @@ class SAITS(BaseNNImputer):
 
         diagonal_attention_mask :
             Whether to apply a diagonal attention mask to the self-attention mechanism in the testing stage.
+            Leave it as None to use the setting the model was built and trained with.
 
         Returns
         -------

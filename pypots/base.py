@@ -1079,6 +1079,9 @@ class BaseNNModel(BaseModel):
             return True
         return False
 
+    def _pretrain(self, train_dataloader: DataLoader, record) -> None:
+        """Run a stage before the training epochs, for the models that have one."""
+
     def _train_model(
         self,
         train_dataloader: DataLoader,
@@ -1097,6 +1100,7 @@ class BaseNNModel(BaseModel):
         epoch_callback = getattr(self, "_epoch_callback", None)
         try:
             with record:
+                self._pretrain(train_dataloader, record)
                 for epoch in range(1, self.epochs + 1):
                     if self._stop_before_backtest_epoch(record):
                         break

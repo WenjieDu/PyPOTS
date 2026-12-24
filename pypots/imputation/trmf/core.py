@@ -19,9 +19,9 @@ class _TRMF(nn.Module):
         alpha,
         eta,
         max_iter,
-        F_step=0.0001,
-        X_step=0.0001,
-        W_step=0.0001,
+        F_step=0.001,
+        X_step=0.001,
+        W_step=0.001,
     ):
         super().__init__()
 
@@ -39,8 +39,8 @@ class _TRMF(nn.Module):
             W_step,
         )
 
-    def forward(self, inputs: dict) -> dict:
+    def forward(self, inputs: dict, fit: bool = True) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
-        self.backbone.forward(X, missing_mask)
+        self.backbone.forward(X, missing_mask, fit)
         results = {"loss": 0, "imputed_data": self.backbone.impute_missingness()}
         return results

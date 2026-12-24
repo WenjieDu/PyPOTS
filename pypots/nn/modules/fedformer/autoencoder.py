@@ -10,7 +10,8 @@ from ....nn.modules.autoformer import (
     AutoformerEncoderLayer,
     SeasonalLayerNorm,
 )
-from ....nn.modules.informer import InformerDecoder, InformerEncoder
+from ....nn.modules.autoformer.autoencoder import DecompositionEncoder
+from ....nn.modules.informer import InformerDecoder
 from .layers import (
     FourierBlock,
     FourierCrossAttention,
@@ -33,6 +34,7 @@ class FEDformerEncoder(nn.Module):
         modes=32,
         mode_select="random",
         activation="relu",
+        with_trend=True,
     ):
         super().__init__()
 
@@ -50,7 +52,7 @@ class FEDformerEncoder(nn.Module):
         else:
             raise ValueError(f"Unsupported version: {version}. Please choose from ['Wavelets', 'Fourier'].")
 
-        self.encoder = InformerEncoder(
+        self.encoder = DecompositionEncoder(
             [
                 AutoformerEncoderLayer(
                     encoder_self_att,  # instead of multi-head attention in transformer
@@ -63,7 +65,8 @@ class FEDformerEncoder(nn.Module):
                 )
                 for _ in range(n_layers)
             ],
-            norm_layer=SeasonalLayerNorm(d_model),
+            SeasonalLayerNorm(d_model),
+            with_trend,
         )
 
     def forward(self, X, attn_mask=None):

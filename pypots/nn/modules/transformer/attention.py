@@ -20,7 +20,7 @@ from torch import nn
 
 class AttentionOperator(nn.Module):
     """
-    The abstract class for all attention layers.
+    The abstract class for all attention layers. Inputs and output are [batch_size, n_steps, n_heads, d_tensor].
     """
 
     def __init__(self):
@@ -86,7 +86,7 @@ class ScaledDotProductAttention(AttentionOperator):
         Returns
         -------
         output:
-            The result of Value multiplied with the scaled dot-product attention map.
+            The result of Value multiplied with the scaled dot-product attention map, in the layout of the inputs.
 
         attn:
             The scaled dot-product attention map.
@@ -111,7 +111,7 @@ class ScaledDotProductAttention(AttentionOperator):
             attn = self.dropout(attn)
 
         # multiply the score with v
-        output = torch.matmul(attn, v)
+        output = torch.matmul(attn, v).transpose(1, 2)
         return output, attn
 
 
@@ -214,9 +214,8 @@ class MultiHeadAttention(nn.Module):
 
         v, attn_weights = self.attention_operator(q, k, v, attn_mask, **kwargs)
 
-        # transpose back -> [batch_size, n_steps, n_heads, d_v]
-        # then merge the last two dimensions to combine all the heads -> [batch_size, n_steps, n_heads*d_v]
-        v = v.transpose(1, 2).contiguous().view(batch_size, q_len, -1)
+        # merge the last two dimensions to combine all the heads -> [batch_size, n_steps, n_heads*d_v]
+        v = v.contiguous().view(batch_size, q_len, -1)
         v = self.fc(v)
 
         return v, attn_weights

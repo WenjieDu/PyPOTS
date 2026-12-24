@@ -67,16 +67,16 @@ class TRMF(BaseImputer):
         prediction budget. Fix this setting before hyperparameter search.
 
     F_step : float
-        Step of gradient descent when updating matrix F.
-        Suggested tuning range: 1e-5 to 1e-3 (log).
+        Step of gradient descent when updating matrix F, at most. It is shortened where the data would make it diverge.
+        Suggested tuning range: 1e-4 to 1e-2 (log).
 
     X_step : float
-        Step of gradient descent when updating matrix X.
-        Suggested tuning range: 1e-5 to 1e-3 (log).
+        Step of gradient descent when updating matrix X, at most. It is shortened where the data would make it diverge.
+        Suggested tuning range: 1e-4 to 1e-2 (log).
 
     W_step : float
-        Step of gradient descent when updating matrix W.
-        Suggested tuning range: 1e-5 to 1e-3 (log).
+        Step of gradient descent when updating matrix W, at most. It is shortened where the data would make it diverge.
+        Suggested tuning range: 1e-4 to 1e-2 (log).
 
     saving_path :
         The path for automatically saving model checkpoints and tensorboard files (i.e. loss values recorded during
@@ -104,10 +104,10 @@ class TRMF(BaseImputer):
         lambda_w,
         alpha,
         eta,
-        max_iter=1000,
-        F_step=0.0001,
-        X_step=0.0001,
-        W_step=0.0001,
+        max_iter=3000,
+        F_step=0.001,
+        X_step=0.001,
+        W_step=0.001,
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
@@ -195,7 +195,7 @@ class TRMF(BaseImputer):
         }
 
         # Step 3: output collection and return
-        results = self.model(inputs)
+        results = self.model(inputs, fit=False)
         imputation = sliding_window(results["imputed_data"], test_dataset.n_steps)
         result_dict = {
             "imputation": imputation,

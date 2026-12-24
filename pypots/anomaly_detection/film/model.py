@@ -72,6 +72,12 @@ class FiLM(BaseNNDetector):
     MIT_weight : float, optional
         The weight for the MIT loss. Default is 1.
 
+    apply_nonstationary_norm : bool, optional
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
+
     batch_size : int, optional
         The number of samples per batch during training and evaluation.
 
@@ -135,6 +141,7 @@ class FiLM(BaseNNDetector):
         d_model: int | None = None,
         ORT_weight: float = 1,
         MIT_weight: float = 1,
+        apply_nonstationary_norm: bool = True,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
@@ -176,6 +183,7 @@ class FiLM(BaseNNDetector):
         self.d_model = d_model
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
+        self.apply_nonstationary_norm = apply_nonstationary_norm
 
         # Set up the model
         self.model = _FiLM(
@@ -188,6 +196,7 @@ class FiLM(BaseNNDetector):
             mode_type=self.mode_type,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
+            apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

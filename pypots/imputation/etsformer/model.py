@@ -41,8 +41,8 @@ class ETSformer(BaseNNImputer):
         Suggested tuning range: 1 to 4 (linear). Use the same depth as the decoder to use every layer.
 
     n_decoder_layers :
-        The number of layers in the ETSformer decoder.
-        Suggested tuning range: 1 to 4 (linear). Use the same depth as the encoder to use every layer.
+        Unused, kept for compatibility. The decoder forecasts the steps after the window, and this model rebuilds the
+        window from the level, growth and season that the encoder extracts.
 
     d_model :
         The dimension of the model.
@@ -178,7 +178,6 @@ class ETSformer(BaseNNImputer):
             n_steps=self.n_steps,
             n_features=self.n_features,
             n_encoder_layers=self.n_encoder_layers,
-            n_decoder_layers=self.n_decoder_layers,
             d_model=self.d_model,
             n_heads=self.n_heads,
             d_ffn=self.d_ffn,

@@ -67,6 +67,7 @@ def _predict_batch(imputer: nn.Module, grid: torch.Tensor, series_c: torch.Tenso
 def impute_with_tsicl(
     imputer: nn.Module,
     X: np.ndarray,
+    max_context_length: int,
     batch_size: int,
     device: torch.device,
     point_estimator: str = "median",
@@ -84,7 +85,8 @@ def impute_with_tsicl(
     imputer = imputer.to(device)
 
     def predict_batch_fn(series_c: torch.Tensor) -> torch.Tensor:
-        grid = make_grid(n_steps, num_samples=series_c.shape[0]).to(device)
+        # one step has the width it had in pretraining, however short the window is
+        grid = make_grid(max_context_length, num_samples=series_c.shape[0])[:, :n_steps].to(device)
         return _predict_batch(imputer, grid, series_c)
 
     out = run_batched_point_estimate(

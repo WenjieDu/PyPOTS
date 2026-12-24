@@ -288,6 +288,16 @@ class VaDER(BaseNNClusterer):
         logger.info(f"Finished training. The best model is from epoch#{self.best_epoch}.")
 
     def _pretrain_for_gmm(self, train_dataloader, record):
+        # start the values that stand in for the gaps from the means of the training set
+        total, count = 0, 0
+        for data in train_dataloader:
+            inputs = self._assemble_input_for_training(data)
+            total = total + (inputs["X"] * inputs["missing_mask"]).sum(dim=0)
+            count = count + inputs["missing_mask"].sum(dim=0)
+        model = self.model.module if isinstance(self.device, list) else self.model
+        with torch.no_grad():
+            model.backbone.implicit_imputation_layer.expected_values.copy_(total / count.clamp(min=1))
+
         # pretrain to initialize parameters of GMM layer
         for epoch in range(self.pretrain_epochs):
             if self._stop_before_backtest_epoch(record):

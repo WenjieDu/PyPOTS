@@ -111,7 +111,8 @@ def test_forecast_input_profiles_match_backtest():
                 options = [{"transformer_backbone": "t5-small"}, {"transformer_backbone": "AutonLab/MOMENT-1-small"}]
                 modes = {"joint", "unqualified"}
             else:
-                options = [{}, {"apply_nonstationary_norm": True}]
+                option = "use_norm" if name.startswith("TimeMixer") else "apply_nonstationary_norm"
+                options = [{}, {option: False}]
                 modes = {"normalization_only", "ignored"}
             assert {resolve_forecast_inputs(name, {"model": opts})["input_missingness"] for opts in options} == modes
         else:

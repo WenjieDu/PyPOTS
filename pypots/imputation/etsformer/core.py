@@ -6,10 +6,10 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+from torch import nn
+
 from ...nn.modules import ModelCore
 from ...nn.modules.etsformer import (
-    ETSformerDecoder,
-    ETSformerDecoderLayer,
     ETSformerEncoder,
     ETSformerEncoderLayer,
 )
@@ -23,7 +23,6 @@ class _ETSformer(ModelCore):
         n_steps,
         n_features,
         n_encoder_layers,
-        n_decoder_layers,
         d_model,
         n_heads,
         d_ffn,
@@ -61,19 +60,8 @@ class _ETSformer(ModelCore):
                 for _ in range(n_encoder_layers)
             ]
         )
-        # Decoder
-        self.decoder = ETSformerDecoder(
-            [
-                ETSformerDecoderLayer(
-                    d_model,
-                    n_heads,
-                    n_features,
-                    n_steps,
-                    dropout=dropout,
-                )
-                for _ in range(n_decoder_layers)
-            ],
-        )
+        # The decoder extrapolates the components to the steps after the window, so imputation has no use for it.
+        self.output_projection = nn.Linear(d_model, n_features)
 
         # apply SAITS loss function to ETSformer on the imputation task
         self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)
@@ -99,9 +87,14 @@ class _ETSformer(ModelCore):
         res = self.saits_embedding(X, missing_mask)
 
         # ETSformer encoder processing
-        level, growths, seasons = self.encoder(res, X, attn_mask=None)
-        growth, season = self.decoder(growths, seasons)
-        reconstruction = level[:, -1:] + growth + season
+        # The level starts from the series itself, so its gaps get the mean of the observed values instead of 0.
+        observed_mean = (X * missing_mask).sum(1, keepdim=True) / missing_mask.sum(1, keepdim=True).clamp(min=1)
+        filled_X = missing_mask * X + (1 - missing_mask) * observed_mean
+        level, growths, seasons = self.encoder(res, filled_X, attn_mask=None)
+        # Rebuild the window from its own level, growth and season, which are lists over the layers.
+        growth = sum(growth[:, 1:] for growth in growths)
+        season = sum(season[:, : X.shape[1]] for season in seasons)
+        reconstruction = level + self.output_projection(growth + season)
 
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
         results = {

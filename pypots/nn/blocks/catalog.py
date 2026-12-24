@@ -7,9 +7,8 @@ for two-input blocks. Shapes list axes in tensor order.
 Layout describes the input and, unless overridden on the output, the result.
 The swap layout accepts either rank-three series layout and flips it.
 The any layout accepts inputs that share one layout and keeps it.
-Projected attention uses [batch, time, head, width] (heads-time-first),
-[batch, head, time, width] (heads-first), or [batch, head, width, time]
-(head-channels-first).
+Projected attention uses [batch, time, head, width] (heads-time-first) or
+[batch, head, time, width] (heads-first).
 
 ``mixes_channels`` states whether one output value can depend on more than one
 channel (feature) of the series the block receives. Blocks that fold channels
@@ -258,9 +257,8 @@ CATALOG = [
             {"name": "v", "shape": ["B", "M", "C", "D"]},
         ],
         "call_kwargs": {},
-        "output": {"shape": ["B", "C", "D", "L"], "select": 0, "layout": "head-channels-first"},
-        "notes": "Uses the key spectra as values. Wire the value input to the same reference as the key. The result is "
-        "[batch, head, width, time].",
+        "output": {"shape": ["B", "L", "C", "D"], "select": 0},
+        "notes": "Uses the key spectra as values. Wire the value input to the same reference as the key.",
         "test_dims": {"B": 3, "L": 7, "M": 9, "C": 2, "D": 4, "E": 3},
         "test_params": {},
     },
@@ -672,13 +670,15 @@ CATALOG = [
             "dropout": {"type": "float", "min": 0, "max": 1, "default": 0.1},
             "activation": {"type": "str", "choices": ["relu", "gelu"], "default": "relu"},
             "n_heads": {"type": "int", "min": 1, "default": 2},
+            "with_trend": {"type": "bool", "default": True},
         },
         "derived_params": {"d_model": "D", "factor": 1},
         "constraints": ["D >= 2", "D % n_heads == 0", "L >= 3", "moving_avg_window_size % 2 == 1"],
         "inputs": [{"name": "x", "shape": ["B", "L", "D"]}],
         "call_kwargs": {},
         "output": {"shape": ["B", "L", "D"], "select": 0},
-        "notes": "Uses one as the autocorrelation factor, without a mask. The moving-average window must be odd.",
+        "notes": "Uses one as the autocorrelation factor, without a mask. The moving-average window must be odd. "
+        "Set with_trend to false in front of a decoder.",
         "test_dims": {"B": 3, "L": 7, "D": 8},
         "test_params": {"n_layers": 1, "d_ffn": 16},
     },
@@ -865,13 +865,15 @@ CATALOG = [
             "modes": {"type": "int", "min": 1, "default": 32},
             "mode_select": {"type": "str", "choices": ["low"], "default": "low"},
             "n_heads": {"type": "int", "min": 1, "default": 8},
+            "with_trend": {"type": "bool", "default": True},
         },
         "derived_params": {"d_model": "D", "n_steps": "L"},
         "constraints": ["D % n_heads == 0", "L >= 2", "moving_avg_window_size % 2 == 1"],
         "inputs": [{"name": "x", "shape": ["B", "L", "D"]}],
         "call_kwargs": {},
         "output": {"shape": ["B", "L", "D"], "select": 0},
-        "notes": "D must be divisible by n_heads. Low modes are fixed so reconstruction uses the same frequencies.",
+        "notes": "D must be divisible by n_heads. Low modes are fixed so reconstruction uses the same frequencies. "
+        "Set with_trend to false in front of a decoder.",
         "test_dims": {"B": 3, "L": 7, "D": 16},
         "test_params": {"n_layers": 1, "d_ffn": 16, "modes": 2, "n_heads": 4},
     },
@@ -1866,6 +1868,7 @@ CATALOG = [
             "d_feature_encode": {"type": "int", "min": 1, "default": 4},
             "d_temporal_decoder_hidden": {"type": "int", "min": 2, "default": 16},
             "dropout": {"type": "float", "min": 0, "max": 1, "default": 0.1},
+            "d_decoder_output": {"type": "int", "min": 1, "default": 8},
         },
         "derived_params": {"n_steps": "L", "n_features": "D"},
         "constraints": ["L * D >= 2"],
@@ -1910,7 +1913,7 @@ CATALOG = [
             "n_pred_steps": {"type": "int", "min": 1},
             "n_pred_features": {"type": "int", "min": 1},
         },
-        "derived_params": {"d_hidden": "D", "n_steps": 1, "d_feature_encode": 1},
+        "derived_params": {"d_hidden": "D"},
         "constraints": ["n_pred_steps * n_pred_features >= 2"],
         "inputs": [{"name": "x", "shape": ["B", "D"]}],
         "call_kwargs": {},
@@ -2212,8 +2215,8 @@ CATALOG = [
             {"name": "v", "shape": ["B", "M", "C", "E"]},
         ],
         "call_kwargs": {},
-        "output": {"shape": ["B", "C", "L", "E"], "select": 0, "layout": "heads-first"},
-        "notes": "Inputs are time-first within the batch. Output is [batch, head, time, value width].",
+        "output": {"shape": ["B", "L", "C", "E"], "select": 0},
+        "notes": "Inputs and output are time-first within the batch.",
         "test_dims": {"B": 3, "L": 7, "M": 9, "C": 2, "D": 4, "E": 3},
         "test_params": {},
     },

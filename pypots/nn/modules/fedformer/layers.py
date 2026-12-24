@@ -673,6 +673,13 @@ def get_frequency_modes(seq_len, modes=64, mode_select_method="random"):
     return index
 
 
+def save_frequency_modes(module, name, seq_len, modes, mode_select_method):
+    """Keep the modes with the weights: a loaded model must not apply its weights to another random choice."""
+    index = get_frequency_modes(seq_len, modes, mode_select_method)
+    chosen = mode_select_method == "random" and len(index) < seq_len // 2
+    module.register_buffer(name, torch.tensor(index), persistent=chosen)
+
+
 # ########## fourier layer #############
 class FourierBlock(AttentionOperator):
     def __init__(self, in_channels, out_channels, seq_len, modes=0, mode_select_method="random", n_heads=8):
@@ -686,7 +693,7 @@ class FourierBlock(AttentionOperator):
         it does FFT, linear transform, and Inverse FFT.
         """
         # get modes on frequency domain
-        self.index = get_frequency_modes(seq_len, modes=modes, mode_select_method=mode_select_method)
+        save_frequency_modes(self, "index", seq_len, modes, mode_select_method)
         # print("modes={}, index={}".format(modes, self.index))
 
         self.scale = 1 / (in_channels * out_channels)
@@ -723,11 +730,11 @@ class FourierBlock(AttentionOperator):
         x_ft = torch.fft.rfft(x, dim=-1)
         # Perform Fourier neural operations
         out_ft = torch.zeros(B, H, E, L // 2 + 1, device=x.device, dtype=torch.cfloat)
-        for wi, i in enumerate(self.index):
+        for wi, i in enumerate(self.index.tolist()):
             out_ft[:, :, :, wi] = self.compl_mul1d(x_ft[:, :, :, i], self.weights1[:, :, :, wi])
         # Return to time domain
         x = torch.fft.irfft(out_ft, n=x.size(-1))
-        return x, None
+        return x.permute(0, 3, 1, 2), None
 
 
 # ########## Fourier Cross Former ####################
@@ -757,8 +764,8 @@ class FourierCrossAttention(AttentionOperator):
         self.in_channels = in_channels
         self.out_channels = out_channels
         # get modes for queries and keys (& values) on frequency domain
-        self.index_q = get_frequency_modes(seq_len_q, modes=modes, mode_select_method=mode_select_method)
-        self.index_kv = get_frequency_modes(seq_len_kv, modes=modes, mode_select_method=mode_select_method)
+        save_frequency_modes(self, "index_q", seq_len_q, modes, mode_select_method)
+        save_frequency_modes(self, "index_kv", seq_len_kv, modes, mode_select_method)
 
         # print("modes_q={}, index_q={}".format(len(self.index_q), self.index_q))
         # print("modes_kv={}, index_kv={}".format(len(self.index_kv), self.index_kv))
@@ -822,13 +829,13 @@ class FourierCrossAttention(AttentionOperator):
         # Compute Fourier coefficients
         xq_ft_ = torch.zeros(B, H, E, len(self.index_q), device=xq.device, dtype=torch.cfloat)
         xq_ft = torch.fft.rfft(xq, dim=-1)
-        for i, j in enumerate(self.index_q):
+        for i, j in enumerate(self.index_q.tolist()):
             if j >= xq_ft.shape[3]:
                 continue
             xq_ft_[:, :, :, i] = xq_ft[:, :, :, j]
         xk_ft_ = torch.zeros(B, H, E, len(self.index_kv), device=xq.device, dtype=torch.cfloat)
         xk_ft = torch.fft.rfft(xk, dim=-1)
-        for i, j in enumerate(self.index_kv):
+        for i, j in enumerate(self.index_kv.tolist()):
             if j >= xk_ft.shape[3]:
                 continue
             xk_ft_[:, :, :, i] = xk_ft[:, :, :, j]
@@ -845,13 +852,13 @@ class FourierCrossAttention(AttentionOperator):
         xqkv_ft = self.compl_mul1d("bhxy,bhey->bhex", xqk_ft, xk_ft_)
         xqkvw = self.compl_mul1d("bhex,heox->bhox", xqkv_ft, torch.complex(self.weights1, self.weights2))
         out_ft = torch.zeros(B, H, E, L // 2 + 1, device=xq.device, dtype=torch.cfloat)
-        for i, j in enumerate(self.index_q):
+        for i, j in enumerate(self.index_q.tolist()):
             if i >= xqkvw.shape[3] or j >= out_ft.shape[3]:
                 continue
             out_ft[:, :, :, j] = xqkvw[:, :, :, i]
         # Return to time domain
         out = torch.fft.irfft(out_ft / self.in_channels / self.out_channels, n=xq.size(-1))
-        return out, None
+        return out.permute(0, 3, 1, 2), None
 
 
 class SeriesDecompositionMultiBlock(nn.Module):

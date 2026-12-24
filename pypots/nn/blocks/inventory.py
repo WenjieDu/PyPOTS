@@ -18,6 +18,7 @@ _MODULES_ROOT = Path(__file__).resolve().parents[1] / "modules"
 EXCLUDED = {
     "autoformer.AutoformerDecoderLayer": "Other: the constructor requires configured self- and cross-correlation operator modules.",
     "autoformer.AutoformerEncoderLayer": "Internal sublayer of autoformer_encoder: requires a configured correlation operator.",
+    "autoformer.DecompositionEncoder": "Internal part of autoformer_encoder and fedformer_encoder: takes configured decomposition layers.",
     "autoformer.SeasonalLayerNorm": "Internal sublayer of autoformer_encoder: channel normalization followed by temporal centering.",
     "brits.BackboneRITS": "Other: one direction of BRITS; brits_backbone runs both directions.",
     "crli.BackboneCRLI": "Training-specific: jointly returns adversarial predictions, reconstructions and clustering embeddings.",
@@ -36,7 +37,7 @@ EXCLUDED = {
     "csai.Decay_obs": "Internal sublayer of BackboneCSAI: weights observation gaps relative to median intervals.",
     "csai.FeatureRegression": "Internal sublayer of BackboneCSAI: masked linear regression also available as brits_feature_regression.",
     "csai.PositionalEncoding": "Internal sublayer of BackboneCSAI: sequence-first sinusoidal positional encoding.",
-    "csai.TorchTransformerEncoder": "Internal sublayer of BackboneCSAI: stock sequence-first PyTorch encoder.",
+    "csai.TorchTransformerEncoder": "Internal sublayer of BackboneCSAI: stock PyTorch encoder.",
     "csdi.BackboneCSDI": "Training-specific: samples a stochastic reverse diffusion process conditioned on observations and side information.",
     "csdi.CsdiDiffusionEmbedding": "Training-specific: embeds discrete diffusion step indices.",
     "csdi.CsdiDiffusionModel": "Training-specific: denoising prediction requires noisy targets, conditioning and diffusion steps.",
@@ -163,7 +164,7 @@ EXCLUDED = {
     "usgan.UsganDiscriminator": "Training-specific: adversarial critic samples hint masks for missing-value discrimination.",
     "vader.BackboneVaDER": "Training-specific: samples a variational latent and returns mixture and posterior terms for clustering.",
     "vader.GMMLayer": "Training-specific: exposes mixture parameters initialized from a fitted GMM by a separate call.",
-    "vader.ImplicitImputation": "Other: multiplies the projected values by 1 - X, so it can change observed values.",
+    "vader.ImplicitImputation": "Other: holds one fill value per time step and feature, started from the means of the training set.",
     "vader.PeepholeLSTMCell": "Internal sublayer of BackboneVaDER: one recurrent step returning paired hidden and cell state.",
 }
 

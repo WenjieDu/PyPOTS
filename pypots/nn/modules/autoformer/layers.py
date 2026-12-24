@@ -240,12 +240,12 @@ class AutoformerEncoderLayer(nn.Module):
     def forward(self, x, attn_mask=None):
         new_x, attn = self.attention(x, x, x, attn_mask=attn_mask)
         x = x + self.dropout(new_x)
-        x, _ = self.series_decomp1(x)
+        x, trend1 = self.series_decomp1(x)
         y = x
         y = self.dropout(self.activation(self.conv1(y.transpose(-1, 1))))
         y = self.dropout(self.conv2(y).transpose(-1, 1))
-        res, _ = self.series_decomp2(x + y)
-        return res, attn
+        res, trend2 = self.series_decomp2(x + y)
+        return res, trend1 + trend2, attn
 
 
 class AutoformerDecoderLayer(nn.Module):

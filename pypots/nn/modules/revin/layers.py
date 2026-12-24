@@ -80,14 +80,17 @@ class RevIN(nn.Module):
             # apply affine transformation
             x = x * self.affine_weight
             x = x + self.affine_bias
+        if missing_mask is not None:
+            x = x.masked_fill(missing_mask != 1, 0)  # else a gap would hold -mean / stdev, the level removed here
         return x
 
     def _denormalize(self, x):
+        n = x.shape[-1]  # the output may hold only the targets, which are the leading features
         # reverse affine transformation
         if self.affine:
-            x = x - self.affine_bias
-            x = x / (self.affine_weight + self.eps)
+            x = x - self.affine_bias[:n]
+            x = x / (self.affine_weight[:n] + self.eps)
         # denormalize the input
-        x = x * self.stdev
-        x = x + self.mean
+        x = x * self.stdev[..., :n]
+        x = x + self.mean[..., :n]
         return x

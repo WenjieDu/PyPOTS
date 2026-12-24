@@ -141,7 +141,10 @@ class BackboneGPVAE(nn.Module):
         n_samples, n_steps, n_features = X.shape
         X = X.repeat(n_sampling_times, 1, 1)
         missing_mask = missing_mask.repeat(n_sampling_times, 1, 1).type(torch.bool)
-        decode_x_mean = self.decode(self.encode(X).mean).mean
+        posterior = self.encode(X)
+        # one result is the point estimate; several are draws from the posterior
+        latent = posterior.mean if n_sampling_times == 1 else posterior.sample()
+        decode_x_mean = self.decode(latent).mean
         imputed_data = decode_x_mean * ~missing_mask + X * missing_mask
 
         imputed_data = imputed_data.reshape(n_sampling_times, n_samples, n_steps, n_features).permute(1, 0, 2, 3)

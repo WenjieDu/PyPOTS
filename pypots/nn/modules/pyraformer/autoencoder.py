@@ -29,7 +29,8 @@ class PyraformerEncoder(nn.Module):
         d_bottleneck = d_model // 4
         d_k = d_v = d_model // n_heads
 
-        self.mask, self.all_size = get_mask(n_steps, window_size, inner_size)
+        mask, self.all_size = get_mask(n_steps, window_size, inner_size)
+        self.mask = ~mask  # get_mask marks the pairs to leave out, and the attention operator expects those to keep
         self.indexes = refer_points(self.all_size, window_size)
         self.layer_stack = nn.ModuleList(
             [
@@ -52,10 +53,7 @@ class PyraformerEncoder(nn.Module):
         cls, n_steps, n_layers, d_model, n_heads, d_ffn, dropout, attn_dropout, window_size, inner_size
     ):
         """Build a three-level pyramid with the same window at each scale."""
-        encoder = cls(n_steps, n_layers, d_model, n_heads, d_ffn, dropout, attn_dropout, [window_size] * 3, inner_size)
-        # ScaledDotProductAttention expects True for positions it can attend to.
-        encoder.mask = ~encoder.mask
-        return encoder
+        return cls(n_steps, n_layers, d_model, n_heads, d_ffn, dropout, attn_dropout, [window_size] * 3, inner_size)
 
     def forward(
         self,

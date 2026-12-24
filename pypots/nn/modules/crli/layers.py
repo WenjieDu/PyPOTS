@@ -44,48 +44,27 @@ class MultiRNNCell(nn.Module):
 
         self.output_layer = nn.Linear(d_hidden, d_input)
 
-    def forward(self, X: torch.Tensor, missing_mask: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
+    def forward(
+        self, X: torch.Tensor, missing_mask: torch.Tensor, start: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """Estimate every step from the steps before it, beginning with the starting signal (Equations 2 to 5)."""
+        states = [None] * self.n_layer  # each layer keeps its own state; None stands for zeros
 
-        bz, n_steps, _ = X.shape
-        device = X.device
+        def step(x):
+            for i, cell in enumerate(self.model):
+                states[i] = cell(x, states[i])
+                x = states[i][0] if self.cell_type == "LSTM" else states[i]
+            return x
 
-        hidden_state = torch.zeros((bz, self.d_hidden), device=device)
-        hidden_state_collector = torch.empty((bz, n_steps, self.d_hidden), device=device)
-        output_collector = torch.empty((bz, n_steps, self.d_input), device=device)
-        if self.cell_type == "LSTM":
-            cell_states = [torch.zeros((bz, self.d_hidden), device=device) for _ in range(self.n_layer)]
+        hidden_state = step(start)
+        estimations = []
+        for t in range(X.shape[1]):
+            estimation = self.output_layer(hidden_state)  # made before X[:, t] is read
+            estimations.append(estimation)
+            hidden_state = step(missing_mask[:, t] * X[:, t] + (1 - missing_mask[:, t]) * estimation)
 
-            for step in range(n_steps):
-                x = X[:, step, :]
-                estimation = self.output_layer(hidden_state)
-                output_collector[:, step] = estimation
-                imputed_x = missing_mask[:, step] * x + (1 - missing_mask[:, step]) * estimation
-                for i in range(self.n_layer):
-                    if i == 0:
-                        hidden_state, _cell_state = self.model[i](imputed_x, (hidden_state, cell_states[i]))
-                    else:
-                        hidden_state, _cell_state = self.model[i](hidden_state, (hidden_state, cell_states[i]))
-
-                hidden_state_collector[:, step, :] = hidden_state
-
-        elif self.cell_type == "GRU":
-            for step in range(n_steps):
-                x = X[:, step, :]
-                estimation = self.output_layer(hidden_state)
-                output_collector[:, step] = estimation
-                imputed_x = missing_mask[:, step] * x + (1 - missing_mask[:, step]) * estimation
-                for i in range(self.n_layer):
-                    if i == 0:
-                        hidden_state = self.model[i](imputed_x, hidden_state)
-                    else:
-                        hidden_state = self.model[i](hidden_state, hidden_state)
-
-                hidden_state_collector[:, step, :] = hidden_state
-
-        output_collector = output_collector[:, 1:]
-        estimation = self.output_layer(hidden_state).unsqueeze(1)
-        output_collector = torch.concat([output_collector, estimation], dim=1)
-        return output_collector, hidden_state
+        final_states = [state[0] if self.cell_type == "LSTM" else state for state in states]
+        return torch.stack(estimations, dim=1), torch.concat(final_states, dim=-1)
 
 
 class CrliGenerator(nn.Module):
@@ -99,14 +78,19 @@ class CrliGenerator(nn.Module):
         super().__init__()
         self.f_rnn = MultiRNNCell(cell_type, n_layers, n_features, d_hidden)
         self.b_rnn = MultiRNNCell(cell_type, n_layers, n_features, d_hidden)
+        # the identifiers that start the two directions, learned from the constants of the official code
+        self.f_identifier = nn.Linear(1, n_features)
+        self.b_identifier = nn.Linear(1, n_features)
 
-    def forward(self, X: torch.Tensor, missing_mask: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        f_outputs, f_final_hidden_state = self.f_rnn(X, missing_mask)
-        b_outputs, b_final_hidden_state = self.b_rnn(X, missing_mask)
-        b_outputs = reverse_tensor(b_outputs)  # reverse the output of the backward rnn
-        imputation_latent = (f_outputs + b_outputs) / 2
+    def forward(self, X: torch.Tensor, missing_mask: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+        f_start = self.f_identifier(X.new_full((X.shape[0], 1), -128))
+        b_start = self.b_identifier(X.new_full((X.shape[0], 1), 128))
+        f_outputs, f_final_hidden_state = self.f_rnn(X, missing_mask, f_start)
+        # the backward RNN reads the reversed series; its estimates are put back in the order of time
+        b_outputs, b_final_hidden_state = self.b_rnn(reverse_tensor(X), reverse_tensor(missing_mask), b_start)
+        imputation_latent = (f_outputs + reverse_tensor(b_outputs)) / 2
         fb_final_hidden_states = torch.concat([f_final_hidden_state, b_final_hidden_state], dim=-1)
-        return imputation_latent, fb_final_hidden_states
+        return imputation_latent, fb_final_hidden_states, f_start
 
 
 class CrliDiscriminator(nn.Module):
@@ -203,20 +187,21 @@ class CrliDecoder(nn.Module):
             self.fcn.append(nn.Linear(d_input, output_dim))
             d_input = output_dim
 
-        self.rnn_cell = nn.GRUCell(fcn_output_dims[-1], fcn_output_dims[-1])
+        self.rnn_cell = nn.GRUCell(d_output, fcn_output_dims[-1])
         self.output_layer = nn.Linear(fcn_output_dims[-1], d_output)
 
-    def forward(self, generator_fb_hidden_states: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:
-        device = generator_fb_hidden_states.device
-        bz, _ = generator_fb_hidden_states.shape
-
+    def forward(
+        self, generator_fb_hidden_states: torch.Tensor, start: torch.Tensor
+    ) -> tuple[torch.Tensor, torch.Tensor]:
         fcn_latent = generator_fb_hidden_states
         for layer in self.fcn:
             fcn_latent = layer(fcn_latent)
-        hidden_state = fcn_latent
-        hidden_state_collector = torch.empty((bz, self.n_steps, self.fcn_output_dims[-1]), device=device)
-        for i in range(self.n_steps):
-            hidden_state = self.rnn_cell(hidden_state, hidden_state)
-            hidden_state_collector[:, i, :] = hidden_state
-        reconstruction = self.output_layer(hidden_state_collector)
-        return reconstruction, fcn_latent
+
+        # the representation is the first state, the forward identifier the first input, then each output the next input
+        hidden_state, output = fcn_latent, start
+        reconstruction = []
+        for _ in range(self.n_steps):
+            hidden_state = self.rnn_cell(output, hidden_state)
+            output = self.output_layer(hidden_state)
+            reconstruction.append(output)
+        return torch.stack(reconstruction, dim=1), fcn_latent

@@ -484,10 +484,8 @@ Options:
   --targets_only [auto|on|off|only|scheduled]
                                   Use auto for covariate plans, on for both
                                   variants, off for full, only for target-only
-                                  history, or scheduled for known leads
-                                  (ModernTCN needs
-                                  apply_nonstationary_norm=true).  [default:
-                                  auto]
+                                  history, or scheduled for known leads.
+                                  [default: auto]
   --budget_seconds FLOAT RANGE    Total wall-clock budget, split evenly across
                                   the remaining candidates and variants. A
                                   candidate stops at the end of the epoch in

@@ -138,7 +138,7 @@ class CSAI(BaseNNClassifier):
         consistency_weight: float,
         classification_weight: float,
         n_classes: int,
-        removal_percent: int,
+        removal_percent: float,
         increase_factor: float,
         step_channels: int,
         dropout: float = 0.5,
@@ -229,7 +229,6 @@ class CSAI(BaseNNClassifier):
                 "deltas": back_deltas,
                 "last_obs": back_last_obs,
             },
-            "intervals": self.intervals,
         }
         return inputs
 
@@ -266,7 +265,6 @@ class CSAI(BaseNNClassifier):
                 "deltas": back_deltas,
                 "last_obs": back_last_obs,
             },
-            "intervals": self.intervals,
         }
 
         return inputs
@@ -293,7 +291,8 @@ class CSAI(BaseNNClassifier):
             increase_factor=self.increase_factor,
         )
 
-        self.intervals = train_dataset.intervals
+        intervals = torch.tensor(list(train_dataset.intervals.values()))
+        (self.model.module if isinstance(self.device, list) else self.model).model.intervals.copy_(intervals)
         self.replacement_probabilities = train_dataset.replacement_probabilities
 
         train_loader = DataLoader(
@@ -354,9 +353,7 @@ class CSAI(BaseNNClassifier):
             file_type=file_type,
             return_X_ori=False,
             return_y=False,
-            removal_percent=self.removal_percent,
-            increase_factor=self.increase_factor,
-            replacement_probabilities=self.replacement_probabilities,
+            removal_percent=0,  # keep every observed value
         )
         test_dataloader = DataLoader(
             test_dataset,

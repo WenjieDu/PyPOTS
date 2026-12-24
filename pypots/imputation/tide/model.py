@@ -59,6 +59,10 @@ class TiDE(BaseNNImputer):
     dropout :
         The dropout rate for the model.
 
+    d_decoder_output :
+        The size of the vector that the dense decoder gives to the temporal decoder for each time step.
+        Suggested tuning range: 4 to 32 (log).
+
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
 
@@ -130,6 +134,7 @@ class TiDE(BaseNNImputer):
         d_feature_encode: int,
         d_temporal_decoder_hidden: int,
         dropout: float = 0,
+        d_decoder_output: int = 8,
         ORT_weight: float = 1,
         MIT_weight: float = 1,
         batch_size: int = 32,
@@ -170,6 +175,7 @@ class TiDE(BaseNNImputer):
         self.d_feature_encode = d_feature_encode
         self.d_temporal_decoder_hidden = d_temporal_decoder_hidden
         self.dropout = dropout
+        self.d_decoder_output = d_decoder_output
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
 
@@ -182,6 +188,7 @@ class TiDE(BaseNNImputer):
             d_feature_encode=self.d_feature_encode,
             d_temporal_decoder_hidden=self.d_temporal_decoder_hidden,
             dropout=self.dropout,
+            d_decoder_output=self.d_decoder_output,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
             training_loss=self.training_loss,

@@ -134,7 +134,7 @@ class CSAI(BaseNNImputer):
         rnn_hidden_size: int,
         imputation_weight: float,
         consistency_weight: float,
-        removal_percent: int,
+        removal_percent: float,
         increase_factor: float,
         step_channels: int,
         batch_size: int = 32,
@@ -219,7 +219,6 @@ class CSAI(BaseNNImputer):
                 "deltas": back_deltas,
                 "last_obs": back_last_obs,
             },
-            "intervals": self.intervals,
         }
 
         return inputs
@@ -258,12 +257,11 @@ class CSAI(BaseNNImputer):
             },
             "X_ori": X_ori,
             "indicating_mask": indicating_mask,
-            "intervals": self.intervals,
         }
         return inputs
 
     def _assemble_input_for_testing(self, data: list) -> dict:
-        return self._assemble_input_for_validating(data)
+        return self._assemble_input_for_training(data)
 
     def fit(
         self,
@@ -287,7 +285,8 @@ class CSAI(BaseNNImputer):
             self.removal_percent,
             self.increase_factor,
         )
-        self.intervals = train_dataset.intervals
+        intervals = torch.tensor(list(train_dataset.intervals.values()))
+        (self.model.module if isinstance(self.device, list) else self.model).model.intervals.copy_(intervals)
         self.replacement_probabilities = train_dataset.replacement_probabilities
 
         train_dataloader = DataLoader(
@@ -346,12 +345,10 @@ class CSAI(BaseNNImputer):
             test_set = load_dict_from_h5(test_set)
         test_dataset = DatasetForCSAI(
             test_set,
-            True,
+            False,
             False,
             file_type,
-            self.removal_percent,
-            self.increase_factor,
-            self.replacement_probabilities,
+            removal_percent=0,  # keep every observed value
         )
 
         test_dataloader = DataLoader(

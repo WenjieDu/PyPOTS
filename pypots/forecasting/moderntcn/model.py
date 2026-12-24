@@ -102,9 +102,10 @@ class ModernTCN(BaseNNForecaster):
         transformation. If uncertain, compare fixed alternatives on validation data before searching other settings.
 
     apply_nonstationary_norm :
-        Whether to apply non-stationary normalization.
-        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
-        uncertain, compare fixed alternatives on validation data before searching other settings.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        Decision parameter: keep True unless the level or scale of a window tells the model something it needs. If
+        uncertain, compare both on validation data before searching other settings.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -198,7 +199,7 @@ class ModernTCN(BaseNNForecaster):
         head_dropout: float = 0.1,
         use_multi_scale: bool = True,
         individual: bool = False,
-        apply_nonstationary_norm: bool = False,
+        apply_nonstationary_norm: bool = True,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,

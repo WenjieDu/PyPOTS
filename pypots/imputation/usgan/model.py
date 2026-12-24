@@ -61,7 +61,9 @@ class USGAN(BaseNNImputer):
 
     D_steps : int
         The number of steps to train the discriminator in each iteration.
-        Suggested tuning range: 1 to 3 (linear).
+        The paper trains the discriminator five times for each step of the generator: set ``D_steps=5`` to follow it.
+        Training then takes longer.
+        Suggested tuning range: 1 to 5 (linear).
 
     batch_size : int
         The batch size for training and evaluating the model.
@@ -288,7 +290,7 @@ class USGAN(BaseNNImputer):
                     for idx, data in enumerate(train_dataloader):
                         inputs = self._assemble_input_for_training(data)
 
-                        if idx % self.G_steps == 0:
+                        for _ in range(self.G_steps):
                             self.G_optimizer.zero_grad()
                             results = self.model(inputs, training_object="generator")
                             loss = results["loss"].sum()
@@ -296,7 +298,7 @@ class USGAN(BaseNNImputer):
                             self.G_optimizer.step()
                             step_train_loss_G_collector.append(loss.item() if log_steps else loss.detach())
 
-                        if idx % self.D_steps == 0:
+                        for _ in range(self.D_steps):
                             self.D_optimizer.zero_grad()
                             results = self.model(inputs, training_object="discriminator")
                             loss = results["loss"].sum()

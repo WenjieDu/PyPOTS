@@ -60,9 +60,10 @@ class TimesNet(BaseNNDetector):
         Dropout rate used throughout the model. Default is 0.
 
     apply_nonstationary_norm : bool, optional
-        Whether to apply non-stationary normalization as described in :cite:`liu2022nonstationary`.
-        Decision parameter: choose True when window-level location or scale drifts and the model should normalize it. If
-        uncertain, compare fixed alternatives on validation data before searching other settings.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
 
     batch_size : int, optional
         The number of samples per batch during training and evaluation.
@@ -113,7 +114,7 @@ class TimesNet(BaseNNDetector):
         d_ffn: int,
         n_kernels: int,
         dropout: float = 0,
-        apply_nonstationary_norm: bool = False,
+        apply_nonstationary_norm: bool = True,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
@@ -165,6 +166,7 @@ class TimesNet(BaseNNDetector):
             apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
+            task_name="anomaly_detection",
         )
 
         self._send_model_to_given_device()

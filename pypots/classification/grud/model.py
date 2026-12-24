@@ -218,6 +218,8 @@ class GRUD(BaseNNClassifier):
     ) -> None:
         # Step 1: wrap the input data with classes Dataset and DataLoader
         train_dataset = DatasetForGRUD(train_set, file_type=file_type)
+        network = self.model.module if isinstance(self.device, list) else self.model
+        network.empirical_mean.copy_(train_dataset.empirical_mean)
         train_dataloader = DataLoader(
             train_dataset,
             batch_size=self.batch_size,
@@ -226,7 +228,7 @@ class GRUD(BaseNNClassifier):
         )
         val_dataloader = None
         if val_set is not None:
-            val_dataset = DatasetForGRUD(val_set, file_type=file_type)
+            val_dataset = DatasetForGRUD(val_set, file_type=file_type, empirical_mean=network.empirical_mean)
             val_dataloader = DataLoader(
                 val_dataset,
                 batch_size=self.batch_size,
@@ -250,10 +252,12 @@ class GRUD(BaseNNClassifier):
         self.model.eval()  # set the model to evaluation mode
 
         # Step 1: wrap the input data with classes Dataset and DataLoader
+        network = self.model.module if isinstance(self.device, list) else self.model
         test_dataset = DatasetForGRUD(
             test_set,
             return_y=False,
             file_type=file_type,
+            empirical_mean=network.empirical_mean,
         )
         test_dataloader = DataLoader(
             test_dataset,

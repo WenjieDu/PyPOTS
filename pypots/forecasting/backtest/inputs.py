@@ -59,7 +59,7 @@ def resolve_forecast_inputs(name, config, variant="full"):
     if name in ("Transformer", "MICN"):
         return result("joint", "joint_embedding", True)
     if name in ("ModernTCN", "TimesNet"):
-        enabled = params.get("apply_nonstationary_norm", False)
+        enabled = params.get("apply_nonstationary_norm", True)
         if type(enabled) is not bool:
             return unsupported("invalid_normalization_option")
         if name == "ModernTCN" and "num_blocks" in params:
@@ -70,14 +70,17 @@ def resolve_forecast_inputs(name, config, variant="full"):
                 return result("normalization_only" if enabled else "ignored", "no_mixing_blocks")
         return result("normalization_only" if enabled else "ignored", f"apply_nonstationary_norm={enabled}", True)
     if name in ("TimeMixer", "TimeMixerPP"):
-        independent = params.get("channel_independence", name == "TimeMixerPP")
+        independent = params.get("channel_independence", True)
         mixing = name == "TimeMixerPP" and params.get("channel_mixing", True)
         if type(independent) is not bool or type(mixing) is not bool:
             return unsupported("invalid_channel_option")
+        normalized = params.get("use_norm", True)
+        if type(normalized) is not bool:
+            return unsupported("invalid_normalization_option")
         branch = f"channel_independence={independent}"
         if name == "TimeMixerPP":
             branch += f",channel_mixing={mixing}"
-        return result("ignored", branch, not independent or mixing)
+        return result("normalization_only" if normalized else "ignored", branch, not independent or mixing)
     if name == "MOMENT":
         from ...nn.modules.moment import MOMENT_CHECKPOINTS
 
@@ -145,7 +148,7 @@ def check_scheduled_config(name, config):
             or "apply_nonstationary_norm" in config.get("training", {})
         ):
             raise _invalid(
-                "Set model.apply_nonstationary_norm to true in ModernTCN.full.json for the scheduled full input.",
+                "Keep model.apply_nonstationary_norm true for ModernTCN in the scheduled full input.",
                 "modern_tcn_normalization",
             )
 
@@ -164,11 +167,6 @@ def _check_override_slots(slots, name, arms):
     if not isinstance(slots, dict) or set(slots) != set(arms):
         raise _invalid("The recorded overrides differ from the planned variants.")
     for variant, files in slots.items():
-        if name == "ModernTCN" and not files:
-            raise _invalid(
-                "Set model.apply_nonstationary_norm to true in ModernTCN.full.json for the scheduled full input.",
-                "modern_tcn_normalization",
-            )
         allowed = {f"{stem}.{ext}" for stem in (name, f"{name}.{variant}") for ext in ("json", "yaml", "yml")}
         if (
             not isinstance(files, dict)

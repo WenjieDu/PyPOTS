@@ -70,8 +70,8 @@ class StockBlockLayer(nn.Module):
     def spe_seq_cell(self, input):
         batch_size, _k, _input_channel, node_cnt, time_step = input.size()
         input = input.view(batch_size, -1, node_cnt, time_step)
-        # ffted = torch.fft.rfft(input, 1, onesided=False) # original old version, onesided doesn't work in new torch
-        ffted = torch.view_as_real(torch.fft.fft(input, dim=1))  # WDU: replace the above line with this line
+        # the official code calls the former torch.rfft(input, 1, onesided=False), whose 1 counts the axes from the end
+        ffted = torch.view_as_real(torch.fft.fft(input, dim=-1))
         real = ffted[..., 0].permute(0, 2, 1, 3).contiguous().reshape(batch_size, node_cnt, -1)
         img = ffted[..., 1].permute(0, 2, 1, 3).contiguous().reshape(batch_size, node_cnt, -1)
         for i in range(3):
@@ -80,11 +80,10 @@ class StockBlockLayer(nn.Module):
         real = real.reshape(batch_size, node_cnt, 4, -1).permute(0, 2, 1, 3).contiguous()
         img = img.reshape(batch_size, node_cnt, 4, -1).permute(0, 2, 1, 3).contiguous()
         time_step_as_inner = torch.cat([real.unsqueeze(-1), img.unsqueeze(-1)], dim=-1)
-        # iffted = torch.fft.irfft(time_step_as_inner, 1, onesided=False)  # onesided doesn't work in new torch
         iffted = torch.fft.irfft(
             torch.view_as_complex(time_step_as_inner),
-            n=time_step_as_inner.shape[1],
-            dim=1,
+            n=time_step_as_inner.shape[-2],
+            dim=-1,
         )
         return iffted
 

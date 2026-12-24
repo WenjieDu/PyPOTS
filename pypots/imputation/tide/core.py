@@ -22,6 +22,7 @@ class _TiDE(ModelCore):
         d_feature_encode,
         d_temporal_decoder_hidden,
         dropout,
+        d_decoder_output,
         ORT_weight: float,
         MIT_weight: float,
         training_loss: Criterion,
@@ -38,6 +39,7 @@ class _TiDE(ModelCore):
             d_feature_encode,
             d_temporal_decoder_hidden,
             dropout,
+            d_decoder_output,
         )
 
         # apply SAITS loss function to TiDE on the imputation task

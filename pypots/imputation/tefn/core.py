@@ -29,8 +29,8 @@ class _TEFN(ModelCore):
         self.apply_nonstationary_norm = apply_nonstationary_norm
 
         self.saits_embedding = SaitsEmbedding(
-            n_features * 2,
-            n_features,
+            n_steps * 2,
+            n_steps,
             with_pos=False,
         )
         self.model = BackboneTEFN(
@@ -67,7 +67,8 @@ class _TEFN(ModelCore):
         # the input data is missing, and this may hurt the model's imputation performance. Therefore, I apply the
         # SAITS embedding method to project the concatenation of features and masks into a hidden space, as well as
         # the output layers to project back from the hidden space to the original space.
-        enc_out = self.saits_embedding(input_X, missing_mask)
+        # along time, as the projection of Equation 9: nothing else in TEFN relates one step to another
+        enc_out = self.saits_embedding(input_X.permute(0, 2, 1), missing_mask.permute(0, 2, 1)).permute(0, 2, 1)
 
         # TEFN processing
         reconstruction = self.model(enc_out)

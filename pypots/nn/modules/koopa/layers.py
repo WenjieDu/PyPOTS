@@ -17,7 +17,10 @@ class FourierFilter(nn.Module):
 
     def __init__(self, mask_spectrum):
         super().__init__()
-        self.mask_spectrum = mask_spectrum
+        if isinstance(mask_spectrum, torch.Tensor):
+            self.register_buffer("mask_spectrum", mask_spectrum)  # fitted on data, so saved with the weights
+        else:
+            self.mask_spectrum = mask_spectrum
 
     @classmethod
     def with_low_modes(cls, invariant_bins):

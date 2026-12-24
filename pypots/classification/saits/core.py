@@ -65,12 +65,14 @@ class _SAITS(ModelCore):
         self,
         inputs: dict,
         calc_criterion: bool = False,
-        diagonal_attention_mask: bool = True,
+        diagonal_attention_mask: bool | None = None,
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        # determine the attention mask
-        if (self.training and self.diagonal_attention_mask) or ((not self.training) and diagonal_attention_mask):
+        # determine the attention mask; the argument can change it for inference only
+        if self.training or diagonal_attention_mask is None:
+            diagonal_attention_mask = self.diagonal_attention_mask
+        if diagonal_attention_mask:
             diagonal_attention_mask = (1 - torch.eye(self.n_steps)).to(X.device)
             # then broadcast on the batch axis
             diagonal_attention_mask = diagonal_attention_mask.unsqueeze(0)

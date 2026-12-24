@@ -35,7 +35,8 @@
     ["BaseDetector.fit", "NotImplementedError", "none", 1],
     ["BaseDetector.predict", "NotImplementedError", "none", 1],
     ["BaseNNDetector._predict_observed_scores", "ValueError", "none", 4],
-    ["BaseNNDetector.fit", "NotImplementedError", "none", 1]
+    ["BaseNNDetector.fit", "NotImplementedError", "none", 1],
+    ["BaseNNDetector.predict", "ValueError", "none", 1]
   ],
   "anomaly_detection/crossformer/__init__.py": [],
   "anomaly_detection/crossformer/model.py": [
@@ -621,7 +622,7 @@
     ["validate_bootstrap", "ValueError", "BOOTSTRAP_DECLARATION_INVALID", 1]
   ],
   "forecasting/backtest/inputs.py": [
-    ["_check_override_slots", "_invalid", "none", 3],
+    ["_check_override_slots", "_invalid", "none", 2],
     ["_check_record", "_invalid", "none", 2],
     ["check_estimate_schedule", "_invalid", "none", 1],
     ["check_schedule", "_invalid", "none", 5],

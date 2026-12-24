@@ -50,7 +50,6 @@ _LAYOUTS = (
     "vector",
     "heads-time-first",
     "heads-first",
-    "head-channels-first",
 )
 
 
