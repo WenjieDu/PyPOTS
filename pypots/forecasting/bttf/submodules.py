@@ -115,7 +115,6 @@ def sample_factor_x(tau_sparse_tensor, tau_ind, time_lags, U, V, X, A, Lambda_x)
 
     dim3, rank = X.shape
     tmax = np.max(time_lags)
-    tmin = np.min(time_lags)
     d = time_lags.shape[0]
     A0 = np.dstack([A] * d)
     for k in range(d):
@@ -131,13 +130,11 @@ def sample_factor_x(tau_sparse_tensor, tau_ind, time_lags, U, V, X, A, Lambda_x)
         Mt = np.zeros((rank, rank))
         Nt = np.zeros(rank)
         Qt = mat0 @ X[t - time_lags, :].reshape(rank * d)
-        index = list(range(d))
-        if dim3 - tmax <= t < dim3 - tmin:
-            index = next(iter(np.where(t + time_lags < dim3)))
-        elif t < tmax:
+        if t < tmax:
             Qt = np.zeros(rank)
-            index = next(iter(np.where(t + time_lags >= tmax)))
-        if t < dim3 - tmin:
+        # a step can be among the first and the last max(time_lags) steps at once
+        index = np.where((t + time_lags >= tmax) & (t + time_lags < dim3))[0]
+        if len(index):
             Mt = np.einsum("kit, kjt -> ij", mat1[index], A.reshape([d, rank, rank])[index])
             temp = np.zeros((rank * d, len(index)))
             for n, k in enumerate(index):

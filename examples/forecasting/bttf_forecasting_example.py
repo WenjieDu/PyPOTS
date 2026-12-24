@@ -34,7 +34,7 @@ def main():
         n_features=n_features,
         pred_step=n_pred_steps,
         rank=2,
-        time_lags=[1, 2, 3, 2, 2 + 1, 2 + 2, 3, 3 + 1, 3 + 1],
+        time_lags=[1, 2, 3, 4],
         burn_iter=2,
         gibbs_iter=2,
         gamma=5,

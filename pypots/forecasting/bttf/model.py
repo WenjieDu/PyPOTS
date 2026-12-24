@@ -43,8 +43,9 @@ class BTTF(BaseForecaster):
 
     time_lags :
         The time lags.
-        Decision parameter: choose positive lags for recurring offsets in the series, at most
-        n_steps. Fix this setting before hyperparameter search.
+        Decision parameter: choose positive lags for recurring offsets in the series, at most half of
+        n_steps: the autoregression learns from the n_steps - max(time_lags) steps that have a complete history.
+        Fix this setting before hyperparameter search.
 
     burn_iter :
         The number of burn-in iterations.
@@ -73,7 +74,7 @@ class BTTF(BaseForecaster):
 
     Notes
     -----
-    ``n_steps`` must be at least ``max(time_lags)``.
+    ``n_steps`` must be larger than ``max(time_lags)``, and should be at least twice as large.
 
     fit() is unnecessary; predict requires a NumPy array in a dictionary, not a file path. It returns the pred_step
     steps after the input. Missing values are NaN; a zero is an observation.
@@ -117,7 +118,7 @@ class BTTF(BaseForecaster):
         self.pred_step = pred_step
         self.multi_step = multi_step
         self.rank = rank
-        self.time_lags = np.asarray(time_lags)
+        self.time_lags = np.unique(time_lags)  # a set: a repeated lag has no coefficients of its own
         self.burn_iter = burn_iter
         self.gibbs_iter = gibbs_iter
         self.gamma = gamma
