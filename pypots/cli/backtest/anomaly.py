@@ -29,6 +29,11 @@ def anomaly():
 @click.option("--max_epochs", type=click.IntRange(min=1), default=10, show_default=True)
 @click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800)
 @click.option("--window", type=click.IntRange(min=2), default=32)
+@click.option(
+    "--detector-per-entity",
+    is_flag=True,
+    help="Train one detector per entity. Default: one for all entities that have the same number of features.",
+)
 @click.option("--device", default="cpu")
 @click.option("--seed", type=click.IntRange(0, 2**32 - 1), default=2024)
 @click.option("--threshold_quantile", "quantile", type=click.FloatRange(0, 1))

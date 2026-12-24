@@ -56,6 +56,7 @@ def select(
     bootstrap=None,
     block=None,
     independent_entities=False,
+    detector_per_entity=False,
     resume=False,
     command=(),
 ):
@@ -118,6 +119,7 @@ def select(
             "device": forecasting_device(device),
             "window": window,
             "max_epochs": max_epochs,
+            "detector_per_entity": detector_per_entity,
             "budget_seconds": budget_seconds,
             "neural": list(candidates),
             "external": _identity(external),

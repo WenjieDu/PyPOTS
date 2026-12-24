@@ -108,6 +108,9 @@ Options:
   --max_epochs INTEGER RANGE      [default: 10; x>=1]
   --budget_seconds FLOAT RANGE    [x>0]
   --window INTEGER RANGE          [x>=2]
+  --detector-per-entity           Train one detector per entity. Default: one
+                                  for all entities that have the same number of
+                                  features.
   --device TEXT
   --seed INTEGER RANGE            [0<=x<=4294967295]
   --threshold_quantile FLOAT RANGE

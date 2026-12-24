@@ -62,11 +62,11 @@ def _candidate_settings(name, overrides):
     return cls, overrides, cap
 
 
-def _groups(inputs, mode):
-    """Series that share one detector: all with the same number of features, or each alone if it has one anomaly."""
+def _groups(inputs, separate):
+    """Series that share one detector: all with the same number of features, or each alone when trained separately."""
     groups = {}
     for index, item in enumerate(inputs):
-        groups.setdefault(index if mode == "single" else item.train.shape[1], []).append(item)
+        groups.setdefault(index if separate else item.train.shape[1], []).append(item)
     return list(groups.values())
 
 
@@ -82,7 +82,9 @@ def _training_windows(group, width, cap):
     return windows, scalers
 
 
-def validate_candidates(source, plan, candidates, *, configs=None, window=32, max_epochs=10, device="cpu"):
+def validate_candidates(
+    source, plan, candidates, *, configs=None, window=32, max_epochs=10, device="cpu", detector_per_entity=False
+):
     """Validate detector constructors for the planned validation entities."""
     from ai4ts.evaluation.anomaly import build_positions
 
@@ -93,7 +95,7 @@ def validate_candidates(source, plan, candidates, *, configs=None, window=32, ma
         _, inputs = build_positions(source, plan, "val")
         for name in candidates:
             cls, overrides, cap = _candidate_settings(name, configs.get(name, {}))
-            for group in _groups(inputs, plan["mode"]):
+            for group in _groups(inputs, detector_per_entity or plan["mode"] == "single"):
                 train, _ = _training_windows(group, window, cap)
                 config = _config(name, cls, train, overrides, max_epochs)
                 build_model(cls, config, device, plan["seed"])
@@ -105,7 +107,7 @@ def neural_scores(name, inputs, output, state, seconds, *, load=False):
     cls, overrides, cap = _candidate_settings(name, state["configs"].get(name, {}))
     started = monotonic()
     width = identity["window"]
-    groups = _groups(inputs, state["mode"])
+    groups = _groups(inputs, identity.get("detector_per_entity") or state["mode"] == "single")
     arrays, models = {}, []
     for index, group in enumerate(groups):
         entities = [item.entity for item in group]

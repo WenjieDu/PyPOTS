@@ -84,8 +84,10 @@ def test_anomaly_cli(tmp_path, version):
     assert load_child(call("show", "--run", output, "--json").stdout)["data"]["stage"] == "tested"
 
 
-@pytest.mark.parametrize("mode", ["point", "single", "unlabelled"])
-def test_series_share_one_detector_unless_each_has_one_anomaly(tmp_path, mode):
+@pytest.mark.parametrize(
+    "mode, separate", [("point", False), ("point", True), ("single", False), ("unlabelled", False)]
+)
+def test_series_share_one_detector_unless_trained_separately(tmp_path, mode, separate):
     from pypots.anomaly_detection.backtest.run import select, test_run
 
     wave = np.sin(np.arange(48) / 3)[:, None]
@@ -110,11 +112,14 @@ def test_series_share_one_detector_unless_each_has_one_anomaly(tmp_path, mode):
     source = tmp_path / "source.json"
     source.write_text(json.dumps({"mode": mode, "entities": entities}))
     output = tmp_path / "run"
-    result = select(source, output, candidates=("DLinear",), max_epochs=1, window=8)
+    result = select(source, output, candidates=("DLinear",), max_epochs=1, window=8, detector_per_entity=separate)
     models = result["candidates"][0]["details"]["models"]
     names = result["plan"]["roles"]["val"]
-    if mode == "single":
+    if mode == "single" or separate:
         assert [model["entities"] for model in models] == [[name] for name in names]
+        if separate:
+            tested = test_run(output)["candidates"][0]
+            assert tested["metrics"] == result["candidates"][0]["metrics"] and len(tested["details"]["models"]) == 3
         return
     assert [(model["entities"], model["train_windows"]) for model in models] == [(["a", "b"], 12), (["c"], 6)]
     scores = np.load(output / "candidates" / "DLinear" / "scores.npy").reshape(3, 48)
