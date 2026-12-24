@@ -126,9 +126,9 @@ class TS2Vec(BaseNNClassifier):
     :meth:`predict` fits a downstream classifier on the training representations, so they are stored in the model
     checkpoint together with the encoder weights. A checkpoint written during training, i.e. with
     ``model_saving_strategy`` set to ``"better"`` or ``"all"``, is written before those representations are collected:
-    it can be loaded, but it cannot predict. Only the checkpoint saved after :meth:`fit` returns, which is what the
-    ``"best"`` strategy writes, contains them. Because the representations are stored with the weights, the file grows
-    with the training set.
+    it can be loaded, but it cannot predict. Only a checkpoint saved after :meth:`fit` returns, i.e. the final file of
+    the ``"best"`` or ``"all"`` strategy, contains them. Because the representations are stored with the weights, the
+    file grows with the training set.
     """
 
     def __init__(
