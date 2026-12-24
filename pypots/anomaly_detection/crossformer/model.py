@@ -24,6 +24,9 @@ class Crossformer(BaseNNDetector):
     Dimension-segment-wise embedding preserves the temporal and variable axes of the input. A two-stage attention
     layer processes those axes, and a hierarchical encoder-decoder combines information at different scales.
 
+    The paper's hierarchical decoder produces forecasts. PyPOTS reconstructs the input window from the
+    last encoder scale.
+
     See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
