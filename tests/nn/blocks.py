@@ -236,6 +236,9 @@ def test_mixes_channels_matches_behaviour(summary):
                 tested_inputs.append(index)
 
         block = blocks.build_block(name, dims, **params).eval()
+        for parameter in block.parameters():
+            if not parameter.any():  # what starts at zero, such as SeFT's queries, may mix channels after training
+                torch.nn.init.normal_(parameter)
         layout = entry["layout"]
         ports = entry["output"].get("ports")
         port_specs = list(ports.values()) if ports else [entry["output"]]

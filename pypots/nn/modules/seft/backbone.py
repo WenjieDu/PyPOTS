@@ -16,168 +16,129 @@ import torch
 from torch import nn
 
 
-class _SAB(nn.Module):
-    """Set Attention Block (SAB).
+def _dense(d_in: int, d_out: int) -> nn.Sequential:
+    """A ReLU layer with the He initialization of the official code."""
+    linear = nn.Linear(d_in, d_out)
+    nn.init.kaiming_uniform_(linear.weight, nonlinearity="relu")
+    nn.init.zeros_(linear.bias)
+    return nn.Sequential(linear, nn.ReLU())
 
-    Applies multi-head self-attention followed by a point-wise feed-forward
-    network with residual connections and layer normalisation, as used in the
-    Set Transformer / SeFT architecture.
+
+def _mlp(d_in: int, d_hidden: int, n_layers: int, dropout: float = 0.0) -> nn.Sequential:
+    layers = []
+    for i in range(n_layers):
+        layers += [_dense(d_in if i == 0 else d_hidden, d_hidden), nn.Dropout(dropout)]
+    return nn.Sequential(*layers)
+
+
+class SeftAttentionPooling(nn.Module):
+    """The attention-based aggregation of SeFT, Section 3.3 of the paper.
+
+    A small set function summarizes all elements. The summary and an element together give the element's key, and one
+    learned query for each head turns the keys into weights. The queries start at zero, so that every head starts as the
+    mean. Elements do not attend to each other, which keeps the cost linear in their number.
 
     Parameters
     ----------
-    d_model :
-        Dimensionality of the set elements.
+    d_input :
+        The size of the set elements.
 
     n_heads :
-        Number of attention heads.
-
-    d_ffn :
-        Hidden dimensionality of the position-wise feed-forward network.
+        The number of heads. Each gives its own weighted sum.
 
     dropout :
-        Dropout probability applied after attention and inside the FFN.
+        The probability of leaving an element out of a head during training.
+
+    d_hidden, d_summary, d_key :
+        The hidden size of the small set function, the size of the summary and the size of keys and queries. The
+        defaults are the only values in the official hyperparameter search.
     """
 
-    def __init__(self, d_model: int, n_heads: int, d_ffn: int, dropout: float = 0.0):
+    def __init__(
+        self,
+        d_input: int,
+        n_heads: int,
+        dropout: float = 0.0,
+        d_hidden: int = 64,
+        d_summary: int = 128,
+        d_key: int = 128,
+    ):
         super().__init__()
-        self.attn = nn.MultiheadAttention(d_model, n_heads, dropout=dropout, batch_first=True)
-        self.ffn = nn.Sequential(
-            nn.Linear(d_model, d_ffn),
-            nn.ReLU(),
-            nn.Linear(d_ffn, d_model),
-        )
-        self.norm1 = nn.LayerNorm(d_model)
-        self.norm2 = nn.LayerNorm(d_model)
-        self.dropout = nn.Dropout(dropout)
+        self.d_key = d_key
+        self.dropout = dropout
+        self.element_encoder = nn.Sequential(_mlp(d_input, d_hidden, 2), _dense(d_hidden, d_summary))
+        self.summary_encoder = _dense(d_summary, d_summary)
+        self.keys = nn.Linear(d_input + d_summary, n_heads * d_key, bias=False)
+        nn.init.kaiming_uniform_(self.keys.weight, nonlinearity="relu")
+        self.queries = nn.Parameter(torch.zeros(n_heads, d_key))
 
-    def forward(self, X: torch.Tensor, key_padding_mask: torch.Tensor = None) -> torch.Tensor:
-        """Forward pass.
+    def forward(self, x: torch.Tensor, values: torch.Tensor = None, observed: torch.Tensor = None) -> torch.Tensor:
+        """Pool ``values``, or ``x`` itself, with weights computed from ``x``.
 
         Parameters
         ----------
-        X :
-            Set representation of shape (batch_size, set_size, d_model).
+        x :
+            The set elements, of shape (batch_size, set_size, d_input).
 
-        key_padding_mask :
-            Boolean mask of shape (batch_size, set_size). ``True`` positions
-            are ignored (i.e. correspond to missing / padding elements).
+        values :
+            What to sum, of shape (batch_size, set_size, d_values).
+
+        observed :
+            A boolean mask of shape (batch_size, set_size), False for places that hold no element. All are elements if
+            it is not given. An empty set gives zeros.
 
         Returns
         -------
         torch.Tensor
-            Transformed set of shape (batch_size, set_size, d_model).
+            The weighted sums, of shape (batch_size, n_heads, d_values).
         """
-        attn_out, _ = self.attn(X, X, X, key_padding_mask=key_padding_mask)
-        X = self.norm1(X + self.dropout(attn_out))
-        ffn_out = self.ffn(X)
-        X = self.norm2(X + self.dropout(ffn_out))
-        return X
-
-
-class _PMA(nn.Module):
-    """Pooling by Multi-head Attention (PMA).
-
-    Aggregates a variable-size set into a fixed number of seed vectors via
-    cross-attention, as proposed in the Set Transformer paper and used in SeFT.
-
-    Parameters
-    ----------
-    d_model :
-        Dimensionality of the set elements and seed vectors.
-
-    n_heads :
-        Number of attention heads.
-
-    n_seeds :
-        Number of seed vectors (output size of the aggregation).
-
-    d_ffn :
-        Hidden dimensionality of the feed-forward network applied to the seeds.
-
-    dropout :
-        Dropout probability.
-    """
-
-    def __init__(self, d_model: int, n_heads: int, n_seeds: int, d_ffn: int, dropout: float = 0.0):
-        super().__init__()
-        self.seeds = nn.Parameter(torch.empty(1, n_seeds, d_model))
-        nn.init.xavier_uniform_(self.seeds)
-        self.attn = nn.MultiheadAttention(d_model, n_heads, dropout=dropout, batch_first=True)
-        self.ffn = nn.Sequential(
-            nn.Linear(d_model, d_ffn),
-            nn.ReLU(),
-            nn.Linear(d_ffn, d_model),
-        )
-        self.norm1 = nn.LayerNorm(d_model)
-        self.norm2 = nn.LayerNorm(d_model)
-        self.dropout = nn.Dropout(dropout)
-
-    def forward(self, X: torch.Tensor, key_padding_mask: torch.Tensor = None) -> torch.Tensor:
-        """Forward pass.
-
-        Parameters
-        ----------
-        X :
-            Set representation of shape (batch_size, set_size, d_model).
-
-        key_padding_mask :
-            Boolean mask of shape (batch_size, set_size). ``True`` positions
-            are treated as padding (missing values).
-
-        Returns
-        -------
-        torch.Tensor
-            Aggregated representation of shape (batch_size, n_seeds, d_model).
-        """
-        batch_size = X.size(0)
-        # expand seed vectors to the batch dimension
-        Q = self.seeds.expand(batch_size, -1, -1)
-        attn_out, _ = self.attn(Q, X, X, key_padding_mask=key_padding_mask)
-        Q = self.norm1(Q + self.dropout(attn_out))
-        ffn_out = self.ffn(Q)
-        Q = self.norm2(Q + self.dropout(ffn_out))
-        return Q
+        values = x if values is None else values
+        observed = torch.ones_like(x[..., 0], dtype=torch.bool) if observed is None else observed
+        size = observed.sum(1, keepdim=True).clamp(min=1)
+        summary = (self.element_encoder(x) * observed.unsqueeze(-1)).sum(1) / size
+        summary = self.summary_encoder(summary).unsqueeze(1).expand(-1, x.shape[1], -1)
+        keys = self.keys(torch.cat([x, summary], dim=-1)).unflatten(-1, self.queries.shape)
+        scores = (keys * self.queries).sum(-1) / self.d_key**0.5  # (batch_size, set_size, n_heads)
+        if self.training and self.dropout > 0:
+            scores = scores.masked_fill(torch.rand_like(scores) < self.dropout, -1e9)
+        absent = ~observed & observed.any(1, keepdim=True)  # an empty set would give a softmax of nothing
+        weights = scores.masked_fill(absent.unsqueeze(-1), -torch.inf).softmax(1) * observed.unsqueeze(-1)
+        return weights.transpose(1, 2) @ values
 
 
 class BackboneSeFT(nn.Module):
     """Backbone of SeFT (Set Functions for Time Series).
 
-    Represents each time series as a *set* of observation triples
-    ``(normalised_time, feature_index, value)`` and processes them with
-    multiple Set Attention Blocks (SABs) followed by Pooling by Multi-head
-    Attention (PMA).
+    Every observed value becomes a set element of its encoded time, the value and its feature as a one-hot vector. A
+    network ``h`` encodes each element alone, the attention pools them, and a network ``g`` turns the concatenated heads
+    into class logits.
+
+    The official code adds the static variables of a patient as one more element. PyPOTS has no such input.
 
     Parameters
     ----------
     n_steps :
         Number of time steps in the input time series.
-
     n_features :
         Number of features (channels) in the time series.
-
     n_classes :
         Number of output classes.
-
     n_layers :
-        Number of SAB (self-attention) layers.
-
+        Number of hidden layers in ``h`` and in ``g``.
     n_heads :
-        Number of attention heads in each SAB and in PMA.
-
+        Number of attention heads.
     d_model :
-        Dimensionality used throughout the set-function encoder.
-
+        Size of an encoded element, and of the sum of each head.
     d_ffn :
-        Hidden dimensionality of the point-wise feed-forward networks.
-
-    n_seeds :
-        Number of seed vectors for the PMA pooling step.
-
+        Size of the hidden layers in ``h`` and in ``g``.
     dropout :
-        Dropout probability applied inside SAB and PMA.
-
+        Dropout probability in ``h`` and in ``g``.
+    attn_dropout :
+        Probability of leaving an element out of a head during training.
+    d_time :
+        Size of the time encoding, an even number.
     max_timescale :
-        The maximum timescale for the sinusoidal time encoding.
+        The longest scale of the time encoding, in time steps.
     """
 
     def __init__(
@@ -189,114 +150,42 @@ class BackboneSeFT(nn.Module):
         n_heads: int,
         d_model: int,
         d_ffn: int,
-        n_seeds: int = 4,
         dropout: float = 0.0,
+        attn_dropout: float = 0.1,
+        d_time: int = 4,
         max_timescale: float = 100.0,
     ):
         super().__init__()
-
+        assert d_time > 0 and d_time % 2 == 0, f"d_time must be a positive even number, but got {d_time}"
         self.n_steps = n_steps
         self.n_features = n_features
-        self.n_classes = n_classes
-        self.d_model = d_model
-        self.n_seeds = n_seeds
-        self.max_timescale = max_timescale
 
-        # The time encoding occupies d_model // 2 dimensions (sin + cos components).
-        # It must be even since we concatenate sin and cos parts of equal size.
-        d_time = max((d_model // 2) // 2 * 2, 2)
-        # The feature embedding occupies d_model // 4 dimensions (at least 4)
-        d_feat = max(d_model // 4, 4)
-        # +1 for the scalar observation value
-        d_obs = d_time + d_feat + 1
+        time = torch.arange(n_steps).unsqueeze(1) / max_timescale ** torch.linspace(0, 1, d_time // 2)
+        self.register_buffer("time_encoding", torch.cat([time.sin(), time.cos()], dim=1), persistent=False)
 
-        self.d_time = d_time
-        self.d_feat = d_feat
+        d_element = d_time + 1 + n_features
+        self.h = nn.Sequential(_mlp(d_element, d_ffn, n_layers, dropout), _dense(d_ffn, d_model))
+        self.attention = SeftAttentionPooling(d_element, n_heads, attn_dropout)
+        self.g = nn.Sequential(_mlp(n_heads * d_model, d_ffn, n_layers, dropout), nn.Linear(d_ffn, n_classes))
 
-        self.feature_embedding = nn.Embedding(n_features, d_feat)
-        self.input_projection = nn.Linear(d_obs, d_model)
-
-        self.sab_layers = nn.ModuleList([_SAB(d_model, n_heads, d_ffn, dropout) for _ in range(n_layers)])
-        self.pma = _PMA(d_model, n_heads, n_seeds, d_ffn, dropout)
-        self.classifier = nn.Linear(n_seeds * d_model, n_classes)
-
-    def _time_encoding(self, t: torch.Tensor) -> torch.Tensor:
-        """Sinusoidal time encoding.
-
-        Parameters
-        ----------
-        t :
-            Normalised timestamps of shape (batch_size, n_steps) in ``[0, 1]``.
-
-        Returns
-        -------
-        torch.Tensor
-            Encoding of shape (batch_size, n_steps, d_time).
-        """
-        d = self.d_time
-        i = torch.arange(0, d // 2, device=t.device, dtype=t.dtype)
-        freq = 1.0 / (self.max_timescale ** (2.0 * i / d))
-        # angles: (batch_size, n_steps, d//2)
-        angles = t.unsqueeze(-1) * freq.view(1, 1, -1)
-        enc = torch.cat([torch.sin(angles), torch.cos(angles)], dim=-1)
-        return enc
-
-    def forward(self, X: torch.Tensor, missing_mask: torch.Tensor):
+    def forward(self, X: torch.Tensor, missing_mask: torch.Tensor) -> torch.Tensor:
         """Forward pass.
 
         Parameters
         ----------
         X :
-            Time-series data of shape (batch_size, n_steps, n_features).
-            Missing positions should have been zero-filled before passing here.
-
+            Time-series data of shape (batch_size, n_steps, n_features), with zeros in place of missing values.
         missing_mask :
-            Binary mask of shape (batch_size, n_steps, n_features).
-            ``1`` indicates an *observed* value, ``0`` indicates a *missing* value.
+            Binary mask of the same shape. ``1`` indicates an observed value, ``0`` a missing one.
 
         Returns
         -------
         torch.Tensor
             Class logits of shape (batch_size, n_classes).
         """
-        batch_size, n_steps, n_features = X.shape
-        device = X.device
-
-        # ── time encoding ─────────────────────────────────────────────────
-        t = torch.linspace(0.0, 1.0, n_steps, device=device)
-        t = t.unsqueeze(0).expand(batch_size, -1)  # (B, T)
-        time_enc = self._time_encoding(t)  # (B, T, d_time)
-        # expand over features: (B, T, F, d_time)
-        time_enc = time_enc.unsqueeze(2).expand(-1, -1, n_features, -1)
-
-        # ── feature embedding ─────────────────────────────────────────────
-        feat_idx = torch.arange(n_features, device=device)
-        feat_emb = self.feature_embedding(feat_idx)  # (F, d_feat)
-        # expand over batch and time: (B, T, F, d_feat)
-        feat_emb = feat_emb.view(1, 1, n_features, self.d_feat).expand(batch_size, n_steps, -1, -1)
-
-        # ── concatenate observation representation ────────────────────────
-        values = X.unsqueeze(-1)  # (B, T, F, 1)
-        obs_repr = torch.cat([time_enc, feat_emb, values], dim=-1)  # (B, T, F, d_obs)
-
-        # ── flatten to set ────────────────────────────────────────────────
-        set_size = n_steps * n_features
-        obs_repr = obs_repr.reshape(batch_size, set_size, -1)  # (B, S, d_obs)
-        set_repr = self.input_projection(obs_repr)  # (B, S, d_model)
-
-        # ── attention key-padding mask ────────────────────────────────────
-        # True  → element is *missing* (padding), ignore in attention
-        obs_mask = missing_mask.reshape(batch_size, set_size)  # (B, S)
-        key_padding_mask = obs_mask == 0  # True for missing
-
-        # ── SAB layers ────────────────────────────────────────────────────
-        for sab in self.sab_layers:
-            set_repr = sab(set_repr, key_padding_mask=key_padding_mask)
-
-        # ── PMA aggregation ───────────────────────────────────────────────
-        pooled = self.pma(set_repr, key_padding_mask=key_padding_mask)  # (B, n_seeds, d_model)
-
-        # ── classification head ───────────────────────────────────────────
-        pooled_flat = pooled.reshape(batch_size, -1)  # (B, n_seeds * d_model)
-        logits = self.classifier(pooled_flat)  # (B, n_classes)
-        return logits
+        shape = X.shape
+        time = self.time_encoding.view(1, self.n_steps, 1, -1).expand(shape[0], -1, shape[2], -1)
+        feature = torch.eye(shape[2], dtype=X.dtype, device=X.device).expand(*shape, -1)
+        elements = torch.cat([time, X.unsqueeze(-1), feature], dim=-1).flatten(1, 2)
+        pooled = self.attention(elements, self.h(elements), missing_mask.flatten(1).bool())
+        return self.g(pooled.flatten(1))

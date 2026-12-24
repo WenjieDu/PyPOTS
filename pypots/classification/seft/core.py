@@ -23,8 +23,9 @@ class _SeFT(ModelCore):
         n_heads: int,
         d_model: int,
         d_ffn: int,
-        n_seeds: int,
         dropout: float,
+        attn_dropout: float,
+        d_time: int,
         max_timescale: float,
         training_loss: Criterion,
         validation_metric: Criterion,
@@ -46,8 +47,9 @@ class _SeFT(ModelCore):
             n_heads=n_heads,
             d_model=d_model,
             d_ffn=d_ffn,
-            n_seeds=n_seeds,
             dropout=dropout,
+            attn_dropout=attn_dropout,
+            d_time=d_time,
             max_timescale=max_timescale,
         )
 

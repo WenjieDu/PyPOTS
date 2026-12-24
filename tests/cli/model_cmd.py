@@ -222,4 +222,4 @@ def test_model_docstrings_classify_each_parameter_with_tuning_guidance_once():
             assert all(docstring.count(marker) == classified[marker] for marker in markers), (task, name)
             totals.update(classified)
     # Preserve coverage of the parameters reviewed when the guide was introduced.
-    assert totals == {"Suggested tuning range:": 186, "Decision parameter:": 186}
+    assert totals == {"Suggested tuning range:": 189, "Decision parameter:": 186}
