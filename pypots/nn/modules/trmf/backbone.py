@@ -115,7 +115,9 @@ class BackboneTRMF(nn.Module):
         if fit:
             self.W = np.random.randn(self.K, self.L) / self.L
             self.F = np.random.randn(self.N, self.K)
-        self.X = np.random.randn(self.K, self.T)
+            self.X = np.random.randn(self.K, self.T)
+        else:  # with F and W given there is one best X, and a random start would only delay it
+            self.X = np.zeros((self.K, self.T))
 
         for _ in range(self.max_iter):
             if fit:

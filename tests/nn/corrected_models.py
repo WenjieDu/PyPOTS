@@ -419,6 +419,7 @@ def test_trmf_keeps_the_fitted_factors_when_it_predicts():
     model.fit({"X": X})
     F, W = model.model.backbone.F.copy(), model.model.backbone.W.copy()
     assert model.predict({"X": X[:4]})["imputation"].shape == (4, 6, 3)  # a period of another length
+    assert np.array_equal(model.predict({"X": X[:4]})["imputation"], model.predict({"X": X[:4]})["imputation"])
     assert np.array_equal(F, model.model.backbone.F) and np.array_equal(W, model.model.backbone.W)
 
 
