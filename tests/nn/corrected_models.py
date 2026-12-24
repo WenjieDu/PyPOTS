@@ -8,6 +8,7 @@ from pypots.anomaly_detection import SAITS as SAITSDetector
 from pypots.anomaly_detection import TEFN as TEFNDetector
 from pypots.anomaly_detection import TimeMixer as TimeMixerDetector
 from pypots.classification import CSAI as CSAIClassifier
+from pypots.classification import GRUD as GRUDClassifier
 from pypots.classification import SAITS as SAITSClassifier
 from pypots.classification import TEFN as TEFNClassifier
 from pypots.classification import TS2Vec as TS2VecClassifier
@@ -20,12 +21,14 @@ from pypots.forecasting.backtest.candidates import build_candidate, forecast_con
 from pypots.imputation import (
     CSAI,
     GPVAE,
+    GRUD,
     MOMENT,
     SAITS,
     TEFN,
     TOTEM,
     TRMF,
     USGAN,
+    Crossformer,
     ETSformer,
     Koopa,
     ModernTCN,
@@ -625,3 +628,43 @@ def test_the_output_follows_the_level_and_scale_of_the_window(task, name):
 
     X = torch.from_numpy(np.nan_to_num(X))
     torch.testing.assert_close(run(X * 5 + 100), run(X) * 5 + 100, rtol=1e-4, atol=2e-2)
+
+
+@pytest.mark.parametrize(
+    "model_class, params, key",
+    [
+        (CSAI, (8, 1, 1, 0.1, 1, 8), "imputation"),
+        (CSAIClassifier, (8, 1, 1, 1, 2, 0.1, 1, 8), "classification_proba"),
+        (GRUD, (8,), "imputation"),
+        (GRUDClassifier, (8, 2), "classification_proba"),
+    ],
+    ids=["CSAI", "CSAI-classification", "GRUD", "GRUD-classification"],
+)
+def test_a_prediction_does_not_depend_on_the_other_samples(model_class, params, key):
+    rng = np.random.default_rng(0)
+    X = rng.normal(3, 1, (32, N_STEPS, N_FEATURES)).astype("float32")
+    X[rng.random(X.shape) < 0.3] = np.nan
+    X[0, :4] = np.nan  # no last observation yet, so GRU-D needs the mean of the training data
+    model = model_class(N_STEPS, N_FEATURES, *params, **QUIET)
+    model.fit({"X": X, "y": np.arange(32) % 2})
+    together, alone = (model.predict({"X": part})[key][0] for part in (X, X[:1]))
+    np.testing.assert_allclose(alone, together, atol=1e-5)
+
+
+def test_crossformer_keeps_the_variables_apart():
+    torch.manual_seed(0)
+    model = Crossformer(N_STEPS, N_FEATURES, 1, 8, 2, 8, 2, 4, 2, **QUIET).model.eval()
+    X, order = torch.randn(2, N_STEPS, N_FEATURES), torch.tensor([2, 0, 1])
+    with torch.no_grad():
+        expected = model({"X": X, "missing_mask": torch.ones_like(X)})["reconstruction"][..., order]
+        model.enc_pos_embedding.copy_(model.enc_pos_embedding[:, order].clone())
+        moved = model({"X": X[..., order], "missing_mask": torch.ones_like(X)})["reconstruction"]
+    torch.testing.assert_close(moved, expected)
+
+
+def test_trmf_shortens_a_step_that_would_diverge():
+    X = np.sin(np.arange(960) / 4 + np.arange(4)[:, None]).T
+    model = BackboneTRMF([1, 24], 3, 0.5, 0.5, 0.5, 0.5, 0.5, 200, F_step=1.0, X_step=1.0, W_step=1.0)
+    np.random.seed(0)
+    model(X, np.ones_like(X))
+    assert np.abs(model.F @ model.X - X.T).mean() < 0.1
