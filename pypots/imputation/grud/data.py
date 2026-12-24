@@ -15,6 +15,12 @@ from ...data.utils import _parse_delta_torch
 from ...imputation.locf import locf_torch
 
 
+def _last_observations(X: torch.Tensor, missing_mask: torch.Tensor, empirical_mean: torch.Tensor) -> torch.Tensor:
+    """The last observation before each gap (x' in Equation 11), or the mean where a series has none yet."""
+    carried = locf_torch(torch.where(missing_mask > 0, X, torch.nan), first_step_imputation="nan")
+    return torch.where(torch.isnan(carried), empirical_mean.to(X.dtype), carried)
+
+
 class DatasetForGRUD(BaseDataset):
     """Dataset class for model GRU-D.
 
@@ -64,11 +70,21 @@ class DatasetForGRUD(BaseDataset):
                 X, missing_mask = fill_and_get_mask_torch(self.X)
                 self.X, self.missing_mask = X, missing_mask
 
-            self.X_filledLOCF = locf_torch(X)
+            total, count = torch.sum(missing_mask * X, dim=[0, 1]), torch.sum(missing_mask, dim=[0, 1])
+        else:  # data from file, read in parts
+            total = count = 0
+            with self._open_file_handle() as file:
+                for start in range(0, self.n_samples, 1024):
+                    X, missing_mask = fill_and_get_mask_torch(torch.from_numpy(file["X"][start : start + 1024]))
+                    total = total + torch.sum(missing_mask * X, dim=[0, 1])
+                    count = count + torch.sum(missing_mask, dim=[0, 1])
+
+        # fill nan with 0, in case some features have no observations
+        self.empirical_mean = torch.nan_to_num(total / count, 0)
+
+        if not isinstance(self.data, str):
+            self.X_filledLOCF = _last_observations(X, missing_mask, self.empirical_mean)
             self.deltas = _parse_delta_torch(missing_mask)
-            self.empirical_mean = torch.sum(missing_mask * X, dim=[0, 1]) / torch.sum(missing_mask, dim=[0, 1])
-            # fill nan with 0, in case some features have no observations
-            self.empirical_mean = torch.nan_to_num(self.empirical_mean, 0)
 
     def _fetch_data_from_array(self, idx: int) -> Iterable:
         """Fetch data according to index.
@@ -138,10 +154,9 @@ class DatasetForGRUD(BaseDataset):
 
         X = torch.from_numpy(self.file_handle["X"][idx]).to(torch.float32)
         missing_mask = (~torch.isnan(X)).to(torch.float32)
-        X_filledLOCF = locf_torch(X.unsqueeze(dim=0)).squeeze()
         X = torch.nan_to_num(X)
+        X_filledLOCF = _last_observations(X[None], missing_mask[None], self.empirical_mean)[0]
         deltas = _parse_delta_torch(missing_mask)
-        empirical_mean = torch.sum(missing_mask * X, dim=[0]) / torch.sum(missing_mask, dim=[0])
 
         sample = [
             torch.tensor(idx),
@@ -149,7 +164,7 @@ class DatasetForGRUD(BaseDataset):
             X_filledLOCF,
             missing_mask,
             deltas,
-            empirical_mean,
+            self.empirical_mean.to(torch.float32),
         ]
 
         if self.return_X_ori:
