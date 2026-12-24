@@ -35,7 +35,7 @@ class PositionalEncoding(nn.Module):
         div_term = (torch.arange(0, d_hid, 2).float() * -(torch.log(torch.tensor(10000)) / d_hid)).exp()
 
         pe[:, 0::2] = torch.sin(position * div_term)
-        pe[:, 1::2] = torch.cos(position * div_term)
+        pe[:, 1::2] = torch.cos(position * div_term[: d_hid // 2])  # an odd width has one sine more
 
         pe = pe.unsqueeze(0)
         self.register_buffer("pos_table", pe)

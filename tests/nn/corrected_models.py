@@ -28,6 +28,7 @@ from pypots.imputation import (
     Koopa,
     ModernTCN,
     NonstationaryTransformer,
+    Reformer,
     TimeMixer,
     TimeMixerPP,
     TimesNet,
@@ -563,3 +564,10 @@ def test_etsformer_rebuilds_the_window_from_its_own_components():
     level = network.encoder(network.saits_embedding(X * mask, mask), seen[0])[0]
     assert (reconstruction - level).std() < (reconstruction - level[:, -1:]).std()
     assert all(name.split(".")[0] != "decoder" for name in network.state_dict())
+
+
+def test_reformer_knows_the_order_of_the_steps():
+    torch.manual_seed(0)
+    network = Reformer(16, 2, 1, 15, 1, 4, 1, False, 16, epochs=1, verbose=False).model.eval()
+    embedding = network.saits_embedding(torch.ones(1, 16, 2), torch.ones(1, 16, 2))
+    assert not torch.allclose(embedding[:, 0], embedding[:, 1])  # equal values at two steps
