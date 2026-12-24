@@ -195,7 +195,7 @@ class TRMF(BaseImputer):
         }
 
         # Step 3: output collection and return
-        results = self.model(inputs)
+        results = self.model(inputs, fit=False)
         imputation = sliding_window(results["imputed_data"], test_dataset.n_steps)
         result_dict = {
             "imputation": imputation,

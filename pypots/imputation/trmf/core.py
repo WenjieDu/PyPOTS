@@ -39,8 +39,8 @@ class _TRMF(nn.Module):
             W_step,
         )
 
-    def forward(self, inputs: dict) -> dict:
+    def forward(self, inputs: dict, fit: bool = True) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
-        self.backbone.forward(X, missing_mask)
+        self.backbone.forward(X, missing_mask, fit)
         results = {"loss": 0, "imputed_data": self.backbone.impute_missingness()}
         return results

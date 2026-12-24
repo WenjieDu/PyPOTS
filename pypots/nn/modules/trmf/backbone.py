@@ -98,11 +98,8 @@ class BackboneTRMF(nn.Module):
         self.N = None
         self.T = None
 
-        # Flag to check if the model is trained.
-        # It is useful when we want to continue training the model without initialization after it was trained.
-        self.trained = False
-
-    def forward(self, X, missing_mask):
+    def forward(self, X, missing_mask, fit=True):
+        """Fit the factors to X, or with ``fit=False`` only the latent series of X to the fitted F and W."""
         # Transpose the input data to have the same dimensionality as in the original TRMF implementation
         X = X.T
         missing_mask = missing_mask.T
@@ -114,17 +111,18 @@ class BackboneTRMF(nn.Module):
             self.T,
         ) = self.Y.shape
 
-        # if not trained, initialize the matrices
-        if not self.trained:
+        fit = fit or self.F is None  # a model that was not fitted factorizes the data it gets
+        if fit:
             self.W = np.random.randn(self.K, self.L) / self.L
             self.F = np.random.randn(self.N, self.K)
-            self.X = np.random.randn(self.K, self.T)
-            self.trained = True
+        self.X = np.random.randn(self.K, self.T)
 
         for _ in range(self.max_iter):
-            self._update_F(step=self.F_step)
+            if fit:
+                self._update_F(step=self.F_step)
             self._update_X(step=self.X_step)
-            self._update_W(step=self.W_step)
+            if fit:
+                self._update_W(step=self.W_step)
 
     def impute_missingness(self):
         """Impute each missing element in timeseries.
@@ -180,6 +178,14 @@ class BackboneTRMF(nn.Module):
         """
         return -2 * np.dot((self.Y - np.dot(self.F, self.X)) * self.mask, self.X.T) + 2 * self.lambda_f * self.F
 
+    def _autoregressive_residual(self):
+        """What the lags together leave of each latent value (Eq. 9), 0 where not all of them exist."""
+        residual = self.X.copy()
+        for i, lag in enumerate(self.lags):
+            residual[:, lag:] -= self.W[:, [i]] * self.X[:, :-lag]
+        residual[:, : max(self.lags)] = 0.0
+        return residual
+
     def _update_X(self, step, n_iter=1):
         """Gradient descent of matrix X.
 
@@ -216,16 +222,10 @@ class BackboneTRMF(nn.Module):
             Returns self.
         """
 
-        for i in range(self.L):
-            lag = self.lags[i]
-            W_i = self.W[:, i].repeat(self.T, axis=0).reshape(self.K, self.T)
-            X_i = self.X * W_i
-            z_1 = self.X - np.roll(X_i, lag, axis=1)
-            z_1[:, : max(self.lags)] = 0.0
-            z_2 = -(np.roll(self.X, -lag, axis=1) - X_i) * W_i
-            z_2[:, -lag:] = 0.0
-
-        grad_T_x = z_1 + z_2
+        residual = self._autoregressive_residual()
+        grad_T_x = residual.copy()
+        for i, lag in enumerate(self.lags):
+            grad_T_x[:, :-lag] -= self.W[:, [i]] * residual[:, lag:]
         return (
             -2 * np.dot(self.F.T, self.mask * (self.Y - np.dot(self.F, self.X)))
             + self.lambda_x * grad_T_x
@@ -268,15 +268,10 @@ class BackboneTRMF(nn.Module):
             Returns self.
         """
 
+        residual = self._autoregressive_residual()
         grad = np.zeros((self.K, self.L))
-        for i in range(self.L):
-            lag = self.lags[i]
-            W_i = self.W[:, i].repeat(self.T, axis=0).reshape(self.K, self.T)
-            X_i = self.X * W_i
-            z_1 = self.X - np.roll(X_i, lag, axis=1)
-            z_1[:, : max(self.lags)] = 0.0
-            z_2 = -(z_1 * np.roll(self.X, lag, axis=1)).sum(axis=1)
-            grad[:, i] = z_2
+        for i, lag in enumerate(self.lags):
+            grad[:, i] = -(residual[:, lag:] * self.X[:, :-lag]).sum(axis=1)
         return (
             grad
             + self.W * 2 * self.lambda_w / self.lambda_x
