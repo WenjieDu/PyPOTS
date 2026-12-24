@@ -598,12 +598,6 @@ def test_reformer_knows_the_order_of_the_steps():
     assert not torch.allclose(embedding[:, 0], embedding[:, 1])  # equal values at two steps
 
 
-NO_RECOMMENDATION = {
-    "Koopa": {"n_seg_steps": 8, "d_dynamic": 8, "d_hidden": 8, "n_hidden_layers": 1, "n_blocks": 1},
-    "TSLANet": {"n_layers": 1, "patch_size": 8, "d_embedding": 8},
-}
-
-
 @pytest.mark.parametrize(
     "task, name",
     [
@@ -629,7 +623,7 @@ def test_the_output_follows_the_level_and_scale_of_the_window(task, name):
     X[rng.random(X.shape) < 0.2] = np.nan
     if task == "imputation":
         cls = get_model_class(task, name)
-        model = build_model(cls, candidate_config(name, cls, X, NO_RECOMMENDATION.get(name, {}), 1), "cpu", 1)
+        model = build_model(cls, candidate_config(name, cls, X, {}, 1), "cpu", 1)
     else:  # fewer targets than features, which are the leading ones
         data = {"X": X, "X_pred": np.zeros((4, 12, N_FEATURES - 1), "float32")}
         config = forecast_config(name, forecast_properties(data))

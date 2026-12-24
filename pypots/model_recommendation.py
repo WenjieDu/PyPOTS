@@ -124,6 +124,12 @@ def _reconstruction_defaults(name, n_steps, d_model, attention):
             "top_k": max(1, min(3, coarsest // 2)),
             "downsampling_layers": scales,
         }
+    if name == "TSLANET":
+        # Paper Appendix D.1: patches overlap by half. The official scripts use patches of 8 to 64 steps and widths of 64
+        # or 128 to forecast. On synthetic windows of 48 steps, patches of 8 imputed better than patches of 16. A stride
+        # that divides the window leaves no step out.
+        stride = max(stride for stride in (1, 2, 3, 4) if n_steps % stride == 0 and (stride == 1 or 2 * stride <= half))
+        return {"patch_size": 2 * stride, "d_embedding": d_model}
     if name in ("TRANSFORMER", "ITRANSFORMER"):
         return attention
     return {}
