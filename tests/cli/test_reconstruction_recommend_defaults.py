@@ -81,3 +81,12 @@ def test_models_build_for_many_features(task, name):
 def test_an_odd_window_is_refused_with_its_reason(name):
     with pytest.raises(Exception, match=r"Sequence length \(25\) needs to be divisible"):
         _build("imputation", name, np.zeros((4, 25, 1), dtype="float32"))
+
+
+@pytest.mark.parametrize(
+    "name,choice", [("GPT4TS", "train_gpt_mlp"), ("MOMENT", "transformer_backbone"), ("TimeLLM", "llm_model_type")]
+)
+def test_a_pretrained_model_leaves_its_weights_to_the_user(name, choice):
+    with pytest.raises(ValueError, match=f"{name} loads pretrained weights .*{choice}") as caught:
+        _config("imputation", name, np.zeros((4, 48, 3), dtype="float32"))
+    assert "weights are downloaded" in caught.value.fix and caught.value.requires_approval

@@ -1367,6 +1367,11 @@
           "when": "A requested model has constructor options without a default.",
           "fix": "Give each named option a value for this model through --configs, or leave the model out. pypots-cli model describe lists the options and their meaning.",
           "requires_approval": true
+        },
+        "pretrained": {
+          "when": "A requested pretrained model leaves its choices to the user.",
+          "fix": "Ask the user which pretrained weights to use and how to train them; missing weights are downloaded. Give each named option a value through --configs, or leave the model out. pypots-cli model describe lists the options and their meaning.",
+          "requires_approval": true
         }
       },
       "protects": "The command uses only the intended model, task and permitted output declaration."

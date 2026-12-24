@@ -38,11 +38,18 @@ def invalid_overrides(message, *, constructor=False):
 
 def missing_options(error, name, missing):
     """The constructor options that a candidate needs from the user, as the caller's own exception type."""
+    from .artifact_registry import _PRETRAINED
+
+    pretrained = name in _PRETRAINED
+    check = "pretrained" if pretrained else "required"
     return refusal(
-        error(f"{name} has constructor options without a default: {', '.join(missing)}."),
+        error(
+            f"{name} {'loads pretrained weights and ' if pretrained else ''}has constructor options without a default: "
+            f"{', '.join(missing)}."
+        ),
         "CONFIGURATION_INVALID",
-        variant="required",
-        details={"field": "candidate", "check": "required"},
+        variant=check,
+        details={"field": "candidate", "check": check},
     )
 
 
