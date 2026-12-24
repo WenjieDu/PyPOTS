@@ -30,6 +30,7 @@ class LRScheduler(ABC):
 
     def __init__(self, last_epoch=-1, verbose=False):
         self.last_epoch = last_epoch
+        self._initial_last_epoch = last_epoch
         self.verbose = verbose
         self.optimizer = None
         self.base_lrs = None
@@ -56,7 +57,9 @@ class LRScheduler(ABC):
             self.optimizer = optimizer()  # instantiate the optimizer if it is a class
             assert isinstance(self.optimizer, Optimizer)
 
-        # Initialize epoch and base learning rates
+        # Initialize epoch and base learning rates. The schedule starts over from the epoch given at construction,
+        # so that a scheduler can be initialized again with another optimizer.
+        self.last_epoch = getattr(self, "_initial_last_epoch", self.last_epoch)
         if self.last_epoch == -1:
             for group in optimizer.param_groups:
                 group.setdefault("initial_lr", group["lr"])
@@ -98,6 +101,11 @@ class LRScheduler(ABC):
 
         self.optimizer.step = with_counter(self.optimizer.step)
         self.optimizer._step_count = 0
+
+        # Do an initial step as torch.optim.lr_scheduler does when a scheduler is constructed,
+        # so that the first optimization step already runs with the scheduled learning rate.
+        self._step_count = 0
+        self.step()
 
     @abstractmethod
     def get_lr(self):

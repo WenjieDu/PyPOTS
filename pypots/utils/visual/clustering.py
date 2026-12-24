@@ -199,15 +199,16 @@ def get_cluster_means(dict_to_plot: dict[int, dict]) -> dict[int, dict]:
 
             cluster_means[j][i] = {}  # clusters nested within vars (reverse structure to clusters_for_plotting)
 
+            values = pd.DataFrame(series)
             cluster_means[j][i]["mean"] = list(
-                pd.DataFrame(series).mean(axis=0, skipna=True)
+                values.mean(axis=0, skipna=True)
             )  # cluster mean array of time series var
             # CI calculation, from https://stackoverflow.com/a/34474255
             (cluster_means[j][i]["CI_low"], cluster_means[j][i]["CI_high"]) = st.t.interval(
                 0.95,
-                len(series) - 1,  # degrees of freedom
+                values.count(axis=0) - 1,  # degrees of freedom from the observed values at each time point
                 loc=cluster_means[j][i]["mean"],
-                scale=pd.DataFrame(series).sem(axis=0, skipna=True),
+                scale=values.sem(axis=0, skipna=True),
             )
             cluster_means[j][i]["n"] = len(series)  # save cluster size for downstream tasks/plotting
 

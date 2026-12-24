@@ -9,6 +9,7 @@ import unittest
 
 import numpy as np
 import pytest
+import torch
 
 from pypots.imputation import SAITS
 from pypots.nn.functional import calc_mae
@@ -226,3 +227,79 @@ class TestLRSchedulers(unittest.TestCase):
         assert not np.isnan(imputed_X).any(), "Output still has missing values after running impute()."
         test_MAE = calc_mae(imputed_X, DATA["test_X_ori"], DATA["test_X_indicating_mask"])
         logger.info(f"SAITS test_MAE: {test_MAE}")
+
+
+SCHEDULER_PAIRS = {
+    "lambda": (
+        lambda: LambdaLR(lr_lambda=lambda epoch: 0.9**epoch),
+        lambda opt: torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda=lambda epoch: 0.9**epoch),
+    ),
+    "multiplicative": (
+        lambda: MultiplicativeLR(lr_lambda=lambda epoch: 0.95),
+        lambda opt: torch.optim.lr_scheduler.MultiplicativeLR(opt, lr_lambda=lambda epoch: 0.95),
+    ),
+    "step": (
+        lambda: StepLR(step_size=2, gamma=0.1),
+        lambda opt: torch.optim.lr_scheduler.StepLR(opt, step_size=2, gamma=0.1),
+    ),
+    "multistep": (
+        lambda: MultiStepLR(milestones=[2, 5], gamma=0.1),
+        lambda opt: torch.optim.lr_scheduler.MultiStepLR(opt, milestones=[2, 5], gamma=0.1),
+    ),
+    "constant": (
+        lambda: ConstantLR(factor=0.5, total_iters=4),
+        lambda opt: torch.optim.lr_scheduler.ConstantLR(opt, factor=0.5, total_iters=4),
+    ),
+    "linear": (
+        lambda: LinearLR(start_factor=0.5, total_iters=4),
+        lambda opt: torch.optim.lr_scheduler.LinearLR(opt, start_factor=0.5, total_iters=4),
+    ),
+    "exponential": (
+        lambda: ExponentialLR(gamma=0.9),
+        lambda opt: torch.optim.lr_scheduler.ExponentialLR(opt, gamma=0.9),
+    ),
+}
+
+
+@pytest.mark.parametrize("name", list(SCHEDULER_PAIRS))
+def test_lr_schedule_matches_torch(name):
+    """The schedulers are documented to work the same as the torch ones, so every optimization step,
+    including the very first one, has to run with the learning rate the torch scheduler would set."""
+    make_pypots_scheduler, make_torch_scheduler = SCHEDULER_PAIRS[name]
+    n_updates = 8
+
+    def run_updates(get_lr, step):
+        lrs = []
+        for _ in range(n_updates):
+            lrs.append(get_lr())  # the learning rate this update is made with
+            step()
+        return lrs
+
+    pypots_scheduler = make_pypots_scheduler()
+    pypots_sgd = SGD(lr=0.05, lr_scheduler=pypots_scheduler)
+    pypots_sgd.init_optimizer(torch.nn.Linear(2, 1).parameters())
+    assert pypots_scheduler.get_last_lr() == [pypots_sgd.torch_optimizer.param_groups[0]["lr"]]
+    pypots_lrs = run_updates(lambda: pypots_sgd.torch_optimizer.param_groups[0]["lr"], pypots_sgd.step)
+
+    torch_sgd = torch.optim.SGD(torch.nn.Linear(2, 1).parameters(), lr=0.05)
+    torch_scheduler = make_torch_scheduler(torch_sgd)
+
+    def torch_step():
+        torch_sgd.step()
+        torch_scheduler.step()
+
+    torch_lrs = run_updates(lambda: torch_sgd.param_groups[0]["lr"], torch_step)
+
+    np.testing.assert_allclose(pypots_lrs, torch_lrs, rtol=1e-10, atol=0)
+
+
+def test_lr_scheduler_restarts_with_a_new_optimizer():
+    """Initializing a scheduler again, e.g. for another model, starts its schedule over."""
+    scheduler = LinearLR(start_factor=0.5, total_iters=4)
+    lrs = []
+    for _ in range(2):
+        sgd = SGD(lr=0.05, lr_scheduler=scheduler)
+        sgd.init_optimizer(torch.nn.Linear(2, 1).parameters())
+        lrs.append(sgd.torch_optimizer.param_groups[0]["lr"])
+        sgd.step()
+    assert lrs == [0.025, 0.025]

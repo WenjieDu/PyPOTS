@@ -13,6 +13,11 @@ def evaluate_anomaly(pred_data, gt_data, metrics_to_compute):
 
     scores = np.asarray(pred_data.get("anomaly_score", []), dtype=float)
     binary = np.asarray(pred_data.get("anomaly_detection", []))
+    # `y` holds point labels only as [sample,time]: one label per sample is a class
+    key = "anomaly_y" if "anomaly_y" in gt_data else "y" if np.ndim(gt_data.get("y")) > 1 else None
+    truth = None if key is None else np.asarray(gt_data[key], dtype=float)
+    if truth is not None and truth.ndim == 3 and truth.shape[-1] == 1:
+        truth = truth[..., 0]
     if "X" in gt_data:
         x = np.asarray(gt_data["X"], dtype=float)
         valid = np.asarray(gt_data.get("valid_mask", np.ones_like(x, dtype=bool)), dtype=bool)
@@ -25,7 +30,8 @@ def evaluate_anomaly(pred_data, gt_data, metrics_to_compute):
             )
         eligible = (np.isfinite(x) & valid).any(axis=-1)
     else:
-        eligible = np.asarray(pred_data.get("anomaly_valid_mask", np.ones_like(binary, dtype=bool)), dtype=bool)
+        positions = binary if truth is None else truth
+        eligible = np.asarray(pred_data.get("anomaly_valid_mask", np.ones_like(positions, dtype=bool)), dtype=bool)
     shape = eligible.shape
     if eligible.ndim != 2:
         raise refusal(
@@ -78,12 +84,9 @@ def evaluate_anomaly(pred_data, gt_data, metrics_to_compute):
                     details={"check": "threshold_binding", "field": "anomaly"},
                 )
     result = {"scorable_positions": int(eligible.sum()), "scored_positions": 0, "status": "not_evaluated"}
-    if "anomaly_y" not in gt_data:
+    if truth is None:
         result["reason"] = "No genuine point-level anomaly_y truth"
         return result
-    truth = np.asarray(gt_data["anomaly_y"], dtype=float)
-    if truth.shape == (*shape, 1):
-        truth = truth[..., 0]
     if truth.shape != shape or not np.isin(truth[np.isfinite(truth)], [0, 1]).all():
         raise refusal(
             ValueError("Anomaly truth requires matching point-level 0/1 labels"),

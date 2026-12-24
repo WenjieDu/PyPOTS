@@ -84,5 +84,16 @@ class TestMedian(unittest.TestCase):
         logger.info(f"Lazy-loading Median test_MSE: {test_MSE}")
 
 
+@pytest.mark.xdist_group(name="imputation-median")
+def test_tensor_median_matches_numpy_for_an_even_count():
+    """The tensor path averages the two middle values like the numpy path, rather than picking the lower one."""
+    X = np.array([[[1.0, 5.0], [2.0, np.nan]], [[np.nan, 6.0], [4.0, 8.0]]], dtype=np.float32)
+    X[1, 1, 0] = np.nan  # feature 0 keeps 1 and 2, whose median is 1.5
+    from_numpy = Median().predict({"X": X.copy()})["imputation"]
+    from_tensor = Median().predict({"X": torch.from_numpy(X.copy())})["imputation"]
+    assert from_numpy[1, 0, 0] == 1.5
+    np.testing.assert_array_equal(from_tensor.numpy(), from_numpy)
+
+
 if __name__ == "__main__":
     unittest.main()
