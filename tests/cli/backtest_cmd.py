@@ -628,8 +628,8 @@ def test_test_once_and_bootstrap_reproducibility(source_plan, tmp_path):
     assert first["stage"] == "tested"
     report = _read(output / "test.json")
     assert set(report["baselines"]) == {"persistence", "seasonal_naive"}
-    assert report["bootstrap"]["scheme"] == "shared_time_blocks"
-    assert report["bootstrap"]["block_length"] == 2 and report["bootstrap"]["block_count"] > 0
+    assert report["bootstrap"]["scheme"] is None and report["bootstrap"]["declared"] == "shared_time_blocks"
+    assert report["bootstrap"]["block_length"] == 2 and report["bootstrap"]["block_count"] == 3
     assert report["selected"]["metrics"]["macro_rmse"] >= 0
     assert report["non_selected_candidates"]
     assert set(report["comparison"]) == {"persistence", "seasonal_naive"}
@@ -651,10 +651,17 @@ def test_test_without_a_block_records_the_default_rule(source_plan, tmp_path):
     source, plan, _ = source_plan
     short = tmp_path / "short"
     _invoke(_args(source, plan, short, "--baselines_only", candidates=None))
-    # Seven test origins cannot hold 20 blocks of any length: the default refuses before test access.
-    refused = CliRunner().invoke(cli, ["backtest", "test", "--run", str(short), "--bootstrap", "30", "--json"])
-    assert json.loads(refused.stdout)["diagnostics"][0]["cause"]["reason"] == "BOOTSTRAP_SUPPORT_TOO_SHORT"
-    assert not _read(short / "manifest.json")["test_access"]
+    # Seven test origins cannot hold 20 blocks of any length: the methods are compared without an interval.
+    tested = _invoke(["backtest", "test", "--run", str(short), "--bootstrap", "30", "--json"])
+    settings = _read(short / "test.json")["bootstrap"]
+    assert settings["scheme"] is None and settings["reason"].endswith("An interval needs at least 20.")
+    for row in tested["comparisons"]:
+        assert row["interval_95"] is None and 0 <= row["blocks_won"] <= row["blocks"] == settings["block_count"]
+    _invoke(["backtest", "verify", "--run", str(short), "--json"])
+    _invoke(["backtest", "report", "--run", str(short), "--output", str(tmp_path / "report.md"), "--json"])
+    report = (tmp_path / "report.md").read_text()
+    won = tested["comparisons"][0]
+    assert f"none; better in {won['blocks_won']} of {won['blocks']} blocks" in report and settings["reason"] in report
 
     source = tmp_path / "long.csv"
     times = pd.date_range("2024-01-01", periods=1500, freq="h", tz="UTC")

@@ -323,6 +323,16 @@
                     "minItems": 2,
                     "maxItems": 2,
                     "nullable": true
+                  },
+                  "blocks": {
+                    "type": "integer",
+                    "unit": "blocks",
+                    "minimum": 0
+                  },
+                  "blocks_won": {
+                    "type": "integer",
+                    "unit": "blocks",
+                    "minimum": 0
                   }
                 },
                 "required": [
@@ -555,6 +565,16 @@
                     "minItems": 2,
                     "maxItems": 2,
                     "nullable": true
+                  },
+                  "blocks": {
+                    "type": "integer",
+                    "unit": "blocks",
+                    "minimum": 0
+                  },
+                  "blocks_won": {
+                    "type": "integer",
+                    "unit": "blocks",
+                    "minimum": 0
                   }
                 },
                 "required": [
@@ -3071,6 +3091,16 @@
                     "type": "integer",
                     "unit": "replicates",
                     "minimum": 0
+                  },
+                  "blocks": {
+                    "type": "integer",
+                    "unit": "blocks",
+                    "minimum": 0
+                  },
+                  "blocks_won": {
+                    "type": "integer",
+                    "unit": "blocks",
+                    "minimum": 0
                   }
                 },
                 "required": [
@@ -3483,6 +3513,16 @@
                   "valid_replicates": {
                     "type": "integer",
                     "unit": "replicates",
+                    "minimum": 0
+                  },
+                  "blocks": {
+                    "type": "integer",
+                    "unit": "blocks",
+                    "minimum": 0
+                  },
+                  "blocks_won": {
+                    "type": "integer",
+                    "unit": "blocks",
                     "minimum": 0
                   }
                 },

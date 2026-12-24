@@ -54,15 +54,14 @@ def test_classification_representation_backtest(tmp_path, monkeypatch, provenanc
         "--bootstrap",
         12,
     )
-    diagnostic = run(*options, "--block", 8, ok=False)
-    assert diagnostic["category"] == "INPUT"
-    cause = diagnostic["cause"]
-    assert cause["origin"] == "ai4ts-cli" and cause["requires_approval"] is True
     if provenance:
-        assert cause["reason"] == "BOOTSTRAP_SUPPORT_TOO_SHORT"
-        assert cause["details"] == {"complete_blocks": 5, "minimum": 20, "block": 8}
-        assert "5 complete blocks" in cause["message"] and "shorter block" in cause["fix"]
+        short = run(*options, "--block", 8, "--output_dir", tmp_path / "short")["bootstrap"]
+        assert short["scheme"] is None and "5 complete blocks of 8 positions" in short["reason"]
     else:
+        diagnostic = run(*options, "--block", 8, ok=False)
+        assert diagnostic["category"] == "INPUT"
+        cause = diagnostic["cause"]
+        assert cause["origin"] == "ai4ts-cli" and cause["requires_approval"] is True
         assert cause["reason"] == "BOOTSTRAP_BLOCK_INVALID"
         assert cause["details"] == {"check": "unit", "unit": "entity_or_sample", "minimum": 1}
         assert "Use --block 1." in cause["message"]

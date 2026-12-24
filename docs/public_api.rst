@@ -7,8 +7,8 @@ the same plans, receipts and output paths as the backtest commands.
 * ``pypots.forecasting.backtest`` exports ``SCORED_BASELINES``, ``baseline_predictions``,
   ``build_candidate``, ``run_lock``, ``select``, ``test_attempts``,
   ``test_run`` and ``verify_run``. ``SCORED_BASELINES`` contains ordered
-  ``(name, description)`` pairs for persistence and seasonal naive (24 hours
-  by default). Persistence uses a training mean as a fallback.
+  ``(name, description)`` pairs for persistence and seasonal naive (a day,
+  or a week of daily data, by default). Persistence uses a training mean as a fallback.
 * ``pypots.imputation.backtest`` exports ``FittedCandidate``, ``build_model``,
   ``causal_baseline_predictions``, ``model_class``, ``predict_fitted_queries``,
   ``render_report``, ``select``, ``test_run`` and ``verify_run``.
@@ -24,11 +24,13 @@ the same plans, receipts and output paths as the backtest commands.
 Each backtest package exports ``validate_candidates(source, plan, candidates, ...)``.
 It resolves the planned candidates and constructor overrides against the fitted input
 dimensions without training. Missing required constructor options are reported by name.
-For forecasting, supply the source to ``validate_bootstrap(plan, replicates=...,
-block=..., source=...)`` to check that the planned origin grid supports at least
-20 complete blocks.
-For imputation, ``validate_bootstrap(source, plan, ...)`` performs the same check
-on the held-out time grid and returns the settings that selection and test bind.
+For forecasting, ``validate_bootstrap(plan, replicates=..., block=...)`` checks
+declared settings, and ``plan_bootstrap(source, plan, replicates=..., block=..., period=...)``
+returns the settings that the test will use, with the seasonal period given to
+``select``. For imputation,
+``validate_bootstrap(source, plan, ...)`` returns the settings that selection and
+test bind. When the test holds fewer than 20 complete blocks, ``scheme`` is
+``None`` and ``reason`` says why there is no interval.
 
 The Click integration points are ``pypots.cli.pypots_cli.cli``,
 ``pypots.cli.pypots_cli.main`` and ``pypots.cli.backtest.backtest``.

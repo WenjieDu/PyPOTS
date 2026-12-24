@@ -50,7 +50,7 @@ def test(ctx, output, replicates, block, retry, exploratory, reason, json_output
                 "comparison": {
                     name: {
                         "skill": {key: row["skill"][key] for key in ("macro_mae", "macro_rmse")},
-                        "bootstrap": {"interval_95": row["bootstrap"]["interval_95"]},
+                        "bootstrap": {k: v for k, v in row["bootstrap"].items() if k != "valid_replicates"},
                     }
                     for name, row in result["comparison"].items()
                 },

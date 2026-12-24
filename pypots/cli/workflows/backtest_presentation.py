@@ -76,7 +76,9 @@ def test_comparisons(comparison):
             "baseline": name,
             "macro_mae_skill": row["skill"]["macro_mae"],
             "macro_rmse_skill": row["skill"]["macro_rmse"],
-            "interval_95": row["bootstrap"]["interval_95"],
+            **{
+                key: row["bootstrap"][key] for key in ("interval_95", "blocks", "blocks_won") if key in row["bootstrap"]
+            },
         }
         for name, row in comparison.items()
     ]
@@ -176,6 +178,8 @@ def _value(value, markdown):
 
 
 def table(section, rows, *, markdown=False):
+    from ...utils.interval_report import blocks_won
+
     columns = COLUMNS[section]
     labels = {
         "seconds_per_epoch": "Est. s/epoch",
@@ -189,7 +193,13 @@ def table(section, rows, *, markdown=False):
         "rmse": "RMSE",
     }
     titles = [labels.get(key, key.replace("_", " ").capitalize()) for key in columns]
-    values = [[_value(row.get(key), markdown) for key in columns] for row in rows]
+    values = [
+        [
+            blocks_won(row) if key == "interval_95" and "blocks" in row else _value(row.get(key), markdown)
+            for key in columns
+        ]
+        for row in rows
+    ]
     if markdown:
         return "\n".join(
             "| " + " | ".join(cell.replace("\\", "\\\\").replace("|", "\\|") for cell in row) + " |"

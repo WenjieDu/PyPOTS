@@ -689,8 +689,9 @@ plan. ``select`` trains candidates using the plan's training and validation
 windows and ranks their raw-unit validation macro MAE against persistence
 and seasonal naive. Each entity has equal weight. When the plan includes
 covariates, the default also runs each candidate with target-only history.
-A day supplies the default seasonal period when the regular cadence divides
-one day. Otherwise, supply ``--seasonal_period`` in observation steps.
+The default seasonal period is a day when the regular cadence divides one day,
+and a week for daily data. Otherwise, supply ``--seasonal_period`` in
+observation steps.
 
 .. code-block:: bash
 
@@ -784,6 +785,9 @@ span, both in time steps, rounded up to whole seasonal periods when 20 blocks
 still fit. The stride does not change how long a block lasts.
 The receipt records it with ``block`` null and the rule's inputs in
 ``block_rule``. A declared ``--block`` wins.
+A test with fewer than 20 complete blocks is too short for an interval. The
+comparison then counts the blocks in which the selected method had the smaller
+error (``blocks_won`` of ``blocks``), and the report says why.
 Before it records test access, ``backtest test`` checks the run's recorded
 artifacts and its task state. A changed artifact gives
 ``ARTIFACT_DIGEST_MISMATCH``, and an invalid recorded task state gives
