@@ -18,7 +18,7 @@ from .options import EXPLORATORY, EXPLORATORY_REASON, JSON_OPTION, RETRY, RUN_OP
 @click.option("--bootstrap", "replicates", type=click.IntRange(min=1), default=1000, show_default=True)
 @click.option(
     "--block",
-    help="Moving block duration or positive origin count. Default: the larger of the forecast horizon in origins and "
+    help="Moving block duration or positive origin count. Default: the larger of the forecast horizon and "
     "the cube root of the test span, rounded up to whole seasonal periods when 20 blocks still fit",
 )
 @RETRY

@@ -1285,7 +1285,7 @@
   "nn/modules/timemixerpp/__init__.py": [],
   "nn/modules/timemixerpp/backbone.py": [
     ["BackboneTimeMixerPP.__init__", "NotImplementedError", "none", 1],
-    ["BackboneTimeMixerPP.__init__", "ValueError", "none", 1]
+    ["BackboneTimeMixerPP.__init__", "ValueError", "none", 2]
   ],
   "nn/modules/timemixerpp/layers.py": [],
   "nn/modules/timesnet/__init__.py": [],

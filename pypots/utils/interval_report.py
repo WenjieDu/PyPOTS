@@ -13,16 +13,18 @@ def _default_block(settings):
     """Describe a default block by the rule that decided it, saying whether whole seasons applied."""
     from ai4ts.evaluation.bootstrap import cube_root
 
-    rule, length = settings["block_rule"], settings["block_length"]
+    rule, length, stride = settings["block_rule"], settings["block_length"], settings["block_rule"].get("stride", 1)
     unit = "origins" if "block_origins" in settings else "observations"
+    spaced = "" if stride == 1 else f", one every {stride} steps"
+    steps = max(rule["floor"], cube_root(rule["span"]))
     text = (
-        f"the default length, {length} {unit}: the larger of the evaluation's dependence ({rule['floor']}) and the "
-        f"ceiling cube root of the {rule['span']}-{unit[:-1]} test span ({cube_root(rule['span'])})"
+        f"the default length, {length} {unit}{spaced}: the larger of the evaluation's dependence ({rule['floor']}) and "
+        f"the ceiling cube root of the {rule['span']}-step test span ({cube_root(rule['span'])})"
     )
     if season := rule.get("season"):
         text += (
             f", in whole seasons of {season}"
-            if length % season == 0
+            if length == -(-(-(-steps // season) * season) // stride)
             else f"; whole seasons of {season} would leave fewer than 20 blocks"
         )
     return text

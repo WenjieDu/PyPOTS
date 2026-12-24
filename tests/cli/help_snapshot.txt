@@ -543,10 +543,9 @@ Options:
   --run DIRECTORY            [required]
   --bootstrap INTEGER RANGE  [default: 1000; x>=1]
   --block TEXT               Moving block duration or positive origin count.
-                             Default: the larger of the forecast horizon in
-                             origins and the cube root of the test span, rounded
-                             up to whole seasonal periods when 20 blocks still
-                             fit
+                             Default: the larger of the forecast horizon and the
+                             cube root of the test span, rounded up to whole
+                             seasonal periods when 20 blocks still fit
   --retry                    Retry an attempt that failed before metrics.
   --exploratory              Score separately after a test use.
   --reason TEXT              Reason for the exploratory scoring attempt.

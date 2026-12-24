@@ -763,8 +763,9 @@ sealed receipts. Use ``backtest status --run run`` for live epoch progress and
 ``backtest show --run run --section validation`` for candidate diagnostics.
 The text summary from ``backtest test`` links to the full test view.
 Without ``--block``, ``backtest test`` decides the moving block from the plan
-before opening test: the larger of the horizon in origins and the cube root of
-the test span, rounded up to whole seasonal periods when 20 blocks still fit.
+before opening test: the larger of the horizon and the cube root of the test
+span, both in time steps, rounded up to whole seasonal periods when 20 blocks
+still fit. The stride does not change how long a block lasts.
 The receipt records it with ``block`` null and the rule's inputs in
 ``block_rule``. A declared ``--block`` wins.
 Before it records test access, ``backtest test`` checks the run's recorded

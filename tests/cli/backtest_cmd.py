@@ -672,10 +672,10 @@ def test_test_without_a_block_records_the_default_rule(source_plan, tmp_path):
     _invoke(["backtest", "test", "--run", str(output), "--bootstrap", "30", "--json"])
     bootstrap = _read(output / "test.json")["bootstrap"]
     rule = bootstrap["block_rule"]
-    # Origins two steps apart share targets within one origin; the rule records what decided the length.
-    assert bootstrap["block"] is None and (rule["origin"], rule["floor"]) == ("default", 1)
+    # The rule records what decided the length, in steps: the horizon, and origins two steps apart.
+    assert bootstrap["block"] is None and (rule["origin"], rule["floor"], rule["stride"]) == ("default", 2, 2)
     assert bootstrap["block_length"] == bootstrap["block_origins"] >= 1
-    assert bootstrap["block_count"] == rule["span"] // bootstrap["block_length"] >= 20
+    assert bootstrap["block_count"] == rule["span"] // rule["stride"] // bootstrap["block_length"] >= 20
     _invoke(["backtest", "verify", "--run", str(output), "--json"])
 
     from pypots.utils.interval_report import bootstrap_summary
@@ -683,10 +683,10 @@ def test_test_without_a_block_records_the_default_rule(source_plan, tmp_path):
     # The summary says whether whole seasons applied: only when the length is a whole number of them.
     summary = bootstrap_summary({"bootstrap": bootstrap})
     assert f"default length, {bootstrap['block_length']} origins" in summary
-    unrounded = {**bootstrap, "block_length": 6, "block_rule": {**rule, "span": 195, "floor": 3, "season": 12}}
-    assert "whole seasons of 12 would leave fewer than 20 blocks" in bootstrap_summary({"bootstrap": unrounded})
-    rounded = {**unrounded, "block_length": 24}
-    assert "in whole seasons of 12" in bootstrap_summary({"bootstrap": rounded})
+    unrounded = {**bootstrap, "block_length": 6, "block_rule": {**rule, "span": 390, "floor": 12, "season": 24}}
+    assert "whole seasons of 24 would leave fewer than 20 blocks" in bootstrap_summary({"bootstrap": unrounded})
+    rounded = {**unrounded, "block_length": 12}
+    assert "in whole seasons of 24" in bootstrap_summary({"bootstrap": rounded})
 
     # A declared block carries no default rule: an edited copy, resealed consistently, is refused.
     edited = tmp_path / "edited"
