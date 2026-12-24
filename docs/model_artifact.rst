@@ -352,6 +352,10 @@ migration. A v1 file carries model state and provenance for inference or
 fresh training. Exact training resumption would also require optimizer and
 scheduler runtime state, RNG state, and the original data.
 
+A corrected architecture has other weights, so its earlier files are refused.
+This holds for MICN, imputation and forecasting: files saved by PyPOTS 2.1 or
+earlier do not load, and the model has to be trained again.
+
 Automatic collection excludes credentials, raw data, environment variables,
 absolute paths and machine identifiers. User metadata is explicit and should
 not contain secrets. No artifact is a sandbox.
