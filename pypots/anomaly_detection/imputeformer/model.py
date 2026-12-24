@@ -24,6 +24,7 @@ class ImputeFormer(BaseNNDetector):
     From the original paper: ImputeFormer incorporates low-rank inductive biases into a spatiotemporal Transformer.
     Temporal and spatial attention modules learn dependencies across observations and sensor locations. A Fourier
     sparsity regularizer encourages low-rank reconstructions during masked training.
+    PyPOTS trains with the loss of SAITS and without this regularizer.
 
     See :ref:`hyperparameter-tuning` for common settings.
 
