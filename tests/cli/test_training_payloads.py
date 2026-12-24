@@ -475,3 +475,66 @@ def test_pruned_literal_and_empty_geometry(monkeypatch):
     metrics, _ = training_payloads.scoring(results)
     assert metrics["internal_geometry"] == "z"
     assert [row["metric"] for row in metrics["scores"]] == [k for k in results if k in ("chs", "silhouette", "dbs")]
+
+
+@pytest.mark.parametrize("options", ["--return-scores", "--threshold 0", "--threshold 0 --return-scores"])
+def test_saved_detector_prediction(tmp_path, monkeypatch, options):
+    from pypots.anomaly_detection import SAITS
+
+    monkeypatch.chdir(tmp_path)
+    x = np.ones((2, 4, 2), dtype=np.float32)
+    x[:, 1] = np.nan
+    _h5("test.h5", X=x)
+    cfg = dict(MODEL, anomaly_rate=0.1)
+    SAITS(**cfg, **FIT, device="cpu").save("model.pypots")
+    if options == "--threshold 0":
+        Path("config.json").write_text(core.encode({"task": "anomaly_detection", "model": dict(cfg, name="SAITS")}))
+        options += " --config config.json"
+    args = [*PREDICT.split(), *options.split()]
+    if options == "--return-scores":
+        from golden_index import assert_golden
+
+        doc = run_payload([*args, "--json"], "in-process")
+        assert_golden(Path(__file__).with_name("golden") / "training-detector.json", doc)
+    run_payload([*args, "--output", "out.h5", "--json"], "in-process")
+    with h5py.File("out.h5") as out:
+        assert np.isnan(out["anomaly_score"][:, 1]).all()
+        assert not out["anomaly_valid_mask"][:, 1].any()
+        assert ("anomaly_detection" in out) == ("--threshold" in options)
+        if "--threshold" in options:
+            np.testing.assert_array_equal(
+                out["anomaly_detection"][:],
+                np.where(np.isnan(out["anomaly_score"][:]), -1, out["anomaly_score"][:] > 0),
+            )
+
+
+@pytest.mark.parametrize(
+    ("options", "variant"),
+    [
+        ("", "choose"),
+        ("--threshold nan", "finite"),
+        ("--threshold inf", "finite"),
+        ("--threshold -1", "finite"),
+        ("--return-scores", "remove"),
+        ("--threshold 1", "remove"),
+    ],
+)
+def test_prediction_options(tmp_path, monkeypatch, options, variant):
+    from pypots.anomaly_detection import SAITS
+    from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced
+
+    monkeypatch.chdir(tmp_path)
+    if variant == "remove":
+        _fixture("predict")
+    else:
+        _h5("test.h5", X=np.ones((2, 4, 2), dtype=np.float32))
+        SAITS(**MODEL, **FIT, anomaly_rate=0.1, device="cpu").save("model.pypots")
+    args = [*PREDICT.split(), *options.split(), "--output", "out.h5"]
+    result = CliRunner().invoke(cli, [*args, "--json"])
+    assert result.exit_code == 2, (result.output, result.exception)
+    doc = json.loads(result.stdout)
+    assert_produced(doc, REGISTRY, "PREDICTION_OPTIONS_INVALID", variant)
+    if not options:
+        human = CliRunner().invoke(cli, args)
+        assert human.exit_code == 2 and "--threshold" in human.output and "--return-scores" in human.output
+    assert not Path("out.h5").exists()

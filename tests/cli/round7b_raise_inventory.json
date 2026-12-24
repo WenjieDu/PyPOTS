@@ -455,6 +455,7 @@
     ["resolve_criterion_params", "ValueError", "none", 1]
   ],
   "cli/workflows/prediction.py": [
+    ["_prediction_options", "click.UsageError", "PREDICTION_OPTIONS_INVALID", 3],
     ["predict_model", "<bare>", "none", 2],
     ["predict_model", "<value error>", "<dynamic>", 1],
     ["predict_model", "<value error>", "CONFIGURATION_INVALID", 1],

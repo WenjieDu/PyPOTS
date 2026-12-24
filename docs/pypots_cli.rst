@@ -618,6 +618,17 @@ as H5.
    pypots-cli predict --config config.yaml --model_path "$CHECKPOINT" \
      --test_set prepared/test.h5 --device cpu --output predictions.h5
 
+Saved anomaly detectors lack the training scores used for automatic
+calibration. Pass ``--return-scores`` to obtain ``anomaly_score``,
+``anomaly_valid_mask`` and ``reconstruction``. Pass ``--threshold`` with a finite
+nonnegative cutoff to also obtain ``anomaly_detection``. Scores above the
+cutoff are anomalies. Unscorable points have a NaN score and label -1.
+Both options are exclusive to anomaly detection and may be used together.
+
+.. code-block:: bash
+
+   pypots-cli predict --model_path detector.pypots --test_set test.h5 --return-scores --output scores.h5
+
 Keep predictions paired with their prepared input. For imputation CSV export,
 predict on the complete matching source prepared with ``--set_type full``.
 Pass those predictions, the full-source window registry, and the original CSV

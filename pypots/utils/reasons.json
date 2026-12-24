@@ -809,6 +809,39 @@
       },
       "protects": "Held-out inference uses the same selected implementation and runtime."
     },
+    "PREDICTION_OPTIONS_INVALID": {
+      "origin": "pypots-cli",
+      "form": "diagnostic",
+      "category": "USAGE",
+      "definition": "The threshold or score request is missing or invalid for the prediction task.",
+      "groups": [
+        "branched_conditions"
+      ],
+      "details": {
+        "type": "object",
+        "properties": {}
+      },
+      "since": "unreleased",
+      "retired": false,
+      "module": "pypots/cli/workflows/prediction.py",
+      "fix_variants": {
+        "choose": {
+          "when": "A saved detector has no training scores for calibration.",
+          "requires_approval": false,
+          "fix": "Pass --threshold with a fixed cutoff or --return-scores for uncalibrated scores."
+        },
+        "remove": {
+          "when": "The model performs another task.",
+          "requires_approval": false,
+          "fix": "Remove --threshold and --return-scores."
+        },
+        "finite": {
+          "when": "The cutoff is negative or nonfinite.",
+          "requires_approval": false,
+          "fix": "Supply a finite nonnegative --threshold."
+        }
+      }
+    },
     "SPLIT_OPTIONS_INVALID": {
       "origin": "pypots-cli",
       "form": "diagnostic",

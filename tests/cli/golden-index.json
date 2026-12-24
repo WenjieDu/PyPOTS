@@ -780,6 +780,14 @@
       "substitutions": [],
       "sha256": "dd0da6f1cc5e7fa4aff8236bfc88b91aa30dd5d54c40220999b361788e74958a"
     },
+    "training-detector.json": {
+      "family": "training",
+      "producer": "test_training_payloads.py::test_saved_detector_prediction",
+      "command": "predict",
+      "outcome": "ok",
+      "substitutions": [],
+      "sha256": "c640073df325a6ad96e9b6d8ea9e944fdde2a5fa9d3363b646b95afbe0036cbb"
+    },
     "training-predict.json": {
       "family": "training",
       "producer": "test_training_payloads.py::test_training_payload",

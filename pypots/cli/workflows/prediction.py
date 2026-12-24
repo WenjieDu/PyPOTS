@@ -4,6 +4,7 @@
 # License: BSD-3-Clause
 
 import inspect
+import math
 
 import click
 
@@ -21,8 +22,44 @@ def _check_binding(test_set, file_type):
         check_h5(test_set, dataset=True)
 
 
+def _prediction_options(detector, threshold, return_scores):
+    if not detector:
+        if threshold is not None or return_scores:
+            raise refusal(
+                click.UsageError("--threshold and --return-scores require anomaly detection."),
+                "PREDICTION_OPTIONS_INVALID",
+                variant="remove",
+            )
+        return {}
+    if threshold is None and not return_scores:
+        raise refusal(
+            click.UsageError("Saved detectors lack training scores. Pass --threshold or --return-scores."),
+            "PREDICTION_OPTIONS_INVALID",
+            variant="choose",
+        )
+    if threshold is not None and (not math.isfinite(threshold) or threshold < 0):
+        raise refusal(
+            click.UsageError("--threshold must be finite and nonnegative."),
+            "PREDICTION_OPTIONS_INVALID",
+            variant="finite",
+        )
+    return {"threshold": threshold, "return_scores": return_scores}
+
+
 def predict_model(
-    model_path, test_set, config, task, model, model_spec, model_class_ref, device, file_type, *, trusted_legacy=False
+    model_path,
+    test_set,
+    config,
+    task,
+    model,
+    model_spec,
+    model_class_ref,
+    device,
+    file_type,
+    *,
+    trusted_legacy=False,
+    threshold=None,
+    return_scores=False,
 ):
     """Restore a model and return its results for the given data."""
     from ...utils.logging import logger
@@ -34,13 +71,17 @@ def predict_model(
         _check_binding(test_set, file_type)
         check_model(model_path, trusted_legacy)
         from ... import load_model
+        from ...anomaly_detection.base import BaseDetector, BaseNNDetector
 
         try:
             model_instance = load_model(model_path, device=device or "cpu")
         except (ValueError, OSError) as error:
             raise click.ClickException(str(error)) from error
+        options = _prediction_options(
+            isinstance(model_instance, (BaseDetector, BaseNNDetector)), threshold, return_scores
+        )
         logger.info(f"Running prediction on '{test_set}' (file_type={file_type})...")
-        return model_instance.predict(test_set, file_type=file_type)
+        return model_instance.predict(test_set, file_type=file_type, **options)
 
     # Load config if provided
     cfg = {}
@@ -49,6 +90,7 @@ def predict_model(
 
     # Resolve task and model name from config or CLI args
     resolved_task = task or cfg.get("task")
+    options = _prediction_options(resolved_task == "anomaly_detection", threshold, return_scores)
     model_config = cfg.get("model", {})
     model_name = model or model_config.get("name")
     if model_class_ref is not None:
@@ -121,7 +163,7 @@ def predict_model(
     # Run prediction
     logger.info(f"Running prediction on '{test_set}' (file_type={file_type})...")
     try:
-        results = model_instance.predict(test_set, file_type=file_type)
+        results = model_instance.predict(test_set, file_type=file_type, **options)
     except (OSError, ValueError) as error:
         if model_spec is not None:
             raise click.ClickException(str(error)) from error

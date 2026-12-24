@@ -1055,6 +1055,10 @@ Options:
   --device TEXT                   Device override (e.g. 'cpu', 'cuda:0')
   --file_type TEXT                Input file type for the test set (default:
                                   hdf5)
+  --threshold FLOAT               Anomaly detection only. Apply a finite
+                                  nonnegative cutoff to scores.
+  --return-scores                 Anomaly detection only. Return scores without
+                                  requiring a cutoff.
   --trusted-legacy                Allow code-executing legacy deserialization;
                                   trusted files only.
   --json                          Emit one JSON response.

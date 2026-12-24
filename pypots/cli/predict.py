@@ -49,9 +49,23 @@ from .workflows.prediction import predict_model
 )
 @click.option("--device", default=None, type=str, help="Device override (e.g. 'cpu', 'cuda:0')")
 @click.option("--file_type", default="hdf5", type=str, help="Input file type for the test set (default: hdf5)")
+@click.option("--threshold", type=float, help="Anomaly detection only. Apply a finite nonnegative cutoff to scores.")
+@click.option("--return-scores", is_flag=True, help="Anomaly detection only. Return scores without requiring a cutoff.")
 @click.option("--trusted-legacy", is_flag=True, help="Allow code-executing legacy deserialization; trusted files only.")
 def predict(
-    model_path, test_set, config, task, model, model_spec, model_class_ref, output, device, file_type, trusted_legacy
+    model_path,
+    test_set,
+    config,
+    task,
+    model,
+    model_spec,
+    model_class_ref,
+    output,
+    device,
+    file_type,
+    trusted_legacy,
+    threshold,
+    return_scores,
 ):
     """Execute the predict command."""
 
@@ -72,6 +86,8 @@ def predict(
         device,
         file_type,
         trusted_legacy=trusted_legacy,
+        threshold=threshold,
+        return_scores=return_scores,
     )
 
     # Print a summary of results
