@@ -936,7 +936,8 @@ Imputation backtests
 ~~~~~~~~~~~~~~~~~~~~
 
 A ready AI4TS imputation plan binds the source, split and window layout.
-Retrospective runs use LOCF, Mean and Lerp. Neural models train on the training windows
+Retrospective runs use LOCF, Mean and Lerp. They fill each series within the evaluated split as one line,
+whatever the window. Neural models train on the training windows
 and use a fixed validation holdout for checkpoint selection. The protocol
 ranks candidates by pooled standardized MAE with training-only scale.
 Reports show per-feature MAE and RMSE in original units first.

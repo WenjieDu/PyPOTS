@@ -136,7 +136,7 @@ def select(
         targets = positions.query_indices() if causal_check is not None else positions.window_mask
         val_set["X_ori"][targets] = positions.truth
         val_set["X_ori"] = transform_values(val_set["X_ori"], scaler)
-        tables = baseline_tables(val_set["X"], positions, scaler)
+        tables = baseline_tables(masked, positions, scaler)
         rows = [_evaluated(_record(name, "fit_free"), table, positions, scaler) for name, table in tables.items()]
         used = recorded_budget(output)
         for index, name in enumerate(candidates):

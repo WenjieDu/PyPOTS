@@ -36,7 +36,7 @@ def _answer(tested):
     simple = {
         "LOCF": "repeats the last value",
         "Lerp": "draws a straight line across the gap",
-        "Mean": f"fills in the average of the {'training data' if causal else 'known values of the same period'}",
+        "Mean": f"fills in the average of the {'training data' if causal else 'series in that period'}",
     }
     error, others = scores[name]["pooled_standardized_mae"], []
     for baseline, words in simple.items():

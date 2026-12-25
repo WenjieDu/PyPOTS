@@ -127,9 +127,22 @@ def causal_baseline_predictions(name, inputs):
     raise ValueError(f"{name} is not a causal imputation baseline.")
 
 
-def baseline_tables(inputs, positions, scaler):
-    """Evaluate the eligible PyPOTS baselines on the evaluation inputs."""
+def baseline_predictions(name, split, scaler):
+    """Fill each series of SPLIT as one line, in original units. Windows are cut for models; a simple rule needs none.
+
+    Delivery uses the same function, so that a score describes the values that are delivered.
+    """
+    inputs = transform_values(split.values, scaler)
+    model, filled = get_model_class("imputation", name)(), np.full_like(inputs, np.nan)
+    for _, indices in split.entity_indices():
+        filled[indices] = model.predict({"X": inputs[indices][None]})["imputation"][0]
+    return transform_values(filled, scaler, inverse=True)
+
+
+def baseline_tables(split, positions, scaler):
+    """Evaluate the eligible PyPOTS baselines on SPLIT: the masked windows of a role, or its causal queries."""
     if positions.settings.get("context") == "causal":
+        inputs = transform_values(split.values, scaler)
         return {
             name: prediction_table(
                 positions,
@@ -139,4 +152,7 @@ def baseline_tables(inputs, positions, scaler):
             )
             for name in CAUSAL_BASELINES
         }
-    return {name: window_table(get_model_class("imputation", name)(), inputs, positions, scaler) for name in BASELINES}
+    return {
+        name: prediction_table(positions, positions.from_windows(baseline_predictions(name, split, scaler)))
+        for name in BASELINES
+    }

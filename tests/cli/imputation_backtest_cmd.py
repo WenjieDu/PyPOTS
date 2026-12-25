@@ -348,8 +348,7 @@ def test_causal_selection_test_and_verification_bind_the_delay(setup, tmp_path):
 def test_causal_mean_does_not_pool_earlier_and_later_queries(setup):
     from dataclasses import replace
 
-    from ai4ts.data_protocols.preparation.scaling import transform_values
-    from ai4ts.evaluation.imputation import build_causal_queries, build_positions, prepare_training
+    from ai4ts.evaluation.imputation import ImputationSplit, build_causal_queries, build_positions, prepare_training
 
     from pypots.imputation.backtest.candidates import baseline_tables
 
@@ -358,9 +357,48 @@ def test_causal_mean_does_not_pool_earlier_and_later_queries(setup):
     _, scaler = prepare_training(source, plan)
     positions, _ = build_positions(source, plan, "val", context="causal")
     queries = build_causal_queries(source, plan, "val", positions, window=24, delay=0)
-    inputs = transform_values(queries.values, scaler)
+    earliest = ImputationSplit(queries.values[:1], queries.rows[:1], queries.entities[:1], queries.features)
     first = positions.query_indices()[0] == 0
     early = replace(positions, frame=positions.frame[first], mask=positions.mask[first], truth=positions.truth[first])
-    alone = baseline_tables(inputs[:1], early, scaler)["Mean"].values
-    pooled = baseline_tables(inputs, positions, scaler)["Mean"].values[first]
+    alone = baseline_tables(earliest, early, scaler)["Mean"].values
+    pooled = baseline_tables(queries, positions, scaler)["Mean"].values[first]
     np.testing.assert_array_equal(alone, pooled)
+
+
+@pytest.mark.parametrize("window", [6, 24])
+def test_simple_methods_fill_each_series_of_a_split_as_one_line(tmp_path, window):
+    """The scores must not depend on where windows are cut, on other series or on another split."""
+    from ai4ts.data_protocols.preparation.ingestion_plans import create_ingestion_plan
+    from ai4ts.evaluation.imputation import build_positions, prepare_training
+
+    from pypots.imputation.backtest.candidates import baseline_tables
+
+    rows = np.arange(240)
+    parts = [
+        pd.DataFrame(
+            {"line": name, "time": pd.date_range("2024-01-01", periods=240, freq="h"), "x": level + rows * step}
+        )
+        for name, level, step in (("a", 0.0, 1.0), ("b", 1000.0, -3.0))
+    ]
+    source = tmp_path / "source.csv"
+    pd.concat(parts).to_csv(source, index=False)
+    roles = {"sample_id_col": "line", "timestamp_col": "time", "label_col": None, "feature_cols": ["x"]}
+    plan = create_ingestion_plan(
+        source, "imputation", roles=roles, split_policy="chronological", window_size=window, timezone="UTC"
+    )
+    _, scaler = prepare_training(source, plan)
+    positions, masked = build_positions(source, plan, "val", pattern="blocks", block_length=5, rate=0.3, seed=1)
+    tables = baseline_tables(masked, positions, scaler)
+    middle = scaler["mean"][0]  # stands in before the first known value of a series
+    rules = {
+        "LOCF": lambda line: line.ffill().fillna(middle),
+        "Lerp": lambda line: line.interpolate(limit_direction="both"),
+        "Mean": lambda line: line.fillna(line.mean()),
+    }
+    for name, rule in rules.items():
+        filled = {}
+        for entity, indices in masked.entity_indices():
+            line = rule(pd.Series(masked.values[indices][:, 0]))
+            filled.update({(entity, row): value for row, value in zip(masked.rows[indices], line)})
+        expected = [filled[key] for key in zip(positions.frame["entity"], positions.frame["time_row"])]
+        np.testing.assert_allclose(tables[name].values, expected, err_msg=name)
