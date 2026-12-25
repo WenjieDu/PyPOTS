@@ -41,6 +41,7 @@ from pypots.imputation import (
     iTransformer,
 )
 from pypots.imputation.backtest.candidates import build_model, candidate_config
+from pypots.imputation.csai.data import DatasetForCSAI as CSAIData
 from pypots.imputation.grud.data import DatasetForGRUD
 from pypots.nn.modules.autoformer import AutoformerEncoder
 from pypots.nn.modules.autoformer.layers import AutoCorrelation
@@ -376,6 +377,8 @@ def test_moment_hides_patches_in_training_only():
     X = torch.randn(2, N_STEPS, N_FEATURES)
     inputs, network = {"X": X, "missing_mask": torch.ones_like(X)}, model.model.eval()
     assert torch.equal(network(inputs)["reconstruction"], network(inputs)["reconstruction"])
+    masks = model.model.backbone.mask_generator.generate_mask(X.permute(0, 2, 1), torch.ones(2, N_STEPS))
+    assert masks.shape == (2, N_STEPS) and torch.equal(masks[:, ::2], masks[:, 1::2])  # hidden by patches of two steps
 
 
 @pytest.mark.parametrize("term, patch_size, mixes", [("long", 2, False), ("long", 4, False), ("short", 4, True)])
@@ -448,6 +451,24 @@ def test_trmf_keeps_the_fitted_factors_when_it_predicts():
     assert model.predict({"X": X[:4]})["imputation"].shape == (4, 6, 3)  # a period of another length
     assert np.array_equal(model.predict({"X": X[:4]})["imputation"], model.predict({"X": X[:4]})["imputation"])
     assert np.array_equal(F, model.model.backbone.F) and np.array_equal(W, model.model.backbone.W)
+
+
+def test_trmf_predicts_a_single_sample():
+    X = np.array([[[1, 2], [np.nan, 3], [2, 1]]] * 2)
+    model = TRMF([1], 2, 1, 1, 1, 1, 1, max_iter=2)
+    model.fit({"X": X})
+    np.testing.assert_allclose(model.predict({"X": X[:1]})["imputation"][0, [0, 2]], X[0, [0, 2]])
+
+
+def test_csai_validates_on_the_values_that_were_held_out():
+    X_ori = np.random.default_rng(0).normal(size=(4, 6, 2)).astype("float32")
+    X = X_ori.copy()
+    X[:, 2] = np.nan
+    data = CSAIData({"X": X, "X_ori": X_ori}, True, False, removal_percent=50)
+    *_, truth, held_out = data[0]["sample"]
+    np.testing.assert_array_equal(truth, X_ori[0])
+    np.testing.assert_array_equal(held_out, np.isnan(X[0]))
+    np.testing.assert_array_equal(data[0]["sample"][2], ~np.isnan(X[0]))
 
 
 def test_vader_keeps_observed_values_and_starts_the_others_from_the_training_means():

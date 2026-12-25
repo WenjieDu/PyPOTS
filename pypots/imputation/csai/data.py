@@ -177,7 +177,8 @@ class DatasetForCSAI(BaseDataset):
 
     return_X_ori :
         Whether to return the original time-series data (`X_ori`) when fetching data samples,
-        useful for evaluation purposes.
+        useful for evaluation purposes. The values missing in `X` but not in `X_ori` are then evaluated,
+        and `removal_percent` is not applied.
 
     return_y :
         Whether to return classification labels in the `__getitem__()` method if they exist in the dataset.
@@ -223,7 +224,8 @@ class DatasetForCSAI(BaseDataset):
             data=data, return_X_ori=return_X_ori, return_X_pred=False, return_y=return_y, file_type=file_type
         )
 
-        self.removal_percent = removal_percent
+        # With X_ori, the values to score are those that the caller held out, and no more are removed.
+        self.removal_percent = 0 if return_X_ori else removal_percent
         self.increase_factor = increase_factor
 
         if not isinstance(self.data, str):
@@ -248,9 +250,6 @@ class DatasetForCSAI(BaseDataset):
             self.forward_missing_mask = self.processed_data["masks"]
             self.backward_X = torch.flip(self.forward_X, dims=[1])
             self.backward_missing_mask = torch.flip(self.forward_missing_mask, dims=[1])
-
-            self.X_ori = self.processed_data["evals"]
-            self.indicating_mask = self.processed_data["eval_masks"]
 
     def _fetch_data_from_array(self, idx: int) -> Iterable:
         """Fetch data from self.X if it is given.

@@ -11,7 +11,7 @@ import numpy as np
 import torch
 from pygrinder import fill_and_get_mask_numpy
 
-from ...data import inverse_sliding_window, sliding_window
+from ...data import inverse_sliding_window
 from ...data.dataset.base import BaseDataset
 from ...utils.logging import logger
 from ...utils.refusals import refusal
@@ -240,6 +240,7 @@ class TRMF(BaseImputer):
         )
 
         X = test_dataset.fetch_entire_dataset()["X"]
+        X_shape = tuple(X.shape)
         X = inverse_sliding_window(X, test_dataset.n_steps)
         if isinstance(X, torch.Tensor):
             X = X.numpy()
@@ -254,7 +255,7 @@ class TRMF(BaseImputer):
 
         # Step 3: output collection and return
         results = self.model(inputs, fit=False)
-        imputation = sliding_window(results["imputed_data"], test_dataset.n_steps)
+        imputation = results["imputed_data"].reshape(X_shape)  # the samples follow one another without overlap
         result_dict = {
             "imputation": imputation,
         }
