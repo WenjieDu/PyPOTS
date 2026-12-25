@@ -7,6 +7,7 @@ _EXPORTS = {
     "FittedCandidate": ".run",
     "baseline_predictions": ".candidates",
     "build_model": ".candidates",
+    "build_positions": ".holdout",
     "causal_baseline_predictions": ".candidates",
     "model_class": ".candidates",
     "predict_fitted_queries": ".candidate_evaluation",

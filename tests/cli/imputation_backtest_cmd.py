@@ -261,7 +261,7 @@ def test_natural_holdout_requires_training_gaps(setup):
     from pypots.imputation.backtest.holdout import build_positions
 
     source, plan, _ = setup
-    with pytest.raises(ValueError, match="training.*points.*blocks"):
+    with pytest.raises(ValueError, match="training period.*at least two"):
         build_positions(source, json.loads(plan.read_text()), "val", pattern="natural")
 
 

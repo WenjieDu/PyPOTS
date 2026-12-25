@@ -956,7 +956,7 @@
       "origin": "pypots-cli",
       "form": "diagnostic",
       "category": "INPUT",
-      "definition": "A natural-mask declaration supplies an invalid rate, seed or explicit block length.",
+      "definition": "A natural-mask declaration supplies an invalid rate, seed or explicit block length, or the data hold too few gaps to copy.",
       "groups": [
         "splits_leakage"
       ],
@@ -978,6 +978,11 @@
       "retired": false,
       "module": "pypots/imputation/backtest/holdout.py",
       "fix_variants": {
+        "too_few_gaps": {
+          "when": "natural holdout finds too few gaps to copy, or no place for them",
+          "requires_approval": true,
+          "fix": "Ask the user how long the gaps to fill usually are. Then hide blocks of that many rows with --holdout_pattern blocks --block_length N, or single values with --holdout_pattern points."
+        },
         "recover": {
           "when": "condition at this site",
           "requires_approval": true,

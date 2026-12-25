@@ -14,6 +14,12 @@ from ai4ts.evaluation.imputation import build_positions as fixed_positions
 from pypots.utils.refusals import refusal
 
 
+def _no_natural_gaps(message):
+    return refusal(
+        ValueError(message), "HOLDOUT_DECLARATION_INVALID", variant="too_few_gaps", details={"field": "pattern"}
+    )
+
+
 def _training_patterns(train):
     events = Counter()
     lengths = {feature: Counter() for feature in train.features}
@@ -36,8 +42,9 @@ def _training_patterns(train):
         if event:
             events[tuple(event)] += 1
     if sum(events.values()) < 2:
-        raise ValueError(
-            "Natural holdout needs at least two missingness events in training. Use points or blocks explicitly."
+        raise _no_natural_gaps(
+            "To score the methods, known values are hidden in the pattern of the gaps of the training period. That needs "
+            f"at least two gaps there, and it has {sum(events.values())}."
         )
     groups = Counter()
     for event, count in events.items():
@@ -162,7 +169,7 @@ def build_positions(
     mask = _natural_mask(split, eligible, events, rate, np.random.default_rng(role_seed))
     held_out, observed = int(mask.sum()), int(eligible.sum())
     if not held_out:
-        raise ValueError(f"No natural holdout fits the observed {role} values. Use points or blocks explicitly.")
+        raise _no_natural_gaps(f"No gap like those of the training period fits the observed {role} values.")
     settings = {
         "role": role,
         "rate": float(rate),

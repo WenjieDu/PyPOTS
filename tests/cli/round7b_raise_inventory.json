@@ -771,9 +771,10 @@
     ["score_heldout", "ValueError", "TEST_SETTINGS_MISMATCH", 4]
   ],
   "imputation/backtest/holdout.py": [
-    ["_training_patterns", "ValueError", "none", 1],
+    ["_training_patterns", "_no_natural_gaps", "none", 1],
     ["build_positions", "ValueError", "HOLDOUT_DECLARATION_INVALID", 1],
-    ["build_positions", "ValueError", "none", 2]
+    ["build_positions", "ValueError", "none", 1],
+    ["build_positions", "_no_natural_gaps", "none", 1]
   ],
   "imputation/backtest/run.py": [
     ["select", "ValueError", "RUN_RESUME_MISMATCH", 1],
