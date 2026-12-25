@@ -13,6 +13,21 @@ def test_errors_are_compared_in_words(error, words):
     assert compared(error, 2) == words
 
 
+@pytest.mark.parametrize(
+    "bootstrap", [{"interval_95": [0.1, 0.4]}, {"interval_95": None, "blocks": 2, "blocks_won": 1}]
+)
+def test_forecast_answer_promises_certainty_only_with_an_interval(bootstrap):
+    from pypots.cli.workflows.backtest_presentation import _answer
+
+    def scored(mae):
+        return {"metrics": {"macro_mae": mae}}
+
+    tested = {"selected_method": "Model", "selected": scored(1), "baselines": {"persistence": scored(2)}}
+    text = _answer({**tested, "comparison": {"persistence": {"bootstrap": bootstrap}}})
+    assert "the error of `Model` is 50% smaller than that." in text
+    assert ("how sure" in text) == bool(bootstrap["interval_95"])
+
+
 def test_imputation_answer_names_the_error_and_the_simple_rules():
     from pypots.imputation.backtest.views import _answer
 

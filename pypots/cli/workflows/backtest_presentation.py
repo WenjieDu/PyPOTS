@@ -230,7 +230,9 @@ def _answer(tested):
             f"`{baseline}`, which {simple.get(baseline, 'is a simple rule')}, was off by {other:.4g}: the error of "
             f"`{name}` is {compared(error, other)} that."
         )
-    return " ".join([*lines, "The last table shows how sure each difference is."])
+    if any(row["bootstrap"].get("interval_95") for row in tested["comparison"].values()):
+        lines.append("The last table shows how sure each difference is.")
+    return " ".join(lines)
 
 
 def render_report(run, *, validation_only=False):
