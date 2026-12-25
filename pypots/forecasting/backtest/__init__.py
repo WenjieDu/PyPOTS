@@ -13,6 +13,7 @@ _EXPORTS = {
     "forecast_variant_schedule": ".inputs",
     "validation_lead_coverage": ".data",
     "build_candidate": ".candidates",
+    "training_device": ".candidates",
     "run_lock": ".artifacts",
     "commit_selection": ".selection_receipts",
     "recover_selection": ".selection_receipts",

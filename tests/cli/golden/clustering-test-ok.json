@@ -61,6 +61,7 @@
             "d_hidden": 32,
             "n_output_dims": 32,
             "epochs": 1,
+            "patience": 1,
             "batch_size": 8
           },
           "budget_stopped": false,

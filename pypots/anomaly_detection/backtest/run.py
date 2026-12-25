@@ -18,7 +18,8 @@ from pypots.utils.refusals import invalid_overrides, refusal, resume_variant
 from ...forecasting.backtest.artifacts import lock_run, read_candidate, versions
 from ...forecasting.backtest.attempts import require_selection_open
 from ...forecasting.backtest.budget import soft_budget_fields
-from ...forecasting.backtest.candidates import forecasting_device
+from ...forecasting.backtest.candidates import training_device
+from ...forecasting.backtest.configuration import DEFAULT_EPOCHS
 from .candidates import _identity, _run_one
 from .heldout import test_run
 
@@ -49,10 +50,10 @@ def select(
     candidates=(),
     external=None,
     configs=None,
-    max_epochs=10,
+    max_epochs=DEFAULT_EPOCHS,
     budget_seconds=1800,
     window=32,
-    device="cpu",
+    device=None,
     bootstrap=None,
     block=None,
     independent_entities=False,
@@ -116,7 +117,7 @@ def select(
             "plan_sha256": file_sha256(bound_plan),
             "versions": versions(),
             "seed": plan["seed"],
-            "device": forecasting_device(device),
+            "device": training_device(device),
             "window": window,
             "max_epochs": max_epochs,
             "detector_per_entity": detector_per_entity,

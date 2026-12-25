@@ -27,7 +27,7 @@ from .artifacts import lock_run, progress, read_candidate, recorded_budget, vers
 from .baselines import baseline_predictions
 from .budget import STOP_REASONS, _estimate_candidates, _measure, _record_cost, _time_share, budget_summary
 from .candidate_training import _evaluate_candidate, _fit_candidate
-from .candidates import build_candidate, forecasting_device, probe_candidate
+from .candidates import build_candidate, probe_candidate, training_device
 from .configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE, _candidate_config, _candidate_inputs, candidate_variants
 from .data import prepare_validation
 from .inputs import check_schedule, scheduled_inputs, scheduled_variants
@@ -107,7 +107,7 @@ def select(
         )
     if estimate_only and resume:
         raise SelectionUsageError("--estimate_only cannot be combined with --resume. Drop --resume to probe only.")
-    device = forecasting_device(device)
+    device = training_device(device)
     if search_space and not tune_trials:
         raise ValueError("--search_space requires --tune_trials. Add --tune_trials 10 or drop --search_space.")
     tuning_space = search_options(search_space) if search_space else None

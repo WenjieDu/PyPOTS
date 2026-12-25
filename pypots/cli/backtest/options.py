@@ -68,3 +68,15 @@ def test_mode(retry, exploratory, reason=None):
             details={"options": ["--retry", "--reason"] if retry else ["--reason"], "options_total": 2 if retry else 1},
         )
     return mode
+
+
+DEVICE = click.option(
+    "--device", help="Where to train, such as cpu or cuda:0. Default: an accelerator when there is one, else the CPU."
+)
+MAX_EPOCHS = click.option(
+    "--max_epochs",
+    type=click.IntRange(min=1),
+    default=100,
+    show_default=True,
+    help="Per-candidate cap on epochs. Training stops earlier after 10 epochs without improvement (patience).",
+)

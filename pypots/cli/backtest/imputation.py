@@ -14,7 +14,7 @@ from pypots.utils.refusals import refusal
 
 from ..agent_contract import publish, verification_failure
 from ..workflows.configuration import load_config
-from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
+from .options import DEVICE, EXPLORATORY, EXPLORATORY_REASON, MAX_EPOCHS, RETRY, SELECT_OUTPUT, test_mode
 
 RUN_OPTION = click.option(
     "--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path)
@@ -79,9 +79,9 @@ def imputation():
 )
 @click.option("--context", type=click.Choice(["retrospective", "causal"]), default="retrospective")
 @click.option("--delay", type=click.IntRange(min=0), default=0, help="Reporting delay in rows for causal evaluation.")
-@click.option("--max_epochs", type=click.IntRange(min=1), default=20)
+@MAX_EPOCHS
 @click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800)
-@click.option("--device", default="cpu")
+@DEVICE
 @click.option("--seed", type=click.IntRange(0, 2**32 - 1), default=2024)
 @click.option("--resume", is_flag=True)
 @JSON_OPTION

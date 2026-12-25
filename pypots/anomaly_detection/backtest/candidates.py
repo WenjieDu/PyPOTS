@@ -12,6 +12,7 @@ from pypots.utils.refusals import invalid_overrides, refusal
 
 from ...cli.workflows.model_registry import filter_model_kwargs, get_model_class
 from ...forecasting.backtest.budget import training_end
+from ...forecasting.backtest.configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE
 from ...imputation.backtest.candidates import build_model
 from ...model_recommendation import recommend_hyperparams
 from ...utils.logging import silent_logging
@@ -39,8 +40,8 @@ def _config(name, cls, windows, overrides, limit):
     params = {**params, **defaults.get(name, {}), **overrides}
     # The constructor requires this rate for its legacy binary API. Raw scoring never uses it.
     params.update(n_steps=width, n_features=features, anomaly_rate=0.01, epochs=min(params.get("epochs", limit), limit))
-    patience = overrides.get("patience")
-    params["patience"] = min(patience, params["epochs"]) if patience is not None else params["epochs"]
+    patience = overrides.get("patience", DEFAULT_PATIENCE)
+    params["patience"] = min(patience, params["epochs"]) if patience is not None else None
     params["verbose"] = False
     return filter_model_kwargs(cls, params, strict=True)
 
@@ -83,7 +84,15 @@ def _training_windows(group, width, cap):
 
 @silent_logging()
 def validate_candidates(
-    source, plan, candidates, *, configs=None, window=32, max_epochs=10, device="cpu", detector_per_entity=False
+    source,
+    plan,
+    candidates,
+    *,
+    configs=None,
+    window=32,
+    max_epochs=DEFAULT_EPOCHS,
+    device="cpu",
+    detector_per_entity=False,
 ):
     """Validate detector constructors for the planned validation entities."""
     from ai4ts.evaluation.anomaly import build_positions

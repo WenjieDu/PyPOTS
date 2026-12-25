@@ -169,7 +169,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "fda69cdb242912c3ceb14ad225cd98c84ff63a7b5b8b5cc0dcd73aa02881669c"
+      "sha256": "a627b4af43a2324da59cdb52077f0dbc85be70015f97e1f4c8c4eab4f89062c2"
     },
     "classification-show-error.json": {
       "family": "backtest",
@@ -206,7 +206,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "e58cedc37a2c9f613d25259275b73bdf2898603bb86309dc2fac0ba2211e2f1b"
+      "sha256": "6400a13a3aa056f417755e57415f88ca0212a3b22956a4fe9d196e35d84ee42f"
     },
     "classification-verify-error.json": {
       "family": "backtest",
@@ -279,7 +279,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "658eb2ac8a035e96eec8de011100a8c8ca6dc406c941178080e1fd8ee0cc3817"
+      "sha256": "4588cb8e2345b6993660aea96bad30f960c96a5adced600a239af2626c02f5fc"
     },
     "clustering-show-error.json": {
       "family": "backtest",
@@ -316,7 +316,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "0ff5be37227736734a676857377e117695b6855a9cca3c0996cc22489ed555fc"
+      "sha256": "56faef40d1e797959e7b46ba22173420f1e3405370f1ea1c589c649e756c62e0"
     },
     "clustering-verify-error.json": {
       "family": "backtest",

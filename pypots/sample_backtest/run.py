@@ -19,7 +19,8 @@ from pypots.utils.refusals import invalid_overrides, refusal, resume_variant
 from ..forecasting.backtest.artifacts import lock_run, progress, versions
 from ..forecasting.backtest.attempts import require_selection_open
 from ..forecasting.backtest.budget import soft_budget_fields
-from ..forecasting.backtest.candidates import forecasting_device
+from ..forecasting.backtest.candidates import training_device
+from ..forecasting.backtest.configuration import DEFAULT_EPOCHS
 from .candidate_evaluation import _description, _ranking, _validation_candidate
 from .candidates import SamplePrediction, fit_neural, ineligible_models
 from .heldout import test_run
@@ -51,9 +52,9 @@ def select(
     candidates=(),
     external=None,
     configs=None,
-    max_epochs=20,
+    max_epochs=DEFAULT_EPOCHS,
     budget_seconds=1800,
-    device="cpu",
+    device=None,
     seed=None,
     bootstrap=None,
     block=None,
@@ -102,7 +103,7 @@ def select(
         "source_sha256": plan["source_sha256"],
         "plan_sha256": file_sha256(plan_path),
         "versions": {**versions(), "scikit-learn": version("scikit-learn")},
-        "device": forecasting_device(device),
+        "device": training_device(device),
         "seed": plan["seed"],
         "task": task,
         "candidates": candidates,

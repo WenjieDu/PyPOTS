@@ -14,6 +14,7 @@ from ...cli.workflows.model_registry import (
     get_optimizer_class,
     instantiate_candidate,
 )
+from ...forecasting.backtest.configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE
 from ...model_recommendation import recommend_hyperparams
 from ...utils.logging import silent_logging
 from ...utils.random import set_random_seed
@@ -71,7 +72,7 @@ def candidate_config(name, cls, train, overrides, max_epochs):
                 details={"field": "dimensions"},
             )
     epochs = min(overrides.get("epochs", max_epochs), max_epochs)
-    params.update(epochs=epochs, patience=overrides.get("patience", epochs))
+    params.update(epochs=epochs, patience=overrides.get("patience", DEFAULT_PATIENCE))
     if "validation_metric" in accepted:
         params["validation_metric"] = "MAE"
     if params["patience"] is not None:
@@ -96,7 +97,7 @@ def build_model(cls, params, device, seed, seconds=None):
 
 
 @silent_logging()
-def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=20, seed=2024, device="cpu"):
+def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=DEFAULT_EPOCHS, seed=2024, device="cpu"):
     """Validate imputer constructors on the same scaled training input as selection."""
     from ai4ts.evaluation.imputation import prepare_training
 

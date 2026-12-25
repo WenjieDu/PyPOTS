@@ -12,7 +12,7 @@ import click
 from ..agent_contract import machine_requested
 from ..base import safe_print, training_log
 from ..workflows.backtest_presentation import echo_json, selection_summary, show_command
-from .options import JSON_OPTION, SELECT_OUTPUT
+from .options import DEVICE, JSON_OPTION, SELECT_OUTPUT
 
 
 @click.command(name="select", help="Select a forecasting model or baseline on validation")
@@ -44,7 +44,7 @@ from .options import JSON_OPTION, SELECT_OUTPUT
     help="Per-candidate cap on epochs. Without --configs, candidates train up to 100 epochs and stop early after "
     "10 epochs without validation improvement (patience).",
 )
-@click.option("--device", default="cpu", show_default=True)
+@DEVICE
 @click.option("--seed", type=click.IntRange(min=0, max=2**32 - 1), default=2024, show_default=True)
 @SELECT_OUTPUT
 @click.option("--estimate_only", is_flag=True, help="Probe candidates and write estimate.json without training")

@@ -12,7 +12,7 @@ from pypots.utils.refusals import refusal
 from ..agent_contract import verification_failure
 from ..workflows.configuration import load_config
 from .imputation import JSON_OPTION, RUN_OPTION, imputation_command
-from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
+from .options import DEVICE, EXPLORATORY, EXPLORATORY_REASON, MAX_EPOCHS, RETRY, SELECT_OUTPUT, test_mode
 
 
 @click.group(help="Compare threshold-free anomaly scores on an AI4TS anomaly protocol")
@@ -26,7 +26,7 @@ def anomaly():
 @SELECT_OUTPUT
 @click.option("--candidates", default="DLinear", help="Comma-separated PyPOTS detectors.")
 @click.option("--configs", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-@click.option("--max_epochs", type=click.IntRange(min=1), default=10, show_default=True)
+@MAX_EPOCHS
 @click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800)
 @click.option("--window", type=click.IntRange(min=2), default=32)
 @click.option(
@@ -34,7 +34,7 @@ def anomaly():
     is_flag=True,
     help="Train one detector per entity. Default: one for all entities that have the same number of features.",
 )
-@click.option("--device", default="cpu")
+@DEVICE
 @click.option("--seed", type=click.IntRange(0, 2**32 - 1), default=2024)
 @click.option("--threshold_quantile", "quantile", type=click.FloatRange(0, 1))
 @click.option("--anomaly_rate", type=click.FloatRange(0, 1, min_open=True))

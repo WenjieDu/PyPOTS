@@ -100,7 +100,7 @@ def test_public_block_parameters_and_internal_catalogue():
     assert from_error(raised.value, "pypots-cli")["category"] == "INTERNAL"
 
 
-def test_forecasting_device_unavailable_is_environment(tmp_path, monkeypatch):
+def test_training_device_unavailable_is_environment(tmp_path, monkeypatch):
     import h5py
     import numpy as np
 

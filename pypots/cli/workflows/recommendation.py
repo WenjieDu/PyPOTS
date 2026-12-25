@@ -223,12 +223,12 @@ def validate_forecasting_configs(data_path, model_name, models, output_path, out
         build_candidate,
         forecast_config,
         forecast_properties,
-        forecasting_device,
         probe_candidate,
+        training_device,
     )
     from .model_registry import list_available_models
 
-    device = forecasting_device(device)
+    device = training_device(device)
     available = list_available_models("forecasting")["forecasting"]
     names = (
         available

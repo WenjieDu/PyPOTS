@@ -105,13 +105,17 @@ Options:
   --output_dir DIRECTORY          [required]
   --candidates TEXT               Comma-separated PyPOTS detectors.
   --configs FILE
-  --max_epochs INTEGER RANGE      [default: 10; x>=1]
+  --max_epochs INTEGER RANGE      Per-candidate cap on epochs. Training stops
+                                  earlier after 10 epochs without improvement
+                                  (patience).  [default: 100; x>=1]
   --budget_seconds FLOAT RANGE    [x>0]
   --window INTEGER RANGE          [x>=2]
   --detector-per-entity           Train one detector per entity. Default: one
                                   for all entities that have the same number of
                                   features.
-  --device TEXT
+  --device TEXT                   Where to train, such as cpu or cuda:0.
+                                  Default: an accelerator when there is one,
+                                  else the CPU.
   --seed INTEGER RANGE            [0<=x<=4294967295]
   --threshold_quantile FLOAT RANGE
                                   [0<=x<=1]
@@ -216,9 +220,12 @@ Options:
   --output_dir DIRECTORY        [required]
   --candidates TEXT             Comma-separated neural models.  [required]
   --configs FILE
-  --max_epochs INTEGER RANGE    [x>=1]
+  --max_epochs INTEGER RANGE    Per-candidate cap on epochs. Training stops
+                                earlier after 10 epochs without improvement
+                                (patience).  [default: 100; x>=1]
   --budget_seconds FLOAT RANGE  [x>0]
-  --device TEXT
+  --device TEXT                 Where to train, such as cpu or cuda:0. Default:
+                                an accelerator when there is one, else the CPU.
   --seed INTEGER RANGE          [0<=x<=4294967295]
   --resume
   --bootstrap INTEGER RANGE     Paired bootstrap replicate count.  [x>=1]
@@ -323,9 +330,12 @@ Options:
   --output_dir DIRECTORY        [required]
   --candidates TEXT             Comma-separated neural models.  [required]
   --configs FILE
-  --max_epochs INTEGER RANGE    [x>=1]
+  --max_epochs INTEGER RANGE    Per-candidate cap on epochs. Training stops
+                                earlier after 10 epochs without improvement
+                                (patience).  [default: 100; x>=1]
   --budget_seconds FLOAT RANGE  [x>0]
-  --device TEXT
+  --device TEXT                 Where to train, such as cpu or cuda:0. Default:
+                                an accelerator when there is one, else the CPU.
   --seed INTEGER RANGE          [0<=x<=4294967295]
   --resume
   --json
@@ -414,9 +424,13 @@ Options:
   --context [retrospective|causal]
   --delay INTEGER RANGE           Reporting delay in rows for causal evaluation.
                                   [x>=0]
-  --max_epochs INTEGER RANGE      [x>=1]
+  --max_epochs INTEGER RANGE      Per-candidate cap on epochs. Training stops
+                                  earlier after 10 epochs without improvement
+                                  (patience).  [default: 100; x>=1]
   --budget_seconds FLOAT RANGE    [x>0]
-  --device TEXT
+  --device TEXT                   Where to train, such as cpu or cuda:0.
+                                  Default: an accelerator when there is one,
+                                  else the CPU.
   --seed INTEGER RANGE            [0<=x<=4294967295]
   --resume
   --json
@@ -495,7 +509,9 @@ Options:
                                   --configs, candidates train up to 100 epochs
                                   and stop early after 10 epochs without
                                   validation improvement (patience).  [x>=1]
-  --device TEXT                   [default: cpu]
+  --device TEXT                   Where to train, such as cpu or cuda:0.
+                                  Default: an accelerator when there is one,
+                                  else the CPU.
   --seed INTEGER RANGE            [default: 2024; 0<=x<=4294967295]
   --output_dir DIRECTORY          [required]
   --estimate_only                 Probe candidates and write estimate.json

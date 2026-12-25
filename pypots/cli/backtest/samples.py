@@ -15,7 +15,7 @@ from pypots.utils.refusals import refusal
 
 from ..agent_contract import CommandError, _active, publish, verification_failure
 from ..workflows.configuration import load_config
-from .options import EXPLORATORY, EXPLORATORY_REASON, RETRY, SELECT_OUTPUT, test_mode
+from .options import DEVICE, EXPLORATORY, EXPLORATORY_REASON, MAX_EPOCHS, RETRY, SELECT_OUTPUT, test_mode
 
 _SOURCE = click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 _RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
@@ -108,9 +108,9 @@ def sample_backtest(task):
     @SELECT_OUTPUT
     @click.option("--candidates", required=True, help="Comma-separated neural models.")
     @click.option("--configs", type=click.Path(exists=True, dir_okay=False, path_type=Path))
-    @click.option("--max_epochs", type=click.IntRange(min=1), default=20)
+    @MAX_EPOCHS
     @click.option("--budget_seconds", type=click.FloatRange(min=0, min_open=True), default=1800)
-    @click.option("--device", default="cpu")
+    @DEVICE
     @click.option("--seed", type=click.IntRange(0, 2**32 - 1))
     @click.option("--resume", is_flag=True)
     @bootstrap_options

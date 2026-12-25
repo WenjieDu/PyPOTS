@@ -609,8 +609,8 @@
     ["build_candidate", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
     ["build_candidate", "ValueError", "CONFIGURATION_INVALID", 1],
     ["build_candidate", "ValueError", "TRAINING_DECLARATION_INVALID", 2],
-    ["forecasting_device", "<value error>", "<dynamic>", 1],
-    ["forecasting_device", "ValueError", "none", 3]
+    ["training_device", "<value error>", "<dynamic>", 1],
+    ["training_device", "ValueError", "none", 3]
   ],
   "forecasting/backtest/configuration.py": [
     ["_candidate_config", "TypeError", "CONFIGURATION_INVALID", 1],

@@ -19,7 +19,13 @@ from ...cli.workflows.model_registry import (
     instantiate_candidate,
 )
 from ...model_recommendation import recommend_hyperparams
-from ...utils.devices import check_device_availability, device_module, parse_device_string, supports_device
+from ...utils.devices import (
+    check_device_availability,
+    device_module,
+    get_available_device_type,
+    parse_device_string,
+    supports_device,
+)
 from ...utils.random import set_random_seed
 from ...utils.refusals import classified, refusal
 from ..base import BaseNNForecaster
@@ -31,8 +37,10 @@ class IneligibleCandidate(ValueError):
     """The model cannot satisfy this forecasting protocol for the input."""
 
 
-def forecasting_device(value):
-    """Validate a single device before sweeping candidates."""
+def training_device(value):
+    """Validate a single device before sweeping candidates. None means an accelerator if there is one, else the CPU."""
+    if value is None:
+        return get_available_device_type()
     try:
         device = parse_device_string(value)
         if not supports_device(device.type):

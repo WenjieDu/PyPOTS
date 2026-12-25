@@ -23,6 +23,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.forecasting.backtest", "SCORED_BASELINES"),
     ("pypots.forecasting.backtest", "baseline_predictions"),
     ("pypots.forecasting.backtest", "build_candidate"),
+    ("pypots.forecasting.backtest", "training_device"),
     ("pypots.forecasting.backtest", "run_lock"),
     ("pypots.forecasting.backtest", "commit_selection"),
     ("pypots.forecasting.backtest", "recover_selection"),

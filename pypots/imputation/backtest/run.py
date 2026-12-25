@@ -19,7 +19,8 @@ from pypots.utils.refusals import invalid_overrides, refusal, resume_variant
 from ...forecasting.backtest.artifacts import lock_run, recorded_budget, versions
 from ...forecasting.backtest.attempts import require_selection_open
 from ...forecasting.backtest.budget import soft_budget_fields
-from ...forecasting.backtest.candidates import forecasting_device
+from ...forecasting.backtest.candidates import training_device
+from ...forecasting.backtest.configuration import DEFAULT_EPOCHS
 from .candidate_evaluation import _evaluated, _measure_external, _rank, _record, _train_one
 from .candidates import BASELINES, CAUSAL_EXCLUSIONS, baseline_tables
 from .heldout import score_heldout
@@ -51,9 +52,9 @@ def select(
     holdout=None,
     context="retrospective",
     delay=0,
-    max_epochs=20,
+    max_epochs=DEFAULT_EPOCHS,
     budget_seconds=1800,
-    device="cpu",
+    device=None,
     seed=2024,
     bootstrap=None,
     block=None,
@@ -95,7 +96,7 @@ def select(
             "source_sha256": file_sha256(source),
             "plan_sha256": file_sha256(plan_path),
             "versions": versions(),
-            "device": forecasting_device(device),
+            "device": training_device(device),
             "seed": seed,
             "max_epochs": max_epochs,
             "budget_seconds": budget_seconds,

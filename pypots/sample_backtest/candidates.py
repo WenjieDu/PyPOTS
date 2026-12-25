@@ -14,6 +14,7 @@ from pypots.utils.refusals import invalid_overrides, missing_options, refusal
 
 from ..cli.workflows.model_registry import instantiate_candidate
 from ..forecasting.backtest.budget import training_end
+from ..forecasting.backtest.configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE
 from ..model_recommendation import recommend_hyperparams
 from ..model_registry import get_model_class
 from ..utils.logging import silent_logging
@@ -111,6 +112,8 @@ def model_config(cls, task, name, train, plan, overrides, max_epochs):
     config["epochs"] = min(config.get("epochs", max_epochs), max_epochs)
     if type(config["epochs"]) is not int or config["epochs"] < 1:
         raise ValueError("Set a positive integer for epochs.")
+    patience = overrides.get("patience", DEFAULT_PATIENCE)
+    config["patience"] = min(patience, config["epochs"]) if patience is not None else None
     if "batch_size" not in config:
         config["batch_size"] = recommended["training"].get("batch_size", 32)
     required = [
@@ -172,7 +175,7 @@ def _predict(model, name, task, train, values, plan, folder):
 
 
 @silent_logging()
-def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=20, device="cpu"):
+def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=DEFAULT_EPOCHS, device="cpu"):
     """Validate sample-model constructors using the planned training role."""
     from ai4ts.evaluation.samples import load_split
 
