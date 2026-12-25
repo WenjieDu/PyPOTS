@@ -206,6 +206,8 @@ class TRMF(BaseImputer):
 
         # Step 2: train the model and freeze it
         X = train_dataset.fetch_entire_dataset()["X"]
+        if isinstance(X, list):
+            X = np.asarray(X)
         X = inverse_sliding_window(X, train_dataset.n_steps)
         if isinstance(X, torch.Tensor):
             X = X.numpy()
@@ -240,6 +242,8 @@ class TRMF(BaseImputer):
         )
 
         X = test_dataset.fetch_entire_dataset()["X"]
+        if isinstance(X, list):
+            X = np.asarray(X)
         X_shape = tuple(X.shape)
         X = inverse_sliding_window(X, test_dataset.n_steps)
         if isinstance(X, torch.Tensor):
