@@ -6,6 +6,20 @@
 from pypots.utils.refusals import refusal
 
 
+def _hard_classes(values, targets):
+    """Return VALUES as one class index per target, or refuse them."""
+    import numpy as np
+
+    predicted = np.asarray(values)
+    if (
+        predicted.shape != targets.shape
+        or not np.isfinite(predicted).all()
+        or not np.equal(predicted, np.floor(predicted)).all()
+    ):
+        raise ValueError("Invalid hard classification output")
+    return predicted.astype(np.int64)
+
+
 def evaluate_classification(pred_data, gt_data, metrics_to_compute):
     """Score trained class indices; retain legacy class-1 positive metrics."""
     import numpy as np
@@ -31,30 +45,34 @@ def evaluate_classification(pred_data, gt_data, metrics_to_compute):
         probabilities = pred_data["classification"]  # Legacy probability output.
     if probabilities is not None:
         probabilities = np.asarray(probabilities, dtype=np.float64)
-        binary_categories = None
-        if probabilities.ndim == 1 or (probabilities.ndim == 2 and probabilities.shape[1] == 1):
+        one_column = probabilities.ndim == 1 or (probabilities.ndim == 2 and probabilities.shape[1] == 1)
+        if one_column:
             positive = probabilities.reshape(-1)
-            binary_categories = (positive >= 0.5).astype(np.int64)
             probabilities = np.column_stack((1 - positive, positive))
-        if (
-            probabilities.ndim != 2
-            or probabilities.shape[0] != len(targets)
-            or probabilities.shape[1] < 2
-            or not np.isfinite(probabilities).all()
-            or (probabilities < 0).any()
-            or (probabilities > 1).any()
-            or not np.allclose(probabilities.sum(axis=1), 1, atol=1e-6, rtol=0)
-        ):
+        well_formed = (
+            probabilities.ndim == 2
+            and probabilities.shape[0] == len(targets)
+            and probabilities.shape[1] >= 2
+            and np.isfinite(probabilities).all()
+        )
+        distribution = (
+            well_formed
+            and (probabilities >= 0).all()
+            and (probabilities <= 1).all()
+            and np.allclose(probabilities.sum(axis=1), 1, atol=1e-6, rtol=0)
+        )
+        labelled = "classification_proba" in pred_data and "classification" in pred_data and legacy.ndim == 1
+        if not distribution and not (well_formed and labelled):
             raise ValueError("Invalid classification probabilities")
         n_classes = probabilities.shape[1]
-        predicted = probabilities.argmax(axis=1) if binary_categories is None else binary_categories
-        if (
-            "classification_proba" in pred_data
-            and "classification" in pred_data
-            and np.asarray(pred_data["classification"]).ndim == 1
-            and not np.array_equal(predicted, pred_data["classification"])
-        ):
-            raise ValueError("Hard classes disagree with probability columns")
+        if labelled and (one_column or not distribution):
+            # An SVM, the default of TS2Vec, returns decision values: they rank the samples for the AUCs, but only
+            # the labels tell where the classes change.
+            predicted = _hard_classes(legacy, targets)
+        else:
+            predicted = (positive >= 0.5).astype(np.int64) if one_column else probabilities.argmax(axis=1)
+            if labelled and not np.array_equal(predicted, legacy):
+                raise ValueError("Hard classes disagree with probability columns")
     else:
         if {"roc_auc", "pr_auc"}.intersection(metrics_to_compute):
             raise refusal(
@@ -67,13 +85,7 @@ def evaluate_classification(pred_data, gt_data, metrics_to_compute):
                 message="Probability metrics require classification_proba; hard classes are not probabilities.",
                 details={"field": "classification_proba", "task": "classification"},
             )
-        predicted = np.asarray(pred_data["classification"])
-        if (
-            predicted.shape != targets.shape
-            or not np.isfinite(predicted).all()
-            or not np.equal(predicted, np.floor(predicted)).all()
-        ):
-            raise ValueError("Invalid hard classification output")
+        predicted = _hard_classes(pred_data["classification"], targets)
         n_classes = max(int(targets.max()), int(predicted.max())) + 1
     classes = gt_data.get("task_state", {}).get("classes")
     if classes is not None:

@@ -7,6 +7,7 @@ import numpy as np
 import pytest
 from sklearn import metrics
 
+from pypots.classification import TS2Vec
 from pypots.cli.benchmark import compute_metrics
 from pypots.cli.evaluate import evaluate_classification, evaluate_forecasting, load_imputation_ground_truth
 from pypots.data.saving.h5 import save_dict_into_h5
@@ -52,6 +53,38 @@ def test_classification_subset_undefined_auc_and_bad_probabilities():
     for invalid in (probs * 2, probs * np.nan, np.ones((2, 2)) / 2):
         with pytest.raises(ValueError):
             evaluate_classification({"classification_proba": invalid}, gt, ["macro_f1"])
+
+
+@pytest.mark.parametrize("n_classes", [2, 3])
+def test_ts2vec_svm_decision_values_are_scored_with_its_labels(tmp_path, n_classes):
+    rng = np.random.default_rng(0)
+    y = np.arange(48) % n_classes
+    X = np.sin(np.arange(16)[None] * 0.3 * (1 + y[:, None])) + rng.normal(0, 0.3, (48, 16))
+    data = {"X": X[..., None].astype(np.float32), "y": y}
+    model = TS2Vec(16, 1, n_classes, n_output_dims=8, d_hidden=8, n_layers=1, epochs=1, batch_size=16, device="cpu")
+    model.fit(data)
+    result = model.predict(data)
+    scores = result["classification_proba"]
+    assert scores.min() < 0  # the default classifier returns decision values, not probabilities
+    path = tmp_path / "truth.h5"
+    save_dict_into_h5(data, str(path))
+    metric = compute_metrics("classification", result, path, ["accuracy", "roc_auc"])
+    assert metric["accuracy"] == (result["classification"] == y).mean()
+    assert metric["roc_auc"] == metrics.roc_auc_score(y == 1, scores if n_classes == 2 else scores[:, 1])
+
+
+def test_scores_that_are_not_probabilities_need_labels():
+    truth, scores = np.array([0, 1, 1, 1, 0, 1]), np.array([0.1, 0.3, 0.8, 0.2, 0.05, 0.4])
+    labels = (scores > 0.15).astype(int)  # every score lies in [0, 1], so only the labels tell the boundary
+    predictions = {"classification_proba": scores, "classification": labels}
+    result = evaluate_classification(predictions, {"y": truth}, ["accuracy"])
+    assert result["accuracy"] == (labels == truth).mean()
+    for invalid in (scores - 1, scores * np.nan):
+        with pytest.raises(ValueError, match="probabilities"):
+            evaluate_classification({"classification_proba": invalid}, {"y": truth}, ["accuracy"])
+    for bad in ({"classification": labels[:-1]}, {"classification": labels + 0.5}):
+        with pytest.raises(ValueError, match="hard classification"):
+            evaluate_classification({"classification_proba": scores - 1, **bad}, {"y": truth}, ["accuracy"])
 
 
 def test_legacy_binary_probability_threshold_and_target_shape():

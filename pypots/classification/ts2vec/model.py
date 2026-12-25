@@ -382,8 +382,10 @@ class TS2Vec(BaseNNClassifier):
         Returns
         -------
         result_dict :
-            The dictionary containing the classification results as key 'classification' and
-            latent variables if necessary.
+            The dictionary containing the predicted classes as key 'classification' and their scores as key
+            'classification_proba'. The scores are probabilities with 'lr' and 'knn'. With 'svm' they are the
+            decision values of the classifier, which can be negative; two classes give a 1D array whose sign
+            separates them.
 
         """
         classifier_type = _resolve_classifier_type(classifier_type)

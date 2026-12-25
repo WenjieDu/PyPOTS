@@ -427,8 +427,9 @@
     ["evaluate_anomaly", "ValueError", "EVALUATION_TRUTH_MISSING", 1]
   ],
   "cli/workflows/evaluation/classification.py": [
+    ["_hard_classes", "ValueError", "none", 1],
     ["evaluate_classification", "ValueError", "EVALUATION_TRUTH_MISSING", 1],
-    ["evaluate_classification", "ValueError", "none", 7]
+    ["evaluate_classification", "ValueError", "none", 6]
   ],
   "cli/workflows/evaluation/clustering.py": [
     ["evaluate_clustering", "ValueError", "DATASET_INVALID", 4]
