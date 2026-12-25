@@ -589,6 +589,11 @@ class BaseModel(ABC):
             else self.model
         )
 
+        if not isinstance(loaded_file, dict) or loaded_file.get("metadata") is None:
+            from .utils.released_models import check_released_file
+
+            check_released_file(self, loaded_file)
+
         if isinstance(loaded_file, torch.nn.Module):  # trusted models saved by PyPOTS <0.13
             model.load_state_dict(loaded_file.state_dict())
             logger.warning("Legacy full-module checkpoint loaded. Re-save it in the new PyPOTS format.")
@@ -634,11 +639,19 @@ class BaseModel(ABC):
                     logger.warning("Partial checkpoint: omitted weights remain in the supplied model instance.")
             # Keep support for intentionally partial LLM checkpoints, but validate all supplied
             # keys and shapes before modifying model parameters.
+            hint = (
+                ""
+                if metadata is not None
+                else f" The file is from PyPOTS 2.1 or earlier. If the settings agree, {type(self).__name__} has changed "
+                "since then and has to be trained again."
+            )
             for key, tensor in loaded_model_dict.items():
                 if key not in current_model_dict or not isinstance(tensor, torch.Tensor):
-                    raise refusal(ValueError(f"Invalid checkpoint state entry: {key}."), "ARTIFACT_PAYLOAD_INVALID")
+                    raise refusal(
+                        ValueError(f"Invalid checkpoint state entry: {key}.{hint}"), "ARTIFACT_PAYLOAD_INVALID"
+                    )
                 if tensor.shape != current_model_dict[key].shape:
-                    raise refusal(ValueError(f"Checkpoint shape mismatch for {key}."), "ARTIFACT_PAYLOAD_INVALID")
+                    raise refusal(ValueError(f"Checkpoint shape mismatch for {key}.{hint}"), "ARTIFACT_PAYLOAD_INVALID")
             current_model_dict.update(loaded_model_dict)
             if hasattr(loaded_model_dict, "_metadata"):
                 current_model_dict._metadata.update(loaded_model_dict._metadata)
