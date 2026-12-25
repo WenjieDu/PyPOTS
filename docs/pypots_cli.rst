@@ -895,7 +895,9 @@ into the test report when available. Use ``--block`` as a duration on a regular
 plan or as a positive number of
 consecutive forecast origins. Test results for other trained candidates are
 listed separately, including prediction failures. Use ``--retry`` after an
-attempt failed before producing metrics. After test use, run
+attempt failed or was interrupted before its metrics were saved. An interrupted
+attempt continues only with the same selection, ``--bootstrap`` and
+``--block``. After test use, run
 ``test --exploratory --reason TEXT`` to score the frozen selection again.
 Exploratory results are saved under ``.test-attempts/``. Reports and verification
 use the confirmatory result.

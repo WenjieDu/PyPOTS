@@ -47,6 +47,13 @@
   ],
   "forecasting/backtest/attempts.py": [
     [
+      "_require_same_settings",
+      "refusal",
+      "TEST_SETTINGS_MISMATCH",
+      "4f53cda18c2baa0c0354",
+      1
+    ],
+    [
       "require_selection_open",
       "refusal",
       "TEST_ALREADY_USED",

@@ -316,7 +316,7 @@ def _test(run, task, plan, selection, attempt, protocol):
 
 def inspect(run, task, evidence):
     """Bind the deciding receipt, without recovery writes or reads of models or source data."""
-    from ai4ts.evaluation.receipts import inspect_test_state
+    from ...forecasting.backtest.attempts import inspect_test_state
 
     evidence["checking"] = "manifest.json", "manifest"
     path = run / "manifest.json"

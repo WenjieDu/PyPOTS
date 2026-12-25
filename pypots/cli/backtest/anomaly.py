@@ -101,7 +101,9 @@ def verify(output):
     from ai4ts.evaluation.anomaly import verify_run
 
     from ...forecasting.backtest.artifacts import run_lock
+    from .payloads import settle_run
 
+    settle_run(output)
     with run_lock(output):
         return verify_run(output)
 
@@ -112,7 +114,7 @@ def verify(output):
 @JSON_OPTION
 @imputation_command
 def show(output, section):
-    from ai4ts.evaluation.receipts import read_receipts
+    from ...forecasting.backtest.attempts import read_receipts
 
     selection, tested, _ = read_receipts(output, selection=True, test=section != "validation")
     if section == "summary":

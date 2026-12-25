@@ -594,6 +594,7 @@
     ["run_lock", "ValueError", "WORKFLOW_OCCUPIED", 1]
   ],
   "forecasting/backtest/attempts.py": [
+    ["_require_same_settings", "ValueError", "TEST_SETTINGS_MISMATCH", 1],
     ["require_selection_open", "ValueError", "TEST_ALREADY_USED", 1],
     ["scoring_attempt", "<bare>", "none", 1]
   ],

@@ -18,6 +18,7 @@ _EXPORTS = {
     "commit_selection": ".selection_receipts",
     "recover_selection": ".selection_receipts",
     "select": ".selection",
+    "inspect_test_state": ".attempts",
     "recover_test": ".attempts",
     "test_result": ".attempts",
     "test_state": ".attempts",

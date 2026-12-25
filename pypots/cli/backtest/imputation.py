@@ -120,7 +120,9 @@ def test(ctx, output, retry, exploratory, reason):
 def verify(output):
     from ...forecasting.backtest.artifacts import run_lock
     from ...imputation.backtest.verification import verify_run
+    from .payloads import settle_run
 
+    settle_run(output)
     with run_lock(output):
         return verify_run(output)
 
@@ -131,7 +133,7 @@ def verify(output):
 @JSON_OPTION
 @imputation_command
 def show(output, section):
-    from ai4ts.evaluation.receipts import read_receipts, test_state
+    from ...forecasting.backtest.attempts import read_receipts, test_state
 
     selection, tested, _ = read_receipts(output, selection=section != "test", test=section != "validation")
     if section == "test":

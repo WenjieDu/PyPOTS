@@ -21,7 +21,9 @@ def verify(output, json_output):
     try:
         with redirect_stdout(sys.stderr):
             from ...forecasting.backtest.verification import verify_run
+            from .payloads import settle_run
 
+            settle_run(output)
             result = verify_run(output)
     except (ValueError, OSError, KeyError, TypeError) as error:
         raise verifier_error(error) from error

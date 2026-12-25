@@ -2,8 +2,7 @@
 
 from pathlib import Path
 
-from ai4ts.evaluation.receipts import read_receipts
-
+from ...forecasting.backtest.attempts import read_receipts
 from ...forecasting.backtest.budget import budget_stop_lines
 from ...utils.interval_report import paired_interval_lines
 

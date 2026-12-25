@@ -7,12 +7,13 @@ import json
 
 from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation import FORECAST_PROTOCOL_VERSION
-from ai4ts.evaluation.receipts import check_artifacts, read_json, recover_pending, test_state
+from ai4ts.evaluation.receipts import check_artifacts, read_json, recover_pending
 from ai4ts.evaluation.receipts import commit_selection as commit_receipt
 
 from pypots.utils.refusals import refusal, resume_variant
 
 from .artifacts import run_lock
+from .attempts import test_state
 from .configuration import _feature_names, _override_paths
 from .inputs import _SCHEDULE, scheduled_variants
 

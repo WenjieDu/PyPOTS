@@ -27,6 +27,20 @@ def artifact(file, role, access="read", *, usable=True):
     return item
 
 
+def settle_run(run):
+    """Seal a test that was stopped. Verification may read the manifest that this write leaves, but no later one."""
+    from ...forecasting.backtest.artifacts import run_lock
+    from ...forecasting.backtest.attempts import settle_test
+
+    response = _active.get()
+    backtest = response.backtest if response else None
+    with run_lock(run):
+        own = backtest and backtest.manifest == _stamp(run / "manifest.json")
+        settle_test(run)
+        if own:
+            backtest.manifest = _stamp(run / "manifest.json")
+
+
 def report_check():
     """Only an invocation that reached the comparison can report findings."""
     response = _active.get()

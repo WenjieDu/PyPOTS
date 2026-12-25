@@ -1,8 +1,9 @@
 """Render a sample backtest report from the verified result receipts."""
 
 from ai4ts.evaluation.bootstrap import SHARED_TIME_BLOCKS
-from ai4ts.evaluation.receipts import read_json, read_receipts
+from ai4ts.evaluation.receipts import read_json
 
+from ..forecasting.backtest.attempts import read_receipts
 from ..forecasting.backtest.budget import budget_stop_lines
 from ..utils.interval_report import paired_interval_lines
 

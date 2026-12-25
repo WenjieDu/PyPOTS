@@ -158,7 +158,9 @@ def sample_backtest(task):
         from ai4ts.evaluation.samples import verify_run
 
         from ...forecasting.backtest.artifacts import run_lock
+        from .payloads import settle_run
 
+        settle_run(output)
         with run_lock(output):
             return verify_run(output, task=task)
 
@@ -169,7 +171,9 @@ def sample_backtest(task):
     @_command
     def show(output, section):
         """Show the validation or test receipt."""
-        from ai4ts.evaluation.receipts import read_json, read_receipts
+        from ai4ts.evaluation.receipts import read_json
+
+        from ...forecasting.backtest.attempts import read_receipts
 
         if read_json(output / "plan.json")["protocol"] != task:
             raise ValueError(f"Expected a {task} run.")

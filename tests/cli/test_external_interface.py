@@ -28,6 +28,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.forecasting.backtest", "commit_selection"),
     ("pypots.forecasting.backtest", "recover_selection"),
     ("pypots.forecasting.backtest", "select"),
+    ("pypots.forecasting.backtest", "inspect_test_state"),
     ("pypots.forecasting.backtest", "recover_test"),
     ("pypots.forecasting.backtest", "test_result"),
     ("pypots.forecasting.backtest", "test_state"),

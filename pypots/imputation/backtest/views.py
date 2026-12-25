@@ -1,7 +1,6 @@
 """Read and render the same sealed receipts used by both command-line workflows."""
 
-from ai4ts.evaluation.receipts import read_receipts
-
+from ...forecasting.backtest.attempts import read_receipts
 from ...forecasting.backtest.budget import budget_stop_lines
 from ...utils.interval_report import compared, paired_interval_lines
 from .candidates import BASELINES

@@ -112,8 +112,7 @@ def _page(rows, offset):
 
 
 def show_run(run, section, offset):
-    from ai4ts.evaluation.receipts import read_receipts
-
+    from ...forecasting.backtest.attempts import read_receipts, test_state
     from ..agent_contract import machine_requested
 
     selected, tested, _ = read_receipts(
@@ -143,8 +142,6 @@ def show_run(run, section, offset):
     if section == "cost":
         return _page(_cost_rows(selected), offset)
     if section == "test":
-        from ai4ts.evaluation.receipts import test_state
-
         attempts = test_state(run)["attempts"]
         if tested is None:
             return {"status": "not_tested", "test_attempts": attempts}
@@ -236,8 +233,7 @@ def _answer(tested):
 
 
 def render_report(run, *, validation_only=False):
-    from ai4ts.evaluation.receipts import read_receipts, test_state
-
+    from ...forecasting.backtest.attempts import read_receipts, test_state
     from ...utils.interval_report import bootstrap_summary
 
     selection, tested, hashes = read_receipts(run, selection=True, test=not validation_only)
