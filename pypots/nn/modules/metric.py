@@ -44,9 +44,11 @@ class ROC_AUC(Criterion):
         logits: torch.Tensor,
         targets: torch.Tensor,
     ) -> torch.Tensor:
+        assert len(logits.shape) == 2 and logits.shape[1] > 1
         probabilities = torch.softmax(logits, dim=1).cpu().numpy()
         targets = targets.cpu().numpy()
-        roc_auc, _, _, _ = calc_roc_auc(probabilities, targets, self.pos_label)
+        binary_prediction_proba = probabilities[:, self.pos_label]
+        roc_auc, _, _, _ = calc_roc_auc(binary_prediction_proba, targets, self.pos_label)
         return torch.FloatTensor([roc_auc])
 
 
