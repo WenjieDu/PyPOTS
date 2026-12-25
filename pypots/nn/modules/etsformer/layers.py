@@ -172,6 +172,11 @@ class FourierLayer(nn.Module):
         return reduce(x_time, "b f t d -> b t d", "sum")
 
     def topk_freq(self, x_freq):
+        if self.k > x_freq.size(1):
+            raise ValueError(
+                f"top_k ({self.k}) must be at most {x_freq.size(1)}, the number of frequencies that the window has "
+                "besides its mean and its highest one. Use a longer window or a smaller top_k."
+            )
         _values, indices = torch.topk(x_freq.abs(), self.k, dim=1, largest=True, sorted=True)
         mesh_a, mesh_b = torch.meshgrid(torch.arange(x_freq.size(0)), torch.arange(x_freq.size(2)))
         index_tuple = (mesh_a.unsqueeze(1), indices, mesh_b.unsqueeze(1))

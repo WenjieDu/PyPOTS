@@ -31,6 +31,10 @@ class AutoCorrelation(AttentionOperator):
         self.factor = factor
         self.dropout = nn.Dropout(attention_dropout)
 
+    def _n_delays(self, length):
+        """Number of delays to aggregate, c * log(L), within 1 and L."""
+        return min(length, max(1, int(self.factor * math.log(length))))
+
     def time_delay_agg_training(self, values, corr):
         """
         SpeedUp version of Autocorrelation (a batch-normalization style design)
@@ -40,7 +44,7 @@ class AutoCorrelation(AttentionOperator):
         channel = values.shape[2]
         length = values.shape[3]
         # find top k
-        top_k = int(self.factor * math.log(length))
+        top_k = self._n_delays(length)
         mean_value = torch.mean(torch.mean(corr, dim=1), dim=1)
         index = torch.topk(torch.mean(mean_value, dim=0), top_k, dim=-1)[1]
         weights = torch.stack([mean_value[:, index[i]] for i in range(top_k)], dim=-1)
@@ -75,7 +79,7 @@ class AutoCorrelation(AttentionOperator):
             .to(values.device)
         )
         # find top k
-        top_k = int(self.factor * math.log(length))
+        top_k = self._n_delays(length)
         mean_value = torch.mean(torch.mean(corr, dim=1), dim=1)
         weights, delay = torch.topk(mean_value, top_k, dim=-1)
         # update corr
@@ -109,7 +113,7 @@ class AutoCorrelation(AttentionOperator):
             .to(values.device)
         )
         # find top k
-        top_k = int(self.factor * math.log(length))
+        top_k = self._n_delays(length)
         weights, delay = torch.topk(corr, top_k, dim=-1)
         # update corr
         tmp_corr = torch.softmax(weights, dim=-1)
@@ -147,7 +151,7 @@ class AutoCorrelation(AttentionOperator):
         q_fft = torch.fft.rfft(q.permute(0, 2, 3, 1).contiguous(), dim=-1)
         k_fft = torch.fft.rfft(k.permute(0, 2, 3, 1).contiguous(), dim=-1)
         res = q_fft * torch.conj(k_fft)
-        corr = torch.fft.irfft(res, dim=-1)
+        corr = torch.fft.irfft(res, n=L, dim=-1)  # without n an odd length would lose its last delay
 
         # time delay agg
         if self.training:
