@@ -9,11 +9,13 @@ import click
 
 from ..agent_contract import machine_requested, record_error
 from ..workflows.backtest_presentation import echo_json
-from .options import JSON_OPTION
+from .options import JSON_OPTION, check_run_task
 
 
 @click.command(help="Show selection progress without reading training logs")
-@click.option("--run", "output", required=True, type=click.Path(file_okay=False, path_type=Path))
+@click.option(
+    "--run", "output", required=True, callback=check_run_task, type=click.Path(file_okay=False, path_type=Path)
+)
 @JSON_OPTION
 def status(output, json_output):
     json_output = json_output or machine_requested()

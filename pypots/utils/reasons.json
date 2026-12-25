@@ -1523,6 +1523,11 @@
       "retired": false,
       "module": "pypots/cli/backtest/payloads.py",
       "fix_variants": {
+        "task": {
+          "when": "The run belongs to another task.",
+          "fix": "Use the backtest subcommand named in the message with the same --run directory.",
+          "requires_approval": false
+        },
         "restore": {
           "when": "A deciding record or its binding cannot be verified.",
           "fix": "Restore the original sealed records and verify the run before relying on its stage.",

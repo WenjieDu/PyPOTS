@@ -1094,22 +1094,6 @@
       "compact": "tests/cli/test_model_payloads.py::test_model_payload[unknown-model-compact]"
     },
     {
-      "command": "model profile",
-      "variant": "capabilities",
-      "outcome": "ok",
-      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[capabilities-in-process]",
-      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[capabilities-subprocess]",
-      "compact": "tests/cli/test_model_payloads.py::test_model_payload[capabilities-compact]"
-    },
-    {
-      "command": "model profile",
-      "variant": "unknown-profile",
-      "outcome": "error",
-      "in-process": "tests/cli/test_model_payloads.py::test_model_payload[unknown-profile-in-process]",
-      "subprocess": "tests/cli/test_model_payloads.py::test_model_payload[unknown-profile-subprocess]",
-      "compact": "tests/cli/test_model_payloads.py::test_model_payload[unknown-profile-compact]"
-    },
-    {
       "command": "model config",
       "variant": "inline",
       "outcome": "ok",
@@ -1471,20 +1455,6 @@
       },
       "compact": {
         "unreachable": "model describe publishes its result or refuses without adding questions. Missing required options are usage controls."
-      }
-    },
-    {
-      "command": "model profile",
-      "variant": "all",
-      "outcome": "needs_input",
-      "in-process": {
-        "unreachable": "model profile publishes its result or refuses without adding questions. Missing required options are usage controls."
-      },
-      "subprocess": {
-        "unreachable": "model profile publishes its result or refuses without adding questions. Missing required options are usage controls."
-      },
-      "compact": {
-        "unreachable": "model profile publishes its result or refuses without adding questions. Missing required options are usage controls."
       }
     },
     {

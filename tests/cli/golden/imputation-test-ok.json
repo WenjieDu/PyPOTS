@@ -106,7 +106,9 @@
       "pattern": "points",
       "rate": 0.5,
       "seed": 2024,
-      "block_length": null
+      "block_length": null,
+      "context": "retrospective",
+      "delay": 0
     },
     "candidates": [
       {

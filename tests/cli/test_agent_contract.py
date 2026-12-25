@@ -40,7 +40,7 @@ def assert_response(result, path, status, exit_code):
 
 @pytest.fixture(autouse=True)
 def isolated_home(monkeypatch, tmp_path):
-    for name in ("HOME", "USERPROFILE", "TIMESERIES_AI_HOME", "PYPOTS_HOME"):
+    for name in ("HOME", "USERPROFILE", "TIMESERIESAI_HOME", "PYPOTS_HOME"):
         monkeypatch.setenv(name, str(tmp_path))
 
 

@@ -118,7 +118,7 @@ attributes when saving. Record actual completed epochs and steps and the
 selection metric, split and direction. In particular:
 
 * config: max_epochs, training_time_limit (seconds or null), batch_size,
-  random_seed, optimizer, lr_scheduler,
+  random_seed (last seed passed to ``set_random_seed`` before training, or null if never called), optimizer, lr_scheduler,
   initial_learning_rates (observed optimizer parameter-group learning rates),
   training_loss, validation_metric, early_stopping (enabled, original
   patience, min_delta if supported), amp_enabled, deterministic.

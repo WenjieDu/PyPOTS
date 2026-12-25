@@ -24,8 +24,6 @@ CASES = {
     "documented": "model describe --task imputation --name SAITS",
     "undocumented": "model describe --task imputation --name BRITS",
     "unknown-model": "model describe --task forecasting --name Absent",
-    "capabilities": "model profile --task forecasting --name DLinear",
-    "unknown-profile": "model profile --task forecasting --name Absent",
     "inline": "model config --task forecasting --name DLinear",
     "template": "model config --task forecasting --name DLinear --output template.json",
     "yaml": "model config --task forecasting --name DLinear --output ../template.yaml",
@@ -64,7 +62,6 @@ CASES = {
 }
 ERRORS = {
     "unknown-model",
-    "unknown-profile",
     "extension",
     "legacy-invalid",
     "unchecked-invalid",

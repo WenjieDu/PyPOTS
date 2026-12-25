@@ -10,7 +10,14 @@ import numpy as np
 from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation.anomaly import build_plan, build_positions, rank_csv
 from ai4ts.evaluation.anomaly_bootstrap import plan_bootstrap as validate_bootstrap
-from ai4ts.evaluation.receipts import artifact_hashes, read_json, read_receipts, write_json, write_manifest
+from ai4ts.evaluation.receipts import (
+    artifact_hashes,
+    read_json,
+    read_receipts,
+    require_plan_kind,
+    write_json,
+    write_manifest,
+)
 from ai4ts.evaluation.tables import prediction_table, write_tables
 
 from pypots.utils.refusals import invalid_overrides, refusal, resume_variant
@@ -64,6 +71,7 @@ def select(
     """Prepare positions and fit all requested candidates on the validation side."""
     source, output = Path(source).resolve(), Path(output).resolve()
     plan = build_plan(source) if plan is None else plan
+    require_plan_kind(plan, "anomaly")
     external, configs = external or {}, configs or {}
     names = [*external, *candidates]
     if (
@@ -128,6 +136,7 @@ def select(
         state = {
             "source": str(source),
             "mode": plan["mode"],
+            "task": "anomaly_detection",
             "identity": identity,
             "configs": configs,
             "commands": [list(command)],
@@ -188,8 +197,8 @@ def select(
             "plan": plan,
             "candidates": rows,
             "budget": {
-                "seconds": budget_seconds,
-                "used_seconds": budget_seconds - remaining,
+                "budget_seconds": budget_seconds,
+                "budget_used_seconds": budget_seconds - remaining,
                 **soft_budget_fields(remaining),
             },
         }
@@ -199,5 +208,5 @@ def select(
             result["message"] = "Accuracy cannot be measured without labels."
         receipt = write_tables(output / "val_anomaly_scores.csv", positions, tables)
         write_json(output / "selection.json", result)
-        write_manifest(output, state, None, [], receipt, protocol="anomaly")
+        write_manifest(output, state, None, [], receipt)
         return result

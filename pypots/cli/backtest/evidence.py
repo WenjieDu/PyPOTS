@@ -128,7 +128,7 @@ def _started(run, task, evidence):
         for line in stream:
             event = json.loads(line)
             datetime.fromisoformat(event["timestamp"])
-            spent = event["budget_seconds_used"]
+            spent = event["budget_used_seconds"]
             require(type(spent) in (int, float) and math.isfinite(spent) and spent >= 0, "selection progress")
             if (
                 task == "forecast"
@@ -184,14 +184,12 @@ def _receipt(task, plan, value, *, selected=None):
     winner = value["selected_method"]
     if testing:
         require(
-            winner == selected["selected_method"]
-            and value["status"] == ("completed" if task == "forecast" else "tested"),
+            winner == selected["selected_method"] and value["status"] == "tested",
             "test winner",
         )
     else:
-        cap, used = ("budget_seconds", "budget_seconds_used") if task == "forecast" else ("seconds", "used_seconds")
-        require(_positive(value["budget"][cap]), "selection budget")
-        validate(schema["budget_used_seconds"], value["budget"][used])
+        require(_positive(value["budget"]["budget_seconds"]), "selection budget")
+        validate(schema["budget_used_seconds"], value["budget"]["budget_used_seconds"])
     if task == "forecast":
         if testing:
             metrics = schema["metrics"]
@@ -366,8 +364,7 @@ def inspect(run, task, evidence):
     evidence["checking"] = "selection.json", "selection"
     selection = read(run / "selection.json", digest)
     require(
-        selection["budget"]["budget_seconds" if task == "forecast" else "seconds"]
-        == state["identity"]["budget_seconds"],
+        selection["budget"]["budget_seconds"] == state["identity"]["budget_seconds"],
         "budget binding",
     )
     if task == "forecast":

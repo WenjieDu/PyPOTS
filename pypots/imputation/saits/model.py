@@ -326,7 +326,7 @@ class SAITS(BaseNNImputer):
 
         diagonal_attention_mask :
             Whether to apply a diagonal attention mask to the self-attention mechanism in the testing stage.
-            Leave it as None to use the setting the model was built and trained with.
+            By default, prediction uses the constructor's ``diagonal_attention_mask`` setting.
 
         Returns
         -------

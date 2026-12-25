@@ -128,7 +128,11 @@ def _record_error(record, status, error):
 
 
 def soft_budget_fields(seconds_left):
-    return {"policy": "finish_current_epoch", "overrun_seconds": max(0.0, -seconds_left)}
+    return {
+        "remaining_seconds": max(0.0, seconds_left),
+        "policy": "finish_current_epoch",
+        "overrun_seconds": max(0.0, -seconds_left),
+    }
 
 
 def budget_summary(budget_seconds, seconds_left, records):
@@ -140,7 +144,6 @@ def budget_summary(budget_seconds, seconds_left, records):
         "training_seconds_used": sum(
             trial.get("training_seconds", 0.0) for row in records for trial in row.get("trials", (row,))
         ),
-        "budget_seconds_used": budget_seconds - seconds_left,
-        "seconds_remaining": max(seconds_left, 0.0),
+        "budget_used_seconds": budget_seconds - seconds_left,
         "stop_reasons": {reason: counts[reason] for reason in STOP_REASONS},
     }

@@ -14,10 +14,12 @@ DEFAULT_EPOCHS = 100
 DEFAULT_PATIENCE = 10
 
 
-def candidate_variants(plan, targets_only):
+def candidate_variants(plan, input_variants):
+    if input_variants not in ("auto", "both", "full", "targets", "scheduled"):
+        raise ValueError("Choose auto, both, full, targets or scheduled for input_variants.")
     has_covariates = plan["preview"]["train"]["X_shape"][-1] != len(plan["parameters"]["targets"])
-    variants = [] if targets_only == "only" else ["full"]
-    if targets_only in ("on", "only", "scheduled") or (targets_only == "auto" and has_covariates):
+    variants = [] if input_variants == "targets" else ["full"]
+    if input_variants in ("both", "targets", "scheduled") or (input_variants == "auto" and has_covariates):
         variants.append("targets_only")
     return variants
 
@@ -29,17 +31,17 @@ def validate_candidates(
     candidates,
     *,
     configs=None,
-    targets_only="auto",
+    input_variants="auto",
     device="cpu",
     seed=2024,
     max_epochs=DEFAULT_EPOCHS,
     variant_schedule=None,
 ):
     """Validate forecast constructors for their planned input variants."""
-    schedule = scheduled_inputs(plan, candidates, targets_only, variant_schedule)
+    schedule = scheduled_inputs(plan, candidates, input_variants, variant_schedule)
     if not candidates:
         return
-    variants = candidate_variants(plan, targets_only)
+    variants = candidate_variants(plan, input_variants)
     train, val, _ = prepare_validation(source, plan)
     splits, properties = _candidate_inputs(train, val, variants)
     for name in candidates:

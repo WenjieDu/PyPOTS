@@ -11,7 +11,15 @@ from pathlib import Path
 import numpy as np
 from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation.classification_bootstrap import plan_bootstrap
-from ai4ts.evaluation.receipts import check_artifacts, read_json, read_receipts, write_bytes, write_json, write_manifest
+from ai4ts.evaluation.receipts import (
+    check_artifacts,
+    read_json,
+    read_receipts,
+    require_plan_kind,
+    write_bytes,
+    write_json,
+    write_manifest,
+)
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
 from pypots.utils.refusals import invalid_overrides, refusal, resume_variant
@@ -65,6 +73,7 @@ def select(
     """Fit requested candidates and compare them on the frozen validation role."""
     source, plan_path, output = (Path(item).resolve() for item in (source, plan_path, output))
     plan = read_json(plan_path)
+    require_plan_kind(plan, "sample")
     if plan["protocol"] != task or (seed is not None and seed != plan["seed"]):
         raise ValueError("The task and seed must agree with the sample plan.")
     explicit_bootstrap = bootstrap is not None or block is not None or independent_samples
@@ -111,7 +120,7 @@ def select(
         "max_epochs": max_epochs,
         "budget_seconds": budget_seconds,
     }
-    state = {"source": str(source), "identity": identity, "configs": configs}
+    state = {"task": task, "source": str(source), "identity": identity, "configs": configs}
     with lock_run(output, resume) as state_path:
         require_selection_open(output)
         bound_plan = output / "plan.json"
@@ -164,7 +173,7 @@ def select(
                 name, root, positions, evaluate=evaluate, metadata=metadata, seconds=seconds
             )
             used += row["elapsed_seconds"]
-            progress(output, row["status"], name, budget_seconds_used=used)
+            progress(output, row["status"], name, budget_seconds=budget_seconds, budget_used_seconds=used)
             rows.append(row)
             if table is not None:
                 tables[name] = table
@@ -182,11 +191,15 @@ def select(
             "sample_count": len(positions.ids),
             "candidates": ranked,
             "ineligible_models": ineligible_models(task),
-            "budget": {"seconds": budget_seconds, "used_seconds": used, **soft_budget_fields(budget_seconds - used)},
+            "budget": {
+                "budget_seconds": budget_seconds,
+                "budget_used_seconds": used,
+                **soft_budget_fields(budget_seconds - used),
+            },
         }
         if "bootstrap" in state:
             result["bootstrap"] = state["bootstrap"]
         receipt = write_tables(output / "val_predictions.csv", positions, tables)
         write_json(output / "selection.json", result)
-        write_manifest(output, state, None, [], receipt, protocol=task)
+        write_manifest(output, state, None, [], receipt)
         return result

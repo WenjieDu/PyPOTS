@@ -60,8 +60,7 @@ def render_report(output, *, validation_only=False):
             ("point_pr_auc", "Point PR-AUC"),
             ("point_f1", "Point F1"),
         ]
-        if plan["version"] >= 2:
-            metric_fields.append(("composite_f1", "Composite F1"))
+        metric_fields.append(("composite_f1", "Composite F1"))
         metric_fields.append(("threshold", "Threshold"))
     else:
         lines += [
@@ -97,25 +96,6 @@ def render_report(output, *, validation_only=False):
                 status,
             ]
             lines.append("| " + " | ".join(cells) + " |")
-        if mode == "point":
-            prefix = "legacy_" if plan["version"] >= 2 else ""
-            lines += [
-                "",
-                "### Event metrics",
-                "",
-                (
-                    "An event counts as found once one of its rows is flagged. Each run of rows flagged by mistake is one "
-                    "false alarm, however long it is."
-                ),
-                "",
-                "| Candidate | Event PR-AUC | Event F1 |",
-                "| --- | ---: | ---: |",
-            ]
-            for row in result["candidates"]:
-                metrics = row.get("metrics", {})
-                pr_auc = _metric(metrics.get(prefix + "event_pr_auc"))
-                f1 = _metric(metrics.get(prefix + "event_f1"))
-                lines.append(f"| {row['method']} | {pr_auc} | {f1} |")
         for row in result["candidates"]:
             if result is selection:
                 models = row.get("details", {}).get("models", ())

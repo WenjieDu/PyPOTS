@@ -35,17 +35,12 @@ def report_check():
 
 
 def _budget(source):
-    names = {
-        "seconds": "budget_seconds",
-        "used_seconds": "budget_used_seconds",
-        "budget_seconds_used": "budget_used_seconds",
-        "policy": "budget_policy",
-        "seconds_remaining": "remaining_seconds",
-    }
     return {
-        names.get(k, k): v
-        for k, v in source.items()
-        if k in names or k in ("budget_seconds", "training_seconds_used", "overrun_seconds", "stop_reasons")
+        "budget_seconds": source["budget_seconds"],
+        "budget_used_seconds": source["budget_used_seconds"],
+        "budget_policy": source["policy"],
+        "overrun_seconds": source["overrun_seconds"],
+        **pick(source, ("training_seconds_used", "remaining_seconds", "stop_reasons")),
     }
 
 
@@ -96,7 +91,7 @@ def task_result(source, task):
     if "sample_count" in source:
         data["n_samples"] = source["sample_count"]
     if "budget" in source:
-        data.update(_budget(source["budget"]))
+        data.update(pick(_budget(source["budget"]), fields(task, "show")))
     if "comparison" in source:
         data["comparisons"] = _comparisons(source["comparison"])
     for key in ("ineligible_models", "excluded_methods"):

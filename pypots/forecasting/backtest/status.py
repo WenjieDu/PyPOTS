@@ -54,7 +54,7 @@ def _run_status(run, *, machine):
                     last_error = {"method": method, "message": last["message"] if machine else last["message"][:300]}
     finished = manifest.get("selection_status") == "completed"
     running = not finished and _select_running(run)
-    elapsed = last.get("budget_seconds_used", 0)
+    elapsed = last.get("budget_used_seconds", 0)
     if running and last.get("timestamp"):
         elapsed += max(0, (datetime.now(timezone.utc) - datetime.fromisoformat(last["timestamp"])).total_seconds())
     return {

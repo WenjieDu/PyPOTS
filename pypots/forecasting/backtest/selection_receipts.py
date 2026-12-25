@@ -67,6 +67,7 @@ def read_selection_run(output, state_path, resume, identity, source, baselines_o
         read_json(state_path)
         if resume
         else {
+            "task": "forecasting",
             "identity": identity,
             "candidates": {},
             "commands": [],
@@ -140,7 +141,7 @@ def selection_protocol(plan, train, registry, positions, identity, orchestrator_
         "seasonal_period": identity["seasonal_period"],
         "budget_seconds": identity["budget_seconds"],
         "max_epochs": identity["max_epochs"],
-        "tune_trials": identity["tune_trials"],
+        "hpo_trials": identity["hpo_trials"],
         "seed": identity["seed"],
         "device": identity["device"],
     }

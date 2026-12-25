@@ -126,12 +126,11 @@ Model capabilities
 
 Model class docstrings supply the ``data.capabilities`` list. Match the exact
 ``capability`` and read its ``value`` and ``note``. An empty list means no
-declaration. ``model profile`` returns only these rows for a task and model.
+declaration.
 
 .. code-block:: bash
 
    pypots-cli model describe --task forecasting --name FITS --json
-   pypots-cli model profile --task forecasting --name FITS --json
 
 Every model with a ``Capabilities`` section declares ``training``:
 ``from_scratch``, ``pretrained_finetune`` (including frozen backbones with
@@ -684,6 +683,8 @@ null with a reason.
 Forecasting backtest
 --------------------
 
+Saved runs record absolute source paths, so anyone verifying a run needs the sources at those same paths.
+
 Start with a ready AI4TS forecasting plan and the source CSV bound to that
 plan. ``select`` trains candidates using the plan's training and validation
 windows and ranks their raw-unit validation macro MAE against persistence
@@ -800,7 +801,7 @@ directory or benchmark artifact directory when one is provided. Otherwise it
 is written next to the output file or configuration.
 
 Use ``--resume`` with the original inputs and settings to reuse completed
-candidates. Optional ``--tune_trials N`` selects the best trial for each
+candidates. Optional ``--hpo_trials N`` selects the best trial for each
 candidate and input variant by the same validation macro MAE. Supply
 ``--search_space space.yaml`` to override the defaults. The file maps model
 parameters or optimizer ``lr`` to Optuna distributions. This example searches
@@ -856,9 +857,9 @@ epoch-boundary stopping. It assumes no patience stops. Training uses the
 live wall clock, so it can pass on different amounts of unused time.
 Loader startup and epoch-level work such as best-checkpoint selection can
 still affect measured epochs. A later
-``select`` can use the estimate directory. Use ``--targets_only only`` to run
-just the target-only variant and ``--targets_only off`` to run just the full
-variant. For a newly declared known-future plan, ``--targets_only scheduled``
+``select`` can use the estimate directory. Use ``--input_variants targets`` to run
+just the target-only variant and ``--input_variants full`` to run just the full
+variant. For a newly declared known-future plan, ``--input_variants scheduled``
 uses a versioned per-model schedule: DLinear, TEFN, FITS and SegRNN use
 ``targets_only``; ModernTCN uses ``full`` and keeps
 ``apply_nonstationary_norm`` on. Other included models retain both variants. The schedule is bound

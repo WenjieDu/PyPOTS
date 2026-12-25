@@ -20,7 +20,7 @@ def _inconclusive_candidates(records, args, output):
         while destination.exists():
             destination = output.with_name(f"{output.name}-{name}-{variant}-retry-{suffix}")
             suffix += 1
-        retry = ["--candidates", name, "--targets_only", "only" if variant == "targets_only" else "off"]
+        retry = ["--candidates", name, "--input_variants", "targets" if variant == "targets_only" else "full"]
         retry.extend(("--output_dir", str(destination)))
         suggestions.append(
             {
@@ -57,6 +57,6 @@ def _next_steps(available, tried, variants, properties, splits, device, seed, ma
             del model
     return {
         "untried_eligible_models": sorted(eligible, key=lambda row: row["estimated_seconds"]),
-        "tuning": "Use --tune_trials 10 in a new --output_dir to optimize validation macro MAE.",
+        "tuning": "Use --hpo_trials 10 in a new --output_dir to optimize validation macro MAE.",
         "budget": "Increase --budget_seconds in a new run to try higher-cost configurations.",
     }

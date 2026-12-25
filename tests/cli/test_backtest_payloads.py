@@ -133,9 +133,15 @@ def _identity(data, run, stage):
     elif stage:
         m = _read(run / "manifest.json")
         assert m["selection_status"] == "completed"
+        assert m["task"] == _read(run / "run.json")["task"]
         assert m["artifacts"]["selection.json"] == _digest(run / "selection.json")
         selected = _read(run / "selection.json")
+        assert {"budget_seconds", "budget_used_seconds", "remaining_seconds"} <= selected["budget"].keys()
+        if (run / "progress.jsonl").exists():
+            for line in (run / "progress.jsonl").read_text().splitlines():
+                assert {"budget_seconds", "budget_used_seconds", "remaining_seconds"} <= json.loads(line).keys()
         if stage == "tested":
+            assert _read(run / "test.json")["status"] == "tested"
             a = m["test_access"][m["active_test"]]
             assert a["status"] == "completed" and not a.get("exploratory")
             assert a["selection_sha256"] == m["artifacts"]["selection.json"]

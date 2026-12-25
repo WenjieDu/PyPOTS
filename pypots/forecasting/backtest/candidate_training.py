@@ -32,7 +32,7 @@ def _evaluate_candidate(
     max_epochs,
     remaining,
     emit,
-    tune_trials,
+    hpo_trials,
     tuning_space,
     selection_metric,
     *,
@@ -62,7 +62,7 @@ def _evaluate_candidate(
             record["status"] = "over_budget"
         else:
             measure(record, name, config, splits, device, seed, max_epochs)
-            if tune_trials:
+            if hpo_trials:
                 write_json(
                     anchor_receipt,
                     {
@@ -104,11 +104,11 @@ def _evaluate_candidate(
                 build=build,
             )
 
-        if tune_trials:
+        if hpo_trials:
             config = _tune_candidate(
                 record,
                 config,
-                tune_trials,
+                hpo_trials,
                 tuning_space,
                 name,
                 splits,
@@ -126,7 +126,7 @@ def _evaluate_candidate(
             write_json(staging / "config.json", config)
         else:
             fit(record, config, staging)
-    elif tune_trials:
+    elif hpo_trials:
         record["trials"] = []
 
     _record_cost(record)

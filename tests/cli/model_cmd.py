@@ -178,16 +178,9 @@ if __name__ == "__main__":
     unittest.main()
 
 
-def test_capabilities_profile_and_text():
+def test_capabilities_text():
     runner = CliRunner()
     args = ["--task", "forecasting", "--name", "FITS"]
-    result = runner.invoke(cli, ["model", "profile", *args, "--json"])
-    assert result.exit_code == 0, result.output
-    assert load_child(result.stdout)["data"] == {
-        "capabilities": [
-            {"capability": k, **v} for k, v in describe_model("forecasting", "FITS")["capabilities"].items()
-        ]
-    }
     result = runner.invoke(cli, ["model", "describe", *args])
     assert result.exit_code == 0, result.output
     assert result.output.count("Capabilities:") == 1

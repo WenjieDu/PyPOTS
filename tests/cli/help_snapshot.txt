@@ -25,8 +25,7 @@ Commands:
   evaluate   Evaluate model predictions against ground truth
   hpo        Run hyperparameter optimization for a PyPOTS model via Optuna
   info       Display PyPOTS version, environment, and device information
-  model      Model facts and management: list, describe, profile, inspect,
-             config
+  model      Model facts and management: list, describe, inspect, config
   predict    Run predictions with a trained PyPOTS model
   recommend  Recommend model hyperparameters based on data properties
   train      Train a PyPOTS model from a YAML/JSON configuration file
@@ -34,12 +33,11 @@ Commands:
   Choose a model (agents: start here):
     pypots-cli model list --json                          models by task, with summaries
     pypots-cli model describe --task T --name M --json    parameters, references, data keys
-    pypots-cli model profile --task T --name M --json     alias for model describe capabilities
 
   Prepare data, train and evaluate:
     pypots-cli data prepare ...       CSV to model-ready H5 (with ai4ts-cli plans)
     pypots-cli recommend ...          hyperparameters from data properties
-    pypots-cli train / predict / evaluate / backtest / benchmark / tune
+    pypots-cli train / predict / evaluate / backtest / benchmark / hpo
     pypots-cli backtest select ...    compare forecasts and baselines on validation
 
   Assemble a network from blocks (forecasting, imputation):
@@ -495,11 +493,11 @@ Options:
   --configs DIRECTORY             YAML/JSON overrides
   --seasonal_period TEXT          Season length in observation steps or as a
                                   duration, such as 24h
-  --targets_only [auto|on|off|only|scheduled]
-                                  Use auto for covariate plans, on for both
-                                  variants, off for full, only for target-only
-                                  history, or scheduled for known leads.
-                                  [default: auto]
+  --input_variants [auto|both|full|targets|scheduled]
+                                  Use auto for covariate plans, both for both
+                                  variants, full for all inputs, targets for
+                                  target-only history, or scheduled for known
+                                  leads.  [default: auto]
   --budget_seconds FLOAT RANGE    Total wall-clock budget, split evenly across
                                   the remaining candidates and variants. A
                                   candidate stops at the end of the epoch in
@@ -517,7 +515,7 @@ Options:
   --estimate_only                 Probe candidates and write estimate.json
                                   without training
   --resume                        Reuse completed candidates from a matching run
-  --tune_trials INTEGER RANGE     Optuna trials per candidate and variant
+  --hpo_trials INTEGER RANGE      Optuna trials per candidate and variant
                                   [x>=1]
   --search_space FILE             Optuna YAML/JSON search space
   --json                          Emit only a compact JSON object on stdout
@@ -961,7 +959,7 @@ Options:
 
 Usage: pypots-cli model [OPTIONS] COMMAND [ARGS]...
 
-  Model facts and management: list, describe, profile, inspect, config
+  Model facts and management: list, describe, inspect, config
 
 Options:
   --json                Emit one JSON response.
@@ -973,7 +971,6 @@ Commands:
   describe  Show detailed information about a specific model
   inspect   Inspect a saved .pypots model file
   list      List available models, optionally filtered by task
-  profile   Alias for the capabilities in model describe
 
 Usage: pypots-cli model config [OPTIONS]
 
@@ -1027,19 +1024,6 @@ Options:
   --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
                                   Task type to filter models
   --json                          Emit a JSON array of model summaries
-  --detail-output FILE            Also write the full JSON response to this new
-                                  file.
-  --help                          Show this message and exit.
-
-Usage: pypots-cli model profile [OPTIONS]
-
-  Alias for the capabilities in model describe
-
-Options:
-  --task [imputation|classification|forecasting|anomaly_detection|clustering|representation]
-                                  [required]
-  --name TEXT                     [required]
-  --json
   --detail-output FILE            Also write the full JSON response to this new
                                   file.
   --help                          Show this message and exit.

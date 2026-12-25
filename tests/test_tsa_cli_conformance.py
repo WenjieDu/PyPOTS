@@ -69,12 +69,12 @@ def test_ai4ts_inherited_contract_respects_flag_shaped_operands():
         ("ai4ts-cli --json --detail-output=data version", "version"),
         ("agentictsa --detail-output forecast doctor", "doctor"),
         ("pypots-cli --json tune", "tune"),
-        ("pypots-cli model profile --json", "model profile"),
+        ("pypots-cli model describe --json", "model describe"),
         ("ai4ts-cli --unknown version", "version"),
         ("ai4ts-cli -- version", "version"),
         ("ai4ts-cli --json -- version", "version"),
         ("ai4ts-cli data --json -- inspect x.csv", "data inspect"),
-        ("pypots-cli --json -- model profile --task imputation", "model profile"),
+        ("pypots-cli --json -- model describe --task imputation", "model describe"),
         ("ai4ts-cli --json --", None),
         ("ai4ts-cli unknown version", None),
     ],
@@ -118,7 +118,7 @@ def test_the_walker_follows_option_arity_without_callbacks(monkeypatch, words, e
 
 def _child_command():
     return {"ai4ts": (["version"], "version"), "agentictsa": (["doctor"], "doctor"),
-                     "pypots": (["model", "profile", "--task", "imputation", "--name", "SAITS"], "model profile")}[OWN[0]]  # fmt: skip
+                     "pypots": (["model", "describe", "--task", "imputation", "--name", "SAITS"], "model describe")}[OWN[0]]  # fmt: skip
 
 
 @pytest.mark.parametrize("worker", [False, True], ids=["cli", "cli-with-non-cli-grandchild"])
@@ -178,7 +178,7 @@ def test_child_detail_name_can_be_a_command(tmp_path, group):
     if group and OWN[0] != "ai4ts":
         pytest.skip("AI4TS data group")
     name = {"ai4ts": "data", "pypots": "model", "agentictsa": "forecast"}[OWN[0]]
-    command = {"ai4ts": "version", "pypots": "model profile", "agentictsa": "doctor"}[OWN[0]]
+    command = {"ai4ts": "version", "pypots": "model describe", "agentictsa": "doctor"}[OWN[0]]
     args = ["--detail-output", name, *command.split()]
     if OWN[0] == "pypots":
         args.extend(["--task", "imputation", "--name", "SAITS"])

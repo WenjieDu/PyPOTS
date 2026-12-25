@@ -116,7 +116,7 @@ def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=DE
 def window_table(model, inputs, positions, scaler):
     """Convert the PyPOTS imputation result from model scale to protocol scale."""
     values = model.predict({"X": inputs})["imputation"]
-    extract = positions.from_queries if positions.settings.get("context") == "causal" else positions.from_windows
+    extract = positions.from_queries if positions.settings["context"] == "causal" else positions.from_windows
     return prediction_table(positions, extract(transform_values(values, scaler, inverse=True)))
 
 
@@ -144,7 +144,7 @@ def baseline_predictions(name, split, scaler):
 
 def baseline_tables(split, positions, scaler):
     """Evaluate the eligible PyPOTS baselines on SPLIT: the masked windows of a role, or its causal queries."""
-    if positions.settings.get("context") == "causal":
+    if positions.settings["context"] == "causal":
         inputs = transform_values(split.values, scaler)
         return {
             name: prediction_table(

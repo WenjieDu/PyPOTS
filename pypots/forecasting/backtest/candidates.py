@@ -238,7 +238,7 @@ def _check_probe_shape(forecast, expected, input_width):
     if actual[-1] == input_width and actual[-1] != expected[-1]:
         raise IneligibleCandidate(
             f"Forecasts every input feature (shape {actual}, expected {expected}). "
-            "Try target-only inputs with backtest select --targets_only only, or supply a target-only training H5 to recommend."
+            "Try target-only inputs with backtest select --input_variants targets, or supply a target-only training H5 to recommend."
         )
     raise ValueError(
         f"Forecast shape {actual} does not match target shape {expected}. "

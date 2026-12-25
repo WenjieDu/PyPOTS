@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 
 import numpy as np
+from ai4ts.data_protocols.contracts.fingerprints import content_sha256
 from ai4ts.evaluation.anomaly import build_plan
 from ai4ts.evaluation.samples import create_plan
 
@@ -37,7 +38,7 @@ def test_training_declaration_producers(tmp_path):
         "candidates": None,
         "configs": None,
         "period": None,
-        "targets_only": "auto",
+        "input_variants": "auto",
         "budget_seconds": float("nan"),
         "max_epochs": None,
         "device": "cpu",
@@ -48,24 +49,27 @@ def test_training_declaration_producers(tmp_path):
         "baselines_only": True,
     }
     witness(lambda: forecast_select(**args), "budget_seconds", "finite_positive", 0)
+    ingestion = {"version": 2}
+    plan.write_text(json.dumps({**ingestion, "sha256": content_sha256(ingestion)}))
     witness(lambda: impute_select(source, plan, output, max_epochs=0), "max_epochs", "positive_integer", 1)
     witness(
         lambda: impute_select(source, plan, output, budget_seconds=float("inf")), "budget_seconds", "finite_positive", 0
     )
+    anomaly_plan = {"schema": "timeseries-anomaly-plan-v1"}
     witness(
-        lambda: anomaly_select(source, output, plan={}, candidates=["X"], window=1, max_epochs=0),
+        lambda: anomaly_select(source, output, plan=anomaly_plan, candidates=["X"], window=1, max_epochs=0),
         "window",
         "positive_integer",
         2,
     )
     witness(
-        lambda: anomaly_select(source, output, plan={}, candidates=["X"], max_epochs=True),
+        lambda: anomaly_select(source, output, plan=anomaly_plan, candidates=["X"], max_epochs=True),
         "max_epochs",
         "positive_integer",
         1,
     )
     witness(
-        lambda: anomaly_select(source, output, plan={}, candidates=["X"], budget_seconds=float("nan")),
+        lambda: anomaly_select(source, output, plan=anomaly_plan, candidates=["X"], budget_seconds=float("nan")),
         "budget_seconds",
         "finite_positive",
         0,

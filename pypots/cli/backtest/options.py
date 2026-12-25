@@ -10,8 +10,47 @@ import click
 
 from pypots.utils.refusals import refusal
 
+
+def check_run_task(ctx, param, output):
+    if output is None or ctx.resilient_parsing:
+        return output
+    commands = {
+        "forecasting": "backtest",
+        "imputation": "imputation",
+        "anomaly_detection": "anomaly",
+        "classification": "classification",
+        "clustering": "clustering",
+    }
+    expected = next(task for task, name in commands.items() if name == ctx.parent.command.name)
+    for record in ("run.json", "manifest.json"):
+        path = output / record
+        if not path.is_file():
+            continue
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        actual = data.get("task") if isinstance(data, dict) else None
+        if isinstance(actual, str) and actual in commands and actual != expected:
+            group = "" if actual == "forecasting" else " " + commands[actual]
+            verb = "show" if ctx.command.name == "status" else ctx.command.name
+            raise refusal(
+                click.ClickException(
+                    f"This run is for {actual}. This command expects {expected}. Use pypots-cli backtest{group} {verb}."
+                ),
+                "BACKTEST_RECORD_INVALID",
+                variant="task",
+                details={"record": record, "check": "binding"},
+            )
+    return output
+
+
 RUN_OPTION = click.option(
-    "--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path)
+    "--run",
+    "output",
+    required=True,
+    type=click.Path(exists=True, file_okay=False, path_type=Path),
+    callback=check_run_task,
 )
 JSON_OPTION = click.option("--json", "json_output", is_flag=True, help="Emit only a compact JSON object on stdout")
 

@@ -53,8 +53,6 @@
           "points": 24,
           "positive_points": 1,
           "events": 1,
-          "legacy_event_pr_auc": 1.0,
-          "legacy_event_f1": 1.0,
           "point_precision": 1.0,
           "events_found": 1,
           "composite_f1": 1.0
@@ -63,6 +61,7 @@
     ],
     "unstable": {
       "plan": {
+        "schema": "timeseries-anomaly-plan-v1",
         "version": 2,
         "source_sha256": "caf06f29cf39b551ec81ac030c33183b8ef4398cf68fa675b7019e1b4332873b",
         "mode": "point",

@@ -47,8 +47,8 @@
     "scaler_sha256": "15d546300b3ab99faeaa546ad0e9af73e68d5fcfc1280a27e3715e063ce4873c",
     "budget_seconds": 1800.0,
     "budget_used_seconds": "<time>",
-    "budget_policy": "finish_current_epoch",
     "overrun_seconds": 0.0,
+    "budget_policy": "finish_current_epoch",
     "bootstrap": {
       "scheme": "shared_time_blocks",
       "seed": 2024,
@@ -61,7 +61,9 @@
       "pattern": "points",
       "rate": 0.5,
       "seed": 2024,
-      "block_length": null
+      "block_length": null,
+      "context": "retrospective",
+      "delay": 0
     },
     "candidates": [
       {

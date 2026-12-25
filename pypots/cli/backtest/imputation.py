@@ -14,11 +14,8 @@ from pypots.utils.refusals import refusal
 
 from ..agent_contract import publish, verification_failure
 from ..workflows.configuration import load_config
-from .options import DEVICE, EXPLORATORY, EXPLORATORY_REASON, MAX_EPOCHS, RETRY, SELECT_OUTPUT, test_mode
+from .options import DEVICE, EXPLORATORY, EXPLORATORY_REASON, MAX_EPOCHS, RETRY, RUN_OPTION, SELECT_OUTPUT, test_mode
 
-RUN_OPTION = click.option(
-    "--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path)
-)
 JSON_OPTION = click.option("--json", "json_output", is_flag=True)
 
 

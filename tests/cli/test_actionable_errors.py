@@ -22,7 +22,6 @@ from pypots.utils.tsa_cli_core import load_child
             "--dataset beijing_air_quality --pattern point --rate 0.1",
         ),
         (["data", "load", "--dataset", "beijing_air_quality", "--preprocessing", "standard-v1"], "Set --output_dir"),
-        (["model", "profile", "--task", "bogus", "--json"], "is not one of 'imputation'"),
         (
             ["model", "describe", "--task", "forecasting", "--name", "Bogus", "--json"],
             "pypots-cli model list --task forecasting",
@@ -109,7 +108,7 @@ def test_candidate_and_tuning_remedies():
     from pypots.forecasting.dlinear import DLinear
     from pypots.hpo import _create_sampler as create_sampler
 
-    with pytest.raises(IneligibleCandidate, match="--targets_only only"):
+    with pytest.raises(IneligibleCandidate, match="--input_variants targets"):
         _check_probe_shape(np.zeros((2, 2, 3)), (2, 2, 1), 3)
     with pytest.raises(IneligibleCandidate, match="Use DLinear"):
         build_candidate("CSDI", {}, {}, "cpu", 1)

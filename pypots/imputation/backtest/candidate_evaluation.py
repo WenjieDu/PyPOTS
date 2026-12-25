@@ -46,7 +46,7 @@ def _measure_external(method, adapter, train, split, positions, scaler):
     record = _record(method, "fitted", **adapter.metadata)
     values = (
         positions.from_queries(predict_fitted_queries(adapter, train, split))
-        if positions.settings.get("context") == "causal"
+        if positions.settings["context"] == "causal"
         else positions.from_windows(adapter.predict(train, split))
     )
     table = prediction_table(positions, values)
@@ -77,7 +77,12 @@ def _train_one(name, folder, train, val, positions, scaler, state, seconds, used
             model = build_model(cls, config, device, seed, max(1, int(seconds)))
             model._backtest_budget_remaining = lambda: seconds - (monotonic() - started)
             model._epoch_callback = lambda epoch: progress(
-                folder.parents[1], "epoch", name, epoch=epoch, budget_seconds_used=used + monotonic() - started
+                folder.parents[1],
+                "epoch",
+                name,
+                epoch=epoch,
+                budget_seconds=settings["budget_seconds"],
+                budget_used_seconds=used + monotonic() - started,
             )
             model.fit(train, val)
             table = window_table(model, val["X"], positions, scaler)
@@ -101,7 +106,9 @@ def _train_one(name, folder, train, val, positions, scaler, state, seconds, used
             (folder / name_to_remove).unlink(missing_ok=True)
     record["elapsed_seconds"] = monotonic() - started
     used += record["elapsed_seconds"]
-    progress(folder.parents[1], record["status"], name, budget_seconds_used=used)
+    progress(
+        folder.parents[1], record["status"], name, budget_seconds=settings["budget_seconds"], budget_used_seconds=used
+    )
     write_json(folder / "result.json", {**record, "artifact_hashes": artifact_hashes(folder, ("result.json",))})
     return record, table, used
 

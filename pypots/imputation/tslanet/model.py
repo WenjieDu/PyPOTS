@@ -57,27 +57,11 @@ class TSLANet(BaseNNImputer):
     dropout :
         The dropout rate for the model.
 
-    ORT_weight :
-        The weight for the ORT loss, the same as SAITS.
-
-    MIT_weight :
-        The weight for the MIT loss, the same as SAITS.
-
-    apply_nonstationary_norm :
-        Whether to remove the mean and standard deviation of each input window before the network and to restore
-        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
-        Decision parameter: keep True unless the level or scale of a window tells the model something it needs. If
-        uncertain, compare both on validation data before searching other settings.
-
     batch_size :
         The batch size for training and evaluating the model.
 
     epochs :
         The number of epochs for training the model.
-
-    pretrain_epochs :
-        The number of epochs for pretraining the model on masked patches, before the training epochs.
-        Suggested tuning range: 2 to 20 (linear).
 
     patience :
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
@@ -126,6 +110,22 @@ class TSLANet(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    ORT_weight :
+        The weight for the ORT loss, the same as SAITS.
+
+    MIT_weight :
+        The weight for the MIT loss, the same as SAITS.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        Decision parameter: keep True unless the level or scale of a window tells the model something it needs. If
+        uncertain, compare both on validation data before searching other settings.
+
+    pretrain_epochs :
+        The number of epochs for pretraining the model on masked patches, before the training epochs.
+        Suggested tuning range: 2 to 20 (linear).
     """
 
     def __init__(
@@ -137,12 +137,8 @@ class TSLANet(BaseNNImputer):
         d_embedding: int,
         mask_ratio: float = 0.4,
         dropout: float = 0.15,
-        ORT_weight: float = 1,
-        MIT_weight: float = 1,
-        apply_nonstationary_norm: bool = True,
         batch_size: int = 32,
         epochs: int = 100,
-        pretrain_epochs: int = 10,
         patience: int | None = None,
         training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
@@ -153,6 +149,10 @@ class TSLANet(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        ORT_weight: float = 1,
+        MIT_weight: float = 1,
+        apply_nonstationary_norm: bool = True,
+        pretrain_epochs: int = 10,
     ):
         super().__init__(
             training_loss=training_loss,

@@ -34,8 +34,8 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
         selection, _, _ = read_receipts(output, selection=True)
         state = read_json(output / "run.json")
         identity = state["identity"]
-        for setting, default in (("context", "retrospective"), ("delay", 0)):
-            if state["holdout"].get(setting, default) != selection["holdout"].get(setting, default):
+        for setting in ("context", "delay"):
+            if state["holdout"][setting] != selection["holdout"][setting]:
                 raise refusal(
                     ValueError("Test requires the context and delay recorded during selection."),
                     "TEST_SETTINGS_MISMATCH",

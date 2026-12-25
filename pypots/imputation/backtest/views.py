@@ -32,7 +32,7 @@ def _answer(tested):
         f"In the test period, known values were hidden and then filled in. The values of `{name}` were off by "
         f"{', '.join(errors[:5])}{more} on average, in the units of the data."
     )
-    causal = tested["holdout"].get("context") == "causal"
+    causal = tested["holdout"]["context"] == "causal"
     simple = {
         "LOCF": "repeats the last value",
         "Lerp": "draws a straight line across the gap",
@@ -52,7 +52,7 @@ def render_report(output, *, validation_only=False):
     lines = ["# Imputation backtest", "", f"Selected on validation: **{selection['selected_method']}**.", ""]
     if tested is not None:
         lines += [_answer(tested), ""]
-    if selection["holdout"].get("context") == "causal":
+    if selection["holdout"]["context"] == "causal":
         lines += [
             f"Causal context, reporting delay {selection['holdout']['delay']} rows.",
             "Neural candidates retain their published training masks. These masks can differ from the trailing gaps in use.",

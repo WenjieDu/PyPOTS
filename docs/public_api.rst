@@ -5,7 +5,7 @@ The following Python imports support embedding PyPOTS backtests. They use
 the same plans, receipts and output paths as the backtest commands.
 
 * ``pypots.forecasting.backtest`` exports ``SCORED_BASELINES``, ``baseline_predictions``,
-  ``build_candidate``, ``run_lock``, ``select``, ``test_attempts``,
+  ``build_candidate``, ``run_lock``, ``select``, ``test_state``,
   ``test_run`` and ``verify_run``. ``SCORED_BASELINES`` contains ordered
   ``(name, description)`` pairs for persistence and seasonal naive (a day,
   or a week of daily data, by default). Persistence uses a training mean as a fallback.

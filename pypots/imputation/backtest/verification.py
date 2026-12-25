@@ -38,7 +38,7 @@ def verify_run(output):
         receipt = dict(stored) if stored is not None else None
         if receipt is not None:
             compare_values(receipt.pop("holdout"), positions.settings, f"{role}.manifest.holdout")
-        if positions.settings.get("context") == "causal":
+        if positions.settings["context"] == "causal":
             receipt, causal_checks[role] = verify_causal_receipt(source, plan, role, positions, receipt)
         methods = {row["method"]: row["score"] for row in result["candidates"] if row["status"] == "evaluated"}
         tables = read_tables(directory / f"{role}_imputations.csv", positions, methods, receipt=receipt)

@@ -214,8 +214,8 @@ def test_select_budget_and_invalid_override(source_plan, tmp_path, monkeypatch):
         str(configs),
         "--budget_seconds",
         "10",
-        "--targets_only",
-        "off",
+        "--input_variants",
+        "full",
         candidates="FITS,MixLinear",
     )
     estimate = _invoke([*args, "--estimate_only"])
@@ -337,7 +337,7 @@ def test_resume_can_add_models_but_rejects_changed_overrides(source_plan, tmp_pa
     configs.mkdir()
     override = configs / "MixLinear.yaml"
     override.write_text("training:\n  epochs: 1\n")
-    options = ["--targets_only", "off", "--configs", str(configs)]
+    options = ["--input_variants", "full", "--configs", str(configs)]
     _invoke(_args(source, plan, output, *options, candidates="MixLinear"))
     first = (output / "candidates/MixLinear/full/result.json").read_bytes()
     _invoke(_args(source, plan, output, *options, "--resume", candidates="TEFN"))
@@ -368,7 +368,7 @@ def test_resume_can_add_models_but_rejects_changed_overrides(source_plan, tmp_pa
 def test_resume_refuses_to_reseal_a_modified_candidate(source_plan, tmp_path):
     source, plan, _ = source_plan
     output = tmp_path / "run"
-    args = _args(source, plan, output, "--targets_only", "off", candidates="MixLinear")
+    args = _args(source, plan, output, "--input_variants", "full", candidates="MixLinear")
     _invoke(args)
     (output / "candidates/MixLinear/full/model.pypots").unlink()
     manifest = (output / "manifest.json").read_bytes()
@@ -387,7 +387,14 @@ def test_malformed_overrides_are_isolated(source_plan, tmp_path):
     output = tmp_path / "run"
     _invoke(
         _args(
-            source, plan, output, "--targets_only", "off", "--configs", str(configs), candidates="FITS,TEFN,MixLinear"
+            source,
+            plan,
+            output,
+            "--input_variants",
+            "full",
+            "--configs",
+            str(configs),
+            candidates="FITS,TEFN,MixLinear",
         )
     )
     fits, tefn, mix = _read(output / "selection.json")["candidates"]
@@ -426,8 +433,8 @@ def test_candidate_epochs_count_early_stopping(source_plan, tmp_path):
             source,
             plan,
             output,
-            "--targets_only",
-            "off",
+            "--input_variants",
+            "full",
             "--configs",
             str(configs),
             candidates="MixLinear",
@@ -564,7 +571,7 @@ def test_select_reports_invalid_metric_and_margin_separately(tmp_path, metric, m
             baselines_only=True,
             configs=None,
             period="4",
-            targets_only="off",
+            input_variants="full",
             budget_seconds=60,
             max_epochs=1,
             device="cpu",
@@ -595,7 +602,7 @@ def test_baselines_only_resume_can_add_candidates(source_plan, tmp_path):
         baselines_only=True,
         configs=None,
         period="4",
-        targets_only="off",
+        input_variants="full",
         budget_seconds=60,
         max_epochs=1,
         device="cpu",
@@ -827,7 +834,7 @@ def test_verify_reports_hash_and_metric_tampering(source_plan, tmp_path):
     assert "selected.metrics.macro_mae" in CliRunner().invoke(cli, args[:-1]).output
 
 
-def test_tune_trials_use_validation_and_are_verified(source_plan, tmp_path, monkeypatch):
+def test_hpo_trials_use_validation_and_are_verified(source_plan, tmp_path, monkeypatch):
     from pypots.forecasting.backtest import data
 
     real_prepare = data.prepare_for_pypots
@@ -846,9 +853,9 @@ def test_tune_trials_use_validation_and_are_verified(source_plan, tmp_path, monk
             source,
             plan,
             output,
-            "--targets_only",
-            "off",
-            "--tune_trials",
+            "--input_variants",
+            "full",
+            "--hpo_trials",
             "2",
             "--search_space",
             str(search),
@@ -886,11 +893,11 @@ def test_soft_budget_settles_after_epoch_and_limits_trials(source_plan, tmp_path
             source,
             plan,
             output,
-            "--targets_only",
-            "off",
+            "--input_variants",
+            "full",
             "--budget_seconds",
             "10",
-            "--tune_trials",
+            "--hpo_trials",
             "3",
             candidates="MixLinear",
             max_epochs=3,
@@ -911,7 +918,7 @@ def test_losing_candidate_failure_keeps_heldout_report_verifiable(source_plan, t
 
     source, plan, _ = source_plan
     output = tmp_path / "run"
-    selection = _invoke(_args(source, plan, output, "--targets_only", "off", candidates="MixLinear"))
+    selection = _invoke(_args(source, plan, output, "--input_variants", "full", candidates="MixLinear"))
     assert selection["stage"] == "selected"
     original = MixLinear.predict
 
@@ -932,7 +939,7 @@ def test_tuning_resume_reuses_completed_trials(source_plan, tmp_path, monkeypatc
 
     source, plan, _ = source_plan
     output = tmp_path / "run"
-    args = _args(source, plan, output, "--targets_only", "off", "--tune_trials", "2", candidates="MixLinear")
+    args = _args(source, plan, output, "--input_variants", "full", "--hpo_trials", "2", candidates="MixLinear")
     first_fit = MixLinear.fit
     fits = []
 
@@ -1093,7 +1100,7 @@ def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, m
         table = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"] + ["--estimate_only"])
         assert table.exit_code == 0, (table.output, table.exception)
         assert "likely_budget_stopped" in table.output and "DLinear" in table.output
-        tuned = _invoke([*args, "--estimate_only", "--tune_trials", "2"])
+        tuned = _invoke([*args, "--estimate_only", "--hpo_trials", "2"])
         assert tuned["estimate_scope"] == "anchor_configurations"
         estimate = _invoke([*args, "--estimate_only"])
     artifact = _read(output / "estimate.json")
@@ -1151,7 +1158,15 @@ def test_budget_stop_metadata_and_exact_variant_retry(source_plan, tmp_path, mon
     monkeypatch.setattr(MixLinear, "predict", predict_trend)
     output = tmp_path / "original run"
     args = _args(
-        source, plan, output, "--targets_only", "only", "--budget_seconds", "20", candidates="MixLinear", max_epochs=4
+        source,
+        plan,
+        output,
+        "--input_variants",
+        "targets",
+        "--budget_seconds",
+        "20",
+        candidates="MixLinear",
+        max_epochs=4,
     )
     table = CliRunner().invoke(cli, [arg for arg in args if arg != "--json"])
     assert table.exit_code == 0, (table.output, table.exception)
@@ -1162,7 +1177,7 @@ def test_budget_stop_metadata_and_exact_variant_retry(source_plan, tmp_path, mon
     assert row["budget_stopped"] and row["epochs"] == row["best_epoch"] == 1
     assert row["stop_reason"] == "budget" and row["still_improving"] is True
     assert report["budget"]["training_seconds_used"] == row["training_seconds"]
-    assert report["budget"]["seconds_remaining"] < 20
+    assert report["budget"]["remaining_seconds"] < 20
     assert report["budget"]["stop_reasons"]["budget"] == 1
     suggestion = report["next_steps"]["inconclusive_candidates"][0]
     assert "inconclusive" in suggestion["message"]
@@ -1386,8 +1401,16 @@ def test_status_from_progress_and_run_lock(tmp_path, source_plan):
     state["candidates"] = {"DLinear": {}, "TEFN": {}}
     write_json(tmp_path / "run.json", state)
     with run_lock(tmp_path):
-        progress(tmp_path, "completed", "DLinear/full", budget_seconds_used=4, status="failed", message="bad shape")
-        progress(tmp_path, "epoch", "TEFN/full", budget_seconds_used=7, epoch=3)
+        progress(
+            tmp_path,
+            "completed",
+            "DLinear/full",
+            budget_seconds=100,
+            budget_used_seconds=4,
+            status="failed",
+            message="bad shape",
+        )
+        progress(tmp_path, "epoch", "TEFN/full", budget_seconds=100, budget_used_seconds=7, epoch=3)
         args = ["backtest", "status", "--run", str(tmp_path), "--json"]
         running = _invoke(args)
         assert (running["process"]["state"], running["done"], running["remaining"]) == ("running", 1, 1)
@@ -1477,7 +1500,7 @@ def test_failed_backtest_remedies(source_plan, tmp_path):
         (["backtest", "show", "--run", str(run)], f"pypots-cli backtest status --run '{run}'"),
         (["backtest", "test", "--run", str(run)], f"pypots-cli backtest status --run '{run}'"),
         (_args(source, plan, run, "--estimate_only", "--resume"), "Drop --resume"),
-        (_args(source, plan, run, "--search_space", str(space)), "Add --tune_trials 10 or drop --search_space"),
+        (_args(source, plan, run, "--search_space", str(space)), "Add --hpo_trials 10 or drop --search_space"),
     ):
         result = runner.invoke(cli, args)
         assert result.exit_code == (2 if "--estimate_only" in args and "--resume" in args else 1)
@@ -1572,7 +1595,7 @@ def test_selected_candidate_failure_category(source_plan, tmp_path, monkeypatch,
 
     for mode in ([], ["--json"]):
         output = tmp_path / ("machine" if mode else "human")
-        _invoke(_args(source, plan, output, "--targets_only", "only", candidates="MixLinear"))
+        _invoke(_args(source, plan, output, "--input_variants", "targets", candidates="MixLinear"))
         assert _read(output / "selection.json")["selected_method"] == "MixLinear/targets_only"
         with monkeypatch.context() as patch:
             patch.setattr(heldout, "_candidate_forecast", fail)

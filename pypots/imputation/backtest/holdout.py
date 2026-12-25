@@ -185,7 +185,7 @@ def build_positions(
 def evaluation_inputs(source, plan, role, train, settings):
     """Bind the evaluation positions to the inputs and their optional causal check."""
     positions, split = build_positions(source, plan, role, train=train, **settings)
-    if positions.settings.get("context") != "causal":
+    if positions.settings["context"] != "causal":
         return positions, split, None
     queries = build_causal_queries(
         source, plan, role, positions, window=train.values.shape[1], delay=positions.settings["delay"]

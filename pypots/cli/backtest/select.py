@@ -23,11 +23,11 @@ from .options import DEVICE, JSON_OPTION, SELECT_OUTPUT
 @click.option("--configs", type=click.Path(exists=True, file_okay=False, path_type=Path), help="YAML/JSON overrides")
 @click.option("--seasonal_period", "period", help="Season length in observation steps or as a duration, such as 24h")
 @click.option(
-    "--targets_only",
-    type=click.Choice(["auto", "on", "off", "only", "scheduled"]),
+    "--input_variants",
+    type=click.Choice(["auto", "both", "full", "targets", "scheduled"]),
     default="auto",
     show_default=True,
-    help="Use auto for covariate plans, on for both variants, off for full, only for target-only history, "
+    help="Use auto for covariate plans, both for both variants, full for all inputs, targets for target-only history, "
     "or scheduled for known leads.",
 )
 @click.option(
@@ -49,13 +49,13 @@ from .options import DEVICE, JSON_OPTION, SELECT_OUTPUT
 @SELECT_OUTPUT
 @click.option("--estimate_only", is_flag=True, help="Probe candidates and write estimate.json without training")
 @click.option("--resume", is_flag=True, help="Reuse completed candidates from a matching run")
-@click.option("--tune_trials", type=click.IntRange(min=1), help="Optuna trials per candidate and variant")
+@click.option("--hpo_trials", type=click.IntRange(min=1), help="Optuna trials per candidate and variant")
 @click.option(
     "--search_space", type=click.Path(exists=True, dir_okay=False, path_type=Path), help="Optuna YAML/JSON search space"
 )
 @JSON_OPTION
 @click.pass_context
-def select(ctx, tune_trials, json_output, **options):
+def select(ctx, hpo_trials, json_output, **options):
     json_output = json_output or machine_requested()
     output = options["output"]
     console = sys.stdout
@@ -70,7 +70,7 @@ def select(ctx, tune_trials, json_output, **options):
             from ...forecasting.backtest.selection import select as run_select
 
             try:
-                summary = run_select(command=ctx.meta["backtest_command"], tune_trials=tune_trials or 0, **options)
+                summary = run_select(command=ctx.meta["backtest_command"], hpo_trials=hpo_trials or 0, **options)
             except SelectionUsageError as error:
                 raise click.UsageError(str(error)) from error
     except ImportError as error:

@@ -229,6 +229,7 @@
   ],
   "cli/backtest/options.py": [
     ["_standalone_output", "click.BadParameter", "none", 1],
+    ["check_run_task", "click.ClickException", "BACKTEST_RECORD_INVALID", 1],
     ["test_mode", "click.UsageError", "TEST_ATTEMPT_OPTIONS_INVALID", 2]
   ],
   "cli/backtest/payloads.py": [],
@@ -335,7 +336,6 @@
     ["model_inspect", "click.ClickException", "none", 1],
     ["model_inspect", "click.UsageError", "none", 1],
     ["model_inspect", "click.exceptions.Exit", "none", 1],
-    ["model_profile", "CommandError", "none", 1],
     ["save_yaml", "ImportError", "none", 1]
   ],
   "cli/model_payloads.py": [],
@@ -617,7 +617,8 @@
   ],
   "forecasting/backtest/configuration.py": [
     ["_candidate_config", "TypeError", "CONFIGURATION_INVALID", 1],
-    ["_candidate_config", "ValueError", "CONFIGURATION_INVALID", 3]
+    ["_candidate_config", "ValueError", "CONFIGURATION_INVALID", 3],
+    ["candidate_variants", "ValueError", "none", 1]
   ],
   "forecasting/backtest/data.py": [
     ["validation_lead_coverage", "ValueError", "none", 1]

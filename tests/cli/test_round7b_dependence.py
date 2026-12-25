@@ -22,7 +22,7 @@ def test_dependence_producers(tmp_path):
     )
     cases.add((reason, "correct"))
     plan = tmp_path / "plan.json"
-    plan.write_text(json.dumps({"protocol": "clustering", "seed": 2024}))
+    plan.write_text(json.dumps({"schema": "timeseries-sample-plan-v1", "protocol": "clustering", "seed": 2024}))
     source = tmp_path / "source.json"
     source.write_text("{}")
     output = tmp_path / "run"

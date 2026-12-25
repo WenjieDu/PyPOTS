@@ -1,9 +1,12 @@
 """Behaviour that these models take from their papers or official code, and once lacked."""
 
+import inspect
+
 import numpy as np
 import pytest
 import torch
 
+from pypots import anomaly_detection, classification, forecasting, imputation
 from pypots.anomaly_detection import SAITS as SAITSDetector
 from pypots.anomaly_detection import TEFN as TEFNDetector
 from pypots.anomaly_detection import TimeMixer as TimeMixerDetector
@@ -72,6 +75,52 @@ SCALES = {
     "downsampling_layers": 1,
     "downsampling_window": 2,
 }
+
+
+@pytest.mark.parametrize(
+    "model,order",
+    [
+        (
+            anomaly_detection.FiLM,
+            "n_steps n_features anomaly_rate window_size multiscale modes1 dropout mode_type d_model ORT_weight MIT_weight batch_size epochs patience",
+        ),
+        (
+            anomaly_detection.PatchTST,
+            "n_steps n_features anomaly_rate patch_size patch_stride n_layers d_model n_heads d_k d_v d_ffn dropout attn_dropout ORT_weight MIT_weight batch_size epochs patience",
+        ),
+        (
+            classification.SeFT,
+            "n_steps n_features n_classes n_layers n_heads d_model d_ffn dropout max_timescale batch_size epochs patience",
+        ),
+        (
+            forecasting.FiLM,
+            "n_steps n_features n_pred_steps n_pred_features window_size multiscale modes1 dropout mode_type d_model batch_size epochs patience",
+        ),
+        (
+            imputation.FiLM,
+            "n_steps n_features window_size multiscale modes1 dropout mode_type d_model ORT_weight MIT_weight batch_size epochs patience",
+        ),
+        (
+            imputation.Koopa,
+            "n_steps n_features n_seg_steps d_dynamic d_hidden n_hidden_layers n_blocks multistep alpha ORT_weight MIT_weight batch_size epochs patience",
+        ),
+        (
+            imputation.PatchTST,
+            "n_steps n_features patch_size patch_stride n_layers d_model n_heads d_k d_v d_ffn dropout attn_dropout ORT_weight MIT_weight batch_size epochs patience",
+        ),
+        (
+            imputation.TiDE,
+            "n_steps n_features n_layers d_model d_hidden d_feature_encode d_temporal_decoder_hidden dropout ORT_weight MIT_weight batch_size epochs patience",
+        ),
+        (
+            imputation.TSLANet,
+            "n_steps n_features n_layers patch_size d_embedding mask_ratio dropout batch_size epochs patience",
+        ),
+    ],
+)
+def test_positional_arguments_through_patience(model, order):
+    names = list(inspect.signature(model).parameters)
+    assert names[: names.index("patience") + 1] == order.split()
 
 
 @pytest.fixture

@@ -53,11 +53,19 @@ def lock_run(output, resume):
         yield state
 
 
-def progress(output, event, method, **details):
+def progress(output, event, method, *, budget_seconds, budget_used_seconds, **details):
     """Record one complete progress event, even if the process is killed during a write."""
     path = output / "progress.jsonl"
     previous = path.read_text(encoding="utf-8") if path.exists() else ""
-    value = {"timestamp": datetime.now(timezone.utc).isoformat(), "event": event, "method": method, **details}
+    value = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "event": event,
+        "method": method,
+        "budget_seconds": budget_seconds,
+        "budget_used_seconds": budget_used_seconds,
+        "remaining_seconds": max(0.0, budget_seconds - budget_used_seconds),
+        **details,
+    }
     write_text(path, previous + json.dumps(value, allow_nan=False) + "\n")
 
 
@@ -66,7 +74,7 @@ def recorded_budget(output):
     if not path.is_file():
         return 0.0
     last_line = path.read_text(encoding="utf-8").splitlines()[-1]
-    return json.loads(last_line)["budget_seconds_used"]
+    return json.loads(last_line)["budget_used_seconds"]
 
 
 def read_candidate(directory):

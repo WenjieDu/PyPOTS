@@ -54,13 +54,6 @@ class SeFT(BaseNNClassifier):
     dropout :
         The dropout probability in both networks.
 
-    attn_dropout :
-        The probability of leaving an observation out of an attention head during training.
-
-    d_time :
-        The size of the time encoding, an even number.
-        Suggested tuning range: 4 to 16 (log).
-
     max_timescale :
         The longest scale of the sinusoidal time encoding, in time steps.
         Decision parameter: choose it to cover the length of the samples.
@@ -120,6 +113,13 @@ class SeFT(BaseNNClassifier):
     verbose :
         Whether to print out the training logs during the training process.
 
+    attn_dropout :
+        The probability of leaving an observation out of an attention head during training.
+
+    d_time :
+        The size of the time encoding, an even number.
+        Suggested tuning range: 4 to 16 (log).
+
     Capabilities
     ------------
     training : from_scratch
@@ -137,8 +137,6 @@ class SeFT(BaseNNClassifier):
         d_model: int,
         d_ffn: int,
         dropout: float = 0.0,
-        attn_dropout: float = 0.1,
-        d_time: int = 4,
         max_timescale: float = 100.0,
         batch_size: int = 32,
         epochs: int = 100,
@@ -152,6 +150,8 @@ class SeFT(BaseNNClassifier):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        attn_dropout: float = 0.1,
+        d_time: int = 4,
     ):
         super().__init__(
             n_classes=n_classes,

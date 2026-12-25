@@ -641,20 +641,6 @@
                       ],
                       "x-unit": "fraction"
                     },
-                    "event_f1": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
-                    },
-                    "event_pr_auc": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
-                    },
                     "events": {
                       "minimum": 0,
                       "type": "integer",
@@ -682,20 +668,6 @@
                         "type": "object"
                       },
                       "type": "array"
-                    },
-                    "legacy_event_f1": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
-                    },
-                    "legacy_event_pr_auc": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
                     },
                     "point_f1": {
                       "type": [
@@ -915,20 +887,6 @@
                       ],
                       "x-unit": "fraction"
                     },
-                    "event_f1": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
-                    },
-                    "event_pr_auc": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
-                    },
                     "events": {
                       "minimum": 0,
                       "type": "integer",
@@ -956,20 +914,6 @@
                         "type": "object"
                       },
                       "type": "array"
-                    },
-                    "legacy_event_f1": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
-                    },
-                    "legacy_event_pr_auc": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
                     },
                     "point_f1": {
                       "type": [
@@ -1250,20 +1194,6 @@
                       ],
                       "x-unit": "fraction"
                     },
-                    "event_f1": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
-                    },
-                    "event_pr_auc": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
-                    },
                     "events": {
                       "minimum": 0,
                       "type": "integer",
@@ -1291,20 +1221,6 @@
                         "type": "object"
                       },
                       "type": "array"
-                    },
-                    "legacy_event_f1": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
-                    },
-                    "legacy_event_pr_auc": {
-                      "type": [
-                        "number",
-                        "null"
-                      ],
-                      "x-unit": "fraction"
                     },
                     "point_f1": {
                       "type": [
@@ -8245,42 +8161,6 @@
         },
         "required": [
           "models"
-        ],
-        "type": "object"
-      }
-    },
-    "model profile": {
-      "error": {
-        "properties": {},
-        "type": "object"
-      },
-      "ok": {
-        "properties": {
-          "capabilities": {
-            "items": {
-              "properties": {
-                "capability": {
-                  "type": "string"
-                },
-                "note": {
-                  "type": "string"
-                },
-                "value": {
-                  "type": "string"
-                }
-              },
-              "required": [
-                "capability",
-                "value",
-                "note"
-              ],
-              "type": "object"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "capabilities"
         ],
         "type": "object"
       }

@@ -46,7 +46,7 @@ def _format_file_size(size_bytes: int) -> str:
     return f"{size_bytes:.2f} TB"
 
 
-@click.group(name="model", help="Model facts and management: list, describe, profile, inspect, config")
+@click.group(name="model", help="Model facts and management: list, describe, inspect, config")
 def model():
     """Model management operations: list, describe, inspect, config."""
 
@@ -59,35 +59,6 @@ def _print_capabilities(capabilities):
         safe_print(f"  {key}: {entry['value']}")
         if entry["note"]:
             safe_print(f"    {entry['note']}")
-
-
-@model.command(name="profile", help="Alias for the capabilities in model describe")
-@click.option("--task", required=True, type=click.Choice(TASK_CHOICES))
-@click.option("--name", required=True)
-@click.option("--json", "json_output", is_flag=True)
-@click.pass_context
-def model_profile(ctx, task, name, json_output):
-    """Print the capabilities declared in the model's docstring."""
-    json_output = json_output or machine_requested()
-    from ..model_docs import describe_model
-
-    try:
-        capabilities = describe_model(task, name)["capabilities"]
-    except (ImportError, OSError, ValueError) as error:
-        if json_output:
-            if machine_requested():
-                raise CommandError(str(error), target="--name", fix="Run pypots-cli model list --json.") from error
-            click.echo(json.dumps({"status": "error", "error": str(error)}))
-        else:
-            safe_print(str(error))
-        ctx.exit(1)
-    if json_output:
-        if machine_requested():
-            publish({"capabilities": views.capabilities(capabilities)})
-        else:
-            click.echo(json.dumps(capabilities, ensure_ascii=False, allow_nan=False))
-    else:
-        _print_capabilities(capabilities)
 
 
 @model.command(name="list", help="List available models, optionally filtered by task")

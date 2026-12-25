@@ -59,7 +59,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "9606911ecc210195a030cee1d5030df4681a305691578df06353ed97cab02977"
+      "sha256": "05ef869cb6c3403872d3f229e94a5bc87e44853e45a61ab2d262f58dc05ca68e"
     },
     "anomaly-show-error.json": {
       "family": "backtest",
@@ -96,7 +96,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "7b08f97320d24e9940cd927c87e3415dc08633052e808a2d7f7806388b313575"
+      "sha256": "45412147c2b44476f5979b2a652e83636cd9ba1797fce314cd5752c01d18bd16"
     },
     "anomaly-verify-error.json": {
       "family": "backtest",
@@ -597,7 +597,7 @@
       "command": "backtest imputation select",
       "outcome": "error",
       "substitutions": [],
-      "sha256": "c33ccd2c1f4eec4700fdba86537f3291dfaa0d4d6961da8638b73c123e0edfb8"
+      "sha256": "c601d278b05e59cead3591ee1355f97fece5f0f8007d50f75d391f3bcdb63fa5"
     },
     "imputation-select-ok.json": {
       "family": "backtest",
@@ -608,7 +608,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "d87a579cc9aac77fdefdd551d7c95140a59a7e73412d656a2c362c2f9d676973"
+      "sha256": "5b11d0c33f6af6d69abfd062a9467c80ca764ba001e19e97eb6151e1efa6a50d"
     },
     "imputation-show-error.json": {
       "family": "backtest",
@@ -644,7 +644,7 @@
       "substitutions": [
         "<identity>"
       ],
-      "sha256": "8800143778c79f3127a83fcefd08f97c1d64cd0db3ef1dcc40daf456902f3d8c"
+      "sha256": "9bf7f4125dca1e5c8c72023026df213731ff7eb14a3c9a4253c2de1fdc1f6da6"
     },
     "imputation-verify-error.json": {
       "family": "backtest",

@@ -29,7 +29,7 @@ def show(output, section, offset, json_output):
         if section == "summary":
             budget = result["budget"]
             click.echo(f"{result['status']} — {result['selected_method']}")
-            click.echo(f"Budget used {budget['budget_seconds_used']:.2f} / {budget['budget_seconds']:g} s")
+            click.echo(f"Budget used {budget['budget_used_seconds']:.2f} / {budget['budget_seconds']:g} s")
         for key, value in result["next_steps"].items():
             if key == "inconclusive_candidates":
                 for row in value:

@@ -44,6 +44,15 @@ def test_fail_closed(name):
     assert not result["eligible"]
 
 
+def test_input_variants():
+    from pypots.forecasting.backtest.configuration import candidate_variants
+
+    plan = {"preview": {"train": {"X_shape": [2, 4, 2]}}, "parameters": {"targets": ["y"]}}
+    assert candidate_variants(plan, "targets") == ["targets_only"]
+    assert candidate_variants(plan, "full") == ["full"]
+    assert candidate_variants(plan, "both") == ["full", "targets_only"]
+
+
 def test_effective_config_not_truthiness():
     for params in ({"apply_nonstationary_norm": "true"}, {"n_features": 2, "n_pred_features": 3}):
         assert not backtest.resolve_forecast_inputs("ModernTCN", {"model": params})["eligible"]
@@ -94,7 +103,7 @@ def known(tmp_path):
         "configs": configs,
         "candidates": "DLinear,ModernTCN",
         "period": None,
-        "targets_only": "scheduled",
+        "input_variants": "scheduled",
         "budget_seconds": 1800,
         "max_epochs": 1,
         "device": "cpu",
@@ -163,7 +172,7 @@ def test_schedule_across_apis(known, tmp_path, monkeypatch):
     backtest.select(**{**known, "resume": True}, output=output)
     assert run_status(output)["done"] == 2
     with pytest.raises(ValueError):
-        backtest.select(**{**known, "resume": True, "targets_only": "on"}, output=output)
+        backtest.select(**{**known, "resume": True, "input_variants": "both"}, output=output)
     with pytest.raises(ValueError):
         backtest.select(**known, output=tmp_path / "bad", variant_schedule={**schedule, "DLinear": ["full"]})
     (known["configs"] / "ModernTCN.full.json").write_text('{"model": {"apply_nonstationary_norm": false}}')
@@ -208,7 +217,7 @@ def test_cli_trace_and_configuration_failures(known, tmp_path, monkeypatch, tran
         str(known["plan_path"]),
         "--candidates",
         known["candidates"],
-        "--targets_only",
+        "--input_variants",
         "scheduled",
         "--max_epochs",
         "1",

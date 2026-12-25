@@ -15,10 +15,9 @@ from pypots.utils.refusals import refusal
 
 from ..agent_contract import CommandError, _active, publish, verification_failure
 from ..workflows.configuration import load_config
-from .options import DEVICE, EXPLORATORY, EXPLORATORY_REASON, MAX_EPOCHS, RETRY, SELECT_OUTPUT, test_mode
+from .options import DEVICE, EXPLORATORY, EXPLORATORY_REASON, MAX_EPOCHS, RETRY, RUN_OPTION, SELECT_OUTPUT, test_mode
 
 _SOURCE = click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
-_RUN = click.option("--run", "output", required=True, type=click.Path(exists=True, file_okay=False, path_type=Path))
 _JSON = click.option("--json", "json_output", is_flag=True)
 
 
@@ -130,7 +129,7 @@ def sample_backtest(task):
         )
 
     @group.command("test")
-    @_RUN
+    @RUN_OPTION
     @RETRY
     @EXPLORATORY
     @EXPLORATORY_REASON
@@ -150,7 +149,7 @@ def sample_backtest(task):
         )
 
     @group.command("verify")
-    @_RUN
+    @RUN_OPTION
     @_JSON
     @_command
     @verification_failure
@@ -164,7 +163,7 @@ def sample_backtest(task):
             return verify_run(output, task=task)
 
     @group.command("show")
-    @_RUN
+    @RUN_OPTION
     @click.option("--section", type=click.Choice(["summary", "validation", "test"]), default="summary")
     @_JSON
     @_command
@@ -184,7 +183,7 @@ def sample_backtest(task):
         return selected or tested or {"status": "not_tested"}
 
     @group.command("report")
-    @_RUN
+    @RUN_OPTION
     @click.option("--output", "path", type=click.Path(dir_okay=False, path_type=Path))
     @_command
     def report(output, path):

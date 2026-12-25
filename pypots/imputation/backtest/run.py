@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
+from ai4ts.data_protocols.preparation.plan_files import read_ingestion_plan
 from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.data_protocols.preparation.scaling import state_sha256, transform_values
 from ai4ts.evaluation.imputation import prepare_training
@@ -63,15 +64,13 @@ def select(
 ):
     """Train each candidate on train and rank point predictions on the validation holdout."""
     source, plan_path, output = (Path(value).resolve() for value in (source, plan_path, output))
-    plan = read_json(plan_path)
+    plan = read_ingestion_plan(plan_path)
     external, configs = external or {}, configs or {}
     if context not in ("retrospective", "causal") or type(delay) is not int or delay < 0:
         raise ValueError("Use retrospective or causal context and a nonnegative integer delay.")
     if context != "causal" and delay:
         raise ValueError("A reporting delay requires causal imputation context.")
-    holdout = {**(holdout or {}), "seed": seed}
-    if context == "causal":
-        holdout.update(context=context, delay=delay)
+    holdout = {**(holdout or {}), "seed": seed, "context": context, "delay": delay}
     names = [*BASELINES, *candidates, *external]
     if len(names) != len(set(names)):
         raise ValueError("Candidate names must be distinct from each other and the required baselines.")
@@ -92,6 +91,7 @@ def select(
         "source": str(source),
         "holdout": holdout,
         "configs": configs,
+        "task": "imputation",
         "identity": {
             "source_sha256": file_sha256(source),
             "plan_sha256": file_sha256(plan_path),
@@ -172,7 +172,11 @@ def select(
             "counts": positions.counts,
             "scaler_sha256": state_sha256(scaler),
             "candidates": [*ranked, *(row for row in rows if row["status"] != "evaluated")],
-            "budget": {"seconds": budget_seconds, "used_seconds": used, **soft_budget_fields(budget_seconds - used)},
+            "budget": {
+                "budget_seconds": budget_seconds,
+                "budget_used_seconds": used,
+                **soft_budget_fields(budget_seconds - used),
+            },
         }
         if "bootstrap" in state:
             result["bootstrap"] = state["bootstrap"]
@@ -183,7 +187,7 @@ def select(
             receipt["causal_check"] = causal_check
             result["excluded_methods"] = CAUSAL_EXCLUSIONS
         write_json(output / "selection.json", result)
-        write_manifest(output, state, plan.get("temporal_result"), [], receipt, protocol="imputation")
+        write_manifest(output, state, plan.get("temporal_result"), [], receipt)
         return result
 
 

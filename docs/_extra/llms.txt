@@ -8,7 +8,7 @@ Use complete JSON or verified detail. On `ok`, read `why` and follow only `next_
 
 For marked model, block, compose and recommend responses, read envelope status and diagnostics. These queries have no lifecycle stage. Use complete output or verify the detail with `pypots.utils.tsa_cli_core.load_child`. Never repeat a writer to recover a list.
 
-- `pypots-cli model list --json` returns data.models keyed by task and model. Use `model describe --task TASK --name MODEL --json` for references, task I/O and parameters with display-only default_text. Match capability, value and note in data.capabilities. `model profile` returns these rows alone.
+- `pypots-cli model list --json` returns data.models keyed by task and model. Use `model describe --task TASK --name MODEL --json` for references, task I/O and parameters with display-only default_text. Match capability, value and note in data.capabilities.
 - `pypots-cli model inspect --path FILE --json` gives validated header identity when available. Read data.checks by check, including on checker failure. An identity cannot certify weights.
 - `pypots-cli block list --json` returns data.blocks. Use block describe for layout, ports in outputs and parameter rows. Check coverage by module_class.
 - Decode data.schema_json from `pypots-cli compose schema --json` locally with remote resolution disabled. Use `compose validate SPEC --json` for data.stages and `compose profile SPEC --json` for capability rows and the canonical spec digest.

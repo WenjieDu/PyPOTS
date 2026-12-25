@@ -3828,26 +3828,6 @@
                         "unit": "fraction",
                         "nullable": true
                       },
-                      "event_pr_auc": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "event_f1": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "legacy_event_pr_auc": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "legacy_event_f1": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
                       "composite_f1": {
                         "type": "number",
                         "unit": "fraction",
@@ -4088,26 +4068,6 @@
                         "nullable": true
                       },
                       "point_f1": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "event_pr_auc": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "event_f1": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "legacy_event_pr_auc": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "legacy_event_f1": {
                         "type": "number",
                         "unit": "fraction",
                         "nullable": true
@@ -4399,26 +4359,6 @@
                         "nullable": true
                       },
                       "point_f1": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "event_pr_auc": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "event_f1": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "legacy_event_pr_auc": {
-                        "type": "number",
-                        "unit": "fraction",
-                        "nullable": true
-                      },
-                      "legacy_event_f1": {
                         "type": "number",
                         "unit": "fraction",
                         "nullable": true
@@ -5076,44 +5016,6 @@
             "references",
             "parameters",
             "io"
-          ]
-        },
-        "error": {
-          "type": "object",
-          "properties": {}
-        }
-      }
-    },
-    "model profile": {
-      "outcomes": {
-        "ok": {
-          "type": "object",
-          "properties": {
-            "capabilities": {
-              "type": "array",
-              "items": {
-                "type": "object",
-                "properties": {
-                  "capability": {
-                    "type": "string"
-                  },
-                  "value": {
-                    "type": "string"
-                  },
-                  "note": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "capability",
-                  "value",
-                  "note"
-                ]
-              }
-            }
-          },
-          "required": [
-            "capabilities"
           ]
         },
         "error": {

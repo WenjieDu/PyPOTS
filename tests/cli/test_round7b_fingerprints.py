@@ -256,6 +256,10 @@ def _sample_cases(root, witness, monkeypatch):
     plan_path = root / "plan.json"
     plan = create_plan(source, "classification")
     plan_path.write_text(json.dumps(plan))
+    wrong = _cli_refusal(
+        ["backtest", "imputation", "select", "--input", source, "--plan", plan_path, "--output_dir", root / "other"]
+    )
+    assert wrong["diagnostics"][0]["cause"]["reason"] == "PLAN_KIND_MISMATCH"
     witness(
         _library_refusal(
             lambda: validate_candidates(source, plan, ["TS2Vec-LR"], configs={"TS2Vec-LR": {"device": "cpu"}})
@@ -376,6 +380,12 @@ def test_fingerprints_binding_producing_coverage(tmp_path, monkeypatch):
         "restore",
         {"record": "manifest.json", "check": "manifest"},
     )
+    (tmp_path / "run.json").write_text(json.dumps({"task": "imputation"}))
+    for verb in ("verify", "status", "show", "test"):
+        result = _cli_refusal(["backtest", verb, "--run", tmp_path])
+        witness(result, "BACKTEST_RECORD_INVALID", "task")
+        message = result["diagnostics"][0]["message"]
+        assert "forecasting" in message and "backtest imputation" in message
     assert_producing_coverage(REGISTRY, observed, ["fingerprints_bindings"])
 
 
@@ -392,6 +402,7 @@ def test_fingerprints_ast_coverage():
         "anomaly_detection/backtest/run.py": {"RUN_RESUME_MISMATCH": 2},
         "cli/backtest/anomaly.py": {"REPORT_MISMATCH": 1},
         "cli/backtest/imputation.py": {"REPORT_MISMATCH": 1},
+        "cli/backtest/options.py": {"BACKTEST_RECORD_INVALID": 1},
         "cli/backtest/report.py": {"REPORT_MISMATCH": 1},
         "cli/data_payloads.py": {"DATASET_INVALID": 1},
         "cli/data/prepare.py": {"PLAN_INPUT_MISMATCH": 1, "PLAN_OVERRIDE_MISMATCH": 1},

@@ -121,9 +121,9 @@ def _invalid(message, check="variant_schedule"):
     )
 
 
-def scheduled_inputs(plan, names, targets_only, variant_schedule):
-    """Opt in explicitly, so legacy proposals and ordinary auto/on stay Cartesian."""
-    if variant_schedule is None and targets_only != "scheduled":
+def scheduled_inputs(plan, names, input_variants, variant_schedule):
+    """Opt in explicitly, so legacy proposals and ordinary auto/both stay Cartesian."""
+    if variant_schedule is None and input_variants != "scheduled":
         return {}
     expected = forecast_variant_schedule(names)
     known = any(item["role"] == "known" for item in (plan["request"].get("covariates") or {}).values())
@@ -131,7 +131,7 @@ def scheduled_inputs(plan, names, targets_only, variant_schedule):
         not known
         or not names
         or len(expected) != len(names)
-        or targets_only not in ("scheduled", "auto", "on")
+        or input_variants not in ("scheduled", "auto", "both")
         or (variant_schedule is not None and variant_schedule != expected)
     ):
         raise _invalid("Use the scheduled variants for the declared candidates on a plan with known covariates.")
@@ -240,8 +240,8 @@ def check_schedule(state, plan, selection=None, *, output=None):
         or not isinstance(state.get("candidates"), dict)
         or set(names) != set(state["candidates"])
         or identity.get("variants") != ["full", "targets_only"]
-        or type(identity.get("tune_trials")) is not int
-        or identity["tune_trials"] != 0
+        or type(identity.get("hpo_trials")) is not int
+        or identity["hpo_trials"] != 0
     ):
         raise _invalid("The scheduled candidate order differs from the saved run.")
     expected = scheduled_inputs(plan, names, "scheduled", None)

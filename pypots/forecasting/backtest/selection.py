@@ -57,7 +57,7 @@ def select(
     candidates=None,
     configs,
     period,
-    targets_only,
+    input_variants,
     budget_seconds,
     max_epochs,
     device,
@@ -65,7 +65,7 @@ def select(
     output,
     resume,
     command,
-    tune_trials=0,
+    hpo_trials=0,
     search_space=None,
     estimate_only=False,
     baselines_only=False,
@@ -108,8 +108,8 @@ def select(
     if estimate_only and resume:
         raise SelectionUsageError("--estimate_only cannot be combined with --resume. Drop --resume to probe only.")
     device = training_device(device)
-    if search_space and not tune_trials:
-        raise ValueError("--search_space requires --tune_trials. Add --tune_trials 10 or drop --search_space.")
+    if search_space and not hpo_trials:
+        raise ValueError("--search_space requires --hpo_trials. Add --hpo_trials 10 or drop --search_space.")
     tuning_space = search_options(search_space) if search_space else None
     plan_bytes = plan_path.read_bytes()
     plan = json.loads(plan_bytes)
@@ -130,10 +130,10 @@ def select(
     names = [] if baselines_only else [name.strip() for name in candidates.split(",")]
     if len(names) != len(set(names)) or any(name not in available for name in names):
         raise ValueError("Use unique --candidates names from pypots-cli model list --task forecasting.")
-    schedule = scheduled_inputs(plan, names, targets_only, variant_schedule)
-    if schedule and tune_trials:
-        raise SelectionUsageError("Scheduled arms use frozen overrides. Drop --tune_trials or use ordinary variants.")
-    variants = candidate_variants(plan, targets_only)
+    schedule = scheduled_inputs(plan, names, input_variants, variant_schedule)
+    if schedule and hpo_trials:
+        raise SelectionUsageError("Scheduled arms use frozen overrides. Drop --hpo_trials or use ordinary variants.")
+    variants = candidate_variants(plan, input_variants)
 
     identity = {
         **schedule,
@@ -145,11 +145,12 @@ def select(
         "versions": versions(),
         "device": device,
         "seed": seed,
+        "input_variants": input_variants,
         "variants": variants,
         "seasonal_period": period,
         "budget_seconds": budget_seconds,
         "max_epochs": max_epochs,
-        "tune_trials": tune_trials,
+        "hpo_trials": hpo_trials,
         "search_space_sha256": file_sha256(search_space) if search_space else None,
     }
 
@@ -177,7 +178,7 @@ def select(
                 **schedule,
                 "budget_seconds": budget_seconds,
                 "estimated_seconds": sum(row.get("estimated_seconds", 0) for row in estimate),
-                "estimate_scope": "anchor_configurations" if tune_trials else "candidate_configurations",
+                "estimate_scope": "anchor_configurations" if hpo_trials else "candidate_configurations",
                 "candidates": estimate,
             }
             write_json(output / "estimate.json", result)
@@ -207,7 +208,14 @@ def select(
             return budget_seconds - previously_spent - elapsed
 
         def emit(event, method, **details):
-            progress(output, event, method, budget_seconds_used=budget_seconds - remaining(), **details)
+            progress(
+                output,
+                event,
+                method,
+                budget_seconds=budget_seconds,
+                budget_used_seconds=budget_seconds - remaining(),
+                **details,
+            )
 
         state["commands"].append(list(command))
         if previous is not None:
@@ -218,7 +226,7 @@ def select(
         emit("selection_started", None)
         write_bytes(output / "plan.json", plan_bytes)
         (output / "candidates").mkdir(exist_ok=True)
-        if not tune_trials:
+        if not hpo_trials:
             for pending in (output / "candidates").glob("*/.*.pending"):
                 shutil.rmtree(pending)
 
@@ -284,7 +292,7 @@ def select(
                         max_epochs,
                         scoped,
                         emit,
-                        tune_trials,
+                        hpo_trials,
                         tuning_space,
                         selection_metric,
                         clock=monotonic,
@@ -341,7 +349,7 @@ def select(
                 "max_epochs": max_epochs,
                 "device": device,
                 "seed": seed,
-                "tune_trials": tune_trials or None,
+                "hpo_trials": hpo_trials or None,
                 "search_space": search_space.resolve() if search_space else None,
             }
             args = ["pypots-cli", "backtest", "select"]
@@ -349,7 +357,7 @@ def select(
                 if value is not None:
                     args.extend((f"--{key}", str(value)))
             if baselines_only:
-                args.extend(("--candidates", "DLinear", "--targets_only", targets_only))
+                args.extend(("--candidates", "DLinear", "--input_variants", input_variants))
                 args.extend(("--output_dir", str(output.resolve()), "--resume"))
                 next_steps.update(
                     message="No trained model took part. Use a new run directory to add candidates after test use.",
@@ -375,7 +383,14 @@ def select(
         budget = budget_summary(budget_seconds, remaining(), records)
         result["budget"] = budget
         write_json(output / "selection.json", result)
-        progress(output, "selected", winner["method"], budget_seconds_used=budget["budget_seconds_used"], status=status)
+        progress(
+            output,
+            "selected",
+            winner["method"],
+            budget_seconds=budget_seconds,
+            budget_used_seconds=budget["budget_used_seconds"],
+            status=status,
+        )
         write_manifest(output, state, plan.get("temporal_result"), access, protocol_receipt)
 
     return selection_summary(status, winner, baselines_only, baselines, records, budget, next_steps)
