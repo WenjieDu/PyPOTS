@@ -342,8 +342,8 @@ class BaseNNDetector(BaseNNModel):
         threshold :
             Optional finite, nonnegative saved threshold. Return fixed binary
             decisions, with -1 for unscorable points. Without either option, flag the
-            highest ``anomaly_rate`` share of the training and test scores together;
-            unscorable points are not flagged.
+            test scores above the 1 - ``anomaly_rate`` quantile of the training and test
+            scores together; scores equal to it and unscorable points are not flagged.
 
         Returns
         -------

@@ -642,8 +642,8 @@ class BaseModel(ABC):
             hint = (
                 ""
                 if metadata is not None
-                else f" The file is from PyPOTS 2.1 or earlier. If the settings agree, {type(self).__name__} has changed "
-                "since then and has to be trained again."
+                else f" The file is from PyPOTS 2.1 or earlier. If the settings agree and the file is complete, "
+                f"{type(self).__name__} has changed since then and has to be trained again."
             )
             # Before metadata existed, only the pretrained backbones of GPT4TS and TimeLLM were left out on purpose.
             absent = [

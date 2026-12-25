@@ -120,7 +120,7 @@
   ],
   "base.py": [
     ["BaseModel._apply_checkpoint", "TypeError", "ARTIFACT_PAYLOAD_INVALID", 1],
-    ["BaseModel._apply_checkpoint", "ValueError", "ARTIFACT_PAYLOAD_INVALID", 5],
+    ["BaseModel._apply_checkpoint", "ValueError", "ARTIFACT_PAYLOAD_INVALID", 6],
     ["BaseModel._apply_checkpoint", "ValueError", "EXTERNAL_WEIGHTS_REQUIRED", 1],
     ["BaseModel._setup_device", "TypeError", "none", 2],
     ["BaseModel._setup_device", "ValueError", "none", 1],
@@ -954,7 +954,9 @@
     ["RevIN_SCINet.fit", "ValueError", "none", 1]
   ],
   "imputation/saits/__init__.py": [],
-  "imputation/saits/core.py": [],
+  "imputation/saits/core.py": [
+    ["_SAITS.__init__", "ValueError", "none", 1]
+  ],
   "imputation/saits/data.py": [],
   "imputation/saits/model.py": [
     ["SAITS.fit", "ValueError", "none", 1]
@@ -1054,6 +1056,7 @@
   "imputation/tslanet/__init__.py": [],
   "imputation/tslanet/core.py": [],
   "imputation/tslanet/model.py": [
+    ["TSLANet.__init__", "ValueError", "none", 1],
     ["TSLANet.fit", "ValueError", "none", 1]
   ],
   "imputation/usgan/__init__.py": [],
@@ -1131,7 +1134,9 @@
   "nn/modules/dlinear/backbone.py": [],
   "nn/modules/etsformer/__init__.py": [],
   "nn/modules/etsformer/autoencoder.py": [],
-  "nn/modules/etsformer/layers.py": [],
+  "nn/modules/etsformer/layers.py": [
+    ["FourierLayer.topk_freq", "ValueError", "none", 1]
+  ],
   "nn/modules/fedformer/__init__.py": [],
   "nn/modules/fedformer/autoencoder.py": [
     ["FEDformerDecoder.__init__", "ValueError", "none", 1],
@@ -1294,10 +1299,14 @@
     ["BackboneTimeMixerPP.__init__", "NotImplementedError", "none", 1],
     ["BackboneTimeMixerPP.__init__", "ValueError", "none", 2]
   ],
-  "nn/modules/timemixerpp/layers.py": [],
+  "nn/modules/timemixerpp/layers.py": [
+    ["FFT_for_Period", "ValueError", "none", 1]
+  ],
   "nn/modules/timesnet/__init__.py": [],
   "nn/modules/timesnet/backbone.py": [],
-  "nn/modules/timesnet/layers.py": [],
+  "nn/modules/timesnet/layers.py": [
+    ["FFT_for_Period", "ValueError", "none", 1]
+  ],
   "nn/modules/tkan/__init__.py": [],
   "nn/modules/tkan/backbone.py": [],
   "nn/modules/tkan/layers.py": [
