@@ -66,7 +66,9 @@ def _paths(output, mode, number):
 def _started(output, manifest):
     access = manifest["test_access"]
     entry = access[-1]
-    number = len(access)
+    number = entry.get("number")
+    # An older record kept its failed attempts apart, so the number can exceed the entries here.
+    _require(type(number) is int and number >= len(access))
     _require(all(a["status"] in ("completed", "failed") for a in access[:-1]))
     exploratory = any(a["status"] == "completed" for a in access[:-1])
     mode = "exploratory" if exploratory else "first" if number == 1 else "retry"
@@ -79,8 +81,6 @@ def _started(output, manifest):
     _require(
         set(entry) - {"pending"} == fields
         and entry["status"] == "started"
-        and type(entry["number"]) is int
-        and entry["number"] == number
         and entry["mode"] == mode
         and entry["selection_sha256"] == manifest["artifacts"]["selection.json"]
         and manifest["task"] == receipts.read_json(output / "run.json")["task"]

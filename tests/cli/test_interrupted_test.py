@@ -327,6 +327,23 @@ def test_frozen_after_start(forecast, tmp_path, monkeypatch):
         _refused(_test("forecast", "--retry", "--bootstrap", "4", "--block", "1"), "TEST_SETTINGS_MISMATCH", "recover")
 
 
+def test_failed_attempt_of_an_older_record(forecast, tmp_path, monkeypatch):
+    from pypots.forecasting.backtest import commit_selection, recover_test
+
+    with _fresh(forecast, tmp_path, "older"):
+        _kill("forecast", monkeypatch, 1)
+        recover_test(RUN)
+        path = RUN / "manifest.json"
+        manifest = _read(path)
+        manifest["failed_test_attempts"], manifest["test_access"] = manifest["test_access"], []
+        del manifest["test_attempt_version"]
+        _save(path, manifest)
+        with pytest.raises(ValueError):
+            commit_selection(RUN, {**_read(RUN / "selection.json"), "note": "changed"}, {})
+        assert _test("forecast", "--retry", "--bootstrap", "3", "--block", "1")["status"] == "ok"
+        assert _command("forecast", "verify", "--run", RUN)["status"] == "ok"
+
+
 def test_live_writer(forecast, tmp_path, monkeypatch):
     from pypots.forecasting.backtest import test_state
 

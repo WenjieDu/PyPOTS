@@ -32,7 +32,7 @@ def commit_selection(run, receipt, selector, *, prior_sha256=None):
 
 def _commit(run, receipt, *, selector, prior_sha256):
     manifest = read_json(run / "manifest.json")
-    if manifest["test_access"]:
+    if manifest["test_access"] or manifest.get("failed_test_attempts"):
         digest = manifest["artifacts"]["selection.json"]
         if (
             prior_sha256 == digest == file_sha256(run / "selection.json")
