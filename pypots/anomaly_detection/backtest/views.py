@@ -101,9 +101,14 @@ def render_report(output, *, validation_only=False):
             prefix = "legacy_" if plan["version"] >= 2 else ""
             lines += [
                 "",
-                "### Legacy event metrics",
+                "### Event metrics",
                 "",
-                "| Candidate | Legacy event PR-AUC | Legacy event F1 |",
+                (
+                    "An event counts as found once one of its rows is flagged. Each run of rows flagged by mistake is one "
+                    "false alarm, however long it is."
+                ),
+                "",
+                "| Candidate | Event PR-AUC | Event F1 |",
                 "| --- | ---: | ---: |",
             ]
             for row in result["candidates"]:
