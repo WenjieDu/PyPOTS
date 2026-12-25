@@ -16,6 +16,7 @@ from pypots.utils.refusals import refusal
 from ..agent_contract import CommandError, _active, publish, verification_failure
 from ..workflows.configuration import load_config
 from .options import DEVICE, EXPLORATORY, EXPLORATORY_REASON, MAX_EPOCHS, RETRY, RUN_OPTION, SELECT_OUTPUT, test_mode
+from .recovery import show_notice
 
 _SOURCE = click.option("--input", "source", required=True, type=click.Path(exists=True, dir_okay=False, path_type=Path))
 _JSON = click.option("--json", "json_output", is_flag=True)
@@ -39,6 +40,8 @@ def _command(fn):
         if isinstance(result, str):
             click.echo(result, nl=False)
         else:
+            if notice := show_notice():
+                result = {**result, "notes": [notice]}
             click.echo(json.dumps(result, allow_nan=False, indent=None if json_output else 2))
 
     return invoke

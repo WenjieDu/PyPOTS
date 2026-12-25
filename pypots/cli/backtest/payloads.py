@@ -8,7 +8,7 @@ from ...utils import tsa_cli_core as core
 from ..agent_contract import TOOL, _active
 from ..workflows.backtest_presentation import GUIDANCE, PAGE_SIZE, test_comparisons
 from .evidence import INVALID, fields, inspect, pick, read, require, unique, validate
-from .recovery import occupied_forecast, run_args, status_fix
+from .recovery import STARTED, occupied_forecast, run_args, status_fix, verify_args
 
 
 def path(value):
@@ -427,6 +427,11 @@ class Backtest:
                 self._forecast(response, data, evidence)
             elif verb in ("select", "show", "test"):
                 data.update(task_result(response.data, task))
+            if verb == "show" and evidence.get("started"):
+                response.next_steps.clear()
+                response.offer(
+                    [*verify_args(run, task), "--json"], why=STARTED.format(command="verify"), requires_approval=True
+                )
             return data
         except INVALID as error:
             return self._withhold(response, data, evidence, error, failed)

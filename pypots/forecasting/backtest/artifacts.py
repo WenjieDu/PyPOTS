@@ -38,6 +38,16 @@ def run_lock(output):
         ) from error
 
 
+def is_system_file(path):
+    """Recognize macOS metadata without trusting a link with the same name."""
+    return (
+        (path.name.startswith("._") or path.name == ".DS_Store")
+        and not path.is_symlink()
+        and path.is_file()
+        and path.stat().st_nlink == 1
+    )
+
+
 @contextmanager
 def lock_run(output, resume):
     """Require an explicit resume for existing runs."""
@@ -47,7 +57,9 @@ def lock_run(output, resume):
         if resume and not state.is_file():
             raise ValueError("--resume needs an existing backtest run. Start with a new --output_dir.")
         if not resume and any(
-            path.name not in (".lock", ".training.log", "estimate.json") for path in output.iterdir()
+            path.name not in (".lock", ".training.log", "estimate.json")
+            for path in output.iterdir()
+            if not is_system_file(path)
         ):
             raise ValueError("Use --resume for an existing run or choose a new --output_dir.")
         yield state

@@ -57,16 +57,7 @@
       "require_selection_open",
       "refusal",
       "TEST_ALREADY_USED",
-      "f7a67436983ed8c7bde2",
-      1
-    ]
-  ],
-  "forecasting/backtest/selection_receipts.py": [
-    [
-      "read_selection_run",
-      "refusal",
-      "TEST_ALREADY_USED",
-      "0c1c949344d408834c36",
+      "dbf3b24b3dc25842da62",
       1
     ]
   ],

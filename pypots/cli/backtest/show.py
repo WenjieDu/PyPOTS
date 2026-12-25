@@ -10,6 +10,7 @@ import click
 from ..agent_contract import machine_requested, record_error
 from ..workflows.backtest_presentation import GUIDANCE, SECTIONS, echo_json, show_run, table
 from .options import JSON_OPTION, RUN_OPTION
+from .recovery import show_notice
 
 
 @click.command(help="Read a compact section of saved backtest results")
@@ -21,6 +22,7 @@ def show(output, section, offset, json_output):
     json_output = json_output or machine_requested()
     try:
         result = show_run(output, section, offset)
+        notice = None if json_output else show_notice()
     except (ValueError, OSError, KeyError) as error:
         raise record_error(error, target="--run", fix="Pass a valid saved backtest run.") from error
     if json_output:
@@ -40,8 +42,9 @@ def show(output, section, offset, json_output):
             else:
                 click.echo(f"{key}: {value}")
     elif result.get("status") == "not_tested":
-        click.echo("No completed test receipt.")
-        click.echo(shlex.join(["pypots-cli", "backtest", "test", "--run", str(output)]))
+        if not notice:
+            click.echo("No completed test receipt.")
+            click.echo(shlex.join(["pypots-cli", "backtest", "test", "--run", str(output)]))
     else:
         click.echo(table(section, result["rows"]))
         if section == "validation":
@@ -54,3 +57,5 @@ def show(output, section, offset, json_output):
             click.echo(f"All {result['total']} rows: {result['csv']}")
         if result.get("next_offset") is not None:
             click.echo(f"Next page: --offset {result['next_offset']} ({result['total']} rows total)")
+    if notice:
+        click.echo(notice)

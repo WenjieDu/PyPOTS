@@ -10,7 +10,6 @@ from ai4ts.evaluation.bootstrap import bootstrap_settings
 from ai4ts.evaluation.positions import forecast_bootstrap_grid, positions_from_registry, seasonal_period
 from ai4ts.evaluation.receipts import (
     check_artifacts,
-    complete_test,
     read_json,
     read_receipts,
     read_recorded_task_state,
@@ -89,7 +88,7 @@ def test_run(
             length, rule = forecast_block(plan, block, grid[1], selection["protocol"]["seasonal_period"]["steps"])
             bootstrap["block_origins"] = length
             bootstrap.update(bootstrap_settings(grid[1], length, replicates, manifest["seed"], rule=rule))
-        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
+        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (protocol, artifacts, directory):
             selected = selection["selected_method"]
             train_rows = plan["split"]["rows"]["train"]
             prepared, raw = prepare_test(source, plan, state)
@@ -138,10 +137,10 @@ def test_run(
             write_json(artifacts / "test_registry.json", registry.to_dict())
             protocol_receipt = write_tables(artifacts / "test_forecasts.csv", positions, tables)
             write_json(artifacts / "test.json", report)
-            complete_test(output, attempt, protocol_receipt)
+            protocol.update(protocol_receipt)
             return {
                 "status": report["status"],
-                "test_path": str((artifacts / "test.json").resolve()),
+                "test_path": str((directory / "test.json").resolve()),
                 "selected_method": selected,
                 "metrics": {k: v for k, v in report["selected"]["metrics"].items() if isinstance(v, float)},
                 "comparison": report["comparison"],

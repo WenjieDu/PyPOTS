@@ -6,7 +6,7 @@ from pathlib import Path
 
 from ai4ts.evaluation.anomaly import build_positions
 from ai4ts.evaluation.anomaly_bootstrap import interval_evidence
-from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
+from ai4ts.evaluation.receipts import read_json, read_receipts, read_run, write_json
 from ai4ts.evaluation.tables import write_tables
 
 from pypots.utils.refusals import refusal
@@ -54,7 +54,7 @@ def test_run(output, *, external=None, command=(), mode="first", reason=None):
                 variant="recover",
                 details={"field": "bootstrap"},
             )
-        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
+        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (protocol, artifacts, directory):
             positions, inputs = build_positions(source, plan, "test")
             rows, tables = [], {}
             validated = [row for row in selection["candidates"] if row["status"] == "evaluated"]
@@ -98,5 +98,5 @@ def test_run(output, *, external=None, command=(), mode="first", reason=None):
                     )
             receipt = write_tables(artifacts / "test_anomaly_scores.csv", positions, tables)
             write_json(artifacts / "test.json", result)
-            complete_test(output, attempt, receipt)
-            return {**result, "test_path": str((artifacts / "test.json").resolve())}
+            protocol.update(receipt)
+            return {**result, "test_path": str((directory / "test.json").resolve())}

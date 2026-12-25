@@ -15,6 +15,7 @@ from pypots.utils.refusals import refusal
 from ..agent_contract import publish, verification_failure
 from ..workflows.configuration import load_config
 from .options import DEVICE, EXPLORATORY, EXPLORATORY_REASON, MAX_EPOCHS, RETRY, RUN_OPTION, SELECT_OUTPUT, test_mode
+from .recovery import show_notice
 
 JSON_OPTION = click.option("--json", "json_output", is_flag=True)
 
@@ -40,6 +41,8 @@ def imputation_command(fn):
             if "selected_method" in result:
                 title += f" — {result['selected_method']}"
             click.echo(title)
+            if notice := show_notice():
+                click.echo(notice)
             for row in result.get("candidates", []):
                 score = row.get("score")
                 message = (
@@ -118,13 +121,11 @@ def test(ctx, output, retry, exploratory, reason):
 @imputation_command
 @verification_failure
 def verify(output):
-    from ...forecasting.backtest.artifacts import run_lock
     from ...imputation.backtest.verification import verify_run
     from .payloads import settle_run
 
     settle_run(output)
-    with run_lock(output):
-        return verify_run(output)
+    return verify_run(output)
 
 
 @imputation.command()

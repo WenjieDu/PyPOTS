@@ -403,6 +403,7 @@ def inspect(run, task, evidence):
     effective, ledger = inspect_test_state(run, manifest)
     require(ledger is not None, "pending selection")
     attempts = ledger["attempts"]
+    evidence["started"] = bool(attempts) and attempts[-1]["status"] == "started"
     if (
         evidence.get("written_exploratory")
         and attempts

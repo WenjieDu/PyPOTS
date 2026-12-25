@@ -2,6 +2,10 @@
 
 # License: BSD-3-Clause
 
+import shlex
+
+import click
+
 from ...utils import tsa_cli_core as core
 from ..agent_contract import TOOL
 
@@ -10,6 +14,27 @@ def run_args(run):
     """Keep the parsed run directory in one Click option value, even if it starts with a dash."""
     value = str(run)
     return [f"--run={value}"] if value.startswith("-") else ["--run", value]
+
+
+STARTED = "A test was started and has no closed result, so if no test is running, use {command} to settle it."
+
+
+def verify_args(run, task):
+    group = [] if task in ("forecast", "backtest") else [task]
+    return [TOOL, "backtest", *group, "verify", *run_args(run)]
+
+
+def show_notice():
+    from ...forecasting.backtest.attempts import test_state
+
+    ctx = click.get_current_context()
+    if ctx.command.name != "show":
+        return None
+    run = ctx.params["output"]
+    task = ctx.parent.command.name
+    attempts = test_state(run)["attempts"]
+    if attempts and attempts[-1]["status"] == "started":
+        return STARTED.format(command=shlex.join(verify_args(run, task)))
 
 
 def occupied_forecast(diagnostics, task, verb):

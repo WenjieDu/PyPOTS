@@ -13,7 +13,7 @@ from ai4ts.evaluation.receipts import commit_selection as commit_receipt
 from pypots.utils.refusals import refusal, resume_variant
 
 from .artifacts import run_lock
-from .attempts import test_state
+from .attempts import require_selection_open
 from .configuration import _feature_names, _override_paths
 from .inputs import _SCHEDULE, scheduled_variants
 
@@ -27,7 +27,20 @@ def commit_selection(run, receipt, selector, *, prior_sha256=None):
     with run_lock(run):
         recover_pending(run)
         prior = file_sha256(run / "selection.json") if prior_sha256 is None else prior_sha256
-        return commit_receipt(run, receipt, selector=selector, prior_sha256=prior)
+        return _commit(run, receipt, selector=selector, prior_sha256=prior)
+
+
+def _commit(run, receipt, *, selector, prior_sha256):
+    manifest = read_json(run / "manifest.json")
+    if manifest["test_access"]:
+        digest = manifest["artifacts"]["selection.json"]
+        if (
+            prior_sha256 == digest == file_sha256(run / "selection.json")
+            and read_json(run / "selection.json") == receipt
+        ):
+            return digest
+        require_selection_open(run)
+    return commit_receipt(run, receipt, selector=selector, prior_sha256=prior_sha256)
 
 
 def recover_selection(run):
@@ -44,7 +57,7 @@ def recover_selection(run):
                     "metric": receipt["selection_metric"],
                     "tie_rule": receipt["tie_rule"],
                 }
-                return commit_receipt(run, receipt, selector=selector, prior_sha256=update["prior_sha256"])
+                return _commit(run, receipt, selector=selector, prior_sha256=update["prior_sha256"])
     return None
 
 
@@ -53,17 +66,7 @@ def read_selection_run(output, state_path, resume, identity, source, baselines_o
     manifest_path = output / "manifest.json"
     recover_pending(output)
     previous = read_json(manifest_path) if manifest_path.is_file() else None
-    access = []
-    if previous is not None:
-        tested = test_state(output)
-        if tested["used"]:
-            raise refusal(
-                ValueError("Selection is frozen after test use. Start a new run directory."),
-                "TEST_ALREADY_USED",
-                variant="choice",
-                details={"path": "manifest.json", "test_access": "used"},
-            )
-        access = tested["attempts"]
+    require_selection_open(output)
     state = (
         read_json(state_path)
         if resume
@@ -115,7 +118,7 @@ def read_selection_run(output, state_path, resume, identity, source, baselines_o
     if previous is not None:
         state["commands"] = previous["commands"]
 
-    return manifest_path, previous, access, state, names, paths
+    return manifest_path, previous, [], state, names, paths
 
 
 def selection_protocol(plan, train, registry, positions, identity, orchestrator_id, selection_metric, tie_margin):

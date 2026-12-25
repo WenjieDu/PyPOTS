@@ -1,14 +1,15 @@
 """Route held-out backtest attempts through the evaluation receipts."""
 
 from contextlib import contextmanager
+from datetime import datetime, timezone
 
+from ai4ts.data_protocols.preparation.registry import file_sha256
 from ai4ts.evaluation import receipts
 
 from pypots.utils.refusals import refusal
 
-from .artifacts import run_lock
+from .artifacts import is_system_file, run_lock
 
-# Every test renames its files into place one by one: the last of these names first, and the report last.
 _FILES = {
     "forecasting": receipts.TEST_ARTIFACTS,
     "imputation": receipts.IMPUTATION_TEST_ARTIFACTS,
@@ -19,26 +20,15 @@ _FILES = {
 INTERRUPTED = "Interrupted before the test result was saved."
 
 
-def _stopped(output, manifest):
-    """MANIFEST with a started attempt that saved no report recorded as failed, and the files that attempt left; else None.
-
-    Only what a killed process can leave counts: any other set of files keeps its attempt as it is.
-    """
-    access = manifest.get("test_access")
-    if manifest.get("test_attempt_version") != 1 or not access or access[-1]["status"] != "started":
-        return manifest, None
-    names = _FILES[manifest["task"]]
-    left = tuple(name for name in names if (output / access[-1].get("directory", ".") / name).is_file())
-    if len(left) == len(names) or left != names[len(names) - len(left) :]:
-        return manifest, None
-    failed = {**access[-1], "status": "failed", "error": INTERRUPTED}
-    directory = output / failed.get("directory", ".")
-    return {**manifest, "test_access": [*access[:-1], failed]}, [directory / name for name in left]
-
-
 def inspect_test_state(output, manifest):
-    """Return the effective manifest and test state without writing; an attempt without a saved report has failed."""
-    return receipts.inspect_test_state(output, _stopped(output, manifest)[0])
+    """Only a lock holder can tell whether a started writer has stopped."""
+    access = manifest.get("test_access")
+    if manifest.get("test_attempt_version") == 1 and access and access[-1]["status"] == "started":
+        _, state = receipts.inspect_test_state(output, {**manifest, "test_access": access[:-1]})
+        if state is not None:
+            state.update(attempts=access, retry_allowed=False)
+        return manifest, state
+    return receipts.inspect_test_state(output, manifest)
 
 
 def test_state(output):
@@ -55,44 +45,129 @@ def read_receipts(output, *, selection=False, test=False):
     return selected, tested, hashes
 
 
-def settle_test(output):
-    """Seal a stopped attempt while the caller holds the run lock. A saved report is kept and never computed again."""
+def _require(valid):
+    if not valid:
+        raise refusal(
+            ValueError("Restore the test attempt and its files before continuing."),
+            "BACKTEST_RECORD_INVALID",
+            variant="restore",
+            details={"record": "manifest.json", "check": "test_ledger"},
+        )
+
+
+def _paths(output, mode, number):
+    directory = output
+    if mode == "exploratory":
+        directory = output / ".test-attempts" / str(number)
+        _require(not directory.parent.is_symlink() and not directory.is_symlink())
+    return output / f".test-{mode}-{number}", directory
+
+
+def _started(output, manifest):
+    access = manifest["test_access"]
+    entry = access[-1]
+    number = len(access)
+    _require(all(a["status"] in ("completed", "failed") for a in access[:-1]))
+    exploratory = any(a["status"] == "completed" for a in access[:-1])
+    mode = "exploratory" if exploratory else "first" if number == 1 else "retry"
+    stage, directory = _paths(output, mode, number)
+    _require(manifest["selection_status"] == "completed" and (exploratory or manifest["active_test"] is None))
+    fields = {"number", "status", "mode", "started_at", "command", "selection_sha256", "bootstrap"}
+    if exploratory:
+        fields.update(("exploratory", "reason", "directory"))
+        _require(entry.get("exploratory") is True and entry.get("directory") == f".test-attempts/{number}")
+    _require(
+        set(entry) - {"pending"} == fields
+        and entry["status"] == "started"
+        and type(entry["number"]) is int
+        and entry["number"] == number
+        and entry["mode"] == mode
+        and entry["selection_sha256"] == manifest["artifacts"]["selection.json"]
+        and manifest["task"] == receipts.read_json(output / "run.json")["task"]
+        and not (output / "manifest.json").is_symlink()
+        and not stage.is_symlink()
+        and not (output / ".manifest.json.tmp").is_symlink()
+    )
+    names = _FILES[manifest["task"]]
+    _require(not stage.exists() or stage.is_dir())
+    _require(all(p == stage or p.name == ".test-attempts" for p in output.glob(".test-*")))
+    receipts.check_artifacts(output, manifest, ignore=() if exploratory else names)
+    files = [p for p in stage.iterdir() if not is_system_file(p)] if stage.exists() else []
+    allowed = set(names) | {f".{name}.tmp" for name in names}
+    _require(all(p.name in allowed and not p.is_symlink() and p.is_file() and p.stat().st_nlink == 1 for p in files))
+    if exploratory:
+        _require(all(p.name in names or is_system_file(p) for p in directory.iterdir()))
+    for name in names:
+        target = directory / name
+        temp = directory / f".{name}.tmp"
+        _require(not target.is_symlink() and not temp.is_symlink() and not temp.exists())
+        if "pending" not in entry:
+            _require(not target.exists())
+    return stage, directory, files
+
+
+def settle_test(output, *, error=None, saving=False):
+    """Finish a committed publication or discard private writes under the run lock."""
     receipts.recover_pending(output)
     path = output / "manifest.json"
     try:
         manifest = receipts.read_json(path)
     except (OSError, ValueError):
         return  # The caller's own reader names a missing or damaged record.
-    if manifest.get("test_attempt_version") != 1:
+    access = manifest.get("test_access")
+    if not access:
         return
-    manifest, files = _stopped(output, manifest)
-    if files is not None:
+    if access[-1]["status"] != "started":
+        _require("pending" not in access[-1] and not any(output.glob(".test-*-*")))
+        return
+    _require(type(manifest.get("test_attempt_version")) is int and manifest["test_attempt_version"] == 1)
+    stage, directory, files = _started(output, manifest)
+    entry = access[-1]
+    if "pending" in entry:
+        pending = entry["pending"]
+        _require(isinstance(pending, dict) and set(pending) == {"hashes", "protocol"})
+        hashes, protocol = pending["hashes"], pending["protocol"]
+        names = _FILES[manifest["task"]]
+        _require(isinstance(hashes, dict) and isinstance(protocol, dict))
+        _require(protocol.get("table_sha256") == hashes.get(names[1]))
+        _require(set(hashes) == set(names) and all(p.name in names for p in files))
+        for name in names:
+            source, target = stage / name, directory / name
+            _require(source.exists() != target.exists())
+            found = source if source.exists() else target
+            _require(found.is_file() and found.stat().st_nlink == 1 and file_sha256(found) == hashes[name])
+        for name in reversed(names):
+            if (stage / name).exists():
+                (stage / name).replace(directory / name)
+        del entry["pending"]
+        entry.update(status="completed", completed_at=datetime.now(timezone.utc).isoformat(), artifacts=hashes)
+        if not saving:
+            entry["sealed_late"] = True
+        if entry.get("exploratory"):
+            entry["protocol_receipt"] = protocol
+        else:
+            manifest["active_test"] = len(access) - 1
+            manifest["artifacts"].update(hashes)
+            key = next(k for k in manifest if k.endswith("_protocol"))
+            manifest[key]["test"] = protocol
+    else:
         for file in files:
             file.unlink()
-        receipts.write_json(path, manifest)
-    state = receipts.recover_test(output)
-    if (state["confirmatory"] or {}).get("sealed_late") and manifest["task"] in ("classification", "clustering"):
-        _restore_sample_receipt(output)
-
-
-def _restore_sample_receipt(output):
-    """Bind the saved predictions of an attempt that stopped before it wrote their receipt, which verification needs."""
-    from ai4ts.evaluation.samples import build_positions
-    from ai4ts.evaluation.tables import table_receipt
-
-    manifest, source, plan = receipts.read_run(output)
-    protocol = manifest[f"{manifest['task']}_protocol"]
-    if "test" not in protocol:
-        directory, _ = receipts.confirmatory_evidence(output, manifest)
-        protocol["test"] = table_receipt(directory / "test_predictions.csv", build_positions(source, plan, "test"))
-        receipts.write_json(output / "manifest.json", manifest)
+        text = INTERRUPTED if error is None else f"{type(error).__name__}: {error}"
+        entry.update(status="failed", error=text.encode()[:256].decode(errors="ignore"))
+    if stage.exists():
+        for path_in_stage in stage.iterdir():
+            _require(is_system_file(path_in_stage))
+            path_in_stage.unlink(missing_ok=True)
+        stage.rmdir()
+    receipts.write_json(path, manifest)
 
 
 def recover_test(output):
     """Seal an interrupted attempt under the backtest run lock."""
     with run_lock(output):
         settle_test(output)
-        return receipts.recover_test(output)
+        return test_state(output)
 
 
 def test_result(output):
@@ -101,8 +176,13 @@ def test_result(output):
 
 
 def require_selection_open(output):
-    """Refuse selection changes once held-out metrics have been produced."""
-    if (output / "manifest.json").is_file() and test_state(output)["used"]:
+    """Refuse selection changes once an attempt has started."""
+    if (output / "manifest.json").is_file():
+        manifest = receipts.read_json(output / "manifest.json")
+        frozen = manifest["test_access"] or manifest.get("failed_test_attempts")
+    else:
+        frozen = any(p.name.startswith((".test-", ".test.", ".test_", "test_", "test.")) for p in output.iterdir())
+    if frozen:
         raise refusal(
             ValueError("Selection is frozen after test use. Start a new run directory."),
             "TEST_ALREADY_USED",
@@ -111,16 +191,15 @@ def require_selection_open(output):
         )
 
 
-def _require_same_settings(output, bootstrap, mode):
-    """A test that was interrupted continues only with the selection and settings it was started with."""
-    manifest = receipts.read_json(output / "manifest.json")
+def _require_same_settings(manifest, bootstrap, mode):
+    """Keep every confirmatory retry bound to the original scoring settings."""
     settings = {"selection": manifest["artifacts"]["selection.json"], "bootstrap": bootstrap}
-    for attempt in manifest["test_access"]:
+    for attempt in manifest["test_access"] + manifest.get("failed_test_attempts", []):
         started = {"selection": attempt.get("selection_sha256"), "bootstrap": attempt.get("bootstrap")}
-        if mode == "exploratory" or attempt.get("error") != INTERRUPTED or started == settings:
+        if mode != "retry" or attempt.get("exploratory") or attempt["status"] != "failed" or started == settings:
             continue
         raise refusal(
-            ValueError("An interrupted test continues only with the selection and bootstrap settings it started with."),
+            ValueError("A test retry continues only with the selection and bootstrap settings it started with."),
             "TEST_SETTINGS_MISMATCH",
             variant="recover",
             details={"field": next(name for name in settings if started[name] != settings[name])},
@@ -131,12 +210,29 @@ def _require_same_settings(output, bootstrap, mode):
 def scoring_attempt(output, bootstrap, command, *, mode, reason):
     """Begin and seal attempts through AI4TS while the caller holds the run lock."""
     settle_test(output)
-    _require_same_settings(output, bootstrap, mode)
+    path = output / "manifest.json"
+    manifest = receipts.read_json(path)
+    _require_same_settings(manifest, bootstrap, mode)
+    number = len(manifest["test_access"]) + len(manifest.get("failed_test_attempts", [])) + 1
+    stage, directory = _paths(output, mode if mode in ("exploratory", "retry") else "first", number)
+    _require(
+        not path.is_symlink()
+        and (directory == output or not directory.exists() or all(is_system_file(p) for p in directory.iterdir()))
+    )
+    _require(not stage.exists() and not stage.is_symlink() and not (output / ".manifest.json.tmp").is_symlink())
     attempt = receipts.begin_test(output, mode=mode, reason=reason, bootstrap=bootstrap, command=command)
     try:
-        yield attempt, output / attempt.get("directory", ".")
+        stage.mkdir(mode=0o700)
+        protocol = {}
+        yield protocol, stage, directory
+        manifest = receipts.read_json(path)
+        entry = manifest["test_access"][-1]
+        _require(entry == attempt)
+        _started(output, manifest)
+        hashes = {name: file_sha256(stage / name) for name in _FILES[manifest["task"]]}
+        entry["pending"] = {"hashes": hashes, "protocol": protocol}
+        receipts.write_json(path, manifest)
     except Exception as error:
-        for file in _stopped(output, receipts.read_json(output / "manifest.json"))[1] or ():
-            file.unlink()
-        receipts.fail_test(output, attempt, error)
+        settle_test(output, error=error)
         raise
+    settle_test(output, saving=True)

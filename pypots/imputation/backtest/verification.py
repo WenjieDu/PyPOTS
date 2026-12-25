@@ -1,5 +1,7 @@
 """Verify natural-mask imputation runs against the sealed source and training pattern."""
 
+from pathlib import Path
+
 from ai4ts.data_protocols.preparation.scaling import state_sha256
 from ai4ts.evaluation.imputation import prepare_training, score, verify_causal_receipt
 from ai4ts.evaluation.imputation import verify_run as verify_fixed_run
@@ -8,11 +10,20 @@ from ai4ts.evaluation.receipts import check_artifacts, confirmatory_evidence, re
 from ai4ts.evaluation.tables import read_tables
 from ai4ts.evaluation.verification import compare_values
 
+from ...forecasting.backtest.artifacts import run_lock
+from ...forecasting.backtest.attempts import settle_test
 from .holdout import build_positions
 
 
 def verify_run(output):
     """Check hashes, replay deterministic positions and recompute the stored scores."""
+    output = Path(output)
+    with run_lock(output):
+        settle_test(output)
+        return _verify(output)
+
+
+def _verify(output):
     state = read_json(output / "run.json")
     settings = state["holdout"]
     if settings.get("pattern") != "natural":

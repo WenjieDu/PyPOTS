@@ -413,6 +413,7 @@ def test_fingerprints_ast_coverage():
         "data/dataset/base.py": {"DATASET_INVALID": 3},
         "data/saving/h5.py": {"DATASET_INVALID": 1, "PREDICTION_BINDING_MISMATCH": 1},
         "forecasting/backtest/artifacts.py": {"RUN_RESUME_MISMATCH": 1},
+        "forecasting/backtest/attempts.py": {"BACKTEST_RECORD_INVALID": 1},
         "forecasting/backtest/candidates.py": {"CANDIDATE_OVERRIDE_INVALID": 1},
         "forecasting/backtest/selection_receipts.py": {"RUN_RESUME_MISMATCH": 4},
         "imputation/backtest/candidates.py": {"CANDIDATE_OVERRIDE_INVALID": 1},

@@ -7,7 +7,7 @@ from pathlib import Path
 from time import monotonic
 
 from ai4ts.evaluation.classification_bootstrap import paired_intervals, plan_bootstrap
-from ai4ts.evaluation.receipts import complete_test, read_json, read_receipts, read_run, write_json
+from ai4ts.evaluation.receipts import read_json, read_receipts, read_run, write_json
 from ai4ts.evaluation.samples import build_positions, load_split, validate_source, write_tables
 
 from pypots.utils.refusals import refusal
@@ -68,7 +68,7 @@ def test_run(output, *, task, external=None, command=(), mode="first", reason=No
                     variant="recover",
                     details={"field": "bootstrap_plan"},
                 )
-        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
+        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (protocol, artifacts, directory):
             train = load_split(source, plan, "train")
             heldout = load_split(source, plan, "test")
             positions = build_positions(source, plan, "test")
@@ -98,5 +98,5 @@ def test_run(output, *, task, external=None, command=(), mode="first", reason=No
                     )
             receipt = write_tables(artifacts / "test_predictions.csv", positions, tables)
             write_json(artifacts / "test.json", result)
-            complete_test(output, attempt, receipt)
-            return {**result, "test_path": str((artifacts / "test.json").resolve())}
+            protocol.update(receipt)
+            return {**result, "test_path": str((directory / "test.json").resolve())}

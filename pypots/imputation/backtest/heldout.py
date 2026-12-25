@@ -8,7 +8,6 @@ from ai4ts.data_protocols.preparation.scaling import state_sha256, transform_val
 from ai4ts.evaluation.imputation import prepare_training
 from ai4ts.evaluation.imputation_bootstrap import paired_intervals, plan_bootstrap
 from ai4ts.evaluation.receipts import (
-    complete_test,
     read_json,
     read_receipts,
     read_run,
@@ -68,7 +67,7 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
                     variant="recover",
                     details={"field": "bootstrap_plan"},
                 )
-        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (attempt, artifacts):
+        with scoring_attempt(output, bootstrap, command, mode=mode, reason=reason) as (protocol, artifacts, directory):
             train, scaler = prepare_training(source, plan)
             if state_sha256(scaler) != selection["scaler_sha256"]:
                 raise refusal(
@@ -120,5 +119,5 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
             if causal_check is not None:
                 receipt["causal_check"] = causal_check
             write_json(artifacts / "test.json", result)
-            complete_test(output, attempt, receipt)
-            return {**result, "test_path": str((artifacts / "test.json").resolve())}
+            protocol.update(receipt)
+            return {**result, "test_path": str((directory / "test.json").resolve())}
