@@ -36,10 +36,24 @@ def test_imputation_answer_names_the_error_and_the_simple_rules():
         return {"method": method, "status": status, "score": score}
 
     rows = [row("Model", 1.5, 0.2), row("LOCF", 3, 0.4), {"method": "Lerp", "status": "failed"}]
-    text = _answer({"selected_method": "Model", "candidates": rows})
+    text = _answer({"selected_method": "Model", "candidates": rows, "holdout": {}})
     assert "off by 1.5 for flow on average" in text
     assert text.endswith("its error is 50% smaller than that of `LOCF`, which repeats the last value.")
-    assert "Over all columns" not in _answer({"selected_method": "LOCF", "candidates": rows[1:]})
+    assert "Over all columns" not in _answer({"selected_method": "LOCF", "candidates": rows[1:], "holdout": {}})
+
+
+@pytest.mark.parametrize(
+    "holdout, source", [({}, "known values of the same period"), ({"context": "causal"}, "training data")]
+)
+def test_imputation_answer_says_which_values_the_mean_comes_from(holdout, source):
+    from pypots.imputation.backtest.views import _answer
+
+    def row(method, error):
+        score = {"per_feature": {"flow": {"mae": error}}, "pooled_standardized_mae": error}
+        return {"method": method, "status": "evaluated", "score": score}
+
+    text = _answer({"selected_method": "LOCF", "candidates": [row("LOCF", 1), row("Mean", 2)], "holdout": holdout})
+    assert text.endswith(f"that of `Mean`, which fills in the average of the {source}.")
 
 
 @pytest.mark.parametrize(
