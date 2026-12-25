@@ -197,7 +197,8 @@
   "classification/timesnet/model.py": [],
   "classification/ts2vec/__init__.py": [],
   "classification/ts2vec/model.py": [
-    ["TS2Vec.predict", "ValueError", "none", 2]
+    ["TS2Vec.predict", "RuntimeError", "none", 1],
+    ["TS2Vec.predict", "ValueError", "none", 1]
   ],
   "cli/__init__.py": [],
   "cli/agent_contract.py": [
@@ -1485,7 +1486,7 @@
     ["load_checkpoint", "LegacyCheckpointError", "ARTIFACT_FORMAT_LEGACY", 1],
     ["load_checkpoint", "ValueError", "none", 2],
     ["save_checkpoint", "<bare>", "none", 2],
-    ["save_checkpoint", "ValueError", "none", 4],
+    ["save_checkpoint", "ValueError", "none", 6],
     ["verify_checkpoint_integrity", "ValueError", "none", 2]
   ],
   "utils/devices.py": [
