@@ -72,7 +72,7 @@ def test_anomaly_cli(tmp_path, version):
     assert "--exploratory" in call("test", "--run", output, ok=False).output
     assert load_child(call("verify", "--run", output, "--json").stdout)["data"]["test_accesses"] == 1
     report = call("report", "--run", output).output
-    assert "Point PR-AUC" in report and "Legacy event F1" in report
+    assert "Point PR-AUC" in report and "| Event F1 |" in report
     for flags in ([], ["--json"]):
         bad = call("report", "--run", output, "--check", *flags, ok=False)
         assert bad.exit_code == 2 and "Provide --output" in bad.output
