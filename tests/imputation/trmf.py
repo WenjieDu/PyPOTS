@@ -101,6 +101,15 @@ class TestTRMF(unittest.TestCase):
         )
         logger.info(f"Lazy-loading TRMF test_MSE: {test_MSE}")
 
+    @pytest.mark.xdist_group(name="imputation-trmf")
+    def test_5_list_input(self):
+        X = np.random.randn(4, 12, 3)
+        X[0, 0, 0] = np.nan
+        data = {"X": X.tolist()}
+        trmf = TRMF((1, 2), K=2, lambda_f=1, lambda_x=1, lambda_w=1, alpha=1, eta=1, max_iter=5)
+        trmf.fit(data)
+        assert trmf.impute(data).shape == X.shape
+
 
 if __name__ == "__main__":
     unittest.main()
