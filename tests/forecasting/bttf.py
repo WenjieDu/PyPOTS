@@ -10,6 +10,7 @@ from unittest import mock
 
 import numpy as np
 import pytest
+import torch
 
 from pypots.forecasting import BTTF
 from pypots.forecasting.bttf import submodules
@@ -106,6 +107,18 @@ class TestBTTF(unittest.TestCase):
             np.random.seed(seed)
             model = BTTF(30, 2, 8, 4, [1, 2, 16], burn_iter=60, gibbs_iter=30, multi_step=8)
             assert np.isfinite(model.predict({"X": wave[:, :30]})["forecasting"]).all()
+
+    @pytest.mark.xdist_group(name="forecasting-bttf")
+    def test_4_lists_and_tensors_forecast_as_the_array_does(self):
+        X = np.random.RandomState(0).randn(3, 12, 2)
+        X[0, 3, 1] = np.nan
+        forecasts = []
+        for given in (X, X.tolist(), torch.tensor(X)):
+            np.random.seed(0)
+            model = BTTF(12, 2, 2, 2, [1, 2], burn_iter=3, gibbs_iter=3)
+            forecasts.append(model.predict({"X": given})["forecasting"])
+        np.testing.assert_array_equal(forecasts[1], forecasts[0])
+        np.testing.assert_array_equal(forecasts[2], forecasts[0])
 
 
 if __name__ == "__main__":

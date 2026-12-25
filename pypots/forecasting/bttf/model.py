@@ -149,7 +149,7 @@ class BTTF(BaseForecaster):
             "BTTF so far does not accept file input. It needs a specified Dataset class."
         )
 
-        X = test_set["X"]
+        X = np.asarray(test_set["X"])
         X = X.transpose((0, 2, 1))
 
         pred = BTTF_forecast(
