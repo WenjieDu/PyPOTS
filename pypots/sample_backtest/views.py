@@ -56,7 +56,8 @@ def render_report(output, *, validation_only=False):
                 f"The proposal used {plan['n_clusters']} clusters from {plan['cluster_count_basis']}.",
                 (
                     "Silhouette says how compact and separate the groups are (1 is best). Each method measures it in its own "
-                    "feature space, so it does not rank the methods. A dash means that all samples are in one group."
+                    "feature space, so it does not rank the methods. A dash means that it cannot be measured, "
+                    "for example because all samples are in one group."
                 ),
             ]
         )
