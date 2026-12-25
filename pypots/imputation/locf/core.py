@@ -74,7 +74,7 @@ def locf_numpy(
                 X_imputed_transpose,
                 "zero",
             )
-            X_imputed = np.flip(X_LOCB, axis=1)
+            X_imputed = np.flip(X_LOCB, axis=1).copy()  # torch.from_numpy() rejects negative strides
         elif first_step_imputation == "median":
             _bz, n_steps, n_features = X_imputed.shape
             X_imputed_reshaped = np.copy(X_imputed).reshape(-1, n_features)

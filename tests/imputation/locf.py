@@ -96,6 +96,14 @@ class TestLOCF(unittest.TestCase):
         logger.info(f"LOCF (nan) still have {num_of_missing} missing values.")
 
     @pytest.mark.xdist_group(name="imputation-locf")
+    def test_1_backward_output_and_list_input(self):
+        X = np.array([[[np.nan, 5], [2, np.nan], [np.nan, 7]]])
+        expected = torch.tensor([[[2, 5], [2, 5], [2, 7]]], dtype=torch.float64)
+        for data in (X, X.tolist()):
+            imputation = self.locf_backward.predict({"X": data})["imputation"]
+            torch.testing.assert_close(torch.from_numpy(imputation), expected, rtol=0, atol=0)
+
+    @pytest.mark.xdist_group(name="imputation-locf")
     def test_4_lazy_loading(self):
         self.locf_backward.fit(GENERAL_H5_TRAIN_SET_PATH, GENERAL_H5_VAL_SET_PATH)
         imputation_results = self.locf_backward.predict(GENERAL_H5_TEST_SET_PATH)
