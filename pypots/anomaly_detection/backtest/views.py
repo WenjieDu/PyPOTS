@@ -21,7 +21,11 @@ def _answer(tested):
         if not chosen and row["kind"] != "fit_free":
             continue
         subject = f"In the test period, `{name}`" if chosen else f"The simple rule `{name}`"
-        if "events_found" in metrics:
+        if metrics.get("events") == 0:
+            return "The test period has no labelled anomaly, so it cannot show what the detector finds."
+        if metrics.get("events_found") == 0:
+            lines.append(f"{subject} found none of the {metrics['events']} labelled anomalies.")
+        elif "events_found" in metrics:
             lines.append(
                 f"{subject} found {metrics['events_found']} of the {metrics['events']} labelled anomalies, and "
                 f"{metrics['point_precision']:.0%} of the rows it flagged were anomalous."
