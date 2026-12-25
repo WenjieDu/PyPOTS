@@ -32,10 +32,11 @@ def _answer(tested):
         f"In the test period, known values were hidden and then filled in. The values of `{name}` were off by "
         f"{', '.join(errors[:5])}{more} on average, in the units of the data."
     )
+    causal = tested["holdout"].get("context") == "causal"
     simple = {
         "LOCF": "repeats the last value",
         "Lerp": "draws a straight line across the gap",
-        "Mean": "fills in the average of the training data",
+        "Mean": f"fills in the average of the {'training data' if causal else 'known values of the same period'}",
     }
     error, others = scores[name]["pooled_standardized_mae"], []
     for baseline, words in simple.items():
