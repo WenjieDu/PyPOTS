@@ -34,6 +34,7 @@ def test_imputation_answer_names_the_error_and_the_simple_rules():
             {"events": 10, "events_found": 7, "point_precision": 0.7},
             "found 7 of the 10 labelled anomalies, and 70% of the rows it flagged were anomalous.",
         ),
+        ({"events": 10, "events_found": 0, "point_precision": 0.0}, "found none of the 10 labelled anomalies."),
         ({"top1_accuracy": 0.25}, "found the labelled anomaly in 25% of the series."),
     ],
 )
@@ -45,6 +46,15 @@ def test_anomaly_answer_puts_the_chosen_detector_before_the_simple_rule(metrics,
     ]
     tested = {"selected_method": "net", "candidates": [*rows, {"method": "other", "kind": "trained"}]}
     assert _answer(tested) == f"In the test period, `net` {words} The simple rule `rule` {words}"
+
+
+def test_anomaly_answer_says_when_there_is_nothing_to_find():
+    from pypots.anomaly_detection.backtest.views import _answer
+
+    row = {"method": "net", "kind": "trained", "metrics": {"events": 0, "events_found": 0, "point_precision": 0.0}}
+    assert _answer({"selected_method": "net", "candidates": [row]}).startswith(
+        "The test period has no labelled anomaly"
+    )
 
 
 @pytest.mark.parametrize("task,score", [("classification", {"accuracy": 0.9}), ("clustering", {"ari": 0.9})])
