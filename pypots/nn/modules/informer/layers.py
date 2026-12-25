@@ -142,8 +142,8 @@ class ProbAttention(AttentionOperator):
         U_part = self.factor * np.ceil(np.log(L_K)).astype("int").item()  # c*ln(L_k)
         u = self.factor * np.ceil(np.log(L_Q)).astype("int").item()  # c*ln(L_q)
 
-        U_part = min(L_K, U_part)
-        u = min(L_Q, u)
+        U_part = min(L_K, max(1, U_part))  # the logarithm of a single step is zero
+        u = min(L_Q, max(1, u))
 
         scores_top, index = self._prob_QK(q, k, sample_k=U_part, n_top=u)
 

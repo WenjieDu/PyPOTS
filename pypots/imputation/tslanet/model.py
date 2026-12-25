@@ -168,6 +168,11 @@ class TSLANet(BaseNNImputer):
             verbose=verbose,
         )
 
+        if pretrain_epochs and not 0 < mask_ratio <= 1:
+            raise ValueError(
+                "The pretraining needs a mask_ratio above 0 and at most 1. Set pretrain_epochs=0 to skip it."
+            )
+
         self.n_steps = n_steps
         self.n_features = n_features
 

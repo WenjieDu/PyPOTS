@@ -12,6 +12,8 @@ from ..inception import InceptionBlockV1, InceptionTransBlockV1
 
 
 def FFT_for_Period(x, k=2):
+    if x.shape[1] < 2:
+        raise ValueError("The coarsest scale has one time step and no period. Use fewer downsampling_layers.")
     xf = torch.fft.rfft(x, dim=1)
     frequency_list = abs(xf).mean(0).mean(-1)
     frequency_list[0] = -1  # the level is no period, not even for a constant window

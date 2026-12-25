@@ -74,7 +74,9 @@ def test_another_shape_in_an_old_file_names_the_likely_cause(tmp_path):
     model = get_model_class("forecasting", "TimesNet")(
         top_k=1, n_kernels=1, n_pred_steps=2, n_pred_features=2, **{**COMMON, "d_model": 4}
     )
-    with pytest.raises(ValueError, match="TimesNet has changed since then and has to be trained again"):
+    with pytest.raises(
+        ValueError, match="file is complete, TimesNet has changed since then and has to be trained again"
+    ):
         model.load(path, trusted_legacy=True)
 
 

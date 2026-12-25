@@ -246,9 +246,9 @@ def render_report(run, *, validation_only=False):
         return f"Source `{run / name}` (SHA-256 `{hashes[name]}`)."
 
     inconclusive = [
-        row["method"]
+        row["method"] + ("" if row["stop_reason"] == "budget" else " (a tuning trial other than its best)")
         for row in selection["candidates"]
-        if row.get("stop_reason") == "budget" and row["still_improving"]
+        if row.get("still_improving")
     ]
     parts = [
         "## Backtest",

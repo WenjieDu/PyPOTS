@@ -44,8 +44,6 @@ class BackboneGPT4TS(nn.Module):
         self.patch_size = patch_size
         self.patch_stride = patch_stride
         self.d_ffn = d_ffn
-        self.n_patches = (n_steps + n_pred_steps - patch_size) // patch_stride + 2
-
         d_model = 768  # GPT2's hidden size
 
         self.padding_patch_layer = nn.ReplicationPad1d((0, patch_stride))
@@ -91,6 +89,7 @@ class BackboneGPT4TS(nn.Module):
             self.ln_proj = nn.LayerNorm(d_ffn)
             self.out_layer = nn.Linear(d_ffn, n_pred_features, bias=True)
         elif self.task_name == "classification":
+            self.n_patches = (n_steps + n_pred_steps - patch_size) // patch_stride + 2
             self.act = F.gelu
             self.dropout = nn.Dropout(0.1)
             self.ln_proj = nn.LayerNorm(d_model * self.n_patches)

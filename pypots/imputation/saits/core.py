@@ -34,6 +34,10 @@ class _SAITS(ModelCore):
         validation_metric: Criterion,
     ):
         super().__init__()
+        if diagonal_attention_mask and n_steps < 2:
+            raise ValueError(
+                "With diagonal_attention_mask each step attends to the other steps: n_steps must be at least 2."
+            )
         self.n_layers = n_layers
         self.n_steps = n_steps
         self.diagonal_attention_mask = diagonal_attention_mask

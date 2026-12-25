@@ -102,7 +102,10 @@ def _record_cost(record):
     else:
         reason = "over_budget" if record["status"] == "over_budget" else "failed"
     epochs, best = record["epochs"], record.get("best_epoch")
-    still_improving = reason == "budget" and _improving(epochs, best)
+    # A tuned candidate reports its best trial, but any trial that the budget cut short could have become the best.
+    still_improving = (reason == "budget" and _improving(epochs, best)) or any(
+        trial["still_improving"] for trial in record.get("trials", ())
+    )
     estimated = record.get("seconds_per_epoch")
     training_seconds = record.get("training_seconds")
     actual = training_seconds / epochs if training_seconds is not None and epochs else None

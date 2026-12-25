@@ -1202,6 +1202,39 @@ def test_legacy_cost_report_uses_completed_epoch_and_best_epoch(epochs, improvin
     assert record["actual_seconds_per_epoch"] is record["estimate_ratio"] is None
 
 
+@pytest.mark.parametrize("losing_epochs, inconclusive", [(2, True), (5, False)])
+def test_a_losing_trial_that_the_budget_cut_short_leaves_the_comparison_open(
+    tmp_path, monkeypatch, losing_epochs, inconclusive
+):
+    from pypots.cli.workflows.backtest_presentation import render_report
+    from pypots.forecasting.backtest.budget import _record_cost
+    from pypots.forecasting.backtest.recommendations import _inconclusive_candidates
+
+    def trial(epochs):
+        row = {
+            "status": "trained",
+            "epochs": epochs,
+            "best_epoch": epochs,
+            "max_epochs": 5,
+            "budget_stopped": epochs < 5,
+        }
+        _record_cost(row)
+        return row
+
+    trials = [trial(5), trial(losing_epochs)]
+    record = {"method": "DLinear/full", "model": "DLinear", "variant": "full", "validation": {"macro_mae": 2}}
+    record.update(trials[0], trials=trials, best_trial=0)
+    _record_cost(record)
+    assert record["stop_reason"] == "max_epochs" and record["still_improving"] is inconclusive
+    assert len(_inconclusive_candidates([record], ["pypots-cli"], tmp_path / "run")) == inconclusive
+    baseline = {"method": "persistence", "status": "evaluated", "validation": {"macro_mae": 1.5}}
+    selection = {"candidates": [record], "baselines": [baseline], "selected_method": "persistence"}
+    receipts = (selection, None, {"selection.json": "digest"})
+    monkeypatch.setattr("ai4ts.evaluation.receipts.read_receipts", lambda run, **options: receipts)
+    named = "DLinear/full (a tuning trial other than its best)" if inconclusive else "none"
+    assert f"while still improving) — {named}." in render_report(tmp_path, validation_only=True)
+
+
 def test_candidates_default_to_100_epochs_with_patience_10_unless_overridden(tmp_path):
     from pypots.forecasting.backtest.selection import _candidate_config
 

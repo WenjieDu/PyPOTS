@@ -14,6 +14,8 @@ from ..inception import InceptionBlockV1
 def FFT_for_Period(x, k=2):
     # [B, T, C]
     xf = torch.fft.rfft(x, dim=1)
+    if not 1 <= k <= x.shape[1] // 2:
+        raise ValueError(f"top_k ({k}) must be between 1 and {x.shape[1] // 2}, half of the {x.shape[1]} time steps.")
     # find period by amplitudes
     frequency_list = abs(xf).mean(0).mean(-1)
     _, top_list = torch.topk(frequency_list[1:], k)
