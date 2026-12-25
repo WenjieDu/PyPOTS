@@ -412,6 +412,28 @@ class BaseModel(ABC):
             else:
                 pass
 
+    def _extra_tensors_to_save(self) -> dict:
+        """Fitted tensors to store in the checkpoint, beyond the model weights.
+
+        Models whose prediction depends on fitted state that is not part of
+        ``model.state_dict()`` (for example, training representations used by a
+        downstream classifier) override this to return that state as tensors,
+        and override :meth:`_restore_extra_tensors` to restore it in
+        :meth:`load`.
+        """
+        return {}
+
+    def _restore_extra_tensors(self, extra_tensors: dict) -> None:
+        """Restore fitted tensors saved by :meth:`_extra_tensors_to_save`.
+
+        Parameters
+        ----------
+        extra_tensors :
+            The extra tensors stored in the checkpoint. Checkpoints saved
+            before a model started storing extra tensors simply lack its
+            keys, so overrides should tolerate missing entries.
+        """
+
     def _organize_content_to_save(self, *, frozen_prefix=None):
         model = (
             self.model.module
@@ -525,7 +547,11 @@ class BaseModel(ABC):
             state = content_to_save["model_state_dict"]
             save_checkpoint(
                 saving_path,
-                {"model_state_dict": state, "metadata": self._artifact_metadata(state, metadata)},
+                {
+                    "model_state_dict": state,
+                    "extra_tensors": self._extra_tensors_to_save(),
+                    "metadata": self._artifact_metadata(state, metadata),
+                },
                 overwrite=overwrite,
             )
             logger.info(f"Saved the model to {saving_path}")
@@ -626,6 +652,9 @@ class BaseModel(ABC):
                 logger.warning(
                     f"‼️ Model file was saved as '{saved_class}', but you are loading it as '{self.__class__.__name__}'."
                 )
+
+        if isinstance(loaded_file, dict):
+            self._restore_extra_tensors(loaded_file.get("extra_tensors") or {})
 
         self._artifact_training = None
         self._artifact_parent_id = (

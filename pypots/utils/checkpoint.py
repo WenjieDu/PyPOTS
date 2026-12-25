@@ -104,11 +104,22 @@ def verify_checkpoint_integrity(path, metadata):
     return "compatible"
 
 
+_EXTRA_TENSOR_PREFIX = "__extra__/"
+
+
 def save_checkpoint(path, checkpoint, *, overwrite=False):
-    """Write a self-contained safetensors file, with validated JSON metadata."""
+    """Write a self-contained safetensors file, with validated JSON metadata.
+
+    Besides ``model_state_dict``, a checkpoint may carry ``extra_tensors``:
+    fitted tensors that are not part of the model weights (for example,
+    training representations a downstream classifier is fitted on). They are
+    stored under a reserved prefix and returned separately by
+    :func:`load_checkpoint`, so they never enter ``load_state_dict``.
+    """
     state = checkpoint["model_state_dict"]
-    if set(checkpoint) - {"model_state_dict", "metadata"}:
+    if set(checkpoint) - {"model_state_dict", "metadata", "extra_tensors"}:
         raise ValueError("Unexpected checkpoint fields.")
+    extra_tensors = checkpoint.get("extra_tensors") or {}
     metadata = checkpoint.get("metadata")
     if metadata is None:
         metadata = new_metadata()
@@ -133,11 +144,20 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
             tensor = torch.view_as_real(tensor.resolve_conj()).contiguous()
             complex_keys.append(key)
         tensors[key] = tensor
+    for key, value in extra_tensors.items():
+        if not isinstance(key, str) or not key or not isinstance(value, torch.Tensor):
+            raise ValueError("Checkpoint extra_tensors must contain named tensors only.")
+        if value.layout != torch.strided or value.is_quantized or value.is_complex():
+            raise ValueError(f"Unsupported checkpoint extra tensor: {key}.")
+        tensors[_EXTRA_TENSOR_PREFIX + key] = value.detach().cpu().contiguous().clone()
     metadata["state"].update(
         complex_keys=complex_keys,
         tensor_count=len(tensors),
         tensor_size_bytes=sum(t.numel() * t.element_size() for t in tensors.values()),
-        dtypes=sorted({str(t.dtype).removeprefix("torch.") for t in state.values()}),
+        dtypes=sorted(
+            {str(t.dtype).removeprefix("torch.") for t in state.values()}
+            | {str(t.dtype).removeprefix("torch.") for t in extra_tensors.values()}
+        ),
     )
     marker = secrets.token_hex(32)
     metadata["state"]["integrity"] = {"algorithm": "sha256", "scope": "tensor_payload", "digest": marker}
@@ -211,8 +231,13 @@ def load_checkpoint(path, *, trusted_legacy=False):
         dtypes = sorted({str(tensor.dtype).removeprefix("torch.") for tensor in state.values()})
         if size != declaration["tensor_size_bytes"] or dtypes != sorted(declaration["dtypes"]):
             raise ValueError("Checkpoint tensor declaration does not match the stored weights.")
+        extra_tensors = {
+            key.removeprefix(_EXTRA_TENSOR_PREFIX): state.pop(key)
+            for key in list(state)
+            if key.startswith(_EXTRA_TENSOR_PREFIX)
+        }
         state._metadata = metadata["state"]["module_versions"]
-        return {"model_state_dict": state, "metadata": metadata}
+        return {"model_state_dict": state, "extra_tensors": extra_tensors, "metadata": metadata}
 
 
 def _read_metadata(checkpoint):

@@ -120,6 +120,15 @@ class TS2Vec(BaseNNClassifier):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Notes
+    -----
+    :meth:`predict` fits a downstream classifier on the training representations, so they are stored in the model
+    checkpoint together with the encoder weights. A checkpoint written during training, i.e. with
+    ``model_saving_strategy`` set to ``"better"`` or ``"all"``, is written before those representations are collected:
+    it can be loaded, but it cannot predict. Only a checkpoint saved after :meth:`fit` returns, i.e. the final file of
+    the ``"best"`` or ``"all"`` strategy, contains them. Because the representations are stored with the weights, the
+    file grows with the training set.
     """
 
     def __init__(
@@ -259,6 +268,12 @@ class TS2Vec(BaseNNClassifier):
             The type of the given file if train_set and val_set are path strings.
 
         """
+        # Reset the fitted representations at the start of every fit: the "better" and "all" strategies write
+        # checkpoints during training, and those files must not carry the representations of a previous fit, which
+        # would pair them with an encoder trained on different data.
+        self.train_reprs = None
+        self.train_labels = None
+
         # Step 1: wrap the input data with classes Dataset and DataLoader
         train_dataset = BaseDataset(
             train_set,
@@ -293,9 +308,6 @@ class TS2Vec(BaseNNClassifier):
         self._train_model(train_dataloader, val_dataloader)
         self.model.load_state_dict(self.best_model_dict)
 
-        # Step 3: save the model if necessary
-        self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
-
         train_repr_collector = []
         train_label_collector = []
 
@@ -307,6 +319,33 @@ class TS2Vec(BaseNNClassifier):
 
         self.train_reprs = torch.cat(train_repr_collector, dim=0).cpu().numpy()
         self.train_labels = torch.cat(train_label_collector, dim=0).cpu().numpy()
+
+        # Step 3: save the model if necessary. This happens after collecting
+        # the training representations so that the auto-saved checkpoint also
+        # contains them and a fresh instance loaded from it can predict.
+        self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
+
+    def _extra_tensors_to_save(self) -> dict:
+        # predict() fits the downstream classifier on the training
+        # representations, so they are part of the fitted state and must be
+        # checkpointed alongside the encoder weights.
+        if self.train_reprs is None or self.train_labels is None:
+            return {}
+        return {
+            "train_reprs": torch.as_tensor(self.train_reprs),
+            "train_labels": torch.as_tensor(self.train_labels),
+        }
+
+    def _restore_extra_tensors(self, extra_tensors: dict) -> None:
+        if "train_reprs" in extra_tensors and "train_labels" in extra_tensors:
+            self.train_reprs = extra_tensors["train_reprs"].cpu().numpy()
+            self.train_labels = extra_tensors["train_labels"].cpu().numpy()
+        else:
+            # A file without stored representations must not keep the ones this instance already has: predict()
+            # would fit the downstream classifier on them while using the loaded encoder, and return wrong classes
+            # without a warning.
+            self.train_reprs = None
+            self.train_labels = None
 
     @torch.no_grad()
     def predict(
@@ -345,6 +384,15 @@ class TS2Vec(BaseNNClassifier):
         assert classifier_type in SUPPORTED_CLASSIFIERS, (
             f"classifier_type should be one of {SUPPORTED_CLASSIFIERS}, but got {classifier_type}"
         )
+
+        if self.train_reprs is None or self.train_labels is None:
+            raise RuntimeError(
+                "TS2Vec cannot predict without the training representations: "
+                "the downstream classifier is fitted on them. Call fit() first, "
+                "or load a checkpoint saved after fit() (checkpoints saved "
+                "before the training representations were stored in them do "
+                "not contain them)."
+            )
 
         self.model.eval()  # set the model to evaluation mode
 
