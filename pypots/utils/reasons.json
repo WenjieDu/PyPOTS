@@ -86,6 +86,39 @@
       },
       "retired": false
     },
+    "MODEL_COMPUTATION_CHANGED": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The weights in the file were trained for another computation than the installed model's.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "parameter": {
+            "type": "string"
+          }
+        }
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/released_models.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "artifact_checks"
+      ],
+      "protects": "Weights are never used in a computation they were not trained for.",
+      "fix_variants": {
+        "retrain": {
+          "when": "the model was corrected after the version that saved the file",
+          "requires_approval": true,
+          "fix": "Train the model again with this version, or use the file with the PyPOTS version that saved it."
+        },
+        "settings": {
+          "when": "a setting differs from the one recorded in the file",
+          "requires_approval": false,
+          "fix": "Create the model with the recorded value of details.parameter, then load the file again."
+        }
+      },
+      "retired": false
+    },
     "MODEL_IDENTITY_MISSING": {
       "form": "diagnostic",
       "category": "INPUT",

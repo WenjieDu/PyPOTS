@@ -140,7 +140,10 @@ def test_artifact_producer(tmp_path, monkeypatch, fault, reason, variant, exit_c
 def test_artifact_producing_coverage():
     assert_producing_coverage(
         REGISTRY,
-        {(reason, variant) for _, reason, variant, _ in CASES} | {("FILE_INACCESSIBLE", "restore_access")},
+        {(reason, variant) for _, reason, variant, _ in CASES}
+        | {("FILE_INACCESSIBLE", "restore_access")}
+        # Produced in tests/base/test_released_models.py.
+        | {("MODEL_COMPUTATION_CHANGED", "retrain"), ("MODEL_COMPUTATION_CHANGED", "settings")},
         ["artifact_checks"],
     )
 

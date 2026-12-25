@@ -345,6 +345,14 @@ model and migrate it to a new file.
    model.save("migrated.pypots")
    pypots.load_model("migrated.pypots")
 
+Many models were corrected after PyPOTS 2.1 and compute differently now. Loading a
+file from 2.1 or earlier into one of them is refused with
+``MODEL_COMPUTATION_CHANGED``: train the model again, or use the file with the
+version that saved it. ``apply_nonstationary_norm``, ``use_norm`` and the
+``channel_independence`` of TimeMixer were ``False`` by default and are ``True``
+now. If the file records another value than the instance has, the refusal names
+the value to pass.
+
 The trust flag can execute code and emits a warning. It supports the historical
 PyPOTS full-module and state-dictionary formats. The configured ``predict``
 command and descriptive legacy ``model inspect`` accept ``--trusted-legacy``. A full-module legacy file that cannot be inspected as a state dictionary
