@@ -10,11 +10,12 @@ import unittest
 
 import numpy as np
 import pytest
+import torch
 
 from pypots.classification import TS2Vec
 from pypots.nn.functional import calc_binary_classification_metrics
 from pypots.optim import Adam
-from pypots.utils.checkpoint import load_checkpoint
+from pypots.utils.checkpoint import checkpoint_tensor_shapes, load_checkpoint
 from pypots.utils.logging import logger
 from tests.global_test_config import (
     DATA,
@@ -201,6 +202,20 @@ class TestTS2Vec(unittest.TestCase):
         fitted.fit(TRAIN_SET)
         assert fitted.train_reprs is not None
         assert fitted.train_labels is not None
+
+        # stored representations are no weights of the network
+        path_with_reprs = os.path.join(self.saving_path, "saved_TS2Vec_model_with_reprs.pypots")
+        fitted.save(path_with_reprs, overwrite=True)
+        assert set(checkpoint_tensor_shapes(path_with_reprs)) == set(fitted.model.state_dict())
+
+        # a legacy file that holds the whole network has none
+        path_legacy = os.path.join(self.saving_path, "legacy_TS2Vec_module.pypots")
+        torch.save(fitted.model, path_legacy)
+        fitted.load(path_legacy, trusted_legacy=True)
+        assert fitted.train_reprs is None
+        assert fitted.train_labels is None
+        fitted.load(path_with_reprs)
+        assert fitted.train_reprs is not None
 
         # an unfitted model is saved without representations
         path_without_reprs = os.path.join(self.saving_path, "saved_TS2Vec_model_without_reprs.pypots")

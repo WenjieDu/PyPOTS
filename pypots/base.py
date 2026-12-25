@@ -717,8 +717,9 @@ class BaseModel(ABC):
                     f"‼️ Model file was saved as '{saved_class}', but you are loading it as '{self.__class__.__name__}'."
                 )
 
-        if isinstance(loaded_file, dict):
-            self._restore_extra_tensors(loaded_file.get("extra_tensors") or {})
+        # A legacy whole module holds no fitted tensors either, so those of an earlier fit must go.
+        extra = loaded_file.get("extra_tensors") if isinstance(loaded_file, dict) else None
+        self._restore_extra_tensors(extra or {})
 
         self._artifact_training = None
         self._artifact_parent_id = (

@@ -288,7 +288,9 @@ reconstruct known optimizer and criterion configuration with fresh runtime
 state. Create an instance explicitly when restoration needs a pretrained
 backbone, custom training components, partial state, or an unsupported
 constructor value. A partial artifact with a recorded revision requires the
-matching revision in that instance.
+matching revision in that instance. ``load_model`` does not restore classification
+TS2Vec: create an instance and call ``load``, which also restores the training
+representations that its classifier needs.
 
 Trusted applications can call
 ``pypots.register_model_restorer(task, model_class, factory=..., aliases=...)``
