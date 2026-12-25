@@ -211,6 +211,8 @@ def table(section, rows, *, markdown=False):
 
 def _answer(tested):
     """The test result in words, for a reader who knows none of the terms in the tables."""
+    from ...utils.interval_report import compared
+
     name = tested["selected_method"]
     simple = {"persistence": "repeats the last value", "seasonal_naive": "repeats the value one cycle earlier"}
     error = tested["selected"]["metrics"]["macro_mae"]
@@ -224,11 +226,9 @@ def _answer(tested):
         other = row["metrics"]["macro_mae"]
         if baseline == name or not other:
             continue
-        change = error / other - 1
-        verdict = f"{abs(change):.0%} {'smaller' if change < 0 else 'larger'} than that" if change else "the same"
         lines.append(
             f"`{baseline}`, which {simple.get(baseline, 'is a simple rule')}, was off by {other:.4g}: the error of "
-            f"`{name}` is {verdict}."
+            f"`{name}` is {compared(error, other)} that."
         )
     return " ".join([*lines, "The last table shows how sure each difference is."])
 

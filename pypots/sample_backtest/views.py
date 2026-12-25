@@ -7,6 +7,24 @@ from ..forecasting.backtest.budget import budget_stop_lines
 from ..utils.interval_report import paired_interval_lines
 
 
+def _answer(tested, task):
+    """The test result in words, for a reader who knows none of the terms in the tables."""
+    lines = []
+    for row in sorted(tested["candidates"], key=lambda row: row["method"] != tested["selected_method"]):
+        name, score = row["method"], row.get("score", {})
+        chosen = name == tested["selected_method"]
+        if not chosen and not row.get("baseline") or row["status"] != "evaluated":
+            continue
+        subject = f"In the test, `{name}`" if chosen else f"The simple rule `{name}`"
+        if task == "classification":
+            lines.append(f"{subject} named the right class for {score['accuracy']:.0%} of the samples.")
+        elif score.get("ari") is not None:
+            lines.append(f"{subject} agreed with the reference groups to {score['ari']:.2f}.")
+    if task == "clustering" and lines:
+        lines.append("This is the adjusted Rand index: 1 is full agreement, and 0 is what chance gives.")
+    return " ".join(lines)
+
+
 def render_report(output, *, validation_only=False):
     """Describe the split, eligible methods, scores and held-out access."""
     plan = read_json(output / "plan.json")
@@ -22,6 +40,11 @@ def render_report(output, *, validation_only=False):
     if names := plan.get("period_overlap"):
         shown = ", ".join(names[:20]) + (f" and {len(names) - 20} more" if len(names) > 20 else "")
         lines.append(f"Training or validation of {shown} falls in a period in which another timeline is tested.")
+    elif "window_length" in plan and plan["split_basis"] == "entity":
+        lines.append(
+            "Whole entities are held out. Their periods can overlap, so an event that reaches several of them can be both "
+            "in training and in the test."
+        )
     elif "window_length" in plan and "cutoffs" not in plan and names is None:
         lines.append(
             "The split places the windows on no common clock. If they come from several timelines, it cannot tell whether one "
@@ -31,15 +54,23 @@ def render_report(output, *, validation_only=False):
         lines.extend(
             [
                 f"The proposal used {plan['n_clusters']} clusters from {plan['cluster_count_basis']}.",
-                "Silhouette describes each candidate's feature space.",
+                (
+                    "Silhouette says how compact and separate the groups are (1 is best). Each method measures it in its own "
+                    "feature space, so it does not rank the methods. A dash means that all samples are in one group."
+                ),
             ]
         )
     else:
         lines.append(f"Class order for probabilities and the confusion matrix is {plan['classes']}.")
     selected = validation["selected_method"]
     lines.append(
-        f"Validation selected **{selected}**." if selected else "Labels were unavailable, so no method was selected."
+        f"Validation selected **{selected}**."
+        if selected
+        else "Labels were unavailable, so no method was selected. `val_predictions.csv` in the run folder lists the group that "
+        "each method gives to each validation sample."
     )
+    if test is not None and (answer := _answer(test, task)):
+        lines.extend(["", answer])
     fields = ("macro_f1", "accuracy", "pr_auc") if task == "classification" else ("ari", "nmi", "silhouette")
     for name, result in (("Validation", validation), ("Test", test)):
         if result is None:

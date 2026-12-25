@@ -3,7 +3,7 @@
 from ai4ts.evaluation.receipts import read_receipts
 
 from ...forecasting.backtest.budget import budget_stop_lines
-from ...utils.interval_report import paired_interval_lines
+from ...utils.interval_report import compared, paired_interval_lines
 from .candidates import BASELINES
 
 
@@ -18,10 +18,39 @@ def _feature_table(rows, metric):
         yield f"| {' | '.join(cells)} |"
 
 
+def _answer(tested):
+    """The test result in words, for a reader who knows none of the terms in the tables."""
+    scores = {row["method"]: row["score"] for row in tested["candidates"] if row["status"] == "evaluated"}
+    name = tested["selected_method"]
+    errors = [
+        f"{row['mae']:.4g} for {feature}"
+        for feature, row in scores[name]["per_feature"].items()
+        if row["mae"] is not None
+    ]
+    more = f" and as listed below for {len(errors) - 5} more" if len(errors) > 5 else ""
+    text = (
+        f"In the test period, known values were hidden and then filled in. The values of `{name}` were off by "
+        f"{', '.join(errors[:5])}{more} on average, in the units of the data."
+    )
+    simple = {
+        "LOCF": "repeats the last value",
+        "Lerp": "draws a straight line across the gap",
+        "Mean": "fills in the average of the training data",
+    }
+    error, others = scores[name]["pooled_standardized_mae"], []
+    for baseline, words in simple.items():
+        other = scores.get(baseline, {}).get("pooled_standardized_mae")
+        if baseline != name and other:
+            others.append(f"{compared(error, other)} that of `{baseline}`, which {words}")
+    return text + (f" Over all columns, its error is {'; '.join(others)}." if others else "")
+
+
 def render_report(output, *, validation_only=False):
     """Report raw-feature metrics before scores used to rank validation candidates."""
     selection, tested, _ = read_receipts(output, selection=True, test=not validation_only)
     lines = ["# Imputation backtest", "", f"Selected on validation: **{selection['selected_method']}**.", ""]
+    if tested is not None:
+        lines += [_answer(tested), ""]
     if selection["holdout"].get("context") == "causal":
         lines += [
             f"Causal context, reporting delay {selection['holdout']['delay']} rows.",

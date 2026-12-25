@@ -660,6 +660,11 @@
                       "type": "integer",
                       "x-unit": "events"
                     },
+                    "events_found": {
+                      "minimum": 0,
+                      "type": "integer",
+                      "x-unit": "events"
+                    },
                     "hits": {
                       "items": {
                         "properties": {
@@ -700,6 +705,13 @@
                       "x-unit": "fraction"
                     },
                     "point_pr_auc": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "x-unit": "fraction"
+                    },
+                    "point_precision": {
                       "type": [
                         "number",
                         "null"
@@ -922,6 +934,11 @@
                       "type": "integer",
                       "x-unit": "events"
                     },
+                    "events_found": {
+                      "minimum": 0,
+                      "type": "integer",
+                      "x-unit": "events"
+                    },
                     "hits": {
                       "items": {
                         "properties": {
@@ -962,6 +979,13 @@
                       "x-unit": "fraction"
                     },
                     "point_pr_auc": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "x-unit": "fraction"
+                    },
+                    "point_precision": {
                       "type": [
                         "number",
                         "null"
@@ -1245,6 +1269,11 @@
                       "type": "integer",
                       "x-unit": "events"
                     },
+                    "events_found": {
+                      "minimum": 0,
+                      "type": "integer",
+                      "x-unit": "events"
+                    },
                     "hits": {
                       "items": {
                         "properties": {
@@ -1285,6 +1314,13 @@
                       "x-unit": "fraction"
                     },
                     "point_pr_auc": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "x-unit": "fraction"
+                    },
+                    "point_precision": {
                       "type": [
                         "number",
                         "null"

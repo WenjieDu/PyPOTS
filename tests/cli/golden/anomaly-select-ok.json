@@ -65,6 +65,8 @@
           "events": 1,
           "legacy_event_pr_auc": 1.0,
           "legacy_event_f1": 1.0,
+          "point_precision": 1.0,
+          "events_found": 1,
           "composite_f1": 1.0
         }
       }
