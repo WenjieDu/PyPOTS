@@ -69,8 +69,8 @@
         "baseline": "Lerp",
         "metric": "macro",
         "interval_95": [
-          -0.005877136349494645,
-          0.030760425498403264
+          -0.041539403871725125,
+          0.026737413653193442
         ],
         "valid_replicates": 3
       },
@@ -81,15 +81,15 @@
         "interval_95": null,
         "valid_replicates": 0,
         "blocks": 19,
-        "blocks_won": 7
+        "blocks_won": 10
       },
       {
         "baseline": "Lerp",
         "metric": "per_feature",
         "feature": "y",
         "interval_95": [
-          -0.3581028986148073,
-          -0.2402455527340684
+          -0.3629951443110341,
+          -0.2571395356792258
         ],
         "valid_replicates": 3
       }
@@ -153,31 +153,31 @@
           "per_feature": [
             {
               "feature": "001",
-              "mae": 0.5307220302746899,
+              "mae": 0.591614918986165,
               "scored_positions": 19,
-              "rmse": 0.6994672932580417
+              "rmse": 0.7452261078957715
             },
             {
               "feature": "y",
-              "mae": 1.3199999999999998,
+              "mae": 1.37,
               "scored_positions": 20,
-              "rmse": 1.569146972791976
+              "rmse": 1.6299284237863534
             }
           ],
-          "pooled_standardized_mae": 0.972009920841075,
+          "pooled_standardized_mae": 1.037000582372553,
           "per_entity": [
             {
               "entity": "0",
-              "mae": 0.972009920841075,
+              "mae": 1.037000582372553,
               "scored_positions": 39,
-              "rmse": 1.2203250889396644
+              "rmse": 1.278160459159939
             }
           ],
           "entity_aggregation": {
-            "macro_mae": 0.972009920841075,
-            "macro_rmse": 1.2203250889396644,
-            "micro_mae": 0.972009920841075,
-            "micro_rmse": 1.2203250889396644
+            "macro_mae": 1.037000582372553,
+            "macro_rmse": 1.278160459159939,
+            "micro_mae": 1.037000582372553,
+            "micro_rmse": 1.278160459159939
           }
         }
       },
