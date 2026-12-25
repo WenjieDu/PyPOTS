@@ -36,13 +36,18 @@ def test_imputation_answer_names_the_error_and_the_simple_rules():
         return {"method": method, "status": status, "score": score}
 
     rows = [row("Model", 1.5, 0.2), row("LOCF", 3, 0.4), {"method": "Lerp", "status": "failed"}]
-    text = _answer({"selected_method": "Model", "candidates": rows, "holdout": {}})
+    text = _answer({"selected_method": "Model", "candidates": rows, "holdout": {"context": "retrospective"}})
     assert "off by 1.5 for flow on average" in text
     assert text.endswith("its error is 50% smaller than that of `LOCF`, which repeats the last value.")
-    assert "Over all columns" not in _answer({"selected_method": "LOCF", "candidates": rows[1:], "holdout": {}})
+    assert "Over all columns" not in _answer(
+        {"selected_method": "LOCF", "candidates": rows[1:], "holdout": {"context": "retrospective"}}
+    )
 
 
-@pytest.mark.parametrize("holdout, source", [({}, "series in that period"), ({"context": "causal"}, "training data")])
+@pytest.mark.parametrize(
+    "holdout, source",
+    [({"context": "retrospective"}, "series in that period"), ({"context": "causal"}, "training data")],
+)
 def test_imputation_answer_says_which_values_the_mean_comes_from(holdout, source):
     from pypots.imputation.backtest.views import _answer
 

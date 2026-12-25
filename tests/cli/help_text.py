@@ -15,4 +15,4 @@ def test_top_level_help_explains_pypots_and_starting_commands():
         assert text in result.output
     commands = result.output.split("Commands:", 1)[1].split("Choose a model", 1)[0]
     assert "..." not in commands, "command summaries must not be truncated"
-    assert "profile" in commands
+    assert "list, describe, inspect, config" in commands

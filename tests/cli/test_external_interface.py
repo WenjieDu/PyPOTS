@@ -98,6 +98,7 @@ def test_external_selection_commit(tmp_path, interrupted):
         json.dumps(
             {
                 "version": 2,
+                "task": "imputation",
                 "selection_status": "completed",
                 "test_access": [],
                 "active_test": None,

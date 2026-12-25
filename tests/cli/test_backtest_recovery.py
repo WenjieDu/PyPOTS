@@ -68,7 +68,8 @@ def test_only_forecast_lock_can_offer_bound_inspection(selection):
         for args in (select, ["backtest", "test", "--run", run], ["backtest", "verify", "--run", run]):
             assert _assert_status(args, "--run", str(run))["stage"] == "selected"
         for task in ("anomaly", "imputation", "classification", "clustering"):
-            refusal = _refusal(["backtest", task, "verify", "--run", run], "WORKFLOW_OCCUPIED")
+            # The task of the run is checked before its lock.
+            refusal = _refusal(["backtest", task, "verify", "--run", run], "BACKTEST_RECORD_INVALID")
             assert "fix_commands" not in refusal
     assert (run / "manifest.json").read_bytes() == before
     _invoke(["backtest", "test", "--run", run, "--bootstrap", 3, "--block", 1], machine=False)
@@ -175,5 +176,8 @@ def test_occupied_imputation_is_not_a_forecasting_run(tmp_path, monkeypatch):
         machine=False,
     )
     with FileLock(run / ".lock"):
-        for prefix in (["backtest"], ["backtest", "imputation"]):
-            assert "fix_commands" not in _refusal([*prefix, "verify", "--run", run], "WORKFLOW_OCCUPIED")
+        for prefix, reason in (
+            (["backtest"], "BACKTEST_RECORD_INVALID"),
+            (["backtest", "imputation"], "WORKFLOW_OCCUPIED"),
+        ):
+            assert "fix_commands" not in _refusal([*prefix, "verify", "--run", run], reason)
