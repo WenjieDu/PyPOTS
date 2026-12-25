@@ -4,6 +4,7 @@
 # License: BSD-3-Clause
 
 from ...cli.workflows.configuration import load_config
+from ...utils.logging import silent_logging
 from ...utils.refusals import refusal
 from .candidates import build_candidate, forecast_config, forecast_properties
 from .data import model_data, prepare_validation
@@ -21,6 +22,7 @@ def candidate_variants(plan, targets_only):
     return variants
 
 
+@silent_logging()
 def validate_candidates(
     source,
     plan,

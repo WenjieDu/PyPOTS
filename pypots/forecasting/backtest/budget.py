@@ -6,6 +6,7 @@
 import math
 from collections import Counter
 
+from ...utils.logging import silent_logging
 from .candidates import IneligibleCandidate
 from .configuration import _candidate_config, _override_paths
 
@@ -55,6 +56,7 @@ def _estimate_candidates(
     return rows
 
 
+@silent_logging()
 def _measure(record, name, config, splits, device, seed, cap, *, build, probe):
     model = build(name, config, splits[0], device, seed, cap)
     record["max_epochs"] = model.epochs

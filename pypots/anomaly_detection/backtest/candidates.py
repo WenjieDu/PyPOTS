@@ -14,6 +14,7 @@ from ...cli.workflows.model_registry import filter_model_kwargs, get_model_class
 from ...forecasting.backtest.budget import training_end
 from ...imputation.backtest.candidates import build_model
 from ...model_recommendation import recommend_hyperparams
+from ...utils.logging import silent_logging
 from ..base import BaseNNDetector
 
 
@@ -80,6 +81,7 @@ def _training_windows(group, width, cap):
     return windows, scalers
 
 
+@silent_logging()
 def validate_candidates(
     source, plan, candidates, *, configs=None, window=32, max_epochs=10, device="cpu", detector_per_entity=False
 ):

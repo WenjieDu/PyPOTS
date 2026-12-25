@@ -15,6 +15,7 @@ from ...cli.workflows.model_registry import (
     instantiate_candidate,
 )
 from ...model_recommendation import recommend_hyperparams
+from ...utils.logging import silent_logging
 from ...utils.random import set_random_seed
 from ..base import BaseNNImputer
 
@@ -94,6 +95,7 @@ def build_model(cls, params, device, seed, seconds=None):
     return model
 
 
+@silent_logging()
 def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=20, seed=2024, device="cpu"):
     """Validate imputer constructors on the same scaled training input as selection."""
     from ai4ts.evaluation.imputation import prepare_training
