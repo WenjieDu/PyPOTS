@@ -27,8 +27,6 @@ def _detect_columns(df):
     feature_cols : list of str
         The numeric feature column names.
     """
-    import numpy as np
-
     columns = list(df.columns)
 
     sample_id_col = "SAMPLE_ID" if "SAMPLE_ID" in columns else None
@@ -40,7 +38,9 @@ def _detect_columns(df):
             break
 
     reserved = _RESERVED_COLUMNS | ({label_col} if label_col else set())
-    feature_cols = [c for c in columns if c not in reserved and np.issubdtype(df[c].dtype, np.number)]
+    # np.issubdtype cannot read pandas dtypes such as the string dtype of pandas 3
+    numeric_cols = set(df.select_dtypes(include="number").columns)
+    feature_cols = [c for c in columns if c not in reserved and c in numeric_cols]
 
     return sample_id_col, label_col, feature_cols
 
@@ -94,6 +94,7 @@ def _extract_labels(df, sample_id_col, label_col):
     Returns y as a 1D numpy array [n_samples] with one label per unique sample.
     """
     import numpy as np
+    from pandas.api.types import is_numeric_dtype
 
     if sample_id_col is not None and sample_id_col in df.columns:
         # take the first label value per sample (should be constant within a sample)
@@ -104,7 +105,7 @@ def _extract_labels(df, sample_id_col, label_col):
         y = np.array([df[label_col].iloc[0]])
 
     # encode string labels as integers if needed
-    if y.dtype == object or y.dtype.kind in ("U", "S"):
+    if not is_numeric_dtype(y.dtype):
         from sklearn.preprocessing import LabelEncoder
 
         le = LabelEncoder()
