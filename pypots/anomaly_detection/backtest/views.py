@@ -12,6 +12,25 @@ def _metric(value):
     return "—" if value is None else f"{value:.6g}"
 
 
+def _answer(tested):
+    """The test result in words, for a reader who knows none of the terms in the tables."""
+    lines = []
+    for row in sorted(tested["candidates"], key=lambda row: row["method"] != tested["selected_method"]):
+        name, metrics = row["method"], row.get("metrics", {})
+        chosen = name == tested["selected_method"]
+        if not chosen and row["kind"] != "fit_free":
+            continue
+        subject = f"In the test period, `{name}`" if chosen else f"The simple rule `{name}`"
+        if "events_found" in metrics:
+            lines.append(
+                f"{subject} found {metrics['events_found']} of the {metrics['events']} labelled anomalies, and "
+                f"{metrics['point_precision']:.0%} of the rows it flagged were anomalous."
+            )
+        elif "top1_accuracy" in metrics:
+            lines.append(f"{subject} found the labelled anomaly in {metrics['top1_accuracy']:.0%} of the series.")
+    return " ".join(lines)
+
+
 def render_report(output, *, validation_only=False):
     """Show baselines, candidate metrics and costs across available roles."""
     output = Path(output)
@@ -48,6 +67,8 @@ def render_report(output, *, validation_only=False):
             f"Hit rule is `{plan['hit_rule']}`.",
         ]
         metric_fields = [("top1_accuracy", "Top-1 accuracy")]
+    if tested is not None and (answer := _answer(tested)):
+        lines += ["", answer]
     if not any(row["kind"] == "fit_free" for row in selection["candidates"]):
         lines += ["", "Run the AgenticTSA detect workflow to include the robust-score baselines."]
     for heading, result in (("Ranked scores" if mode == "unlabelled" else "Validation", selection), ("Test", tested)):

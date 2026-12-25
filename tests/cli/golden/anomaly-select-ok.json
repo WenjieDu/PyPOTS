@@ -65,6 +65,8 @@
           "events": 1,
           "legacy_event_pr_auc": 1.0,
           "legacy_event_f1": 1.0,
+          "point_precision": 1.0,
+          "events_found": 1,
           "composite_f1": 1.0
         }
       }
@@ -105,6 +107,7 @@
                 "parameters": {
                   "n_steps": 8,
                   "n_features": 1,
+                  "moving_avg_window_size": 3,
                   "individual": false,
                   "d_model": null,
                   "ORT_weight": 1,
@@ -119,7 +122,6 @@
                   "saving_path": "./results/dlinear",
                   "model_saving_strategy": "best",
                   "verbose": false,
-                  "moving_avg_window_size": 3,
                   "anomaly_rate": 0.01
                 },
                 "train_windows": 3,

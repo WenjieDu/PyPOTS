@@ -30,6 +30,14 @@ def _default_block(settings):
     return text
 
 
+def compared(error, other):
+    """Say in words how one error relates to another one that is not zero."""
+    share = f"{abs(error / other - 1):.0%}"
+    if share == "0%":
+        return "about the same as"
+    return f"{share} {'smaller' if error < other else 'larger'} than"
+
+
 def blocks_won(result):
     """Say what a comparison shows when the test is too short for an interval."""
     return f"none; better in {result['blocks_won']} of {result['blocks']} blocks"

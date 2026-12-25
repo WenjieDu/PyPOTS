@@ -3853,6 +3853,11 @@
                         "unit": "fraction",
                         "nullable": true
                       },
+                      "point_precision": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
                       "top1_accuracy": {
                         "type": "number",
                         "unit": "fraction",
@@ -3873,6 +3878,11 @@
                         "minimum": 0
                       },
                       "events": {
+                        "type": "integer",
+                        "unit": "events",
+                        "minimum": 0
+                      },
+                      "events_found": {
                         "type": "integer",
                         "unit": "events",
                         "minimum": 0
@@ -4107,6 +4117,11 @@
                         "unit": "fraction",
                         "nullable": true
                       },
+                      "point_precision": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
                       "top1_accuracy": {
                         "type": "number",
                         "unit": "fraction",
@@ -4127,6 +4142,11 @@
                         "minimum": 0
                       },
                       "events": {
+                        "type": "integer",
+                        "unit": "events",
+                        "minimum": 0
+                      },
+                      "events_found": {
                         "type": "integer",
                         "unit": "events",
                         "minimum": 0
@@ -4408,6 +4428,11 @@
                         "unit": "fraction",
                         "nullable": true
                       },
+                      "point_precision": {
+                        "type": "number",
+                        "unit": "fraction",
+                        "nullable": true
+                      },
                       "top1_accuracy": {
                         "type": "number",
                         "unit": "fraction",
@@ -4428,6 +4453,11 @@
                         "minimum": 0
                       },
                       "events": {
+                        "type": "integer",
+                        "unit": "events",
+                        "minimum": 0
+                      },
+                      "events_found": {
                         "type": "integer",
                         "unit": "events",
                         "minimum": 0
