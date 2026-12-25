@@ -645,6 +645,19 @@ class BaseModel(ABC):
                 else f" The file is from PyPOTS 2.1 or earlier. If the settings agree, {type(self).__name__} has changed "
                 "since then and has to be trained again."
             )
+            # Before metadata existed, only the pretrained backbones of GPT4TS and TimeLLM were left out on purpose.
+            absent = [
+                key
+                for key in current_model_dict
+                if metadata is None and key not in loaded_model_dict and "gpt2" not in key and "llm_model" not in key
+            ]
+            if absent:
+                raise refusal(
+                    ValueError(
+                        f"The checkpoint lacks {len(absent)} of the model's weights, such as {absent[0]}.{hint}"
+                    ),
+                    "ARTIFACT_PAYLOAD_INVALID",
+                )
             for key, tensor in loaded_model_dict.items():
                 if key not in current_model_dict or not isinstance(tensor, torch.Tensor):
                     raise refusal(
