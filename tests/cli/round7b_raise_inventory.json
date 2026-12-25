@@ -170,7 +170,9 @@
   ],
   "classification/raindrop/model.py": [],
   "classification/saits/__init__.py": [],
-  "classification/saits/core.py": [],
+  "classification/saits/core.py": [
+    ["_SAITS.forward", "ValueError", "none", 1]
+  ],
   "classification/saits/model.py": [],
   "classification/seft/__init__.py": [],
   "classification/seft/core.py": [],
@@ -197,6 +199,7 @@
   "classification/timesnet/model.py": [],
   "classification/ts2vec/__init__.py": [],
   "classification/ts2vec/model.py": [
+    ["TS2Vec._validate_classifier_data", "ValueError", "none", 1],
     ["TS2Vec.predict", "RuntimeError", "none", 1],
     ["TS2Vec.predict", "ValueError", "none", 1]
   ],
@@ -959,7 +962,8 @@
   ],
   "imputation/saits/__init__.py": [],
   "imputation/saits/core.py": [
-    ["_SAITS.__init__", "ValueError", "none", 1]
+    ["_SAITS.__init__", "ValueError", "none", 1],
+    ["_SAITS.forward", "ValueError", "none", 1]
   ],
   "imputation/saits/data.py": [],
   "imputation/saits/model.py": [
@@ -1139,7 +1143,7 @@
   "nn/modules/etsformer/__init__.py": [],
   "nn/modules/etsformer/autoencoder.py": [],
   "nn/modules/etsformer/layers.py": [
-    ["FourierLayer.topk_freq", "ValueError", "none", 1]
+    ["FourierLayer.topk_freq", "ValueError", "none", 2]
   ],
   "nn/modules/fedformer/__init__.py": [],
   "nn/modules/fedformer/autoencoder.py": [
@@ -1309,7 +1313,7 @@
   "nn/modules/timesnet/__init__.py": [],
   "nn/modules/timesnet/backbone.py": [],
   "nn/modules/timesnet/layers.py": [
-    ["FFT_for_Period", "ValueError", "none", 1]
+    ["FFT_for_Period", "ValueError", "none", 2]
   ],
   "nn/modules/tkan/__init__.py": [],
   "nn/modules/tkan/backbone.py": [],

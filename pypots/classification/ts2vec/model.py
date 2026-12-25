@@ -331,11 +331,32 @@ class TS2Vec(BaseNNClassifier):
         # Step 4: save the model if necessary, now that the checkpoint can hold the representations
         self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
 
+    def _validate_classifier_data(self, representations, labels):
+        if representations is None and labels is None:
+            return
+        if (
+            representations is None
+            or labels is None
+            or representations.ndim != 2
+            or representations.shape[1] != self.n_output_dims
+            or labels.shape != (representations.shape[0],)
+        ):
+            raise ValueError(
+                f"Expected train_reprs of shape [rows, {self.n_output_dims}] and train_labels of shape [rows]."
+            )
+
+    def _apply_checkpoint(self, loaded_file):
+        if isinstance(loaded_file, dict):
+            extra = loaded_file.get("extra_tensors") or {}
+            self._validate_classifier_data(extra.get("train_reprs"), extra.get("train_labels"))
+        super()._apply_checkpoint(loaded_file)
+
     def _extra_tensors_to_save(self) -> dict:
         # predict() fits the downstream classifier on the training
         # representations, so they are part of the fitted state and must be
         # checkpointed alongside the encoder weights.
-        if self.train_reprs is None or self.train_labels is None:
+        self._validate_classifier_data(self.train_reprs, self.train_labels)
+        if self.train_reprs is None:
             return {}
         return {
             "train_reprs": torch.as_tensor(self.train_reprs),

@@ -59,6 +59,7 @@ from pypots.nn.modules.transformer.attention import AttentionOperator, MultiHead
 from pypots.nn.modules.trmf.backbone import BackboneTRMF
 from pypots.nn.modules.tsicl import make_grid, prepare_context_tensors
 from pypots.nn.modules.vader.layers import ImplicitImputation, PeepholeLSTMCell
+from pypots.utils.checkpoint import save_checkpoint
 from tests.tiny_llms import GPT4TS_WIDTH, TINY_T5_WIDTH, tiny_gpt2, tiny_t5
 
 N_STEPS, N_FEATURES = 16, 3
@@ -96,7 +97,7 @@ IMPUTERS = {
 
 def _loss(model, shift):
     """The training loss after the hidden values moved by ``shift``."""
-    X = torch.ones(2, N_STEPS, N_FEATURES)
+    X = torch.ones(2, model.n_steps, N_FEATURES)
     missing_mask = torch.ones_like(X)
     missing_mask[:, ::4] = 0
     inputs = {
@@ -240,6 +241,20 @@ def test_saits_without_the_diagonal_mask_also_predicts_without_it(cls):
     assert masked.diagonal(dim1=-2, dim2=-1).max() == 0
 
 
+@pytest.mark.parametrize("cls,args", [(SAITS, ()), (SAITSDetector, (0.1,)), (SAITSClassifier, (2,))])
+def test_singleton_saits_mask(cls, args):
+    model = cls(1, 1, *args, 1, 8, 1, 8, 8, 8, diagonal_attention_mask=False, **QUIET)
+    X = torch.ones(2, 1, 1)
+    inputs = {"X": X, "missing_mask": torch.ones_like(X)}
+    network = model.model.eval()
+    assert torch.isfinite(network(inputs)["first_DMSA_attn_weights"]).all()
+    with pytest.raises(ValueError, match="n_steps must be at least 2"):
+        if cls is SAITS:
+            model.predict({"X": X}, diagonal_attention_mask=True)
+        else:
+            network(inputs, diagonal_attention_mask=True)
+
+
 def test_totem_ignores_points_without_a_truth():
     network = TOTEM(N_STEPS, N_FEATURES, 8, 1, 8, 8, 8, **QUIET).model.eval()
     X = torch.randn(2, N_STEPS, N_FEATURES)
@@ -355,10 +370,11 @@ def test_nonstationary_transformer_attends_to_all_steps_of_the_stationarized_ser
 def test_moment_hides_patches_in_training_only():
     with tiny_t5():
         model = MOMENT(
-            n_steps=N_STEPS,
+            n_steps=12,
             n_features=N_FEATURES,
-            patch_size=2,
-            patch_stride=2,
+            patch_size=4,
+            patch_stride=4,
+            mask_ratio=0.5,
             n_layers=1,
             d_ffn=16,
             dropout=0,
@@ -373,12 +389,14 @@ def test_moment_hides_patches_in_training_only():
             orth_gain=1.41,
             **QUIET,
         )
+    X = torch.randn(2, 12, N_FEATURES)
+    masks = model.model.backbone.mask_generator.generate_mask(X.permute(0, 2, 1), torch.ones(2, 12))
+    assert masks.shape == (2, 12)
+    patches = masks.reshape(2, 3, 4)
+    assert (patches == patches[:, :, :1]).all()
     assert _loss(model, 0) != _loss(model, 5)
-    X = torch.randn(2, N_STEPS, N_FEATURES)
     inputs, network = {"X": X, "missing_mask": torch.ones_like(X)}, model.model.eval()
     assert torch.equal(network(inputs)["reconstruction"], network(inputs)["reconstruction"])
-    masks = model.model.backbone.mask_generator.generate_mask(X.permute(0, 2, 1), torch.ones(2, N_STEPS))
-    assert masks.shape == (2, N_STEPS) and torch.equal(masks[:, ::2], masks[:, 1::2])  # hidden by patches of two steps
 
 
 @pytest.mark.parametrize("term, patch_size, mixes", [("long", 2, False), ("long", 4, False), ("short", 4, True)])
@@ -535,6 +553,44 @@ def test_stemgnn_transforms_along_time():
     spectrum = torch.fft.fft(x[:, :, 0], dim=-1).real.permute(0, 2, 1, 3).reshape(2, 3, -1)
     torch.testing.assert_close(seen[0], spectrum)
     assert output.shape[:3] == (2, 4, 3)
+
+
+@pytest.mark.parametrize(
+    "repr_shape,label_shape",
+    [(None, (3,)), ((3, 4), None), ((3, 4), (1,)), ((3,), (3,)), ((3, 4), (3, 1)), ((3, 5), (3,))],
+)
+def test_ts2vec_checkpoint_pair(tmp_path, repr_shape, label_shape):
+    source = TS2VecClassifier(4, 2, 2, 4, 4, 1, **QUIET)
+    target = TS2VecClassifier(4, 2, 2, 4, 4, 1, **QUIET)
+    target.train_reprs, target.train_labels = np.ones((2, 4)), np.array([0, 1])
+    before = {k: v.clone() for k, v in target.model.state_dict().items()}
+    extra = {}
+    if repr_shape:
+        extra["train_reprs"] = torch.ones(repr_shape)
+    if label_shape:
+        extra["train_labels"] = torch.zeros(label_shape)
+    path = tmp_path / "pair.pypots"
+    save_checkpoint(path, {"model_state_dict": source.model.state_dict(), "extra_tensors": extra})
+    with pytest.raises(ValueError, match="train_reprs"):
+        target.load(str(path))
+    torch.testing.assert_close(target.model.state_dict(), before)
+    np.testing.assert_array_equal(target.train_reprs, np.ones((2, 4)))
+    np.testing.assert_array_equal(target.train_labels, [0, 1])
+
+
+def test_ts2vec_checkpoint_save(tmp_path):
+    model = TS2VecClassifier(4, 2, 2, 4, 4, 1, **QUIET)
+    path = str(tmp_path / "pair.pypots")
+    model.save(path)
+    model.train_reprs, model.train_labels = np.ones((3, 4)), np.array([0])
+    with pytest.raises(RuntimeError, match="train_reprs"):
+        model.save(path, overwrite=True)
+    model.load(path)
+    assert model.train_reprs is model.train_labels is None
+    model.train_reprs, model.train_labels = np.ones((3, 4)), np.array([0, 1, 1])
+    model.save(path, overwrite=True)
+    model.load(path)
+    np.testing.assert_array_equal(model.train_labels, [0, 1, 1])
 
 
 def test_ts2vec_trains_its_classifier_on_complete_representations():

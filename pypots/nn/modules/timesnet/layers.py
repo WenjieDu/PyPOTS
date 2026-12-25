@@ -13,6 +13,8 @@ from ..inception import InceptionBlockV1
 
 def FFT_for_Period(x, k=2):
     # [B, T, C]
+    if x.shape[1] < 2:
+        raise ValueError("TimesNet needs at least 2 time steps for a nonzero frequency.")
     xf = torch.fft.rfft(x, dim=1)
     if not 1 <= k <= x.shape[1] // 2:
         raise ValueError(f"top_k ({k}) must be between 1 and {x.shape[1] // 2}, half of the {x.shape[1]} time steps.")

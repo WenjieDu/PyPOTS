@@ -136,7 +136,7 @@ class BackboneTimeLLM(nn.Module):
         res = q_fft * torch.conj(k_fft)
         corr = torch.fft.irfft(res, n=x_enc.shape[1], dim=-1)
         mean_value = torch.mean(corr, dim=1)
-        _, lags = torch.topk(mean_value, self.top_k, dim=-1)
+        _, lags = torch.topk(mean_value, min(self.top_k, x_enc.shape[1]), dim=-1)
         return lags
 
     def forward(self, x_enc, missing_mask=None):
@@ -171,7 +171,7 @@ class BackboneTimeLLM(nn.Module):
                     f"max value {max_values_str}, "
                     f"median value {median_values_str}, "
                     f"the trend of input is {'upward' if trends[b] > 0 else 'downward'}, "
-                    f"top 5 lags are : {lags_values_str}<|<end_prompt>|>"
+                    f"top {lags.shape[1]} lags are : {lags_values_str}<|<end_prompt>|>"
                 )
             elif self.task_name == "imputation":
                 prompt_ = (
@@ -184,7 +184,7 @@ class BackboneTimeLLM(nn.Module):
                     f"max value {max_values_str}, "
                     f"median value {median_values_str}, "
                     f"the trend of input is {'upward' if trends[b] > 0 else 'downward'}, "
-                    f"top 5 lags are : {lags_values_str}<|<end_prompt>|>"
+                    f"top {lags.shape[1]} lags are : {lags_values_str}<|<end_prompt>|>"
                 )
             else:
                 raise NotImplementedError

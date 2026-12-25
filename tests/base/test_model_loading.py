@@ -29,6 +29,18 @@ class DummyModel(BaseModel):
         raise NotImplementedError
 
 
+def test_reserved_weight_prefix(tmp_path):
+    path = tmp_path / "weights.pypots"
+    extra = {"w": torch.zeros(1)}
+    with pytest.raises(ValueError):
+        save_checkpoint(path, {"model_state_dict": {"__extra__/w": torch.ones(1)}, "extra_tensors": extra})
+    assert not path.exists()
+    save_checkpoint(path, {"model_state_dict": {"w": torch.ones(1)}, "extra_tensors": extra})
+    loaded = load_checkpoint(path)
+    torch.testing.assert_close(loaded["extra_tensors"], extra)
+    torch.testing.assert_close(loaded["model_state_dict"]["w"], torch.ones(1))
+
+
 def test_safe_roundtrip_no_pickle(tmp_path):
     source, target = DummyModel(), DummyModel()
     source.model.bias.data.fill_(3.14)

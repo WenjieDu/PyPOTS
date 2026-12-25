@@ -76,6 +76,10 @@ class _SAITS(ModelCore):
         if self.training or diagonal_attention_mask is None:
             diagonal_attention_mask = self.diagonal_attention_mask
         if diagonal_attention_mask:
+            if self.n_steps < 2:
+                raise ValueError(
+                    "With diagonal_attention_mask each step attends to the other steps: n_steps must be at least 2."
+                )
             diagonal_attention_mask = (1 - torch.eye(self.n_steps)).to(X.device)
             # then broadcast on the batch axis
             diagonal_attention_mask = diagonal_attention_mask.unsqueeze(0)

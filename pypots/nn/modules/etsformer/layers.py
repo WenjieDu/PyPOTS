@@ -172,6 +172,8 @@ class FourierLayer(nn.Module):
         return reduce(x_time, "b f t d -> b t d", "sum")
 
     def topk_freq(self, x_freq):
+        if x_freq.size(1) == 0:
+            raise ValueError(f"ETSformer needs at least {2 * self.low_freq + 1} time steps for a usable frequency.")
         if self.k > x_freq.size(1):
             raise ValueError(
                 f"top_k ({self.k}) must be at most {x_freq.size(1)}, the number of frequencies that this layer "

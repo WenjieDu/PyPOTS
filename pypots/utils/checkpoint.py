@@ -140,7 +140,12 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
     tensors = {}
     complex_keys = []
     for key, value in state.items():
-        if not isinstance(key, str) or key == "__metadata__" or not isinstance(value, torch.Tensor):
+        if (
+            not isinstance(key, str)
+            or key == "__metadata__"
+            or key.startswith(_EXTRA_TENSOR_PREFIX)
+            or not isinstance(value, torch.Tensor)
+        ):
             raise ValueError("Checkpoint state_dict must contain named tensors only.")
         if value.layout != torch.strided or value.is_quantized:
             raise ValueError(f"Unsupported checkpoint tensor layout: {key}.")

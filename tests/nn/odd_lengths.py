@@ -10,6 +10,15 @@ from pypots.imputation import SAITS, Autoformer, ETSformer, Informer, TimeMixerP
 from pypots.nn.modules.autoformer.layers import AutoCorrelation
 from pypots.nn.modules.fits import BackboneFITS
 from pypots.nn.modules.koopa.layers import FourierFilter
+from pypots.nn.modules.timellm.backbone import BackboneTimeLLM
+
+
+@pytest.mark.parametrize("length", [4, 5])
+def test_timellm_lags(length):
+    model = BackboneTimeLLM.__new__(BackboneTimeLLM)
+    model.top_k = 5
+    lags = model.calc_lags(torch.ones(1, length, 1))
+    assert sorted(lags[0].tolist()) == list(range(length))
 
 
 def test_fits_returns_the_window_and_the_horizon():
@@ -55,6 +64,8 @@ def test_a_window_of_one_step_is_imputed(model):
     "model,message",
     [
         (lambda: SAITS(1, 1, 1, 8, 1, 8, 8, 8, device="cpu"), "n_steps must be at least 2"),
+        (lambda: TimesNet(1, 1, 1, 1, 8, 8, 1, device="cpu"), "at least 2"),
+        (lambda: ETSformer(1, 1, 1, 1, 8, 1, 8, 1, device="cpu"), "at least 3"),
         (lambda: TimesNet(n_steps=4, n_layers=1, top_k=3, d_ffn=8, n_kernels=1, **SHORT), "between 1 and 2"),
         (lambda: ETSformer(4, 1, 1, 1, 8, 1, 8, 2, device="cpu"), "must be at most 1"),
         (lambda: TimeMixerPP(8, 1, 1, 8, 8, 1, 1, 1, device="cpu"), "Use fewer downsampling_layers"),
