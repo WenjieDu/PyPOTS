@@ -35,7 +35,7 @@ jobs:
     test:
         name: ${{ inputs.suite }} / ${{ inputs.os }} / Python ${{ inputs.python }}
         runs-on: ${{ inputs.os }}
-        timeout-minutes: ${{ inputs.suite == 'offline' && 120 || 60 }}
+        timeout-minutes: ${{ (inputs.suite == 'offline' || inputs.suite == 'full') && 120 || 60 }}
         defaults:
             run:
                 shell: bash
