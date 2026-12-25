@@ -76,3 +76,14 @@ def test_another_shape_in_an_old_file_names_the_likely_cause(tmp_path):
     )
     with pytest.raises(ValueError, match="TimesNet has changed since then and has to be trained again"):
         model.load(path, trusted_legacy=True)
+
+
+def test_an_old_file_must_hold_every_weight(tmp_path):
+    model = timesnet("forecasting", True)
+    state = model.model.state_dict()
+    first = next(iter(state))
+    torch.save(
+        {"model_state_dict": {key: value for key, value in state.items() if key != first}}, tmp_path / "old.pypots"
+    )
+    with pytest.raises(ValueError, match=f"lacks 1 of the model's weights, such as {first}.*has to be trained again"):
+        model.load(str(tmp_path / "old.pypots"), trusted_legacy=True)
