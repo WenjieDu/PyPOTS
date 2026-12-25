@@ -6,6 +6,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 import torch
+from ai4ts.data_protocols.preparation.ingestion_plans import create_ingestion_plan
 
 from pypots.cli.workflows.evaluation.classification import evaluate_classification
 from pypots.cli.workflows.evaluation.regression import imputation_scoring_mask
@@ -65,6 +66,16 @@ def test_split_producers(tmp_path):
 
     source = tmp_path / "source.csv"
     source.write_text("x\n" + "\n".join(map(str, range(100))) + "\n")
+    roles = {"sample_id_col": None, "timestamp_col": None, "label_col": None, "feature_cols": ["x"]}
+    plan = create_ingestion_plan(
+        source, "imputation", roles=roles, split_policy="row_order", window_size=4, rows_are_time=True
+    )
+    witness(
+        _library_refusal(lambda: build_positions(source, plan, "val", pattern="natural")),
+        "HOLDOUT_DECLARATION_INVALID",
+        "too_few_gaps",
+        {"field": "pattern"},
+    )
     for value in ("-0.1", "nan"):
         output = tmp_path / "data.h5"
         witness(

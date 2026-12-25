@@ -71,6 +71,13 @@
   ],
   "imputation/backtest/holdout.py": [
     [
+      "_no_natural_gaps",
+      "refusal",
+      "HOLDOUT_DECLARATION_INVALID",
+      "4f53cda18c2baa0c0354",
+      1
+    ],
+    [
       "build_positions",
       "refusal",
       "HOLDOUT_DECLARATION_INVALID",
