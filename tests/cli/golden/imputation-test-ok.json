@@ -50,11 +50,10 @@
         "baseline": "LOCF",
         "metric": "per_feature",
         "feature": "001",
-        "interval_95": [
-          -0.694580313084953,
-          -0.4473397756314799
-        ],
-        "valid_replicates": 3
+        "interval_95": null,
+        "valid_replicates": 0,
+        "blocks": 19,
+        "blocks_won": 13
       },
       {
         "baseline": "LOCF",
@@ -79,11 +78,10 @@
         "baseline": "Lerp",
         "metric": "per_feature",
         "feature": "001",
-        "interval_95": [
-          0.22964996980523808,
-          0.39876733374875206
-        ],
-        "valid_replicates": 3
+        "interval_95": null,
+        "valid_replicates": 0,
+        "blocks": 19,
+        "blocks_won": 7
       },
       {
         "baseline": "Lerp",
