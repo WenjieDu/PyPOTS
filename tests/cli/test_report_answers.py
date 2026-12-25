@@ -42,9 +42,7 @@ def test_imputation_answer_names_the_error_and_the_simple_rules():
     assert "Over all columns" not in _answer({"selected_method": "LOCF", "candidates": rows[1:], "holdout": {}})
 
 
-@pytest.mark.parametrize(
-    "holdout, source", [({}, "known values of the same period"), ({"context": "causal"}, "training data")]
-)
+@pytest.mark.parametrize("holdout, source", [({}, "series in that period"), ({"context": "causal"}, "training data")])
 def test_imputation_answer_says_which_values_the_mean_comes_from(holdout, source):
     from pypots.imputation.backtest.views import _answer
 

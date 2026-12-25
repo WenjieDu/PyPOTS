@@ -5,6 +5,7 @@ from importlib import import_module
 # Resolve exports on demand so package imports keep optional dependencies lazy.
 _EXPORTS = {
     "FittedCandidate": ".run",
+    "baseline_predictions": ".candidates",
     "build_model": ".candidates",
     "causal_baseline_predictions": ".candidates",
     "model_class": ".candidates",

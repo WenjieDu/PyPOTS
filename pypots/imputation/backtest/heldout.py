@@ -79,7 +79,7 @@ def score_heldout(output, *, external, command, mode, reason, baseline_tables):
                 )
             positions, masked, causal_check = evaluation_inputs(source, plan, "test", train, state["holdout"])
             inputs = transform_values(masked.values, scaler)
-            tables = baseline_tables(inputs, positions, scaler)
+            tables = baseline_tables(masked, positions, scaler)
             rows = []
             selected = selection["selected_method"]
             for record in selection["candidates"]:

@@ -36,6 +36,7 @@ EXTERNAL_IMPORTS = (
     ("pypots.forecasting.backtest", "validate_candidates"),
     ("pypots.forecasting.backtest", "verify_run"),
     ("pypots.imputation.backtest", "FittedCandidate"),
+    ("pypots.imputation.backtest", "baseline_predictions"),
     ("pypots.imputation.backtest", "build_model"),
     ("pypots.imputation.backtest", "causal_baseline_predictions"),
     ("pypots.imputation.backtest", "model_class"),
