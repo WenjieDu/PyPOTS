@@ -16,6 +16,7 @@ from ..cli.workflows.model_registry import instantiate_candidate
 from ..forecasting.backtest.budget import training_end
 from ..model_recommendation import recommend_hyperparams
 from ..model_registry import get_model_class
+from ..utils.logging import silent_logging
 from ..utils.random import set_random_seed
 
 REPRESENTATION = {"classification": "TS2Vec-LR", "clustering": "TS2Vec-KMeans"}
@@ -170,6 +171,7 @@ def _predict(model, name, task, train, values, plan, folder):
     return SamplePrediction(result["clustering"], features=result["latent_vars"]["mu_tilde"])
 
 
+@silent_logging()
 def validate_candidates(source, plan, candidates, *, configs=None, max_epochs=20, device="cpu"):
     """Validate sample-model constructors using the planned training role."""
     from ai4ts.evaluation.samples import load_split
