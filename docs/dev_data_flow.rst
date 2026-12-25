@@ -88,28 +88,31 @@ observed values to create a self-supervised training signal.
 
 .. code-block:: python
 
+   import torch
    from pypots.data.dataset.base import BaseDataset
-   from pygrinder import mcar
+   from pygrinder import fill_and_get_mask_torch, mcar
 
    class DatasetForSAITS(BaseDataset):
        def __init__(self, data, return_X_ori, return_y, file_type="hdf5", rate=0.2):
-           super().__init__(data, return_X_ori=return_X_ori, return_y=return_y,
+           super().__init__(data, return_X_ori=return_X_ori, return_X_pred=False, return_y=return_y,
                             file_type=file_type)
            self.rate = rate  # artificial masking rate for MIT
 
        def _fetch_data_from_array(self, idx):
+           if self.return_X_ori:  # X_ori is given, nothing to mask
+               return super()._fetch_data_from_array(idx)
+
            # Get original data
-           X = self.X[idx]
-           missing_mask = self.missing_mask[idx]
-           X_ori = self.X_ori[idx]
-           indicating_mask = self.indicating_mask[idx]
+           X_ori = self.X[idx]
 
            # Apply additional artificial masking for MIT
-           X_hat, missing_mask_hat = mcar(X, rate=self.rate)
-           indicating_mask_hat = missing_mask - missing_mask_hat
+           X_hat = mcar(X_ori, p=self.rate)
+           X_hat, missing_mask_hat = fill_and_get_mask_torch(X_hat)
+           X_ori, X_ori_missing_mask = fill_and_get_mask_torch(X_ori)
+           indicating_mask_hat = (X_ori_missing_mask - missing_mask_hat).to(torch.float32)
 
            return (
-               idx,
+               torch.tensor(idx),
                X_hat,             # masked input fed to model
                missing_mask_hat,  # observed vs missing in X_hat
                X_ori,             # original targets for loss
