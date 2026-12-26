@@ -136,5 +136,21 @@
       "kind": "tool_enum",
       "schema_type": "string"
     }
+  },
+  "CANDIDATE_UNSUPPORTED": {
+    "model": {
+      "source": "name of a model in the PyPOTS registry, ASCII",
+      "max_value_bytes": 130,
+      "kind": "bounded_string",
+      "schema_type": "string"
+    }
+  },
+  "TRAINING_DEVICE_MISSING": {
+    "device": {
+      "source": "device string accepted by parse_device_string, cut to 64 ASCII characters",
+      "max_value_bytes": 66,
+      "kind": "bounded_string",
+      "schema_type": "string"
+    }
   }
 }
