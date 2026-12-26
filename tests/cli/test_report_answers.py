@@ -172,10 +172,15 @@ def test_imputation_answer_compares_by_the_metric_of_the_selection():
     assert "By `macro_mae`, the metric of the selection, its error is 75% smaller than that of `LOCF`" in text
 
 
-@pytest.mark.parametrize("metric, wins", [("composite_f1", True), ("point_pr_auc", False)])
-def test_detection_report_judges_the_baseline_by_the_metric_of_the_selection(monkeypatch, tmp_path, metric, wins):
+@pytest.mark.parametrize(
+    "metric, wins, events",
+    [("composite_f1", True, 2), ("point_pr_auc", False, 2), ("point_pr_auc", True, 0)],
+)
+def test_detection_report_judges_the_baseline_by_the_metric_of_the_selection(
+    monkeypatch, tmp_path, metric, wins, events
+):
     def row(method, kind, area, composite):
-        metrics = {"point_pr_auc": area, "point_f1": 0.5, "composite_f1": composite, "threshold": 1.0}
+        metrics = {"point_pr_auc": area, "point_f1": 0.5, "composite_f1": composite, "threshold": 1.0, "events": events}
         return {
             "method": method,
             "kind": kind,

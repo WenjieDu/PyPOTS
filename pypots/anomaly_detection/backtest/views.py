@@ -116,7 +116,9 @@ def render_report(output, *, validation_only=False):
             baseline_values = [
                 row["metrics"][field]
                 for row in result["candidates"]
-                if row["kind"] == "fit_free" and row.get("metrics", {}).get(field) is not None
+                if row["kind"] == "fit_free"
+                and row.get("metrics", {}).get(field) is not None
+                and row["metrics"].get("events") != 0  # Without an anomaly every F1 is 0, which compares nothing.
             ]
             compared = [
                 row["metrics"][field]
