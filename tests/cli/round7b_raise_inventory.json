@@ -603,7 +603,9 @@
     ["baseline_predictions", "ValueError", "SPLIT_POLICY_UNSUPPORTED", 1],
     ["baseline_predictions", "ValueError", "SPLIT_SUPPORT_TOO_SHORT", 1]
   ],
-  "forecasting/backtest/budget.py": [],
+  "forecasting/backtest/budget.py": [
+    ["capped_epochs", "ValueError", "TRAINING_DECLARATION_INVALID", 1]
+  ],
   "forecasting/backtest/candidate_training.py": [],
   "forecasting/backtest/candidates.py": [
     ["_candidate_model_class", "ineligible_model", "none", 2],
@@ -1435,7 +1437,6 @@
   "sample_backtest/candidates.py": [
     ["model_config", "IneligibleSampleCandidate", "DATASET_INVALID", 1],
     ["model_config", "ValueError", "CANDIDATE_OVERRIDE_INVALID", 1],
-    ["model_config", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
     ["model_config", "invalid_overrides", "none", 1],
     ["model_config", "missing_options", "none", 1],
     ["neural_class", "IneligibleSampleCandidate", "MODEL_NAME_UNKNOWN", 1],

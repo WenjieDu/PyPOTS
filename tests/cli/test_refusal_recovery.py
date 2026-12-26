@@ -8,13 +8,13 @@ import pytest
 from click.testing import CliRunner
 
 from pypots.anomaly_detection.backtest import candidates as detectors
-from pypots.anomaly_detection.backtest.candidates import _candidate_settings
+from pypots.anomaly_detection.backtest.candidates import _candidate_settings, _config
 from pypots.cli.agent_contract import diagnostic
 from pypots.cli.pypots_cli import cli
 from pypots.cli.workflows.model_registry import filter_model_kwargs
 from pypots.forecasting.backtest import candidates as forecasters
 from pypots.forecasting.backtest.candidates import _candidate_model_class, training_device
-from pypots.imputation.backtest.candidates import model_class
+from pypots.imputation.backtest.candidates import candidate_config, model_class
 from pypots.model_registry import get_model_class
 from pypots.sample_backtest.candidates import model_config, neural_class, validate_candidates
 from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced
@@ -68,17 +68,21 @@ def test_an_impossible_device_or_epoch_number_states_its_fix(monkeypatch):
         training_device("cuda:3")
     assert_produced(diagnostic(caught.value), REGISTRY, "TRAINING_DEVICE_MISSING", "choose")
     plan = {"classes": ["a", "b"], "n_clusters": None}
-    with pytest.raises(ValueError, match="epochs of SAITS") as caught:
-        model_config(
-            get_model_class("classification", "SAITS"),
-            "classification",
-            "SAITS",
-            np.ones((30, 4, 2)),
-            plan,
-            {"epochs": 0},
-            1,
-        )
-    assert_produced(diagnostic(caught.value), REGISTRY, "TRAINING_DECLARATION_INVALID", "correct")
+    for epochs in (0, 2.5, "2", None):
+        with pytest.raises(ValueError, match="epochs of SAITS") as caught:
+            model_config(
+                get_model_class("classification", "SAITS"),
+                "classification",
+                "SAITS",
+                np.ones((30, 4, 2)),
+                plan,
+                {"epochs": epochs},
+                1,
+            )
+        assert_produced(diagnostic(caught.value), REGISTRY, "TRAINING_DECLARATION_INVALID", "correct")
+        for config, task in ((candidate_config, "imputation"), (_config, "anomaly_detection")):
+            with pytest.raises(ValueError, match="epochs of SAITS"):
+                config("SAITS", get_model_class(task, "SAITS"), np.ones((30, 4, 2)), {"epochs": epochs}, 1)
 
 
 @pytest.mark.parametrize("task,name", [("classification", "TS2Vec-LR"), ("clustering", "TS2Vec-KMeans")])

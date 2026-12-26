@@ -14,6 +14,7 @@ from ...cli.workflows.model_registry import (
     get_optimizer_class,
     instantiate_candidate,
 )
+from ...forecasting.backtest.budget import capped_epochs
 from ...forecasting.backtest.configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE
 from ...model_recommendation import recommend_hyperparams
 from ...utils.logging import silent_logging
@@ -73,7 +74,7 @@ def candidate_config(name, cls, train, overrides, max_epochs):
                 variant="rerun",
                 details={"field": "dimensions"},
             )
-    epochs = min(overrides.get("epochs", max_epochs), max_epochs)
+    epochs = capped_epochs(name, overrides.get("epochs", max_epochs), max_epochs)
     params.update(epochs=epochs, patience=overrides.get("patience", DEFAULT_PATIENCE))
     if "validation_metric" in accepted:
         params["validation_metric"] = "MAE"

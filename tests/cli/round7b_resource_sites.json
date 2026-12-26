@@ -33,6 +33,15 @@
       1
     ]
   ],
+  "forecasting/backtest/budget.py": [
+    [
+      "capped_epochs",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "c79b3c2821151a5310bb",
+      1
+    ]
+  ],
   "forecasting/backtest/candidates.py": [
     [
       "build_candidate",
@@ -87,15 +96,6 @@
       "refusal",
       "TRAINING_DECLARATION_INVALID",
       "15c1fad0e5a418d3bd92",
-      1
-    ]
-  ],
-  "sample_backtest/candidates.py": [
-    [
-      "model_config",
-      "refusal",
-      "TRAINING_DECLARATION_INVALID",
-      "d0addac6319666acc496",
       1
     ]
   ],

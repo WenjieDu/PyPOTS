@@ -1073,7 +1073,7 @@
         "device": {
           "when": "the device name is unknown or not supported",
           "requires_approval": false,
-          "fix": "Use --device cpu, or an accelerator that this machine has: cuda, cuda:N or mps. Without the option PyPOTS takes one if there is one. Tell the user if they chose the device."
+          "fix": "Use --device cpu, or an accelerator that this machine has: cuda, cuda:N, npu or npu:N. PyPOTS does not train on mps. Tell the user if they chose the device."
         }
       },
       "retired": false
@@ -1585,7 +1585,7 @@
         "choose": {
           "when": "a requested candidate cannot follow the protocol of the backtest",
           "requires_approval": false,
-          "fix": "Leave this model out of the candidates. If the user asked for it, tell them the reason, and ask before another model takes its place."
+          "fix": "Leave this model and its options out of the candidates. If none is left, compare only the baselines. If the user asked for it, tell them the reason, and ask before another model takes its place."
         }
       },
       "retired": false
@@ -1665,7 +1665,7 @@
         "choose": {
           "when": "the accelerator or its index does not exist here",
           "requires_approval": false,
-          "fix": "Use --device cpu, or an accelerator that this machine has: cuda, cuda:N or mps. Without the option PyPOTS takes one if there is one. Tell the user if they chose the device."
+          "fix": "Use --device cpu, or an accelerator that this machine has: cuda, cuda:N, npu or npu:N. PyPOTS does not train on mps. Tell the user if they chose the device."
         }
       },
       "retired": false

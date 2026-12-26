@@ -7,10 +7,23 @@ import math
 from collections import Counter
 
 from ...utils.logging import silent_logging
+from ...utils.refusals import refusal
 from .candidates import IneligibleCandidate
 from .configuration import _candidate_config, _override_paths
 
 STOP_REASONS = ("patience", "max_epochs", "budget", "over_budget", "failed")
+
+
+def capped_epochs(name, value, limit):
+    """The epochs asked for a candidate, within the limit that all candidates share."""
+    if type(value) is not int or value < 1:
+        raise refusal(
+            ValueError(f"Set a positive integer for the epochs of {name}."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "epochs", "check": "positive_integer", "minimum": 1},
+        )
+    return min(value, limit)
 
 
 def _time_share(seconds_left, candidates_left):

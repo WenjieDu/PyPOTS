@@ -11,7 +11,7 @@ from ai4ts.evaluation.tables import prediction_table
 from pypots.utils.refusals import ineligible_model, invalid_overrides, refusal
 
 from ...cli.workflows.model_registry import filter_model_kwargs, get_model_class
-from ...forecasting.backtest.budget import training_end
+from ...forecasting.backtest.budget import capped_epochs, training_end
 from ...forecasting.backtest.configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE
 from ...imputation.backtest.candidates import build_model
 from ...model_recommendation import recommend_hyperparams
@@ -39,7 +39,8 @@ def _config(name, cls, windows, overrides, limit):
     defaults = {"SegRNN": {"d_model": 32}}
     params = {**params, **defaults.get(name, {}), **overrides}
     # The constructor requires this rate for its legacy binary API. Raw scoring never uses it.
-    params.update(n_steps=width, n_features=features, anomaly_rate=0.01, epochs=min(params.get("epochs", limit), limit))
+    epochs = capped_epochs(name, params.get("epochs", limit), limit)
+    params.update(n_steps=width, n_features=features, anomaly_rate=0.01, epochs=epochs)
     patience = overrides.get("patience", DEFAULT_PATIENCE)
     params["patience"] = min(patience, params["epochs"]) if patience is not None else None
     params["verbose"] = False

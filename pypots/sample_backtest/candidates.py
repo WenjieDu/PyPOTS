@@ -13,7 +13,7 @@ from sklearn.linear_model import LogisticRegression
 from pypots.utils.refusals import ineligible_model, invalid_overrides, missing_options, refusal
 
 from ..cli.workflows.model_registry import instantiate_candidate
-from ..forecasting.backtest.budget import training_end
+from ..forecasting.backtest.budget import capped_epochs, training_end
 from ..forecasting.backtest.configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE
 from ..model_recommendation import recommend_hyperparams
 from ..model_registry import get_model_class
@@ -109,14 +109,7 @@ def model_config(cls, task, name, train, plan, overrides, max_epochs):
         "TS2Vec": {"d_hidden": 32, "n_output_dims": 32, "n_layers": 2},
     }
     config = {**model, **defaults.get(cls.__name__, {}), **overrides, **locked}
-    config["epochs"] = min(config.get("epochs", max_epochs), max_epochs)
-    if type(config["epochs"]) is not int or config["epochs"] < 1:
-        raise refusal(
-            ValueError(f"Set a positive integer for the epochs of {name}."),
-            "TRAINING_DECLARATION_INVALID",
-            variant="correct",
-            details={"field": "epochs", "check": "positive_integer", "minimum": 1},
-        )
+    config["epochs"] = capped_epochs(name, config.get("epochs", max_epochs), max_epochs)
     patience = overrides.get("patience", DEFAULT_PATIENCE)
     config["patience"] = min(patience, config["epochs"]) if patience is not None else None
     if "batch_size" not in config:
