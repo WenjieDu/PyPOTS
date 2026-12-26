@@ -10,6 +10,47 @@ from pypots.utils import visual
 
 
 class PlotArtistChecks:
+    def test_plot_confusion_matrix(self, monkeypatch):
+        monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+        fig, ax = plt.subplots()
+        before = plt.rcParams.copy()
+        labels = ["walk", "rest", "run", "bike"]
+        result = {"classification": np.array(["rest", "rest", "run", "walk"])}
+        truth = ["walk", "rest", "walk", "walk"]
+
+        assert visual.plot_confusion_matrix(truth, result, labels=labels, ax=ax) is fig
+        assert plt.rcParams.copy() == before
+        np.testing.assert_array_equal(ax.images[0].get_array(), [[1, 1, 1, 0], [0, 1, 0, 0], [0] * 4, [0] * 4])
+        assert [tick.get_text() for tick in ax.get_xticklabels()] == labels
+        assert [tick.get_text() for tick in ax.get_yticklabels()] == labels
+        assert ax.get_xlabel() == "Predicted label"
+        assert ax.get_ylabel() == "True label"
+        np.testing.assert_array_equal(fig.axes[1].get_yticks(), [0, 1])
+
+    @pytest.mark.parametrize(
+        ("normalize", "expected"),
+        [
+            ("true", [[1 / 3, 2 / 3], [0, 1]]),
+            ("pred", [[1, 2 / 3], [0, 1 / 3]]),
+            ("all", [[0.25, 0.5], [0, 0.25]]),
+        ],
+    )
+    def test_confusion_matrix_normalization(self, normalize, expected):
+        fig = visual.plot_confusion_matrix([0, 0, 0, 1], [0, 1, 1, 1], normalize=normalize)
+        image = fig.axes[0].images[0]
+        np.testing.assert_allclose(image.get_array(), expected)
+        assert image.get_clim() == (0, 1)
+
+    def test_confusion_matrix_requires_class_labels(self):
+        with pytest.raises(ValueError, match="classification"):
+            visual.plot_confusion_matrix([0, 1], {"classification_proba": [[0.8, 0.2], [0.4, 0.6]]})
+        with pytest.raises(ValueError, match="labels"):
+            visual.plot_confusion_matrix([0, 1], [0, 2], labels=[0, 1])
+        with pytest.raises(ValueError, match="labels"):
+            visual.plot_confusion_matrix([0, 1], [0, 1], labels=[0, 0, 1])
+        with pytest.raises(ValueError, match="at least one"):
+            visual.plot_confusion_matrix([], [])
+
     def test_plot_forecast_facets(self, monkeypatch):
         monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
         history = np.arange(12).reshape(2, 3, 2)

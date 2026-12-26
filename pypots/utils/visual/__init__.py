@@ -7,6 +7,7 @@ Visualization utilities.
 
 from .anomaly_detection import plot_anomalies
 from .attention_map import plot_attention
+from .classification import plot_confusion_matrix
 from .clustering import plot_cluster_means, plot_clusters
 from .data import plot_missingness
 from .forecasting import plot_forecast
@@ -31,6 +32,7 @@ __all__ = [
     "plot_cluster_means",
     "plot_clusters",
     "plot_co_missingness",
+    "plot_confusion_matrix",
     "plot_forecast",
     "plot_gap_lengths",
     "plot_imputation_error_by_gap",

@@ -20,6 +20,7 @@ def example_plots():
         (visual.plot_cluster_means, (visual.clustering.get_cluster_means(cluster),), {}),
         (visual.plot_clusters, (cluster,), {}),
         (visual.plot_co_missingness, (dataset,), {}),
+        (visual.plot_confusion_matrix, ([0, 0, 1, 1], [0, 1, 1, 1]), {}),
         (visual.plot_forecast, (observed, draws[None, :, -3:, None], truth[-3:]), {}),
         (visual.plot_gap_lengths, (dataset,), {}),
         (visual.plot_imputation_error_by_gap, (truth, draws[0], np.isnan(observed)), {}),
