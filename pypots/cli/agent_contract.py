@@ -265,7 +265,7 @@ def _settle(response, tree):
 
 
 def _finish(response, tree=None):
-    """Settle the response and finish it in the core (round 8 §2): any failure after collection is the fallback."""
+    """Settle the response and finish it in the core: any failure after collection is the fallback."""
     try:
         if response.broken:
             raise RuntimeError("the response could not be collected")
@@ -300,7 +300,7 @@ def _finish(response, tree=None):
 
 
 def _control(response):
-    """Help, a root or group without a leaf, or a usage error (round 8 §2): never projected and never marked."""
+    """Help, a root or group without a leaf, or a usage error: never projected and never marked."""
     usage = any(isinstance(item, dict) and item.get("category") == "USAGE" for item in response.diagnostics)
     return not response.ran or usage
 
@@ -338,7 +338,7 @@ class ContractGroup(click.Group):
                             publish(result)
                     except (Exception, SystemExit) as error:  # noqa: BLE001 - render the single failure document
                         response.diagnostics.append(diagnostic(error))
-            except Exception:  # noqa: BLE001 - a failure while collecting is a construction failure (round 8 §2)
+            except Exception:  # noqa: BLE001 - a failure while collecting is a construction failure
                 response.broken = True
             document = _finish(response, self)
             keep = ("stage",) if "payloads" in document else ("stage", "status")

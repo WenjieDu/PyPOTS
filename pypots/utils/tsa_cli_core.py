@@ -132,7 +132,7 @@ def step(argv, *, requires_approval=True, why=None):
     """One fully instantiated command, for `fix_commands` or (with `why`) `next_steps`.
 
     ARGV is a non-empty sequence of text, integers or paths, none empty or holding NUL. REQUIRES_APPROVAL must be a
-    boolean: a missing flag never lowers approval, and an invalid one is the caller's defect, never coerced (D§8).
+    boolean: a missing flag never lowers approval, and an invalid one is the caller's defect, never coerced.
     """
     if not isinstance(requires_approval, bool):
         raise TypeError(f"requires_approval must be a boolean, not {type(requires_approval).__name__}")
@@ -183,7 +183,7 @@ def _starts_command(text):
 
 
 def note_command_problems(text):
-    """The commands a display note quotes in code spans or fenced lines; a note never carries one (round 8 §11)."""
+    """The commands a display note quotes in code spans or fenced lines; a note never carries one."""
     quoted = _CODE_SPAN.findall(text) + [line for block in _FENCE.findall(text) for line in block.splitlines()]
     return [f"a note quotes the command `{item.strip()}`" for item in quoted if _starts_command(item)]
 
@@ -384,11 +384,11 @@ def from_error(error, origin, *, message=None, target=None, category=None, sever
         return given
     upstream = getattr(error, "origin", None)
     if _depth == 0 and upstream and upstream != origin and carries_contract(error):
-        # Another tool, called in-process, refused (D§10): this tool reports a wrapper with the refusal as its cause.
+        # Another tool, called in-process, refused: this tool reports a wrapper with the refusal as its cause.
         return wrap(origin, from_error(error, upstream, _depth=1), message or str(error) or type(error).__name__)
     stated = getattr(error, "category", None)
     category = category or (stated if stated in CATEGORIES else fallback_category(error))
-    # An INTERNAL failure is a defect: it carries no fix (§8), whatever the raising code attached.
+    # An INTERNAL failure is a defect: it carries no fix, whatever the raising code attached.
     owned = category != "INTERNAL"
     cause = error.__cause__
     return diagnostic(
@@ -412,7 +412,7 @@ def from_error(error, origin, *, message=None, target=None, category=None, sever
 
 
 def wrap(origin, upstream, message, *, fix=None, requires_approval=None, fix_commands=None):
-    """Wrap a refusal from another tool (D§10): no reason, the cause's category except USAGE, no fix for INTERNAL."""
+    """Wrap a refusal from another tool: no reason, the cause's category except USAGE, no fix for INTERNAL."""
     category = upstream["category"]
     if category == "USAGE":
         return diagnostic(
@@ -486,7 +486,7 @@ def question(origin, reason, text, why, *, target=None, details=None, choices=No
 
 
 def stored(diagnostics=(), questions=()):
-    """The entries a saved plan keeps (D§17): no fix_commands, and no question id, answer or choice actions."""
+    """The entries a saved plan keeps: no fix_commands, and no question id, answer or choice actions."""
     entries = {}
     if diagnostics:
         entries["diagnostics"] = [{k: v for k, v in item.items() if k != "fix_commands"} for item in diagnostics]
@@ -543,7 +543,7 @@ def _numbered(questions):
 def build(tool, command, *, data=None, diagnostics=(), questions=(), next_steps=(), payloads=None):
     """A full response. The status follows from its diagnostics and questions; errors carry no next steps.
 
-    PAYLOADS is the payload generation of an active command (D§12); a legacy or inactive command passes None.
+    PAYLOADS is the payload generation of an active command; a legacy or inactive command passes None.
     """
     diagnostics = order(list(diagnostics))
     questions = _numbered(list(questions))
@@ -566,7 +566,7 @@ INTERNAL_RESPONSE_MESSAGE = (
 
 
 def internal_response(tool, command):
-    """The one response that is valid by construction: built from nothing the failed response held (D§2, D§12)."""
+    """The one response that is valid by construction: built from nothing the failed response held."""
     fields = reason_fields({"origin": tool, "reasons": {}}, "RESPONSE_CONSTRUCTION_FAILED")
     return build(tool, command, diagnostics=[diagnostic(message=INTERNAL_RESPONSE_MESSAGE, **fields)])
 
@@ -648,7 +648,7 @@ def compact(document, detail, bound=DEFAULT_BOUND, keep=()):
 
 
 def render(document, *, bound=DEFAULT_BOUND, detail_output=None, keep=(), prefix="tsa-cli-"):
-    """Return the stdout text and the exit code of a full response (D§9)."""
+    """Return the stdout text and the exit code of a full response."""
     code = exit_code(document["diagnostics"])
     full = encode(document)
     detail = None
@@ -680,7 +680,7 @@ def load_child(stdout, detail_path=None):
         raise ValueError(f"The child's response is malformed: {problems[0]}.")
     detail = document.get("detail")
     if detail is None:
-        # A complete response without its requested file is valid only as the fallback that says why (D§9).
+        # A complete response without its requested file is valid only as the fallback that says why.
         fallback = {"severity": "warning", "origin": document["tool"], "category": "ENVIRONMENT"}
         if detail_path and not any(
             item.get("reason") == "DETAIL_WRITE_FAILED"
@@ -966,7 +966,7 @@ def _check(document):
 
 
 def reason_form_problem(name, exceptions=()):
-    """Whether a reason name breaks the <OBJECT>_<CONDITION> form (D§6); recorded exceptions pass."""
+    """Whether a reason name breaks the <OBJECT>_<CONDITION> form; recorded exceptions pass."""
     if not REASON.fullmatch(name) or len(name) > MAX_REASON:
         return f"{name} is not a valid reason"
     if name in exceptions:
@@ -1078,7 +1078,7 @@ def _recovery_problems(name, entry):
 
 
 # The registry's details schemas use these JSON Schema keywords only, so that the lock can judge every change.
-# `known` lists the known values of an open enum: a string that a JSON Schema `enum` would wrongly close (§5).
+# `known` lists the known values of an open enum: a string that a JSON Schema `enum` would wrongly close.
 KEYWORDS = {"type", "properties", "items", "required", "enum", "known", "pattern", "const", "minimum", "maximum",
             "minLength", "maxLength", "minItems", "maxItems", "unit", "nullable"}  # fmt: skip
 # A keyword whose new value must stay within the old one: (lower bound, upper bound).
@@ -1110,7 +1110,7 @@ def _lock_value(value):
 
 
 def _schema_problems(where, old, new):
-    """Changes from OLD to NEW that an older consumer could not read (D§18): only additions are allowed."""
+    """Changes from OLD to NEW that an older consumer could not read: only additions are allowed."""
     problems = []
     for key in ("type", "unit", "nullable", "pattern", "const"):
         if (key in old) != (key in new) or _lock_value(old.get(key)) != _lock_value(new.get(key)):
@@ -1145,7 +1145,7 @@ def _schema_problems(where, old, new):
 
 
 def lock_problems(registry, lock):
-    """Structural changes since the last release that the lock forbids (D§18)."""
+    """Structural changes since the last release that the lock forbids."""
     problems = []
     reasons = registry.get("reasons", {})
     for name, old in lock.get("reasons", {}).items():
@@ -1168,7 +1168,7 @@ def lock_of(registry):
     return {"reasons": {name: {k: e[k] for k in keys if k in e} for name, e in registry.get("reasons", {}).items()}}
 
 
-# Payloads (D§12, round 8): each tool's payloads.json declares the public `data` of its active commands.
+# Payloads: each tool's payloads.json declares the public `data` of its active commands.
 
 PAYLOAD_TYPES = ("object", "array", "string", "integer", "number", "boolean")
 _PAYLOAD_KEYWORDS = {
@@ -1186,7 +1186,7 @@ ANALYSIS_STAGES = ("proposed", "amended", "applying", "ready_to_verify", "ready_
 TASK_STAGES = ("not_prepared", "needs_confirmation", "prepared", "ready_to_select", "selecting", "selected", "ran",
                "tested", "finished")  # fmt: skip
 PROCESS_STATES = ("not_started", "running", "finished", "interrupted")
-# Roles whose files are never a result or handoff, even when completely written (round 8 §6.1).
+# Roles whose files are never a result or handoff, even when completely written.
 NOT_USABLE_ROLES = ("failure", "supervisor", "worker_log", "incomplete_result")
 _SNAKE = re.compile(r"[a-z][a-z0-9_]*")
 _TEXT = {"type": "string", "minLength": 1}
@@ -1197,7 +1197,7 @@ def _list_of(properties, required):
     return {"type": "array", "items": {"type": "object", "properties": properties, "required": required}}
 
 
-# Shared fields (round 8 §6): one definition in this core, referenced by name from every registry. "any" is allowed
+# Shared fields: one definition in this core, referenced by name from every registry. "any" is allowed
 # here only, for a value whose type a rule decides.
 SHARED = {
     "path": {
@@ -1299,7 +1299,7 @@ SHARED = {
         },
         ["column", "position", "role", "origin", "reason"],
     ),
-    # D§14's checks, as a list (round 8 §6): one item per requested check.
+    # The requested checks as a list: one item per check.
     "checks": _list_of(
         {
             "check": {"type": "string", "pattern": _SNAKE.pattern},
@@ -1394,7 +1394,7 @@ def _review_rule(value, where, strict, review_keys):
 
 
 def _unique(value, where, *keys):
-    """Problems of items of VALUE whose KEYS repeat (round 8 §9: a key is unique within its list)."""
+    """Problems of items of VALUE whose KEYS repeat (a key is unique within its list)."""
     seen, problems = set(), []
     for index, item in enumerate(value):
         identity = tuple(item.get(key) for key in keys)
@@ -1440,7 +1440,7 @@ def _checks_rule(value, where, strict, review_keys):
 
 
 def _collection_problems(properties, value, where):
-    """A page or preview describes a list field of the same object (round 8 §6.6)."""
+    """A page or preview describes a list field of the same object."""
     problems = []
     named = [
         {item["collection"] for item in value.get(name, ())}
@@ -1474,7 +1474,7 @@ _SHARED_RULES = {
     "columns": _columns_rule,
     "checks": _checks_rule,
 }
-# The cross-field rules of each shared field, for readers of the published schema (round 8 §4.3).
+# The cross-field rules of each shared field, for readers of the published schema.
 SHARED_RULES_TEXT = {
     "path": "An absolute base has an absolute path; any other base a relative path without '..' segments.",
     "artifacts": "sha256 and bytes appear together, only when exists is true. usable is true only for an existing "
@@ -1513,7 +1513,7 @@ def _typed(value, kind):
 
 
 def _merged(node):
-    """A shared field's definition with the optional fields a family adds to it (round 8 §6)."""
+    """A shared field's definition with the optional fields a family adds to it."""
     base, added = SHARED[node["shared"]], node.get("properties")
     if not added:
         return base
@@ -1659,7 +1659,7 @@ def _shared_node_problems(where, node):
 
 
 def _stage_problems(where, key, node):
-    """Every field named stage, shared extensions included, is a string with known values (round 8 §4.2)."""
+    """Every field named stage, shared extensions included, is a string with known values."""
     if key == "stage" and not (isinstance(node, dict) and node.get("type") == "string" and "known" in node):
         return [f"{where}.stage: a stage is a string that lists its known values"]
     return []
@@ -1674,7 +1674,7 @@ def _entry(registry, command):
 
 
 def payload_problems(registry, leaves=None):
-    """Problems of a payload registry (round 8 §4.2); LEAVES, when given, are the tool's real commands."""
+    """Problems of a payload registry; LEAVES, when given, are the tool's real commands."""
     try:
         return _registry_problems(registry, leaves)
     except (AttributeError, KeyError, IndexError, TypeError, ValueError) as error:
@@ -1738,7 +1738,7 @@ def _registry_problems(registry, leaves):
 
 
 def project(registry, command, status, data):
-    """The public projection of DATA for an active COMMAND (round 8 §4.4); an inactive command keeps DATA as it is."""
+    """The public projection of DATA for an active COMMAND; an inactive command keeps DATA as it is."""
     entry = _entry(registry, command)
     if entry is None:
         return dict(data)
@@ -1750,7 +1750,7 @@ def project(registry, command, status, data):
 
 
 def finish(tool, command, registry, *, data, diagnostics=(), questions=(), next_steps=(), control=False):
-    """Round 8 §2, steps 4 to 7: the outcome, the projection, the build and the checks of one response.
+    """The outcome, the projection, the build and the checks of one response.
 
     A CONTROL response (help, a root or group without a leaf, a usage error) is never projected and never marked.
     Any failure gives internal_response, built from nothing the failed response held; nothing is retried.
@@ -1776,7 +1776,7 @@ def finish(tool, command, registry, *, data, diagnostics=(), questions=(), next_
 
 
 def payload_generation(registry, command):
-    """The generation an active COMMAND marks its responses with, or None for an inactive one (round 8 §7.1)."""
+    """The generation an active COMMAND marks its responses with, or None for an inactive one."""
     return registry.get("generation") if _entry(registry, command) is not None else None
 
 
@@ -1794,7 +1794,7 @@ def _expanded(node):
 
 
 def payload_lock_of(registry):
-    """The lock entries that a release freezes, with shared fields expanded (round 8 §4.5)."""
+    """The lock entries that a release freezes, with shared fields expanded."""
     commands = {}
     for name, entry in registry.get("commands", {}).items():
         if "alias_of" in entry:
@@ -1832,7 +1832,7 @@ def _locked_schema_problems(where, old, new):
 
 
 def payload_lock_problems(registry, lock):
-    """Changes since the last release that the payload lock forbids (round 8 §4.5, D§5)."""
+    """Changes since the last release that the payload lock forbids."""
     if not lock.get("commands") and not lock.get("review_keys"):
         return []
     current = payload_lock_of(registry)
@@ -1891,7 +1891,7 @@ def _reader_node(node):
 
 
 def payload_reader_schema(registry):
-    """The open JSON Schema 2020-12 a consumer reads with (D§5): unknown keys and open enum values stay allowed."""
+    """The open JSON Schema 2020-12 a consumer reads with: unknown keys and open enum values stay allowed."""
     defs = {name: _reader_node(schema) for name, schema in SHARED.items()}
     for name, text in SHARED_RULES_TEXT.items():
         defs[name]["description"] = text
@@ -1916,7 +1916,7 @@ def payload_reader_schema(registry):
 def payload_outcome_schema(registry, command, status):
     """The reader schema of one COMMAND's STATUS outcome, standalone; None when the command is not active.
 
-    A consumer selects it by the envelope's `command` and `status` and validates `data` with it (D§5).
+    A consumer selects it by the envelope's `command` and `status` and validates `data` with it.
     """
     entry = _entry(registry, command)
     if entry is None or status not in entry["outcomes"]:
