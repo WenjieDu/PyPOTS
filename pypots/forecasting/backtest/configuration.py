@@ -127,6 +127,9 @@ def _candidate_config(name, variant, properties, overrides, device, *, scheduled
                 and options.get("n_features") == properties["full"]["n_features"]
             ):
                 options.pop("n_features")
+            # use_norm is the former name of apply_nonstationary_norm: it replaces the recommended value.
+            if options.get("use_norm") is not None and "apply_nonstationary_norm" not in patch.get("model", {}):
+                config["model"].pop("apply_nonstationary_norm", None)
             config[section].update(options)
             supplied_patience |= section == "training" and "patience" in options
             supplied_epochs |= section == "training" and "epochs" in options

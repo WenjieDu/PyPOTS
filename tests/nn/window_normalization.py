@@ -3,6 +3,7 @@
 # License: BSD-3-Clause
 
 import inspect
+import json
 from copy import deepcopy
 
 import numpy as np
@@ -11,6 +12,7 @@ import torch
 
 from pypots.anomaly_detection.backtest.candidates import _config as detector_config
 from pypots.forecasting.backtest.candidates import build_candidate, forecast_config, forecast_properties
+from pypots.forecasting.backtest.configuration import _candidate_config
 from pypots.imputation.backtest.candidates import build_model, candidate_config
 from pypots.model_recommendation import recommend_hyperparams
 from pypots.nn.functional.normalization import _STATISTICS, _normalize_inputs
@@ -21,15 +23,15 @@ TASKS = ("imputation", "forecasting", "anomaly_detection")
 OWN_CODE = {
     *("FITS", "FiLM", "Koopa", "ModernTCN", "PatchTST", "TEFN", "TSLANet", "TimeMixer", "TimeMixerPP", "TimesNet"),
 }
-# Normalization is part of these methods or of their pretraining, or they are no neural networks.
+# Normalization is part of these methods or of their pretraining, or they are no neural networks. The statistics of the
+# window would reveal what LIFTS must predict in training.
 WITHOUT = {
-    *("NonstationaryTransformer", "RevIN_SCINet", "MOMENT", "TimeLLM", "GPT4TS", "TSICL"),
+    *("NonstationaryTransformer", "RevIN_SCINet", "MOMENT", "TimeLLM", "GPT4TS", "TSICL", "LIFTS"),
     *("Mean", "Median", "LOCF", "Lerp", "TRMF", "BTTF"),
 }
 MODELS = [(task, name) for task in TASKS for name in list_available_models(task)[task]]
 CONFIGURABLE = [(task, name) for task, name in MODELS if name not in WITHOUT]
 
-_LIFTS = {"d_model": 8, "n_heads": 2, "d_ffn": 8, "n_layers": 1, "n_inner_layers": 1}
 _CSDI = {
     "n_layers": 1,
     "n_heads": 2,
@@ -41,7 +43,6 @@ _CSDI = {
 }
 # Options that the recommended settings leave open.
 SMALL = {
-    "LIFTS": _LIFTS,
     "CSDI": _CSDI,
     "CSAI": {
         "rnn_hidden_size": 8,
@@ -72,9 +73,9 @@ def build(task, name, X, epochs=1, **options):
         return build_model(cls, candidate_config(name, cls, X, options, epochs), "cpu", 1)
     if task == "anomaly_detection":
         return build_model(cls, detector_config(name, cls, X, options, epochs), "cpu", 1)
-    if name in ("CSDI", "LIFTS"):  # no backtest candidates
-        targets = {} if name == "LIFTS" else {"n_pred_features": X.shape[2]}
-        return cls(X.shape[1], X.shape[2], n_pred_steps=12, device="cpu", epochs=epochs, **targets, **options)
+    if name == "CSDI":  # no backtest candidate
+        n_steps, n_features = X.shape[1:]
+        return cls(n_steps, n_features, 12, n_features, device="cpu", epochs=epochs, **options)
     data = {"X": X, "X_pred": np.zeros((len(X), 12, X.shape[2] - 1), "float32")}
     config = forecast_config(name, forecast_properties(data))
     config["model"].update(options)
@@ -135,14 +136,23 @@ def _same(one, other):
     return torch.equal(one, other)
 
 
+def test_the_statistics_are_those_of_the_visible_values():
+    # the visible values 1, 2, 4 and 5 have the mean 12 / 4 = 3 and the variance (4 + 1 + 1 + 4) / 4 = 2.5
+    X = torch.tensor([1.0, 2.0, 0.0, 4.0, 5.0]).reshape(1, 5, 1)
+    visible = torch.tensor([1.0, 1.0, 0.0, 1.0, 1.0]).reshape(1, 5, 1)
+    (scaled,) = _normalize_inputs(None, ({"X": X, "missing_mask": visible},))
+    _, _, means, stdev = scaled[_STATISTICS]
+    assert means.item() == pytest.approx(3)
+    assert stdev.item() == pytest.approx(2.5**0.5)
+    assert scaled["X"].flatten().tolist() == pytest.approx([x / 2.5**0.5 for x in (-2, -1, 0, 1, 2)])
+
+
 @pytest.mark.parametrize("layout", ["plain", "nested", "CSDI", "forecasting"])
 def test_hidden_values_stay_out_of_the_statistics(layout):
     inputs = _inputs(layout)
     given = deepcopy(inputs)
-    ((scaled,), _) = _normalize_inputs(None, (inputs,), {})
+    (scaled,) = _normalize_inputs(None, (inputs,))
     assert _same(inputs, given)
-    by_keyword = _normalize_inputs(None, (), {"inputs": inputs})[1]["inputs"]  # LIFTS on several devices
-    assert torch.equal(by_keyword[_STATISTICS][2], scaled[_STATISTICS][2])
 
     _, visible, means, stdev = scaled[_STATISTICS]
     assert torch.isfinite(means).all() and torch.isfinite(stdev).all()
@@ -157,7 +167,7 @@ def test_hidden_values_stay_out_of_the_statistics(layout):
         known = inputs["indicating_mask"] + (visible.transpose(1, 2) if layout == "CSDI" else visible)
         assert (scaled["X_ori"][known == 0] == 0).all()
         assert scaled["X_ori"][1:].abs().max() < 20  # the first window has a feature without statistics
-    ((other,), _) = _normalize_inputs(None, (changed,), {})
+    (other,) = _normalize_inputs(None, (changed,))
     assert torch.equal(other[_STATISTICS][2], means) and torch.equal(other[_STATISTICS][3], stdev)
 
     if layout == "plain":
@@ -174,8 +184,8 @@ def test_hidden_values_stay_out_of_the_statistics(layout):
 
 @pytest.mark.parametrize(
     "task, name",
-    [("imputation", n) for n in ("BRITS", "MRNN", "USGAN", "GRUD", "CSAI", "CSDI", "GPVAE", "TOTEM", "LIFTS", "SAITS")]
-    + [("forecasting", n) for n in ("CSDI", "LIFTS", "DLinear", "TimeMixer")]
+    [("imputation", n) for n in ("BRITS", "MRNN", "USGAN", "GRUD", "CSAI", "CSDI", "GPVAE", "TOTEM", "SAITS")]
+    + [("forecasting", n) for n in ("CSDI", "DLinear", "TimeMixer")]
     + [("anomaly_detection", "SAITS")],
 )
 def test_fit_and_predict_at_the_level_of_the_data(task, name):
@@ -187,7 +197,7 @@ def test_fit_and_predict_at_the_level_of_the_data(task, name):
     X[1, 1:, 0] = np.nan
     options = {"batch_size": 8, OPTION: True}
     if task == "forecasting":
-        future = X[:, 16:, : 3 if name in ("CSDI", "LIFTS") else 2]
+        future = X[:, 16:, : 3 if name == "CSDI" else 2]
         train, val = ({"X": X[part, :16], "X_pred": future[part]} for part in (slice(16), slice(16, None)))
     else:
         train = {"X": X[:16, :16]}
@@ -221,5 +231,28 @@ def test_the_former_name_of_the_option():
         ):
             model = build("forecasting", name, X, **options)
             assert model.apply_nonstationary_norm is model.model.model.use_norm is enabled
+            assert model.use_norm is enabled  # a public attribute in PyPOTS 2.1
         with pytest.raises(ValueError, match="use_norm=False contradicts apply_nonstationary_norm=True"):
             build("forecasting", name, X, use_norm=False, **{OPTION: True})
+
+
+@pytest.mark.parametrize("name", ["TimeMixer", "TimeMixerPP"])
+@pytest.mark.parametrize("section", ["model", "training"])
+def test_the_former_name_in_a_backtest_override_replaces_the_recommended_value(tmp_path, name, section):
+    data = {"X": np.zeros((4, 48, 3), "float32"), "X_pred": np.zeros((4, 12, 2), "float32")}
+    path = tmp_path / f"{name}.json"
+    properties = {"full": forecast_properties(data)}
+
+    def candidate(override):
+        path.write_text(json.dumps(override))
+        config = _candidate_config(name, "full", properties, [path], "cpu")
+        return build_candidate(name, config, data, "cpu", 1, 1)
+
+    assert candidate({}).use_norm is True  # recommended
+    assert candidate({section: {"use_norm": None}}).use_norm is True
+    model = candidate({section: {"use_norm": False}})
+    assert model.apply_nonstationary_norm is model.model.model.use_norm is False
+    with pytest.raises(ValueError, match="use_norm=False contradicts"):
+        candidate(
+            {"model": {OPTION: True}, section: {"use_norm": False, **({OPTION: True} if section == "model" else {})}}
+        )

@@ -12,6 +12,7 @@ from pypots.base import BaseModel
 from pypots.forecasting import LIFTS as LIFTSForecaster
 from pypots.imputation import LIFTS
 from pypots.nn.modules.lifts import BackboneLIFTS
+from pypots.utils.model_artifact import load_model
 
 pytestmark = pytest.mark.xdist_group(name="imputation-lifts")
 
@@ -209,10 +210,14 @@ def test_in_sample_forecasting_contract_and_target_isolation(tmp_path):
             model.forecast_in_sample(data, n_sampling_times=invalid)
 
 
-def test_in_sample_forecasting_refuses_the_statistics_of_the_whole_window():
-    model = LIFTS(n_steps=4, n_features=3, device="cpu", verbose=False, apply_nonstationary_norm=True)
-    with pytest.raises(ValueError, match="includes later steps.*apply_nonstationary_norm=False"):
-        model.forecast_in_sample(make_data())
+def test_a_saved_model_is_restored_with_its_settings(tmp_path):
+    model = make_model()
+    model.save(str(tmp_path / "model.pypots"))
+    restored = load_model(str(tmp_path / "model.pypots"), device="cpu")
+    assert type(restored) is LIFTS
+    assert restored._artifact_constructor["config"] == model._artifact_constructor["config"]
+    weights = restored.model.state_dict()
+    assert all(torch.equal(weights[key], value) for key, value in model.model.state_dict().items())
 
 
 def test_complete_mask_cannot_leak_future_or_other_batch_members():

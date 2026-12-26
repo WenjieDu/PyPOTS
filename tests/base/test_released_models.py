@@ -92,7 +92,6 @@ def test_an_old_file_must_hold_every_weight(tmp_path):
 
 
 SAITS = {"n_heads": 1, "d_k": 8, "d_v": 8, **COMMON}
-LIFTS = {"n_inner_layers": 1, "n_heads": 1, **COMMON}
 MIXER = {"n_pred_steps": 2, "n_pred_features": 2, "term": "short", "top_k": 1, "downsampling_layers": 1, **COMMON}
 
 
@@ -100,10 +99,8 @@ MIXER = {"n_pred_steps": 2, "n_pred_features": 2, "term": "short", "top_k": 1, "
     "task, name, params",
     [
         ("imputation", "SAITS", SAITS),
-        ("imputation", "LIFTS", LIFTS),
         ("imputation", "TimesNet", {"top_k": 1, "n_kernels": 1, **COMMON}),
         ("anomaly_detection", "SAITS", {"anomaly_rate": 0.1, **SAITS}),
-        ("forecasting", "LIFTS", {"n_pred_steps": 2, **LIFTS}),
         ("forecasting", "TimeMixer", MIXER),
     ],
 )

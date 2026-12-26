@@ -115,9 +115,9 @@ _RESTORED = _IMPUTED | {
 }
 
 
-def _normalize_inputs(module, args, kwargs):
+def _normalize_inputs(module, args):
     """Put the data in the inputs of a core module on the scale of their window, in a new dictionary."""
-    inputs = dict(args[0] if args else kwargs["inputs"])
+    inputs = dict(args[0])
     features_first = "cond_mask" in inputs  # CSDI
     history = inputs.get("forward", inputs)  # the bidirectional RNNs nest their inputs by direction
     mask = history["cond_mask" if features_first else "missing_mask"]
@@ -160,12 +160,12 @@ def _normalize_inputs(module, args, kwargs):
                 nested["last_obs"] = scale(nested["last_obs"], observed.cumsum(1) - observed)
 
     inputs[_STATISTICS] = (X, visible, means, stdev)
-    return ((inputs, *args[1:]), kwargs) if args else (args, {**kwargs, "inputs": inputs})
+    return inputs, *args[1:]
 
 
-def _denormalize_outputs(module, args, kwargs, results):
+def _denormalize_outputs(module, args, results):
     """Put the outputs of a core module back on the scale of the data."""
-    X, visible, means, stdev = (args[0] if args else kwargs["inputs"])[_STATISTICS]
+    X, visible, means, stdev = args[0][_STATISTICS]
     results = dict(results)
     for key in _RESTORED & results.keys():
         values = results[key]
@@ -185,19 +185,20 @@ def normalize_windows(model: torch.nn.Module) -> None:
     """Let a model remove the mean and standard deviation of each input window and restore them in its output.
 
     The statistics come from the values that the model may see, separately for each feature. The hooks leave the
-    inputs of the caller unchanged. The training loss and the validation metric that the model computes are on the
-    normalized scale, whereas the models with their own implementation of this step compute them on the original
-    scale, as their official code does.
+    inputs of the caller unchanged. A training loss or validation metric that the model computes in its forward pass is
+    on the normalized scale, whereas the models with their own implementation of this step compute it on the original
+    scale, as their official code does. An error computed from the returned values, such as the validation error of
+    USGAN, is on the original scale.
 
     Parameters
     ----------
     model : torch.nn.Module
-        The core module of an imputation, forecasting or anomaly detection model. It takes a dictionary of inputs and
-        returns a dictionary of results.
+        The core module of an imputation, forecasting or anomaly detection model. It takes a dictionary of inputs as
+        its first positional argument and returns a dictionary of results.
 
     """
-    model.register_forward_pre_hook(_normalize_inputs, with_kwargs=True)
-    model.register_forward_hook(_denormalize_outputs, with_kwargs=True)
+    model.register_forward_pre_hook(_normalize_inputs)
+    model.register_forward_hook(_denormalize_outputs)
 
 
 def resolve_use_norm(use_norm: bool | None, apply_nonstationary_norm: bool) -> bool:

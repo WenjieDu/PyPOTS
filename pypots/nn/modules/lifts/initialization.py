@@ -9,7 +9,6 @@ import torch
 
 from ....optim import Adam
 from ....optim.base import Optimizer
-from ...functional import normalize_windows
 from ..loss import MSE, Criterion
 from .training import reference_parameter_order
 
@@ -86,9 +85,6 @@ def initialize_lifts(estimator, base_init, core_type, options):
     if "n_pred_steps" in dimensions:
         core_dimensions["n_steps"] += dimensions["n_pred_steps"]
     estimator.model = core_type(**core_dimensions, **objective, validation_metric=estimator.validation_metric)
-    estimator.apply_nonstationary_norm = options["apply_nonstationary_norm"]
-    if estimator.apply_nonstationary_norm:
-        normalize_windows(estimator.model)
     estimator._print_model_size()
     estimator._send_model_to_given_device()
     optimizer = options["optimizer"]
@@ -135,7 +131,6 @@ class LIFTSInitializationMixin:
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
-        apply_nonstationary_norm: bool = False,
     ):
         options = locals()
         if hasattr(self, "n_pred_steps"):

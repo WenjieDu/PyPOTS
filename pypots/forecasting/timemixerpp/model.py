@@ -247,6 +247,7 @@ class TimeMixerPP(BaseNNForecaster):
         self.downsampling_layers = downsampling_layers
         self.downsampling_window = downsampling_window
         self.apply_nonstationary_norm = resolve_use_norm(use_norm, apply_nonstationary_norm)
+        self.use_norm = self.apply_nonstationary_norm  # the former name
 
         # set up the model
         self.model = _TimeMixerPP(

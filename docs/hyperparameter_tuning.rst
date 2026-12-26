@@ -110,12 +110,20 @@ technique (RevIN :cite:`kim2022revin`, Non-stationary Transformer
 most when the samples have different levels or scales. It can hurt when the level
 itself is informative, for example when an anomaly shifts a whole window.
 
-Every neural network model for imputation, forecasting and anomaly detection
-has the option, and it is ``False`` by default in all of them. For a fair
-comparison, turn it on for all models or for none. Otherwise the result partly
-compares which model normalizes. These models always normalize, because it is
-part of the method or of its pretraining: NonstationaryTransformer, RevIN_SCINet,
-MOMENT, TimeLLM, GPT4TS and TS-ICL.
+The neural network models for imputation, forecasting and anomaly detection have
+the option, except the seven below, and it is ``False`` by default in all of
+them. For a fair comparison, turn it on for all models or for none. Otherwise the
+result partly compares which model normalizes. These models do not have it:
+
+* NonstationaryTransformer, RevIN_SCINet, MOMENT, TimeLLM, GPT4TS and TS-ICL
+  always normalize, because it is part of the method or of its pretraining.
+* LIFTS never normalizes. Its training hides values inside the network and
+  predicts each step from the earlier ones, so statistics of the whole window
+  would reveal what it must predict.
+
+Compare models by the error of their predictions, not by the training loss or the
+validation metric in their logs. With the option on, some models compute these on
+the normalized scale and others on the original scale.
 
 ``recommend`` and the backtests follow the authors of each model instead. They
 turn the option on for FITS, FiLM, Koopa, ModernTCN, PatchTST, TEFN, TimeMixer,

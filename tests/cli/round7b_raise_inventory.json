@@ -900,8 +900,7 @@
   ],
   "imputation/lifts/model.py": [
     ["LIFTS._make_dataset", "ValueError", "none", 1],
-    ["LIFTS.fit", "ValueError", "none", 1],
-    ["LIFTS.forecast_in_sample", "ValueError", "none", 1]
+    ["LIFTS.fit", "ValueError", "none", 1]
   ],
   "imputation/locf/__init__.py": [],
   "imputation/locf/core.py": [],

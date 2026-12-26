@@ -87,12 +87,6 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNImputer):
         One of None, 'best', 'better', or 'all'.
     verbose : bool
         Whether to print training logs.
-    apply_nonstationary_norm : bool
-        Whether to remove the mean and standard deviation of each input window before the network and to restore
-        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
-        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
-        scale tells the model something it needs. If uncertain, compare both on validation data before searching
-        other settings.
 
     Notes
     -----
@@ -100,8 +94,7 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNImputer):
     v1 smoother, v2 decoder, MLP emissions), using the original joint-training
     schedule, a single Adam optimizer, and training-loss checkpoint selection.
     Optional research variants and encoder calibration are not included. Standardize inputs using training-only statistics before
-    fitting, as with other PyPOTS models. The estimator does not normalize data
-    unless ``apply_nonstationary_norm`` is True.
+    fitting, as with other PyPOTS models. The estimator does not normalize data.
     """
 
     _lifts_core = _LIFTS
@@ -179,15 +172,7 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNImputer):
         ``forecasting_samples`` [N,M,T,P], with M=100 by default. No additional
         fitting or future targets are needed. The output covers the input
         time positions, rather than extending the forecast horizon.
-
-        A model with ``apply_nonstationary_norm=True`` refuses this call.
         """
-        if self.apply_nonstationary_norm:
-            raise ValueError(
-                "forecast_in_sample predicts each step from the steps before it, but apply_nonstationary_norm=True takes "
-                "the mean and standard deviation from the whole window, which includes later steps. Create and train "
-                "LIFTS with apply_nonstationary_norm=False to use it."
-            )
         self._make_dataset(test_set, file_type, predicting=True)
         return super().predict(test_set, file_type, n_sampling_times=n_sampling_times, in_sample_forecasting=True)
 
