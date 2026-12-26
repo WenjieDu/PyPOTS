@@ -79,6 +79,20 @@ def _override_paths(configs, name, variants):
     }
 
 
+def _merge_options(config, section, options):
+    model = config["model"]
+    if model["name"] in ("TimeMixer", "TimeMixerPP"):
+        # Keep the effective choice in one place even when a later file switches sections.
+        key = "apply_nonstationary_norm"
+        if key in options:
+            model[key] = options.pop(key)
+            model["use_norm"] = options.pop("use_norm", None)
+        elif (former := options.pop("use_norm", None)) is not None:
+            model[key] = former
+            model["use_norm"] = None
+    config[section].update(options)
+
+
 def _candidate_config(name, variant, properties, overrides, device, *, scheduled=False):
     config = forecast_config(name, properties[variant])
     config.pop("data")
@@ -127,10 +141,7 @@ def _candidate_config(name, variant, properties, overrides, device, *, scheduled
                 and options.get("n_features") == properties["full"]["n_features"]
             ):
                 options.pop("n_features")
-            # use_norm is the former name of apply_nonstationary_norm: it replaces the recommended value.
-            if options.get("use_norm") is not None and "apply_nonstationary_norm" not in patch.get("model", {}):
-                config["model"].pop("apply_nonstationary_norm", None)
-            config[section].update(options)
+            _merge_options(config, section, options)
             supplied_patience |= section == "training" and "patience" in options
             supplied_epochs |= section == "training" and "epochs" in options
     # Backtest defaults: up to 100 epochs with early stopping after 10 epochs without validation improvement.

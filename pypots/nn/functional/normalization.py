@@ -187,8 +187,8 @@ def normalize_windows(model: torch.nn.Module) -> None:
     The statistics come from the values that the model may see, separately for each feature. The hooks leave the
     inputs of the caller unchanged. A training loss or validation metric that the model computes in its forward pass is
     on the normalized scale, whereas the models with their own implementation of this step compute it on the original
-    scale, as their official code does. An error computed from the returned values, such as the validation error of
-    USGAN, is on the original scale.
+    scale, as their official code does. The pretraining loss of TSLANet compares patch embeddings and has no such scale.
+    An error computed from the returned values, such as the validation error of USGAN, is on the original scale.
 
     Parameters
     ----------

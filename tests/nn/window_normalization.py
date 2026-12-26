@@ -13,6 +13,8 @@ import torch
 from pypots.anomaly_detection.backtest.candidates import _config as detector_config
 from pypots.forecasting.backtest.candidates import build_candidate, forecast_config, forecast_properties
 from pypots.forecasting.backtest.configuration import _candidate_config
+from pypots.forecasting.backtest.inputs import resolve_forecast_inputs
+from pypots.forecasting.backtest.tuning import trial_config
 from pypots.imputation.backtest.candidates import build_model, candidate_config
 from pypots.model_recommendation import recommend_hyperparams
 from pypots.nn.functional.normalization import _STATISTICS, _normalize_inputs
@@ -253,6 +255,35 @@ def test_the_former_name_in_a_backtest_override_replaces_the_recommended_value(t
     model = candidate({section: {"use_norm": False}})
     assert model.apply_nonstationary_norm is model.model.model.use_norm is False
     with pytest.raises(ValueError, match="use_norm=False contradicts"):
-        candidate(
-            {"model": {OPTION: True}, section: {"use_norm": False, **({OPTION: True} if section == "model" else {})}}
-        )
+        candidate({section: {OPTION: True, "use_norm": False}})
+
+
+@pytest.mark.parametrize("name", ["TimeMixer", "TimeMixerPP"])
+def test_mixer_override_precedence_and_search(tmp_path, name):
+    from optuna.trial import FixedTrial
+
+    data = {"X": np.zeros((4, 48, 3), "float32"), "X_pred": np.zeros((4, 12, 2), "float32")}
+    properties = {"full": forecast_properties(data)}
+
+    def check(config, enabled):
+        mode = resolve_forecast_inputs(name, config)["input_missingness"]
+        assert mode == ("normalization_only" if enabled else "ignored")
+        assert build_candidate(name, config, data, "cpu", 1, 1).use_norm is enabled
+
+    paths = [tmp_path / f"{name}.json", tmp_path / f"{name}.full.json"]
+    for section, common, variant, enabled in (
+        ("model", {"use_norm": True}, {OPTION: False}, False),
+        ("model", {"use_norm": False}, {OPTION: True}, True),
+        ("training", {OPTION: True}, {"use_norm": False}, False),
+        ("model", {"use_norm": True}, {"use_norm": None}, True),
+    ):
+        for path, options in zip(paths, (common, variant)):
+            path.write_text(json.dumps({section: options}))
+        check(_candidate_config(name, "full", properties, paths, "cpu"), enabled)
+
+    anchor = _candidate_config(name, "full", properties, [], "cpu")
+    space = {"use_norm": {"type": "categorical", "choices": [False, True]}}
+    for enabled in (False, True):
+        trial = FixedTrial({"use_norm": enabled})
+        check(trial_config(trial, space, anchor), enabled)
+        assert trial.params == {"use_norm": enabled}

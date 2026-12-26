@@ -215,7 +215,7 @@ Before opening a PR, verify:
    [ ] Result keys match the task base contract
    [ ] _assemble_input_* methods are consistent across train/val/test
    [ ] An imputer, forecaster or detector has apply_nonstationary_norm=False and calls normalize_windows() if it is True,
-       unless its method normalizes the window by itself
+       unless it already normalizes the window or whole-window statistics would reveal training targets, as in LIFTS
    [ ] Custom dataset is justified (or BaseDataset is reused)
    [ ] Checkpoint semantics preserved if _train_model() is overridden
    [ ] Tests cover fit(), predict(), helper methods, save/load

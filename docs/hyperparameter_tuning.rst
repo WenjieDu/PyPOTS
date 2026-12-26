@@ -123,7 +123,8 @@ result partly compares which model normalizes. These models do not have it:
 
 Compare models by the error of their predictions, not by the training loss or the
 validation metric in their logs. With the option on, some models compute these on
-the normalized scale and others on the original scale.
+the normalized scale and others on the original scale, while TSLANet pretraining
+measures error in patch embedding space.
 
 ``recommend`` and the backtests follow the authors of each model instead. They
 turn the option on for FITS, FiLM, Koopa, ModernTCN, PatchTST, TEFN, TimeMixer,

@@ -15,6 +15,7 @@ from ...hpo import _create_sampler as create_sampler
 from ...hpo import _suggest_param as suggest_parameter
 from .artifacts import read_candidate
 from .budget import _record_cost, _record_error
+from .configuration import _merge_options
 
 
 def search_options(path):
@@ -56,17 +57,19 @@ def default_space(config):
 
 def trial_config(trial, space, anchor):
     config = deepcopy(anchor)
+    options = {}
     for key, distribution in space.items():
         value = suggest_parameter(trial, key, distribution)
         if key == "lr":
             optimizer = config["training"].get("optimizer") or {}
             config["training"]["optimizer"] = dict(optimizer, lr=value)
         elif key in config["model"] and key not in ("name", "n_steps", "n_features", "n_pred_steps", "n_pred_features"):
-            config["model"][key] = value
+            options[key] = value
         else:
             raise ValueError(
                 f"Cannot tune {key} for {anchor['model']['name']}. Use lr or a supported model hyperparameter."
             )
+    _merge_options(config, "model", options)
     return config
 
 
