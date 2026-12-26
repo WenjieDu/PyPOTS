@@ -8,7 +8,7 @@ from ai4ts.data_protocols.preparation.scaling import fit_scaler, transform_value
 from ai4ts.evaluation.anomaly import score
 from ai4ts.evaluation.tables import prediction_table
 
-from pypots.utils.refusals import invalid_overrides, refusal
+from pypots.utils.refusals import ineligible_model, invalid_overrides, refusal
 
 from ...cli.workflows.model_registry import filter_model_kwargs, get_model_class
 from ...forecasting.backtest.budget import training_end
@@ -49,7 +49,7 @@ def _config(name, cls, windows, overrides, limit):
 def _candidate_settings(name, overrides):
     cls = get_model_class("anomaly_detection", name)
     if not issubclass(cls, BaseNNDetector) or "return_scores" not in signature(cls.predict).parameters:
-        raise ValueError(f"{name} does not expose threshold-free reconstruction scores.")
+        raise ineligible_model(ValueError, name, f"{name} does not expose threshold-free reconstruction scores.")
     overrides = overrides.copy()
     cap = overrides.pop("train_windows", None)
     if cap is not None and (type(cap) is not int or cap < 1):

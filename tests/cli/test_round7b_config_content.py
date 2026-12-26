@@ -120,6 +120,8 @@ def test_config_reader_coverage():
             ("CONFIGURATION_INVALID", "required"),
             ("CONFIGURATION_INVALID", "pretrained"),
             ("MODEL_NAME_UNKNOWN", "correct"),
+            # test_refusal_recovery.py::test_a_model_that_cannot_compete_is_named_with_its_reason
+            ("CANDIDATE_UNSUPPORTED", "choose"),
             ("VALIDATION_PREDICTIONS_MISSING", "correct"),
         },
         ["reader_refusals"],

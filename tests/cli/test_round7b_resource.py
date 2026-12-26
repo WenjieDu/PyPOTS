@@ -113,6 +113,8 @@ def test_training_declaration_producers(tmp_path):
         1,
     )
     assert not output.exists()
+    # test_refusal_recovery.py::test_an_impossible_device_or_epoch_number_states_its_fix
+    cases |= {("TRAINING_DECLARATION_INVALID", "device"), ("TRAINING_DEVICE_MISSING", "choose")}
     assert_producing_coverage(REGISTRY, cases, ["resource_bounds"])
 
     def write(name, array):

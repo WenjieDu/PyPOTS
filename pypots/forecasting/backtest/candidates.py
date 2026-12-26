@@ -27,7 +27,7 @@ from ...utils.devices import (
     supports_device,
 )
 from ...utils.random import set_random_seed
-from ...utils.refusals import classified, refusal
+from ...utils.refusals import ineligible_model, refusal
 from ..base import BaseNNForecaster
 
 PROBE_BATCHES = 3
@@ -41,6 +41,7 @@ def training_device(value):
     """Validate a single device before sweeping candidates. None means an accelerator if there is one, else the CPU."""
     if value is None:
         return get_available_device_type()
+    missing = False
     try:
         device = parse_device_string(value)
         if not supports_device(device.type):
@@ -48,14 +49,20 @@ def training_device(value):
         try:
             check_device_availability(device.type)
             module = device_module(device.type)
-        except (AssertionError, RuntimeError) as error:
-            raise classified(error, "ENVIRONMENT")
+        except (AssertionError, RuntimeError):
+            missing = True
+            raise
         if module is not None and device.index is not None and device.index >= module.device_count():
-            raise classified(ValueError(f"No such device {device}"), "ENVIRONMENT")
+            missing = True
+            raise ValueError(f"No such device {device}")
     except (AssertionError, RuntimeError, ValueError) as error:
-        raise classified(
-            ValueError(f"{error} Use --device cpu or an available PyPOTS accelerator."),
-            getattr(error, "category", "INPUT"),
+        message = ValueError(f"{error} Use --device cpu or an available PyPOTS accelerator.")
+        if missing:
+            raise refusal(
+                message, "TRAINING_DEVICE_MISSING", variant="choose", details={"device": str(value)[:64]}
+            ) from error
+        raise refusal(
+            message, "TRAINING_DECLARATION_INVALID", variant="device", details={"field": "device", "check": "device"}
         ) from error
     return str(device)
 
@@ -89,13 +96,17 @@ def forecast_config(name, properties):
 def _candidate_model_class(name):
     model_class = get_model_class("forecasting", name)
     if not issubclass(model_class, BaseNNForecaster) or name == "LIFTS":
-        raise IneligibleCandidate(
+        raise ineligible_model(
+            IneligibleCandidate,
+            name,
             f"{name} does not support the required validation-based training and checkpoint selection. "
-            "Use DLinear for a point-forecast candidate with validation checkpointing."
+            "Use DLinear for a point-forecast candidate with validation checkpointing.",
         )
 
     if name == "CSDI":
-        raise IneligibleCandidate("CSDI returns sampled forecasts. Use DLinear for a native point forecast.")
+        raise ineligible_model(
+            IneligibleCandidate, name, "CSDI returns sampled forecasts. Use DLinear for a native point forecast."
+        )
     return model_class
 
 

@@ -1069,6 +1069,11 @@
           "when": "unbound declaration",
           "requires_approval": false,
           "fix": "Validate the named training parameter and resubmit the same local fitting request within the existing resource authorization."
+        },
+        "device": {
+          "when": "the device name is unknown or not supported",
+          "requires_approval": false,
+          "fix": "Use --device cpu, or an accelerator that this machine has: cuda, cuda:N or mps. Without the option PyPOTS takes one if there is one. Tell the user if they chose the device."
         }
       },
       "retired": false
@@ -1553,6 +1558,38 @@
       "module": "pypots/cli/workflows/data_operations/description.py",
       "fix_variants": {}
     },
+    "CANDIDATE_UNSUPPORTED": {
+      "form": "diagnostic",
+      "category": "INPUT",
+      "definition": "The model exists, but this comparison cannot train or score it.",
+      "protects": "All compared models are chosen and scored in the same way.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "model": {
+            "type": "string",
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "model"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/utils/refusals.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "reader_refusals"
+      ],
+      "fix_variants": {
+        "choose": {
+          "when": "a requested candidate cannot follow the protocol of the backtest",
+          "requires_approval": false,
+          "fix": "Leave this model out of the candidates. If the user asked for it, tell them the reason, and ask before another model takes its place."
+        }
+      },
+      "retired": false
+    },
     "MODEL_NAME_UNKNOWN": {
       "form": "diagnostic",
       "category": "INPUT",
@@ -1600,6 +1637,38 @@
       "groups": [
         "reader_refusals"
       ]
+    },
+    "TRAINING_DEVICE_MISSING": {
+      "form": "diagnostic",
+      "category": "ENVIRONMENT",
+      "definition": "This machine does not have the requested training device.",
+      "protects": "Training runs on the device that was asked for, or not at all.",
+      "details": {
+        "type": "object",
+        "properties": {
+          "device": {
+            "type": "string",
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "device"
+        ]
+      },
+      "since": "unreleased",
+      "module": "pypots/forecasting/backtest/candidates.py",
+      "origin": "pypots-cli",
+      "groups": [
+        "resource_bounds"
+      ],
+      "fix_variants": {
+        "choose": {
+          "when": "the accelerator or its index does not exist here",
+          "requires_approval": false,
+          "fix": "Use --device cpu, or an accelerator that this machine has: cuda, cuda:N or mps. Without the option PyPOTS takes one if there is one. Tell the user if they chose the device."
+        }
+      },
+      "retired": false
     }
   }
 }

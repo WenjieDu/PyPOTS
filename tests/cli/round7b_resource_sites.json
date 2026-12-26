@@ -47,6 +47,20 @@
       "TRAINING_DECLARATION_INVALID",
       "c5f4191dda30cc0810fe",
       1
+    ],
+    [
+      "training_device",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "138eccd0af26c4f32b58",
+      1
+    ],
+    [
+      "training_device",
+      "refusal",
+      "TRAINING_DEVICE_MISSING",
+      "5b01e9b408311308ba46",
+      1
     ]
   ],
   "forecasting/backtest/selection.py": [
@@ -73,6 +87,15 @@
       "refusal",
       "TRAINING_DECLARATION_INVALID",
       "15c1fad0e5a418d3bd92",
+      1
+    ]
+  ],
+  "sample_backtest/candidates.py": [
+    [
+      "model_config",
+      "refusal",
+      "TRAINING_DECLARATION_INVALID",
+      "d0addac6319666acc496",
       1
     ]
   ],

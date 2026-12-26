@@ -10,7 +10,7 @@ from ai4ts.data_protocols.preparation.scaling import fit_scaler, transform_value
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression
 
-from pypots.utils.refusals import invalid_overrides, missing_options, refusal
+from pypots.utils.refusals import ineligible_model, invalid_overrides, missing_options, refusal
 
 from ..cli.workflows.model_registry import instantiate_candidate
 from ..forecasting.backtest.budget import training_end
@@ -51,7 +51,7 @@ def ineligible_models(task):
 def neural_class(task, name):
     excluded = ineligible_models(task)
     if name in excluded:
-        raise IneligibleSampleCandidate(excluded[name])
+        raise ineligible_model(IneligibleSampleCandidate, name, f"{name} cannot be a candidate: {excluded[name]}")
     if name == REPRESENTATION[task]:
         return get_model_class("representation", "TS2Vec")
     try:
@@ -111,7 +111,12 @@ def model_config(cls, task, name, train, plan, overrides, max_epochs):
     config = {**model, **defaults.get(cls.__name__, {}), **overrides, **locked}
     config["epochs"] = min(config.get("epochs", max_epochs), max_epochs)
     if type(config["epochs"]) is not int or config["epochs"] < 1:
-        raise ValueError("Set a positive integer for epochs.")
+        raise refusal(
+            ValueError(f"Set a positive integer for the epochs of {name}."),
+            "TRAINING_DECLARATION_INVALID",
+            variant="correct",
+            details={"field": "epochs", "check": "positive_integer", "minimum": 1},
+        )
     patience = overrides.get("patience", DEFAULT_PATIENCE)
     config["patience"] = min(patience, config["epochs"]) if patience is not None else None
     if "batch_size" not in config:

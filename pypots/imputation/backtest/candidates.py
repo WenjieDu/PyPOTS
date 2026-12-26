@@ -6,7 +6,7 @@ import numpy as np
 from ai4ts.data_protocols.preparation.scaling import transform_values
 from ai4ts.evaluation.tables import prediction_table
 
-from pypots.utils.refusals import invalid_overrides, refusal
+from pypots.utils.refusals import ineligible_model, invalid_overrides, refusal
 
 from ...cli.workflows.model_registry import (
     filter_model_kwargs,
@@ -41,10 +41,12 @@ class IneligibleImputer(ValueError):
 def model_class(name):
     cls = get_model_class("imputation", name)
     if name in INELIGIBLE or not issubclass(cls, BaseNNImputer):
-        raise IneligibleImputer(INELIGIBLE.get(name, "fit-free method outside the three required baselines"))
+        why = INELIGIBLE.get(name, "fit-free method outside the three required baselines")
+        raise ineligible_model(IneligibleImputer, name, f"{name} cannot be a candidate: {why}")
     parameters = signature(cls).parameters
     if "training_time_limit" not in parameters or ("validation_metric" not in parameters and name != "USGAN"):
-        raise IneligibleImputer("does not expose validation-holdout selection and bounded training")
+        why = "does not expose validation-holdout selection and bounded training"
+        raise ineligible_model(IneligibleImputer, name, f"{name} cannot be a candidate: {why}")
     return cls
 
 

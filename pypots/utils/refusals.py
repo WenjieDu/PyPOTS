@@ -53,6 +53,11 @@ def missing_options(error, name, missing):
     )
 
 
+def ineligible_model(error, name, message):
+    """An existing model that a comparison cannot use, as the caller's own exception type."""
+    return refusal(error(message), "CANDIDATE_UNSUPPORTED", variant="choose", details={"model": name})
+
+
 def classified(error, category):
     """State a category at a producer without inventing a reason or recovery."""
     error.category = category
