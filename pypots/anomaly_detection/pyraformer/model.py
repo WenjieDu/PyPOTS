@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.pyraformer.core import _Pyraformer
 from ...imputation.saits.data import DatasetForSAITS
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -108,6 +109,12 @@ class Pyraformer(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print training logs during execution.
+
+    apply_nonstationary_norm : bool, optional
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
     """
 
     def __init__(
@@ -137,6 +144,7 @@ class Pyraformer(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         """
         Initialize the Pyraformer model for anomaly detection.
@@ -189,6 +197,9 @@ class Pyraformer(BaseNNDetector):
         )
 
         # Move model to the specified device
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

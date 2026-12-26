@@ -102,3 +102,109 @@ def nonstationary_denorm(
     X = X * stdev  # (stdev.repeat(1, n_steps, 1))
     X = X + means  # (means.repeat(1, n_steps, 1))
     return X
+
+
+_STATISTICS = "_window_statistics"
+_IMPUTED = {"imputation", "imputation_samples", "RNN_imputed_data"}
+# Every output of a model that is on the scale of its input data.
+_RESTORED = _IMPUTED | {
+    *("reconstruction", "forecasting", "forecasting_samples"),
+    *("f_reconstruction", "b_reconstruction"),  # BRITS and CSAI
+    *("RNN_estimation", "FCN_estimation"),  # M-RNN
+    *("X_tilde_1", "X_tilde_2", "X_tilde_3"),  # SAITS
+}
+
+
+def _normalize_inputs(module, args, kwargs):
+    """Put the data in the inputs of a core module on the scale of their window, in a new dictionary."""
+    inputs = dict(args[0] if args else kwargs["inputs"])
+    features_first = "cond_mask" in inputs  # CSDI
+    history = inputs.get("forward", inputs)  # the bidirectional RNNs nest their inputs by direction
+    mask = history["cond_mask" if features_first else "missing_mask"]
+    X = history["X"] if "X" in history else history["X_ori"]
+
+    def steps_first(values):
+        return values.transpose(1, 2) if features_first else values
+
+    # the mask keeps the hidden values of X_ori out of the statistics
+    X, visible = steps_first(X), steps_first(mask)
+    _, means, stdev = nonstationary_norm(X, visible)
+    # With one distinct observed value, nonstationary_norm divides by a tiny floor. The loss is on the normalized
+    # scale, so a hidden value of such a window would weigh thousands of times more than others: divide by 1 instead.
+    highest = X.masked_fill(visible == 0, -torch.inf).amax(1, keepdim=True)
+    lowest = X.masked_fill(visible == 0, torch.inf).amin(1, keepdim=True)
+    stdev = stdev.masked_fill(highest <= lowest, 1)
+
+    def scale(values, known=None):
+        values = steps_first(values)
+        n_features = values.shape[-1]
+        values = steps_first((values - means[..., :n_features]) / stdev[..., :n_features])
+        return values if known is None else values.masked_fill(known == 0, 0)
+
+    for key, known in (
+        ("X", mask),
+        ("X_ori", mask + inputs.get("indicating_mask", 0)),
+        ("X_pred", inputs.get("X_pred_missing_mask")),
+        ("X_filledLOCF", None),
+    ):
+        if key in inputs:
+            inputs[key] = scale(inputs[key], known)
+    if "empirical_mean" in inputs:  # one value per feature
+        inputs["empirical_mean"] = scale(inputs["empirical_mean"].unsqueeze(1)).squeeze(1)
+    for direction in ("forward", "backward"):
+        if direction in inputs:
+            nested = inputs[direction] = dict(inputs[direction])
+            observed = nested["missing_mask"]
+            nested["X"] = scale(nested["X"], observed)
+            if "last_obs" in nested:  # 0 before the first observation
+                nested["last_obs"] = scale(nested["last_obs"], observed.cumsum(1) - observed)
+
+    inputs[_STATISTICS] = (X, visible, means, stdev)
+    return ((inputs, *args[1:]), kwargs) if args else (args, {**kwargs, "inputs": inputs})
+
+
+def _denormalize_outputs(module, args, kwargs, results):
+    """Put the outputs of a core module back on the scale of the data."""
+    X, visible, means, stdev = (args[0] if args else kwargs["inputs"])[_STATISTICS]
+    results = dict(results)
+    for key in _RESTORED & results.keys():
+        values = results[key]
+        observed = [X, visible, means, stdev]
+        if values.dim() == 4:  # [n_samples, n_sampling_times, n_steps, n_features]
+            observed = [item.unsqueeze(1) for item in observed]
+        given, seen, center, spread = observed
+        n_features = values.shape[-1]
+        values = nonstationary_denorm(values, center[..., :n_features], spread[..., :n_features])
+        if key in _IMPUTED:  # exactly the observed values, without rounding
+            values = torch.where(seen == 1, given, values)
+        results[key] = values
+    return results
+
+
+def normalize_windows(model: torch.nn.Module) -> None:
+    """Let a model remove the mean and standard deviation of each input window and restore them in its output.
+
+    The statistics come from the values that the model may see, separately for each feature. The hooks leave the
+    inputs of the caller unchanged. The training loss and the validation metric that the model computes are on the
+    normalized scale, whereas the models with their own implementation of this step compute them on the original
+    scale, as their official code does.
+
+    Parameters
+    ----------
+    model : torch.nn.Module
+        The core module of an imputation, forecasting or anomaly detection model. It takes a dictionary of inputs and
+        returns a dictionary of results.
+
+    """
+    model.register_forward_pre_hook(_normalize_inputs, with_kwargs=True)
+    model.register_forward_hook(_denormalize_outputs, with_kwargs=True)
+
+
+def resolve_use_norm(use_norm: bool | None, apply_nonstationary_norm: bool) -> bool:
+    """Read the window normalization option of a model that also accepts its former name ``use_norm``."""
+    if use_norm is False and apply_nonstationary_norm:
+        raise ValueError(
+            "use_norm=False contradicts apply_nonstationary_norm=True. use_norm is the former name of "
+            "apply_nonstationary_norm: pass only the latter."
+        )
+    return bool(use_norm or apply_nonstationary_norm)

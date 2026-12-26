@@ -7,6 +7,11 @@ import math
 
 from .cli.utils import generate_model_config_template
 
+# The authors of these models normalize each input window, in the paper or in the official code.
+_NORMALIZED_BY_AUTHORS = {
+    *("FITS", "FILM", "KOOPA", "MODERNTCN", "PATCHTST", "TEFN", "TIMEMIXER", "TIMEMIXERPP", "TIMESNET", "TSLANET"),
+}
+
 
 def _timemixerpp_scales(n_steps, most):
     """Coarser scales of TimeMixer++, each exactly half of the finer one (Appendix A: 3 for long series, 1 for short)."""
@@ -388,6 +393,9 @@ def recommend_hyperparams(
         elif model_name_upper == "TRANSFORMER":
             # Attention Is All You Need §§3.1–3.2: six layers per stack and head widths d_model / n_heads.
             model_config.update(n_encoder_layers=6, n_decoder_layers=6, n_heads=n_heads, d_k=d_k, d_v=d_v)
+
+    if model_name_upper in _NORMALIZED_BY_AUTHORS and task in ("imputation", "forecasting", "anomaly_detection"):
+        model_config["apply_nonstationary_norm"] = True
 
     training_config = {
         "epochs": epochs,

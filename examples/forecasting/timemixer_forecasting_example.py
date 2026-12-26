@@ -43,7 +43,7 @@ def main():
         downsampling_window=2,
         downsampling_layers=1,
         channel_independence=True,
-        use_norm=True,
+        apply_nonstationary_norm=True,
         dropout=0.1,
         epochs=2,
         device="cpu",

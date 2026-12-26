@@ -209,6 +209,12 @@ def test_in_sample_forecasting_contract_and_target_isolation(tmp_path):
             model.forecast_in_sample(data, n_sampling_times=invalid)
 
 
+def test_in_sample_forecasting_refuses_the_statistics_of_the_whole_window():
+    model = LIFTS(n_steps=4, n_features=3, device="cpu", verbose=False, apply_nonstationary_norm=True)
+    with pytest.raises(ValueError, match="includes later steps.*apply_nonstationary_norm=False"):
+        model.forecast_in_sample(make_data())
+
+
 def test_complete_mask_cannot_leak_future_or_other_batch_members():
     model = BackboneLIFTS(4, 3, 2, 8, 2, 16, 1, 1).eval()
     X = torch.randn(2, 4, 3)

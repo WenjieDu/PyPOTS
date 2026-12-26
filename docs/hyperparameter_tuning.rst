@@ -97,6 +97,34 @@ weights. For models with ``ORT_weight`` and ``MIT_weight``, start with both
 at 1 and vary one from 0.1 to 2 (log, float) to shift the balance between
 observed-value reconstruction and masked-value imputation.
 
+.. _window-normalization:
+
+Window normalization
+--------------------
+
+``apply_nonstationary_norm=True`` removes the mean and standard deviation of
+each feature in each input window before the network, and restores them in the
+output. The statistics come from the values the model may see. This is a general
+technique (RevIN :cite:`kim2022revin`, Non-stationary Transformer
+:cite:`liu2022nonstationary`), not part of the models that adopt it. It helps
+most when the samples have different levels or scales. It can hurt when the level
+itself is informative, for example when an anomaly shifts a whole window.
+
+Every neural network model for imputation, forecasting and anomaly detection
+has the option, and it is ``False`` by default in all of them. For a fair
+comparison, turn it on for all models or for none. Otherwise the result partly
+compares which model normalizes. These models always normalize, because it is
+part of the method or of its pretraining: NonstationaryTransformer, RevIN_SCINet,
+MOMENT, TimeLLM, GPT4TS and TS-ICL.
+
+``recommend`` and the backtests follow the authors of each model instead. They
+turn the option on for FITS, FiLM, Koopa, ModernTCN, PatchTST, TEFN, TimeMixer,
+TimeMixerPP, TimesNet and TSLANet, and leave it off for the others. Override it
+in the model configuration to compare the architectures alone.
+
+Classification and clustering models do not have the option, since the level of
+a series can distinguish its class.
+
 Compatibility checks
 --------------------
 

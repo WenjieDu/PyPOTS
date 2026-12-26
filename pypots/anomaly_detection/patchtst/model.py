@@ -137,9 +137,10 @@ class PatchTST(BaseNNDetector):
 
     apply_nonstationary_norm :
         Whether to remove the mean and standard deviation of each input window before the network and to restore
-        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
         Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
         this hides. If uncertain, compare both before searching other settings.
+        The paper normalizes the window (§3.1). Set it to True to follow the authors.
     """
 
     def __init__(
@@ -171,7 +172,7 @@ class PatchTST(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
-        apply_nonstationary_norm: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             anomaly_rate=anomaly_rate,

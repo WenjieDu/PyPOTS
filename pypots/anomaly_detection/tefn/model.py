@@ -44,9 +44,10 @@ class TEFN(BaseNNDetector):
 
     apply_nonstationary_norm :
         Whether to remove the mean and standard deviation of each input window before the network and to restore
-        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
         Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
         this hides. If uncertain, compare both before searching other settings.
+        The paper normalizes the window (§3.1). Set it to True to follow the authors.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -115,7 +116,7 @@ class TEFN(BaseNNDetector):
         n_features: int,
         anomaly_rate: float,
         n_fod: int = 2,
-        apply_nonstationary_norm: bool = True,
+        apply_nonstationary_norm: bool = False,
         ORT_weight: int = 1,
         MIT_weight: int = 1,
         batch_size: int = 32,

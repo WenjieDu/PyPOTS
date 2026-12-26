@@ -20,8 +20,6 @@ def test_observed_values_and_their_loss_stay_on_the_scale_of_the_input(name):
     mask = (torch.rand_like(x) > 0.2).float()
     cls = get_model_class("imputation", name)
     config = candidate_config(name, cls, x.masked_fill(mask == 0, torch.nan).numpy(), {}, 1)
-    if "apply_nonstationary_norm" in config:
-        config["apply_nonstationary_norm"] = True
     core = build_model(cls, config, "cpu", 1).model
     with torch.no_grad():
         for parameter in core.parameters():  # an embedding may start as the identity

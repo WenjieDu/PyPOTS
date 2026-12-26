@@ -214,6 +214,7 @@ Before opening a PR, verify:
    [ ] Base class chosen correctly (standard NN / complex NN / non-NN)
    [ ] Result keys match the task base contract
    [ ] _assemble_input_* methods are consistent across train/val/test
+   [ ] An imputer, forecaster or detector has apply_nonstationary_norm=False and calls normalize_windows() if it is True
    [ ] Custom dataset is justified (or BaseDataset is reused)
    [ ] Checkpoint semantics preserved if _train_model() is overridden
    [ ] Tests cover fit(), predict(), helper methods, save/load

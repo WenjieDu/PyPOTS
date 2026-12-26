@@ -8,6 +8,7 @@ The implementation of MixLinear for the partially-observed time-series forecasti
 
 import torch
 
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -119,6 +120,13 @@ class MixLinear(BaseNNForecaster):
     verbose :
         Whether to print out the training logs during the training process.
 
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+
     Capabilities
     ------------
     training : from_scratch
@@ -160,6 +168,7 @@ class MixLinear(BaseNNForecaster):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -197,6 +206,9 @@ class MixLinear(BaseNNForecaster):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._print_model_size()
         self._send_model_to_given_device()
 

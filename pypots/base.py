@@ -619,6 +619,10 @@ class BaseModel(ABC):
             from .utils.released_models import check_released_file
 
             check_released_file(self, loaded_file)
+        else:
+            from .utils.released_models import check_window_normalization
+
+            check_window_normalization(self, loaded_file["metadata"]["model"]["hyperparameters"])
 
         if isinstance(loaded_file, torch.nn.Module):  # trusted models saved by PyPOTS <0.13
             model.load_state_dict(loaded_file.state_dict())

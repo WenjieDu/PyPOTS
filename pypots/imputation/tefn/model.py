@@ -43,9 +43,11 @@ class TEFN(BaseNNImputer):
 
     apply_nonstationary_norm :
         Whether to remove the mean and standard deviation of each input window before the network and to restore
-        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
-        Decision parameter: keep True unless the level or scale of a window tells the model something it needs. If
-        uncertain, compare both on validation data before searching other settings.
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The paper normalizes the window (§3.1). Set it to True to follow the authors.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -113,7 +115,7 @@ class TEFN(BaseNNImputer):
         n_steps: int,
         n_features: int,
         n_fod: int = 2,
-        apply_nonstationary_norm: bool = True,
+        apply_nonstationary_norm: bool = False,
         ORT_weight: float = 1,
         MIT_weight: float = 1,
         batch_size: int = 32,

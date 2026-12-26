@@ -58,7 +58,7 @@ def test_an_old_file_needs_the_setting_of_its_training(tmp_path, monkeypatch):
 
     warnings = []
     monkeypatch.setattr("pypots.utils.released_models.logger.warning", warnings.append)
-    model.load(old_file(trained, tmp_path / "silent.pypots"), trusted_legacy=True)
+    timesnet("forecasting", True).load(old_file(trained, tmp_path / "silent.pypots"), trusted_legacy=True)
     assert "does not say whether TimesNet was trained with apply_nonstationary_norm" in "\n".join(warnings)
 
 
@@ -89,3 +89,47 @@ def test_an_old_file_must_hold_every_weight(tmp_path):
     )
     with pytest.raises(ValueError, match=f"lacks 1 of the model's weights, such as {first}.*has to be trained again"):
         model.load(str(tmp_path / "old.pypots"), trusted_legacy=True)
+
+
+SAITS = {"n_heads": 1, "d_k": 8, "d_v": 8, **COMMON}
+LIFTS = {"n_inner_layers": 1, "n_heads": 1, **COMMON}
+MIXER = {"n_pred_steps": 2, "n_pred_features": 2, "term": "short", "top_k": 1, "downsampling_layers": 1, **COMMON}
+
+
+@pytest.mark.parametrize(
+    "task, name, params",
+    [
+        ("imputation", "SAITS", SAITS),
+        ("imputation", "LIFTS", LIFTS),
+        ("imputation", "TimesNet", {"top_k": 1, "n_kernels": 1, **COMMON}),
+        ("anomaly_detection", "SAITS", {"anomaly_rate": 0.1, **SAITS}),
+        ("forecasting", "LIFTS", {"n_pred_steps": 2, **LIFTS}),
+        ("forecasting", "TimeMixer", MIXER),
+    ],
+)
+@pytest.mark.parametrize("trained", [True, False])
+def test_a_file_needs_the_window_normalization_of_its_training(tmp_path, task, name, params, trained):
+    model_class, option = get_model_class(task, name), "apply_nonstationary_norm"
+    path = str(tmp_path / "model.pypots")
+    model_class(**params, **{option: trained}).save(path)
+    model_class(**params, **{option: trained}).load(path)
+    message = refused(model_class(**params, **{option: not trained}), path, "settings", parameter=option)
+    assert f"Create {name} with {option}={trained}" in message
+    if name == "TimeMixer":  # the former name states the same setting
+        model_class(**params, use_norm=trained).load(path)
+        refused(model_class(**params, use_norm=not trained), path, "settings", parameter=option)
+        model_class(**params, use_norm=trained).save(str(tmp_path / "former.pypots"))
+        model_class(**params, **{option: trained}).load(str(tmp_path / "former.pypots"))
+
+
+def test_a_model_that_could_not_normalize_refuses_its_old_file_with_the_option(tmp_path, monkeypatch):
+    warnings = []
+    monkeypatch.setattr("pypots.utils.released_models.logger.warning", warnings.append)
+    model_class = get_model_class("imputation", "SAITS")
+    path = old_file(model_class(**SAITS), tmp_path / "old.pypots")
+    model_class(**SAITS).load(path, trusted_legacy=True)
+    refused(model_class(**SAITS, apply_nonstationary_norm=True), path, "settings", parameter="apply_nonstationary_norm")
+    timesnet("forecasting", False).load(
+        old_file(timesnet("forecasting", False), tmp_path / "silent.pypots"), trusted_legacy=True
+    )
+    assert "does not say" not in "\n".join(warnings)  # the default of PyPOTS 2.1

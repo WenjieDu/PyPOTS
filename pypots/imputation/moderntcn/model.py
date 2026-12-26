@@ -98,9 +98,11 @@ class ModernTCN(BaseNNImputer):
 
     apply_nonstationary_norm :
         Whether to remove the mean and standard deviation of each input window before the network and to restore
-        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
-        Decision parameter: keep True unless the level or scale of a window tells the model something it needs. If
-        uncertain, compare both on validation data before searching other settings.
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The paper normalizes the window (Appendix B.2). Set it to True to follow the authors.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -174,7 +176,7 @@ class ModernTCN(BaseNNImputer):
         head_dropout: float = 0.1,
         use_multi_scale: bool = True,
         individual: bool = False,
-        apply_nonstationary_norm: bool = True,
+        apply_nonstationary_norm: bool = False,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,

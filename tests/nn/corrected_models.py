@@ -16,11 +16,9 @@ from pypots.classification import SAITS as SAITSClassifier
 from pypots.classification import TEFN as TEFNClassifier
 from pypots.classification import TS2Vec as TS2VecClassifier
 from pypots.classification.grud.data import DatasetForGRUD as GRUDClassifierData
-from pypots.cli.workflows.model_registry import get_model_class
 from pypots.clustering import CRLI, VaDER
 from pypots.data.saving import save_dict_into_h5
 from pypots.forecasting import GPT4TS
-from pypots.forecasting.backtest.candidates import build_candidate, forecast_config, forecast_properties
 from pypots.imputation import (
     CSAI,
     GPVAE,
@@ -43,7 +41,6 @@ from pypots.imputation import (
     TSLANet,
     iTransformer,
 )
-from pypots.imputation.backtest.candidates import build_model, candidate_config
 from pypots.imputation.csai.data import DatasetForCSAI as CSAIData
 from pypots.imputation.grud.data import DatasetForGRUD
 from pypots.nn.modules.autoformer import AutoformerEncoder
@@ -63,6 +60,7 @@ from pypots.nn.modules.trmf.backbone import BackboneTRMF
 from pypots.nn.modules.tsicl import make_grid, prepare_context_tensors
 from pypots.nn.modules.vader.layers import ImplicitImputation, PeepholeLSTMCell
 from pypots.utils.checkpoint import save_checkpoint
+from tests.nn.window_normalization import CONFIGURABLE, build
 from tests.tiny_llms import GPT4TS_WIDTH, TINY_T5_WIDTH, tiny_gpt2, tiny_t5
 
 N_STEPS, N_FEATURES = 16, 3
@@ -724,48 +722,23 @@ def test_reformer_knows_the_order_of_the_steps():
     assert not torch.allclose(embedding[:, 0], embedding[:, 1])  # equal values at two steps
 
 
-@pytest.mark.parametrize(
-    "task, name",
-    [
-        ("imputation", n)
-        for n in [
-            "FITS",
-            "FiLM",
-            "Koopa",
-            "ModernTCN",
-            "PatchTST",
-            "TEFN",
-            "TSLANet",
-            "TimeMixer",
-            "TimeMixerPP",
-            "TimesNet",
-        ]
-    ]
-    + [("forecasting", n) for n in ["FITS", "FiLM", "ModernTCN", "TEFN", "TimeMixer", "TimeMixerPP", "TimesNet"]],
-)
+@pytest.mark.parametrize("task, name", CONFIGURABLE)
 def test_the_output_follows_the_level_and_scale_of_the_window(task, name):
     rng = np.random.default_rng(0)
     X = rng.normal(size=(4, 48, N_FEATURES)).astype("float32")
     X[rng.random(X.shape) < 0.2] = np.nan
-    if task == "imputation":
-        cls = get_model_class(task, name)
-        model = build_model(cls, candidate_config(name, cls, X, {}, 1), "cpu", 1)
-    else:  # fewer targets than features, which are the leading ones
-        data = {"X": X, "X_pred": np.zeros((4, 12, N_FEATURES - 1), "float32")}
-        config = forecast_config(name, forecast_properties(data))
-        if name == "TimeMixerPP":  # the branch whose output holds the targets only
-            config["model"]["channel_independence"] = False
-        model = build_candidate(name, config, data, "cpu", 1, 1)
+    model = build(task, name, X, apply_nonstationary_norm=True)
     if name == "Koopa":  # fit() sets the frequencies
         model.model.backbone.disentanglement.mask_spectrum.clamp_(min=1)
-    mask = torch.from_numpy(~np.isnan(X)).float()
 
     def run(values):
-        with torch.no_grad():
-            output = model.model.eval()({"X": values * mask, "missing_mask": mask})
-        return output["reconstruction" if task == "imputation" else "forecasting"]
+        torch.manual_seed(0)
+        if name == "GRUD":  # fit() takes the mean from the training data
+            model.model.empirical_mean.copy_(torch.from_numpy(np.nanmean(values, axis=(0, 1))))
+        options = {"return_scores": True} if task == "anomaly_detection" else {}
+        output = model.predict({"X": values.astype("float32")}, **options)
+        return torch.as_tensor(output["reconstruction" if "reconstruction" in output else task])
 
-    X = torch.from_numpy(np.nan_to_num(X))
     torch.testing.assert_close(run(X * 5 + 100), run(X) * 5 + 100, rtol=1e-4, atol=2e-2)
 
 

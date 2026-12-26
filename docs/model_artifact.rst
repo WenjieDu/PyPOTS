@@ -348,10 +348,10 @@ model and migrate it to a new file.
 Many models were corrected after PyPOTS 2.1 and compute differently now. Loading a
 file from 2.1 or earlier into one of them is refused with
 ``MODEL_COMPUTATION_CHANGED``: train the model again, or use the file with the
-version that saved it. ``apply_nonstationary_norm``, ``use_norm`` and the
-``channel_independence`` of TimeMixer were ``False`` by default and are ``True``
-now. If the file records another value than the instance has, the refusal names
-the value to pass.
+version that saved it. The ``channel_independence`` of TimeMixer was ``False``
+by default and is ``True`` now. If such a file records another value than the
+instance has, the refusal names the value to pass. The same holds for
+``apply_nonstationary_norm``, there in files of every version.
 
 The trust flag can execute code and emits a warning. It supports the historical
 PyPOTS full-module and state-dictionary formats. The configured ``predict``

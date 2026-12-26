@@ -59,7 +59,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "05ef869cb6c3403872d3f229e94a5bc87e44853e45a61ab2d262f58dc05ca68e"
+      "sha256": "5298b43d0ffde6b8eacf8726a486e3a9b91165a8ab63ee90fea884819b5d9d0e"
     },
     "anomaly-show-error.json": {
       "family": "backtest",
@@ -96,7 +96,7 @@
         "<identity>",
         "<time>"
       ],
-      "sha256": "45412147c2b44476f5979b2a652e83636cd9ba1797fce314cd5752c01d18bd16"
+      "sha256": "7ccfa00abfd46dcf0cdd09fc7ac2fab9f2dc2eb768156f585b209cfccf9ebecd"
     },
     "anomaly-verify-error.json": {
       "family": "backtest",
@@ -689,7 +689,7 @@
         "<path_to_train_data.h5>",
         "<path_to_val_data.h5>"
       ],
-      "sha256": "a619c0a8d04f4c3679e0fffc8e5ad0126442274e40a8eb79e292305223ca61d8"
+      "sha256": "c8add9efad207814ffc04407f89855919087a05036070ca2d845ad6bfb093170"
     },
     "models-extension.json": {
       "family": "model",

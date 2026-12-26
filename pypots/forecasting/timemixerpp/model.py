@@ -8,6 +8,7 @@ The implementation of TimeMixer++ for the partially-observed time-series forecas
 
 import torch
 
+from ...nn.functional.normalization import resolve_use_norm
 from ...nn.modules.loss import MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -89,11 +90,16 @@ class TimeMixerPP(BaseNNForecaster):
         Stride of the learned temporal convolution shared across scales. TimeMixer++ uses 2 (Eq. 1).
         Decision parameter: keep 2 to halve the length at each scale and check the resulting coarsest length.
 
-    use_norm :
+    apply_nonstationary_norm :
         Whether to remove the mean and standard deviation of each input window before the network and to restore
-        them in its output, as the original implementation does.
-        Decision parameter: keep True unless the level or scale of a window tells the model something it needs. If
-        uncertain, compare both on validation data before searching other settings.
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The official code normalizes the window. Set it to True to follow the authors.
+
+    use_norm :
+        The former name of ``apply_nonstationary_norm``, which still works. None leaves the choice to the latter.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -168,7 +174,8 @@ class TimeMixerPP(BaseNNForecaster):
         channels are isolated.
 
     input_missingness : configurable
-        With use_norm=True the observation mask only sets the normalization statistics; otherwise it is ignored.
+        With apply_nonstationary_norm=True the observation mask only sets the normalization statistics; otherwise it is
+        ignored.
 
     target_subset : supported
         Leading n_pred_features input channels in independent mode. Joint mode projects to n_pred_features
@@ -194,7 +201,7 @@ class TimeMixerPP(BaseNNForecaster):
         channel_independence: bool = True,
         downsampling_layers: int = 3,
         downsampling_window: int = 2,
-        use_norm: bool = True,
+        use_norm: bool | None = None,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
@@ -207,6 +214,7 @@ class TimeMixerPP(BaseNNForecaster):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -238,7 +246,7 @@ class TimeMixerPP(BaseNNForecaster):
         self.channel_independence = channel_independence
         self.downsampling_layers = downsampling_layers
         self.downsampling_window = downsampling_window
-        self.use_norm = use_norm
+        self.apply_nonstationary_norm = resolve_use_norm(use_norm, apply_nonstationary_norm)
 
         # set up the model
         self.model = _TimeMixerPP(
@@ -258,7 +266,7 @@ class TimeMixerPP(BaseNNForecaster):
             channel_independence=self.channel_independence,
             downsampling_layers=self.downsampling_layers,
             downsampling_window=self.downsampling_window,
-            use_norm=self.use_norm,
+            use_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

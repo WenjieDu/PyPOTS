@@ -103,6 +103,7 @@
                   "MIT_weight": 1,
                   "training_time_limit": null,
                   "device": null,
+                  "apply_nonstationary_norm": false,
                   "batch_size": 8,
                   "epochs": 1,
                   "patience": 1,

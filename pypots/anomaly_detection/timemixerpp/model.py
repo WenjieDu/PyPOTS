@@ -83,9 +83,10 @@ class TimeMixerPP(BaseNNDetector):
 
     apply_nonstationary_norm :
         Whether to remove the mean and standard deviation of each input window before the network and to restore
-        them in its output, as the original implementation does. See :cite:`liu2022nonstationary`.
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
         Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
         this hides. If uncertain, compare both before searching other settings.
+        The official code normalizes the window. Set it to True to follow the authors.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -163,7 +164,7 @@ class TimeMixerPP(BaseNNDetector):
         channel_independence: bool = True,
         downsampling_layers: int = 3,
         downsampling_window: int = 2,
-        apply_nonstationary_norm: bool = True,
+        apply_nonstationary_norm: bool = False,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,

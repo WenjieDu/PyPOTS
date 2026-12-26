@@ -1,4 +1,4 @@
-"""Which model files of PyPOTS 2.1 and earlier still give their results. Such files carry no metadata."""
+"""Which saved model files still give their results. Files of PyPOTS 2.1 and earlier carry no metadata."""
 
 from .artifact_registry import model_task
 from .logging import logger
@@ -28,8 +28,38 @@ RETRAIN_WITH = {
     ("imputation", "ModernTCN"): ("apply_nonstationary_norm", True),
     ("imputation", "TimesNet"): ("apply_nonstationary_norm", True),
 }
-# Off by default until PyPOTS 2.1, on since then. The weights load either way, but the predictions differ.
-NEW_DEFAULTS = ("apply_nonstationary_norm", "channel_independence", "use_norm")
+# The models above aside, these had the option in PyPOTS 2.1, off by default. The others could not normalize at all.
+COULD_NORMALIZE = {"ModernTCN", "TimeMixer", "TimesNet"}
+WINDOW_NORMALIZATION = "apply_nonstationary_norm"
+
+
+def _refuse_other_setting(name, key, then, now):
+    raise refusal(
+        ValueError(
+            f"This {name} was trained with {key}={then}, but the instance has {key}={now}. Create {name} with "
+            f"{key}={then} and load the file again."
+        ),
+        "MODEL_COMPUTATION_CHANGED",
+        variant="settings",
+        details={"parameter": key},
+    )
+
+
+def _constructor_config(model):
+    return (getattr(model, "_artifact_constructor", None) or {}).get("config", {})
+
+
+def check_window_normalization(model, trained):
+    """Refuse a file whose recorded settings TRAINED normalize the window and MODEL does not, or the reverse.
+
+    The weights load either way, but the predictions would be wrong.
+    """
+    now = _constructor_config(model)
+    if WINDOW_NORMALIZATION not in now or trained is None:
+        return
+    then, now = (bool(config.get(WINDOW_NORMALIZATION) or config.get("use_norm")) for config in (trained, now))
+    if then != now:
+        _refuse_other_setting(type(model).__name__, WINDOW_NORMALIZATION, then, now)
 
 
 def check_released_file(model, loaded_file):
@@ -38,30 +68,27 @@ def check_released_file(model, loaded_file):
     task, name = model_task(type(model)), type(model).__name__
     remedy = f"Train {name} again, or use this file with PyPOTS {saved.get('pypots_version', '2.1')}."
     if name not in RETRAIN.get(task, ()):
-        now = (getattr(model, "_artifact_constructor", None) or {}).get("config", {})
-        then = saved.get("hyperparameters") or {}
-        for key in NEW_DEFAULTS:
-            if key in now and key in then and now[key] != then[key]:
-                raise refusal(
-                    ValueError(
-                        f"This {name} was trained with {key}={then[key]}, but the instance has {key}={now[key]}. Create "
-                        f"{name} with {key}={then[key]} and load the file again."
-                    ),
-                    "MODEL_COMPUTATION_CHANGED",
-                    variant="settings",
-                    details={"parameter": key},
-                )
-        unknown = [key for key in NEW_DEFAULTS if key in now and key not in then]
+        now = _constructor_config(model)
+        then = dict(saved.get("hyperparameters") or {})
+        if name not in COULD_NORMALIZE:
+            then.setdefault(WINDOW_NORMALIZATION, False)
+        # The weights load with either value of these settings, but the predictions differ.
+        settings = [key for key in (WINDOW_NORMALIZATION, "channel_independence") if key in now]
+        for key in settings:
+            if key in then and now[key] != then[key]:
+                _refuse_other_setting(name, key, then[key], now[key])
         key, value = RETRAIN_WITH.get((task, name), (None, None))
         if key is None or now.get(key) != value:
+            # False was the default of both, so an instance with False agrees with a file that states nothing.
+            unknown = [key for key in settings if key not in then and now[key]]
             if unknown:
                 logger.warning(
                     f"‼️ The file does not say whether {name} was trained with {' and '.join(unknown)}. The default was "
-                    "False until PyPOTS 2.1 and is True now. The predictions are only right with the setting of the "
-                    "training."
+                    "False in PyPOTS 2.1 and this instance has True. The predictions are only right with the setting of "
+                    "the training."
                 )
             return
-        if key in unknown:
+        if key not in then:
             remedy += f" If it was trained with {key}={not value}, create {name} with that and load the file again."
     raise refusal(
         ValueError(

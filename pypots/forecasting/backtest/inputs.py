@@ -59,7 +59,7 @@ def resolve_forecast_inputs(name, config, variant="full"):
     if name in ("Transformer", "MICN"):
         return result("joint", "joint_embedding", True)
     if name in ("ModernTCN", "TimesNet"):
-        enabled = params.get("apply_nonstationary_norm", True)
+        enabled = params.get("apply_nonstationary_norm", False)
         if type(enabled) is not bool:
             return unsupported("invalid_normalization_option")
         if name == "ModernTCN" and "num_blocks" in params:
@@ -74,9 +74,10 @@ def resolve_forecast_inputs(name, config, variant="full"):
         mixing = name == "TimeMixerPP" and params.get("channel_mixing", True)
         if type(independent) is not bool or type(mixing) is not bool:
             return unsupported("invalid_channel_option")
-        normalized = params.get("use_norm", True)
-        if type(normalized) is not bool:
+        normalized, former = params.get("apply_nonstationary_norm", False), params.get("use_norm")
+        if type(normalized) is not bool or type(former) not in (bool, type(None)) or (normalized and former is False):
             return unsupported("invalid_normalization_option")
+        normalized = normalized or former
         branch = f"channel_independence={independent}"
         if name == "TimeMixerPP":
             branch += f",channel_mixing={mixing}"

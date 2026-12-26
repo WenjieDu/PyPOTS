@@ -83,6 +83,12 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
         One of None, 'best', 'better', or 'all'.
     verbose : bool
         Whether to print training logs.
+    apply_nonstationary_norm : bool
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
 
     Notes
     -----
@@ -90,7 +96,8 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     v1 smoother, v2 decoder, MLP emissions), using the original joint-training
     schedule, a single Adam optimizer, and training-loss checkpoint selection.
     Optional research variants and encoder calibration are not included. Standardize inputs using training-only statistics before
-    fitting, as with other PyPOTS models. The estimator does not normalize data.
+    fitting, as with other PyPOTS models. The estimator does not normalize data
+    unless ``apply_nonstationary_norm`` is True.
 
     X_pred is checked for API compatibility during fit, but the original training objective uses X only. Standardize
     using training-only statistics; checkpoint selection follows training loss.
@@ -117,9 +124,11 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
 
     _lifts_core = _LIFTS
 
-    def __init__(self, n_steps: int, n_features: int, n_pred_steps: int, **kwargs):
+    def __init__(
+        self, n_steps: int, n_features: int, n_pred_steps: int, *, apply_nonstationary_norm: bool = False, **kwargs
+    ):
         self.n_pred_steps = n_pred_steps
-        super().__init__(n_steps, n_features, **kwargs)
+        super().__init__(n_steps, n_features, apply_nonstationary_norm=apply_nonstationary_norm, **kwargs)
 
     def _make_dataset(self, data, file_type, validating=False, predicting=False):
         dataset = BaseDataset(

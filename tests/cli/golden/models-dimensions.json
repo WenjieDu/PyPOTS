@@ -61,6 +61,11 @@
             "value_text": "null"
           },
           {
+            "section": "model",
+            "parameter": "apply_nonstationary_norm",
+            "value_text": "false"
+          },
+          {
             "section": "training",
             "parameter": "batch_size",
             "value_text": "32"

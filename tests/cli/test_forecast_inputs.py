@@ -19,13 +19,20 @@ from pypots.forecasting import backtest
         ("Transformer", {}, "joint", True),
         ("MICN", {}, "joint", True),
         ("DLinear", {}, "joint", False),
-        ("ModernTCN", {}, "normalization_only", True),
-        ("ModernTCN", {"apply_nonstationary_norm": False}, "ignored", True),
-        ("TimesNet", {}, "normalization_only", True),
-        ("TimeMixer", {"channel_independence": False}, "normalization_only", True),
-        ("TimeMixer", {"use_norm": False}, "ignored", False),
-        ("TimeMixerPP", {"channel_mixing": False}, "normalization_only", False),
-        ("TimeMixerPP", {"channel_independence": False, "channel_mixing": False}, "normalization_only", True),
+        ("ModernTCN", {}, "ignored", True),
+        ("ModernTCN", {"apply_nonstationary_norm": True}, "normalization_only", True),
+        ("TimesNet", {}, "ignored", True),
+        ("TimesNet", {"apply_nonstationary_norm": True}, "normalization_only", True),
+        ("TimeMixer", {"channel_independence": False}, "ignored", True),
+        ("TimeMixer", {"use_norm": None, "apply_nonstationary_norm": True}, "normalization_only", False),
+        ("TimeMixer", {"use_norm": True, "apply_nonstationary_norm": False}, "normalization_only", False),
+        ("TimeMixerPP", {"channel_mixing": False}, "ignored", False),
+        (
+            "TimeMixerPP",
+            {"channel_independence": False, "channel_mixing": False, "use_norm": True},
+            "normalization_only",
+            True,
+        ),
     ],
 )
 def test_resolved_input_modes(name, options, mode, conditioning):
@@ -56,6 +63,8 @@ def test_input_variants():
 def test_effective_config_not_truthiness():
     for params in ({"apply_nonstationary_norm": "true"}, {"n_features": 2, "n_pred_features": 3}):
         assert not backtest.resolve_forecast_inputs("ModernTCN", {"model": params})["eligible"]
+    for params in ({"use_norm": "true"}, {"use_norm": False, "apply_nonstationary_norm": True}):
+        assert not backtest.resolve_forecast_inputs("TimeMixer", {"model": params})["eligible"]
     assert not backtest.resolve_forecast_inputs("ModernTCN", {"model": {"num_blocks": [0]}})["conditions_targets"]
     assert (
         backtest.resolve_forecast_inputs(

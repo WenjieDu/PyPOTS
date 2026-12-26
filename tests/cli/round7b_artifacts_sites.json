@@ -553,7 +553,7 @@
   ],
   "utils/released_models.py": [
     [
-      "check_released_file",
+      "_refuse_other_setting",
       "refusal",
       "MODEL_COMPUTATION_CHANGED",
       "4f53cda18c2baa0c0354",
@@ -563,7 +563,7 @@
       "check_released_file",
       "refusal",
       "MODEL_COMPUTATION_CHANGED",
-      "9250a6e224084dbe46fd",
+      "4f53cda18c2baa0c0354",
       1
     ]
   ]

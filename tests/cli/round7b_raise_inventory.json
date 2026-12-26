@@ -900,7 +900,8 @@
   ],
   "imputation/lifts/model.py": [
     ["LIFTS._make_dataset", "ValueError", "none", 1],
-    ["LIFTS.fit", "ValueError", "none", 1]
+    ["LIFTS.fit", "ValueError", "none", 1],
+    ["LIFTS.forecast_in_sample", "ValueError", "none", 1]
   ],
   "imputation/locf/__init__.py": [],
   "imputation/locf/core.py": [],
@@ -1114,7 +1115,8 @@
     ["gather_listed_dicts", "ValueError", "none", 1]
   ],
   "nn/functional/normalization.py": [
-    ["nonstationary_norm", "ValueError", "none", 1]
+    ["nonstationary_norm", "ValueError", "none", 1],
+    ["resolve_use_norm", "ValueError", "none", 1]
   ],
   "nn/modules/__init__.py": [],
   "nn/modules/autoformer/__init__.py": [],
@@ -1537,7 +1539,8 @@
   "utils/random.py": [],
   "utils/refusals.py": [],
   "utils/released_models.py": [
-    ["check_released_file", "ValueError", "MODEL_COMPUTATION_CHANGED", 2]
+    ["_refuse_other_setting", "ValueError", "MODEL_COMPUTATION_CHANGED", 1],
+    ["check_released_file", "ValueError", "MODEL_COMPUTATION_CHANGED", 1]
   ],
   "utils/training_record.py": [],
   "utils/tsa_cli_core.py": [
