@@ -219,8 +219,9 @@ when a stage introduces a width, as in ``saits_embedding`` above. Numeric
 parameters and stage ``D`` can use integer expressions over ``T``, ``F``,
 ``H``, and ``K`` with ``+``, ``-``, ``*``, ``//``, and parentheses.
 
-Only the first stage can read history and its observation mask. Later stages
-receive one tensor, and the final output must be time-first ``[B, H, K]``.
+Without ``inputs``, only the first stage reads history and its observation mask,
+and each later stage receives the output of the stage before it. The final
+output must be time-first ``[B, H, K]``.
 Use ``swap_axes`` to enter and leave a channel-first block such as TCN. A
 PatchTST encoder expects ``D`` folded channels per sample and emits a rank-four
 tensor that ``patchtst_prediction_head`` projects to the horizon. As in the
@@ -251,7 +252,7 @@ builds blocks for ``parameter_count`` only with ``--count-params``.
 For training, the HDF5 files contain ``X`` of shape ``[N, T, F]`` and
 ``X_pred`` of shape ``[N, H, K]``. Prediction only needs ``X``. Missing
 targets are excluded from the loss by their masks. Missing history is
-zero-filled; only a first stage that reads ``missing_mask`` (such as
+zero-filled; only a stage that reads ``missing_mask`` (such as
 ``saits_embedding``) can tell it apart from observed zeros.
 
 .. code-block:: bash
@@ -476,8 +477,8 @@ plan before writing the H5 data.
    pypots-cli data prepare --input source.csv --plan intake/plan.json \
      --set_type train --output train.h5
 
-For transformed inputs, pass the resulting ``data.csv`` and the matching
-``--result`` or ``--result`` to the AI4TS plan creator.
+For transformed inputs, pass the directory of the result with ``--result`` to
+the AI4TS plan creator.
 See the AI4TS guides for
 `long-to-wide ingestion <https://github.com/TimeSeries-AI/AI4TS/blob/main/docs/long-format-ingestion.md>`_
 and
@@ -546,7 +547,7 @@ Only a usable written config is a handoff. A file left on failure has
 
 For a short CPU run, edit these two fields inside the existing ``training``
 section in ``config.yaml``. Keep the other generated fields. For SAITS,
-``patience`` must be smaller than ``epochs``.
+``patience`` must be at most ``epochs``.
 
 .. code-block:: yaml
 
