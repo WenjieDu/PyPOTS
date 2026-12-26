@@ -246,7 +246,7 @@ def test_natural_holdout_transfers_training_lengths_and_groups_only(tmp_path):
     assert invoke("verify", "--run", run).exit_code == 0
     test_path, manifest_path = run / "test.json", run / "manifest.json"
     report, manifest = (json.loads(path.read_text()) for path in (test_path, manifest_path))
-    interval = next(iter(report["comparison"].values()))["macro"]["interval_95"]
+    interval = next(iter(report["comparison"].values()))["macro_mae"]["interval_95"]
     interval[0] -= 1
     test_path.write_text(json.dumps(report))
     digest = sha256(test_path.read_bytes()).hexdigest()

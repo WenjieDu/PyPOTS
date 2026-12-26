@@ -39,10 +39,19 @@
     "comparisons": [
       {
         "baseline": "LOCF",
-        "metric": "macro",
+        "metric": "macro_mae",
         "interval_95": [
-          -0.7453215498100525,
-          -0.33106326373510486
+          -0.7504260348083137,
+          -0.32495942696463825
+        ],
+        "valid_replicates": 3
+      },
+      {
+        "baseline": "LOCF",
+        "metric": "micro_mae",
+        "interval_95": [
+          -0.7504260348083137,
+          -0.32495942696463825
         ],
         "valid_replicates": 3
       },
@@ -67,10 +76,19 @@
       },
       {
         "baseline": "Lerp",
-        "metric": "macro",
+        "metric": "macro_mae",
         "interval_95": [
-          -0.041539403871725125,
-          0.026737413653193442
+          -0.04279743374135244,
+          -0.011423677661555304
+        ],
+        "valid_replicates": 3
+      },
+      {
+        "baseline": "Lerp",
+        "metric": "micro_mae",
+        "interval_95": [
+          -0.04279743374135244,
+          -0.011423677661555304
         ],
         "valid_replicates": 3
       },
