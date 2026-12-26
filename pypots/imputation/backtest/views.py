@@ -17,7 +17,12 @@ def _feature_table(rows, metric):
         yield f"| {' | '.join(cells)} |"
 
 
-def _answer(tested):
+def _error(row, metric):
+    score = row["score"]
+    return score[metric] if metric in score else score["entity_aggregation"][metric]
+
+
+def _answer(tested, metric="pooled_standardized_mae"):
     """The test result in words, for a reader who knows none of the terms in the tables."""
     scores = {row["method"]: row["score"] for row in tested["candidates"] if row["status"] == "evaluated"}
     name = tested["selected_method"]
@@ -37,20 +42,29 @@ def _answer(tested):
         "Lerp": "draws a straight line across the gap",
         "Mean": f"fills in the average of the {'training data' if causal else 'series in that period'}",
     }
-    error, others = scores[name]["pooled_standardized_mae"], []
-    for baseline, words in simple.items():
-        other = scores.get(baseline, {}).get("pooled_standardized_mae")
-        if baseline != name and other:
-            others.append(f"{compared(error, other)} that of `{baseline}`, which {words}")
-    return text + (f" Over all columns, its error is {'; '.join(others)}." if others else "")
+    errors = {row["method"]: _error(row, metric) for row in tested["candidates"] if row["status"] == "evaluated"}
+    others = [
+        f"{compared(errors[name], errors[baseline])} that of `{baseline}`, which {words}"
+        for baseline, words in simple.items()
+        if baseline != name and errors.get(baseline)
+    ]
+    measure = (
+        "Over all columns" if metric == "pooled_standardized_mae" else f"By `{metric}`, the metric of the selection"
+    )
+    return text + (f" {measure}, its error is {'; '.join(others)}." if others else "")
 
 
 def render_report(output, *, validation_only=False):
     """Report raw-feature metrics before scores used to rank validation candidates."""
     selection, tested, _ = read_receipts(output, selection=True, test=not validation_only)
+    metric = selection.get("selection_metric", "pooled_standardized_mae")
+    ranked = sorted(
+        selection["candidates"],
+        key=lambda row: _error(row, metric) if row["status"] == "evaluated" else float("inf"),
+    )
     lines = ["# Imputation backtest", "", f"Selected on validation: **{selection['selected_method']}**.", ""]
     if tested is not None:
-        lines += [_answer(tested), ""]
+        lines += [_answer(tested, metric), ""]
     if selection["holdout"]["context"] == "causal":
         lines += [
             f"Causal context, reporting delay {selection['holdout']['delay']} rows.",
@@ -95,24 +109,24 @@ def render_report(output, *, validation_only=False):
             "",
         ]
         rows = [row for row in result["candidates"] if row["status"] == "evaluated"]
-        for label, metric in (("MAE", "mae"), ("RMSE", "rmse")):
-            lines += [f"### Per-feature {label} in original units", "", *_feature_table(rows, metric), ""]
+        for label, measure in (("MAE", "mae"), ("RMSE", "rmse")):
+            lines += [f"### Per-feature {label} in original units", "", *_feature_table(rows, measure), ""]
+        shown = {
+            "pooled_standardized_mae": "MAE",
+            metric: "MAE" if metric == "pooled_standardized_mae" else f"`{metric}`",
+        }
         lines += [
-            "### Pooled standardized MAE",
+            "### Pooled standardized MAE" if len(shown) == 1 else f"### Pooled standardized MAE and `{metric}`",
             "",
-            "| Validation rank | Method | Kind | MAE |",
-            "| ---: | --- | --- | ---: |",
+            f"| Validation rank | Method | Kind | {' | '.join(shown.values())} |",
+            f"| ---: | --- | --- |{' ---: |' * len(shown)}",
         ]
-        order = {row["method"]: rank for rank, row in enumerate(selection["candidates"], 1)}
+        order = {row["method"]: rank for rank, row in enumerate(ranked, 1)}
         for row in rows:
-            lines.append(
-                f"| {order[row['method']]} | {row['method']} | {row['kind']} | "
-                f"{row['score']['pooled_standardized_mae']:.6g} |"
-            )
-        best_baseline = min(row["score"]["pooled_standardized_mae"] for row in rows if row["method"] in BASELINES)
-        if not any(
-            row["score"]["pooled_standardized_mae"] < best_baseline for row in rows if row["method"] not in BASELINES
-        ):
+            values = " | ".join(f"{_error(row, key):.6g}" for key in shown)
+            lines.append(f"| {order[row['method']]} | {row['method']} | {row['kind']} | {values} |")
+        best_baseline = min(_error(row, metric) for row in rows if row["method"] in BASELINES)
+        if not any(_error(row, metric) < best_baseline for row in rows if row["method"] not in BASELINES):
             lines += ["", "No candidate model beat the best baseline on this split."]
         for row in result["candidates"]:
             if row["status"] != "evaluated":

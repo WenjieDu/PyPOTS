@@ -115,10 +115,11 @@ def render_report(output, *, validation_only=False):
         if (row.get("baseline") or row["kind"] == "fit_free") and row["status"] == "evaluated"
     ]
     if baselines and selected is not None:
-        metric = fields[0]
+        metric = validation.get("selection_metric", fields[0])
         best = max(row["score"][metric] for row in baselines)
-        if all(
-            row.get("score", {}).get(metric, -float("inf")) <= best
+        # A score is absent for a failed candidate and None where the data do not define it.
+        if not any(
+            (value := row.get("score", {}).get(metric)) is not None and value > best
             for row in validation["candidates"]
             if not row.get("baseline") and row["kind"] != "fit_free"
         ):

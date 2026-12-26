@@ -112,7 +112,7 @@ def render_report(output, *, validation_only=False):
                             f"- {entity} used a sampled reference because its {item['row_product']:,} row pairs exceed the cap."
                         )
         if metric_fields:
-            field = metric_fields[0][0]
+            field = selection.get("selection_metric", metric_fields[0][0])
             baseline_values = [
                 row["metrics"][field]
                 for row in result["candidates"]
@@ -126,7 +126,7 @@ def render_report(output, *, validation_only=False):
             if baseline_values and compared and max(compared) <= max(baseline_values):
                 lines += [
                     "",
-                    "The best baseline matched or exceeded every fitted and trained candidate on the headline metric.",
+                    f"The best baseline matched or exceeded every fitted and trained candidate on {dict(metric_fields)[field]}.",
                 ]
     lines.extend(paired_interval_lines(tested))
     adapters = [row for row in selection["candidates"] if row["kind"] != "trained"]

@@ -1,5 +1,7 @@
 """The first paragraph of each backtest report answers in words what the tables show in numbers."""
 
+import json
+
 import pytest
 
 from pypots.utils.interval_report import compared
@@ -123,3 +125,123 @@ def test_imputation_intervals_name_the_weights_of_the_selection_metric():
         "| LOCF | Normalized MAE, equal weight for each value (micro mae) | [-2, 1] | 9 |",
         "| LOCF | Normalized MAE (load) | [-2, 1] | 9 |",
     ]
+
+
+def _report(monkeypatch, tmp_path, module, selection):
+    """Render the validation part of a report from a selection that another metric would rank the other way."""
+    import importlib
+
+    views = importlib.import_module(module)
+    monkeypatch.setattr(views, "read_receipts", lambda *args, **kwargs: (selection, None, {}))
+    return views.render_report(tmp_path, validation_only=True)
+
+
+@pytest.mark.parametrize("metric, wins", [("macro_mae", True), (None, False)])
+def test_imputation_report_ranks_by_the_metric_of_the_selection(monkeypatch, tmp_path, metric, wins):
+    def row(method, kind, pooled, macro):
+        score = {
+            "per_feature": {"flow": {"mae": 1.0, "rmse": 1.0}},
+            "pooled_standardized_mae": pooled,
+            "entity_aggregation": {"macro_mae": macro},
+        }
+        return {"method": method, "kind": kind, "status": "evaluated", "score": score}
+
+    holdout = {"context": "retrospective", "pattern": "point", "block_length": None, "rate": 0.1, "seed": 1}
+    selection = {
+        "selected_method": "Model",
+        "holdout": holdout,
+        "counts": {"held_out": 9, "natural_missing": 0, "padding": 0},
+        "candidates": [row("LOCF", "fit_free", 0.2, 0.4), row("Model", "trained", 0.3, 0.1)],
+        **({"selection_metric": metric} if metric else {}),
+    }
+    text = _report(monkeypatch, tmp_path, "pypots.imputation.backtest.views", selection)
+    assert ("| 1 | Model | trained | 0.3 | 0.1 |" in text) == wins
+    assert ("| 1 | LOCF | fit_free | 0.2 |" in text) != wins
+    assert ("No candidate model beat the best baseline" in text) != wins
+
+
+def test_imputation_answer_compares_by_the_metric_of_the_selection():
+    from pypots.imputation.backtest.views import _answer
+
+    def row(method, pooled, macro):
+        score = {"per_feature": {"flow": {"mae": 1.0}}, "pooled_standardized_mae": pooled}
+        return {"method": method, "status": "evaluated", "score": {**score, "entity_aggregation": {"macro_mae": macro}}}
+
+    tested = {"selected_method": "Model", "candidates": [row("Model", 0.3, 0.1), row("LOCF", 0.2, 0.4)]}
+    text = _answer({**tested, "holdout": {"context": "retrospective"}}, "macro_mae")
+    assert "By `macro_mae`, the metric of the selection, its error is 75% smaller than that of `LOCF`" in text
+
+
+@pytest.mark.parametrize("metric, wins", [("composite_f1", True), ("point_pr_auc", False)])
+def test_detection_report_judges_the_baseline_by_the_metric_of_the_selection(monkeypatch, tmp_path, metric, wins):
+    def row(method, kind, area, composite):
+        metrics = {"point_pr_auc": area, "point_f1": 0.5, "composite_f1": composite, "threshold": 1.0}
+        return {
+            "method": method,
+            "kind": kind,
+            "status": "evaluated",
+            "metrics": metrics,
+            "elapsed_seconds": 1.0,
+            "details": {},
+        }
+
+    selection = {
+        "plan": {"mode": "point", "version": 1, "seed": 1, "threshold_rule": "quantile", "quantile": None},
+        "selected_method": "net",
+        "selection_metric": metric,
+        "candidates": [row("robust-z", "fit_free", 0.9, 0.2), row("net", "trained", 0.6, 0.7)],
+    }
+    text = _report(monkeypatch, tmp_path, "pypots.anomaly_detection.backtest.views", selection)
+    assert ("The best baseline matched or exceeded every fitted and trained candidate on Point PR-AUC." in text) != wins
+
+
+@pytest.mark.parametrize("metric, wins", [("pr_auc", True), ("macro_f1", False)])
+def test_sample_report_judges_the_baseline_by_the_metric_of_the_selection(monkeypatch, tmp_path, metric, wins):
+    def row(method, area, f1, **extra):
+        score = {"macro_f1": f1, "accuracy": 0.5, "pr_auc": area}
+        return {
+            "method": method,
+            "kind": "trained",
+            "status": "evaluated",
+            "score": score,
+            "elapsed_seconds": 1.0,
+            **extra,
+        }
+
+    plan = {
+        "protocol": "classification",
+        "roles": {"train": [0], "val": [1]},
+        "split_basis": "entity",
+        "seed": 1,
+        "stratification": "labels",
+        "classes": ["a", "b"],
+    }
+    (tmp_path / "plan.json").write_text(json.dumps(plan))
+    selection = {
+        "selected_method": "net",
+        "selection_metric": metric,
+        "candidates": [row("majority", 0.1, 0.5, baseline=True), row("net", 0.8, 0.5), row("broken", None, None)],
+        "ineligible_models": {},
+    }
+    text = _report(monkeypatch, tmp_path, "pypots.sample_backtest.views", selection)
+    assert ("No candidate exceeded the baseline on the validation selection metric." in text) != wins
+
+
+def test_forecast_report_shows_the_metric_of_the_selection():
+    from pypots.cli.workflows import backtest_presentation as views
+
+    def scored(macro, micro):
+        return {"metrics": {"macro_mae": macro, "macro_rmse": macro, "micro_mae": micro}}
+
+    tested = {
+        "selected_method": "Model",
+        "selected": scored(3, 1),
+        "baselines": {"persistence": scored(2, 2)},
+        "comparison": {"persistence": {"bootstrap": {"interval_95": [0.5, 1.5]}}},
+    }
+    text = views._answer(tested, "micro_mae")
+    assert "off by 1 on average (micro MAE: in the units of the data, and every value counts the same)" in text
+    assert "the error of `Model` is 50% smaller than that." in text
+    assert "The intervals in the last table are for the macro MAE, not for this metric." in text
+    rows = views._test_rows(tested, ("micro_mae",))
+    assert views.table("test", rows, markdown=True, extra=("micro_mae",)).splitlines()[0].endswith("| Micro MAE |")

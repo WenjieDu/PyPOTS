@@ -51,14 +51,14 @@ def next_steps_view(steps, *, offset=0, commands=False):
     return result
 
 
-def _metrics_row(method, metrics, section):
-    return {"method": method, **{key: metrics.get(key) for key in COLUMNS[section] if key != "method"}}
+def _metrics_row(method, metrics, section, extra=()):
+    return {"method": method, **{key: metrics.get(key) for key in (*COLUMNS[section], *extra) if key != "method"}}
 
 
-def _validation_rows(selection, *, machine=False):
+def _validation_rows(selection, *, machine=False, extra=()):
     return [
         {
-            **_metrics_row(row["method"], row.get("validation", {}), "validation"),
+            **_metrics_row(row["method"], row.get("validation", {}), "validation", extra),
             "status": row["status"],
             **({"message": row["message"] if machine else row["message"][:300]} if row.get("message") else {}),
         }
@@ -84,9 +84,9 @@ def test_comparisons(comparison):
     ]
 
 
-def _test_rows(tested):
+def _test_rows(tested, extra=()):
     methods = {tested["selected_method"]: tested["selected"], **tested["baselines"]}
-    return [_metrics_row(method, row["metrics"], "test") for method, row in methods.items()]
+    return [_metrics_row(method, row["metrics"], "test", extra) for method, row in methods.items()]
 
 
 def _entity_rows(tested):
@@ -178,18 +178,20 @@ def _value(value):
     return str(value).replace("\r", " ").replace("\n", " ")
 
 
-def table(section, rows, *, markdown=False):
+def table(section, rows, *, markdown=False, extra=()):
     from ...utils.interval_report import blocks_won
 
-    columns = COLUMNS[section]
+    columns = (*COLUMNS[section], *extra)
     labels = {
         "seconds_per_epoch": "Est. s/epoch",
         "actual_seconds_per_epoch": "Act. s/epoch",
         "macro_mae": "Macro MAE",
         "macro_rmse": "Macro RMSE",
+        "micro_mae": "Micro MAE",
+        "micro_rmse": "Micro RMSE",
         "macro_mae_skill": "Macro MAE skill",
         "macro_rmse_skill": "Macro RMSE skill",
-        "interval_95": "95% paired MAE difference",
+        "interval_95": "95% paired macro MAE difference",
         "mae": "MAE",
         "rmse": "RMSE",
     }
@@ -210,21 +212,24 @@ def table(section, rows, *, markdown=False):
     )
 
 
-def _answer(tested):
+def _answer(tested, metric="macro_mae"):
     """The test result in words, for a reader who knows none of the terms in the tables."""
     from ...utils.interval_report import compared
 
     name = tested["selected_method"]
     simple = {"persistence": "repeats the last value", "seasonal_naive": "repeats the value one cycle earlier"}
-    error = tested["selected"]["metrics"]["macro_mae"]
+    error = tested["selected"]["metrics"][metric]
+    weighting, measure = metric.split("_")
+    unit = "in the units of the data" + (", where large errors weigh more" if measure == "rmse" else "")
+    weight = "series" if weighting == "macro" else "value"
     lines = [
         (
-            f"In the test period, the forecasts of `{name}` were off by {error:.4g} on average (macro MAE: in the units "
-            "of the data, and every series counts the same)."
+            f"In the test period, the forecasts of `{name}` were off by {error:.4g} on average ({weighting} "
+            f"{measure.upper()}: {unit}, and every {weight} counts the same)."
         )
     ]
     for baseline, row in tested["baselines"].items():
-        other = row["metrics"]["macro_mae"]
+        other = row["metrics"][metric]
         if baseline == name or not other:
             continue
         lines.append(
@@ -232,7 +237,11 @@ def _answer(tested):
             f"`{name}` is {compared(error, other)} that."
         )
     if any(row["bootstrap"].get("interval_95") for row in tested["comparison"].values()):
-        lines.append("The last table shows how sure each difference is.")
+        lines.append(
+            "The last table shows how sure each difference is."
+            if metric == "macro_mae"
+            else "The intervals in the last table are for the macro MAE, not for this metric."
+        )
     return " ".join(lines)
 
 
@@ -250,13 +259,15 @@ def render_report(run, *, validation_only=False):
         for row in selection["candidates"]
         if row.get("still_improving")
     ]
+    metric = selection.get("protocol", {}).get("selection_metric", "macro_mae")
+    extra = () if metric in COLUMNS["test"] else (metric,)
     parts = [
         "## Backtest",
-        *([_answer(tested)] if tested else []),
+        *([_answer(tested, metric)] if tested else []),
         f"Selected method `{selection['selected_method']}`.",
         "### Validation",
         source("selection.json"),
-        table("validation", _validation_rows(selection), markdown=True),
+        table("validation", _validation_rows(selection, extra=extra), markdown=True, extra=extra),
         "### Cost",
         source("selection.json"),
         table("cost", _cost_rows(selection), markdown=True),
@@ -273,7 +284,7 @@ def render_report(run, *, validation_only=False):
         parts.extend(
             [
                 f"Source `{receipt}` (SHA-256 `{attempt['artifacts']['test.json']}`).",
-                table("test", _test_rows(tested), markdown=True),
+                table("test", _test_rows(tested, extra), markdown=True, extra=extra),
                 table("comparisons", test_comparisons(tested["comparison"]), markdown=True),
             ]
         )
