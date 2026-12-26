@@ -8,10 +8,12 @@ Test cases for CSDI imputation model.
 import os.path
 import unittest
 
+import h5py
 import numpy as np
 import pytest
 
 from pypots.imputation import CSDI
+from pypots.imputation.csdi.data import DatasetForCSDI
 from pypots.nn.functional import calc_mse, calc_quantile_crps
 from pypots.optim import Adam
 from pypots.utils.logging import logger
@@ -107,6 +109,22 @@ class TestCSDI(unittest.TestCase):
 
         test_MSE = calc_mse(imputed_X, DATA["test_X_ori"], DATA["test_X_indicating_mask"])
         logger.info(f"Lazy-loading CSDI test_MSE: {test_MSE}, test_CRPS: {test_CRPS}")
+
+
+@pytest.mark.parametrize("given", [True, False])
+def test_the_hist_strategy_reads_the_same_masks_from_a_file(tmp_path, given):
+    data = {"X": np.array([[[1.0], [2.0], [99.0]], [[3.0], [np.nan], [5.0]]], dtype="float32")}
+    expected = [[1, 0, 1], [1, 0, 1]]  # without a given mask, the observed steps of the previous sample
+    if given:
+        data["for_pattern_mask"] = np.array([[[1], [1], [0]], [[0], [1], [1]]], dtype="float32")
+        expected = [[1, 1, 0], [0, 0, 1]]
+    path = str(tmp_path / "train.h5")
+    with h5py.File(path, "w") as file:
+        for key, values in data.items():
+            file[key] = values
+    for source in (data, path):
+        dataset = DatasetForCSDI(source, "hist", return_X_ori=False)
+        assert [dataset[i][3].flatten().tolist() for i in range(2)] == expected
 
 
 if __name__ == "__main__":
