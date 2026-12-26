@@ -44,9 +44,37 @@ def _to_numpy_3d(X) -> np.ndarray:
 class PMSI(BaseImputer):
     """Periodic Multi-Scale Imputation (PMSI) model.
 
-    Models multi-scale periodicities in both missingness patterns and physiological or
-    real-world observations using separable Gaussian kernels over folded periodic tensors
-    calibrated by two-layer Akaike Information Criterion (AIC) minimization.
+    Implements the four-stage PMSI framework from:
+
+    > Ling, Y., Shahmoon, E., Brandeau, M. L., & Yamin, D. (2026). *Missing data
+    > imputation for wearable time series*. Scientific Reports.
+    > DOI: ``10.1038/s41598-026-71659-z``.
+
+    Stage mapping to the paper (*Methods — Periodic Multi-Scale Imputation*):
+
+    1. **Periodicity discovery** (*Methods — Periodicity discovery*): Identifies dominant
+       periodicities in both missingness patterns and observations (cohort-averaged DFT
+       spectrum replacing Lomb-Scargle for uniformly sampled grids).
+    2. **Multi-scale kernel imputation** (*Methods — Multi-scale periodic kernel imputation*):
+       Applies separable Gaussian kernels over nested periodic folded tensors (with a
+       strided lattice fallback for non-nested/fractional periods).
+    3. **Missingness mechanism modeling** (*Methods — Eq. (1)*): Fits a Bernoulli-AIC
+       missingness model to generate realistic synthetic masks when ``val_set`` is absent.
+    4. **Bandwidth and scale selection** (*Methods — Eq. (4)*): Uses greedy forward
+       two-layer AIC minimization across periodic dimensions and kernel standard deviations
+       (Gaussian AIC by default).
+
+    Note
+    ----
+    For fair benchmark comparisons against the paper, the optional extensions
+    ``detrend_mode`` (period-scale residual detrending) and ``cross_feature`` (AIC-gated
+    Ridge cross-feature residual coupling) both default to ``"none"`` in PyPOTS. Users who
+    want the standalone ``pmsi`` package's production defaults can pass
+    ``detrend_mode="auto", cross_feature="auto"``.
+
+    Fitted parameters (periods, kernel widths, cohort means, and optional extension
+    weights) are stored strictly as registered ``torch.Tensor`` buffers for PyPOTS
+    ``safetensors`` checkpoint compatibility.
 
     Parameters
     ----------
@@ -63,14 +91,26 @@ class PMSI(BaseImputer):
     boundary :
         Boundary padding mode, either ``"reflect"`` or ``"nearest"``.
     likelihood :
-        AIC likelihood criterion (``"gaussian"``, ``"bernoulli"``, ``"laplace"``,
-        ``"poisson"``, or ``"negative_binomial"``).
+        AIC likelihood criterion. ``"gaussian"`` matches Paper Eq. (4) for continuous
+        observations and ``"bernoulli"`` matches Paper Eq. (1) for binary data;
+        ``"laplace"``, ``"poisson"``, and ``"negative_binomial"`` are modular extensions.
     mask_strategy :
         Synthetic mask sampling strategy (``"model"``, ``"empirical"``, or ``"hybrid"``).
     gap_fallback :
         Fallback when gaps exceed the kernel support (``"iterative"`` or ``"mean"``).
     feature_mode :
         Multivariate mode: ``"independent"`` (per feature) or ``"shared"`` (pooled).
+    detrend_mode :
+        *Extension beyond the original paper.* Period-scale local residual detrending
+        before periodic convolution: ``"none"`` (paper default), ``"auto"`` (AIC-selected
+        per feature), or ``"residual"`` (always detrend when a period is selected).
+    cross_feature :
+        *Extension beyond the original paper.* Multivariate cross-feature Ridge residual
+        coupling across correlated features when ``n_features > 1``: ``"none"`` (paper
+        default), ``"auto"`` (entity-CV AIC-gated Ridge), or ``"ridge"`` (always apply).
+    n_jobs :
+        Number of worker threads used when fitting independent features in parallel
+        (``1`` for sequential execution, ``-1`` to use all available CPU cores).
     sigma_bounds :
         Search bounds ``(min_sigma, max_sigma)`` for Gaussian kernel standard deviations.
     max_evals :
@@ -105,8 +145,8 @@ class PMSI(BaseImputer):
         mask_strategy: str = "model",
         gap_fallback: str = "iterative",
         feature_mode: str = "independent",
-        detrend_mode: str = "auto",
-        cross_feature: str = "auto",
+        detrend_mode: str = "none",
+        cross_feature: str = "none",
         n_jobs: int = 1,
         sigma_bounds: tuple[float, float] = (0.1, 5.0),
         max_evals: int = 40,
@@ -178,6 +218,16 @@ class PMSI(BaseImputer):
             min_prominence_ratio=min_prominence_ratio,
             seed=seed,
         )
+
+    def _apply_checkpoint(self, loaded_file) -> None:
+        if isinstance(loaded_file, dict) and isinstance(loaded_file.get("model_state_dict"), dict):
+            loaded_dict = loaded_file["model_state_dict"]
+            if "cohort_means_buf" in loaded_dict and isinstance(loaded_dict["cohort_means_buf"], torch.Tensor):
+                loaded_n_features = int(loaded_dict["cohort_means_buf"].shape[0])
+                if self.model.cohort_means_buf.shape[0] != loaded_n_features:
+                    self.model._resize_buffers(loaded_n_features)
+        super()._apply_checkpoint(loaded_file)
+        self.model._sync_from_buffers()
 
     def fit(
         self,

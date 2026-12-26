@@ -21,6 +21,7 @@ from scipy.signal import detrend, find_peaks, peak_prominences
 from scipy.special import gammaln
 
 _MASK_EPS = 1e-300
+_MAX_COMPANIONS = 12
 SUPPORTED_LIKELIHOODS = ("gaussian", "bernoulli", "laplace", "poisson", "negative_binomial")
 
 
@@ -34,6 +35,12 @@ def _discover_periodicities(
     min_period_ratio: float = 1.05,
     integer_snap_tol: float = 0.02,
 ) -> list[float]:
+    """Stage 1/3 periodicity discovery via cohort-averaged DFT magnitude spectrum.
+
+    Follows *Methods — Periodicity discovery* in Ling et al. (*Scientific Reports*, 2026),
+    replacing ``astropy`` Lomb-Scargle with linear-detrended real FFT peak selection for
+    uniformly sampled grids (observations and binary missingness masks).
+    """
     n_samples, n_steps = X_2d.shape
     if max_periods <= 0 or n_samples == 0 or n_steps < 2 * min_period:
         return []
@@ -373,6 +380,12 @@ def _compute_aic(
     likelihood: str,
     eps: float = 1e-12,
 ) -> float:
+    """Compute penalized AIC on held-out entries ``eval_mask``.
+
+    Implements Paper Eq. (1) for ``bernoulli`` (missingness mechanism) and Eq. (4) for
+    ``gaussian`` (observation imputation) in Ling et al. (*Scientific Reports*, 2026),
+    plus modular extensions for ``laplace``, ``poisson``, and ``negative_binomial``.
+    """
     mask = np.asarray(eval_mask, dtype=bool) & ~np.isnan(y_true) & ~np.isnan(y_pred)
     if not np.any(mask):
         return float("inf")
@@ -617,7 +630,24 @@ def _select_top_companions(X_3d: np.ndarray, target_idx: int, max_companions: in
 
 
 class _PMSI(torch.nn.Module):
-    """PyPOTS-compatible state container and PMSI algorithmic core."""
+    """PyPOTS-compatible tensor-buffer state container and PMSI algorithmic core.
+
+    Implements the four-stage PMSI framework from Ling, Shahmoon, Brandeau, & Yamin
+    (*Scientific Reports*, 2026; DOI: ``10.1038/s41598-026-71659-z``):
+
+    1. Periodicity discovery (*Methods — Periodicity discovery*).
+    2. Separable multi-scale masked Gaussian convolution over folded periodic tensors
+       (*Methods — Multi-scale periodic kernel imputation*).
+    3. Bernoulli-AIC missingness mechanism modeling (*Methods — Eq. (1)*) and synthetic
+       mask sampling.
+    4. Greedy forward two-layer AIC minimization across bandwidths and periodic
+       dimensions (*Methods — Eq. (4)* for Gaussian observations).
+
+    Fitted state is stored purely in registered ``torch.Tensor`` buffers so PyPOTS
+    ``safetensors`` checkpoints work without ``get_extra_state`` or pickle fallback.
+    Optional ``detrend_mode`` and ``cross_feature`` extensions default to ``"none"``
+    for faithful paper comparisons.
+    """
 
     def __init__(
         self,
@@ -632,8 +662,8 @@ class _PMSI(torch.nn.Module):
         mask_strategy: str = "model",
         gap_fallback: str = "iterative",
         feature_mode: str = "independent",
-        detrend_mode: str = "auto",
-        cross_feature: str = "auto",
+        detrend_mode: str = "none",
+        cross_feature: str = "none",
         n_jobs: int = 1,
         sigma_bounds: tuple[float, float] = (0.1, 5.0),
         max_evals: int = 40,
@@ -669,18 +699,96 @@ class _PMSI(torch.nn.Module):
         self.n_features_: int | None = None
         self.feature_params_: list[dict[str, Any]] = []
 
-    def get_extra_state(self) -> dict[str, Any]:
-        return {
-            "is_fitted_": self.is_fitted_,
-            "n_features_": self.n_features_,
-            "feature_params_": self.feature_params_,
-        }
+        # Tensor-only registered buffers for safetensors checkpoint compatibility
+        self._register_state_buffers(0)
 
-    def set_extra_state(self, state: dict[str, Any]) -> None:
-        if state:
-            self.is_fitted_ = bool(state.get("is_fitted_", False))
-            self.n_features_ = state.get("n_features_")
-            self.feature_params_ = list(state.get("feature_params_", []))
+    def _register_state_buffers(self, n_features: int) -> None:
+        n_f = max(0, int(n_features))
+        max_p = max(1, self.max_periods)
+        self.register_buffer("is_fitted_buf", torch.zeros((), dtype=torch.bool))
+        self.register_buffer("n_features_buf", torch.tensor(n_f, dtype=torch.int64))
+        self.register_buffer("cohort_means_buf", torch.zeros(n_f, dtype=torch.float64))
+        self.register_buffer("n_periods_buf", torch.zeros(n_f, dtype=torch.int64))
+        self.register_buffer("selected_periods_buf", torch.zeros((n_f, max_p), dtype=torch.float64))
+        self.register_buffer("stddevs_buf", torch.ones((n_f, max_p + 1), dtype=torch.float64))
+        self.register_buffer("detrend_periods_buf", torch.full((n_f,), float("nan"), dtype=torch.float64))
+        self.register_buffer("cf_enabled_buf", torch.zeros(n_f, dtype=torch.bool))
+        self.register_buffer("cf_n_companions_buf", torch.zeros(n_f, dtype=torch.int64))
+        self.register_buffer("cf_companions_buf", torch.zeros((n_f, _MAX_COMPANIONS), dtype=torch.int64))
+        self.register_buffer("cf_means_buf", torch.zeros((n_f, _MAX_COMPANIONS), dtype=torch.float64))
+        self.register_buffer("cf_stds_buf", torch.ones((n_f, _MAX_COMPANIONS), dtype=torch.float64))
+        self.register_buffer("cf_weights_buf", torch.zeros((n_f, 2 * _MAX_COMPANIONS), dtype=torch.float64))
+        self.register_buffer("cf_intercepts_buf", torch.zeros(n_f, dtype=torch.float64))
+
+    def _resize_buffers(self, n_features: int) -> None:
+        self._register_state_buffers(n_features)
+
+    def _sync_to_buffers(self) -> None:
+        n_f = int(self.n_features_ or 0)
+        self._resize_buffers(n_f)
+        self.is_fitted_buf.fill_(bool(self.is_fitted_))
+        self.n_features_buf.fill_(n_f)
+
+        max_p = max(1, self.max_periods)
+        for f_idx, params in enumerate(self.feature_params_):
+            self.cohort_means_buf[f_idx] = float(params["cohort_mean"])
+            periods = tuple(float(p) for p in params["periods"])[:max_p]
+            n_p = len(periods)
+            self.n_periods_buf[f_idx] = n_p
+            if n_p > 0:
+                self.selected_periods_buf[f_idx, :n_p] = torch.tensor(periods, dtype=torch.float64)
+            stddevs = tuple(float(s) for s in params["stddevs"])[: max_p + 1]
+            self.stddevs_buf[f_idx, : len(stddevs)] = torch.tensor(stddevs, dtype=torch.float64)
+            det_p = params.get("detrend_period")
+            self.detrend_periods_buf[f_idx] = float(det_p) if det_p is not None else float("nan")
+
+            cf = params.get("cross_feature")
+            if cf and cf.get("enabled"):
+                comps = tuple(int(c) for c in cf["companion_indices"])[:_MAX_COMPANIONS]
+                n_c = len(comps)
+                self.cf_enabled_buf[f_idx] = True
+                self.cf_n_companions_buf[f_idx] = n_c
+                if n_c > 0:
+                    self.cf_companions_buf[f_idx, :n_c] = torch.tensor(comps, dtype=torch.int64)
+                    self.cf_means_buf[f_idx, :n_c] = torch.tensor(
+                        [float(v) for v in cf["companion_means"][:n_c]], dtype=torch.float64
+                    )
+                    self.cf_stds_buf[f_idx, :n_c] = torch.tensor(
+                        [float(v) for v in cf["companion_stds"][:n_c]], dtype=torch.float64
+                    )
+                    w_vals = [float(v) for v in cf["weights"][: 2 * n_c]]
+                    self.cf_weights_buf[f_idx, : len(w_vals)] = torch.tensor(w_vals, dtype=torch.float64)
+                self.cf_intercepts_buf[f_idx] = float(cf["intercept"])
+
+    def _sync_from_buffers(self) -> None:
+        self.is_fitted_ = bool(self.is_fitted_buf.item())
+        n_f = int(self.n_features_buf.item())
+        self.n_features_ = n_f if self.is_fitted_ else None
+        params_list: list[dict[str, Any]] = []
+        if self.is_fitted_:
+            for f_idx in range(n_f):
+                n_p = int(self.n_periods_buf[f_idx].item())
+                periods = tuple(float(v) for v in self.selected_periods_buf[f_idx, :n_p].tolist())
+                stddevs = tuple(float(v) for v in self.stddevs_buf[f_idx, : n_p + 1].tolist())
+                det_val = float(self.detrend_periods_buf[f_idx].item())
+                entry: dict[str, Any] = {
+                    "periods": periods,
+                    "stddevs": stddevs,
+                    "cohort_mean": float(self.cohort_means_buf[f_idx].item()),
+                    "detrend_period": det_val if math.isfinite(det_val) else None,
+                }
+                if bool(self.cf_enabled_buf[f_idx].item()):
+                    n_c = int(self.cf_n_companions_buf[f_idx].item())
+                    entry["cross_feature"] = {
+                        "enabled": True,
+                        "companion_indices": tuple(int(v) for v in self.cf_companions_buf[f_idx, :n_c].tolist()),
+                        "companion_means": tuple(float(v) for v in self.cf_means_buf[f_idx, :n_c].tolist()),
+                        "companion_stds": tuple(float(v) for v in self.cf_stds_buf[f_idx, :n_c].tolist()),
+                        "weights": tuple(float(v) for v in self.cf_weights_buf[f_idx, : 2 * n_c].tolist()),
+                        "intercept": float(self.cf_intercepts_buf[f_idx].item()),
+                    }
+                params_list.append(entry)
+        self.feature_params_ = params_list
 
     def fit_arrays(
         self,
@@ -725,6 +833,7 @@ class _PMSI(torch.nn.Module):
             self._fit_cross_feature(X_3d, val_X_3d, val_X_ori_3d)
 
         self.is_fitted_ = True
+        self._sync_to_buffers()
 
     def _fit_2d(
         self,
@@ -1039,7 +1148,7 @@ class _PMSI(torch.nn.Module):
             ev_mask = eval_mask_3d[:, :, f_idx] & (~np.isnan(X_true[:, :, f_idx]))
             if int(np.sum(ev_mask)) < 20 or not np.any(ev_mask & fold_a) or not np.any(ev_mask & fold_b):
                 continue
-            companions = _select_top_companions(X_3d, f_idx, max_companions=12)
+            companions = _select_top_companions(X_3d, f_idx, max_companions=_MAX_COMPANIONS)
             if not companions:
                 continue
             c_means = tuple(c_means_all[c] for c in companions)

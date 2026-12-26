@@ -83,6 +83,26 @@ class TestPMSI(unittest.TestCase):
             "Output still has missing values with lazy loading."
         )
 
+    @pytest.mark.xdist_group(name="imputation-pmsi")
+    def test_5_defaults_and_extensions_checkpoint(self):
+        assert self.pmsi.detrend_mode == "none"
+        assert self.pmsi.cross_feature == "none"
+
+        ext_pmsi = PMSI(
+            detrend_mode="residual",
+            cross_feature="ridge",
+            max_evals=10,
+            saving_path=self.saving_path,
+            device=DEVICE,
+        )
+        ext_pmsi.fit(TRAIN_SET, VAL_SET)
+        ext_path = os.path.join(self.saving_path, "saved_pmsi_ext.pypots")
+        ext_pmsi.save(ext_path, overwrite=True)
+
+        reloaded = PMSI(detrend_mode="residual", cross_feature="ridge", max_evals=10, device=DEVICE)
+        reloaded.load(ext_path)
+        assert np.allclose(reloaded.impute(TEST_SET), ext_pmsi.impute(TEST_SET))
+
 
 if __name__ == "__main__":
     unittest.main()
