@@ -112,12 +112,16 @@ def _page(rows, offset):
 
 
 def show_run(run, section, offset):
-    from ...forecasting.backtest.attempts import read_receipts, test_state
+    from ai4ts.evaluation.receipts import read_receipts
+
+    from ...forecasting.backtest.attempts import test_state
     from ..agent_contract import machine_requested
 
-    selected, tested, _ = read_receipts(
-        run, selection=section not in ("test", "entities"), test=section in ("test", "entities")
-    )
+    selected, tested, _ = read_receipts(run, selection=section not in ("test", "entities"))
+    if section in ("test", "entities"):
+        state = test_state(run)
+        if state["used"]:
+            _, tested, _ = read_receipts(run, test=True)
     if section in GUIDANCE:
         key = GUIDANCE[section]
         rows = selected["next_steps"].get(key, [])
@@ -142,7 +146,7 @@ def show_run(run, section, offset):
     if section == "cost":
         return _page(_cost_rows(selected), offset)
     if section == "test":
-        attempts = test_state(run)["attempts"]
+        attempts = state["attempts"]
         if tested is None:
             return {"status": "not_tested", "test_attempts": attempts}
         return {
@@ -153,7 +157,7 @@ def show_run(run, section, offset):
             "test_attempts": attempts,
         }
     if tested is None:
-        return {"status": "not_tested"}
+        return {"status": "not_tested", "test_attempts": state["attempts"]}
     rows = _entity_rows(tested)
     page = _page(rows, offset)
     path = Path(tempfile.mkdtemp(prefix="pypots-backtest-")) / "entities.csv"

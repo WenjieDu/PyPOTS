@@ -504,3 +504,33 @@ def test_selection_with_system_files(tmp_path, monkeypatch):
     assert reply["status"] == "ok", reply
     (RUN / "manifest.json").unlink()
     assert _resume()["status"] == "ok"
+
+
+@pytest.mark.parametrize("block", [None, "3h", "1"])
+def test_show_failed_forecast(tmp_path, block, monkeypatch):
+    from unittest.mock import Mock
+
+    from pypots.forecasting.backtest import attempts
+
+    observed = Mock(wraps=attempts.test_state)
+    monkeypatch.setattr(attempts, "test_state", observed)
+    run = tmp_path / "run directory"
+    run.mkdir()
+    bootstrap = {"replicates": 3, "block": block}
+    attempt = {"status": "failed", "bootstrap": bootstrap}
+    _save(
+        run / "manifest.json",
+        {
+            "version": 2,
+            "task": "forecasting",
+            "selection_status": "completed",
+            "test_attempt_version": 1,
+            "test_access": [attempt],
+            "artifacts": {},
+        },
+    )
+    shown = CliRunner().invoke(cli, ["backtest", "show", "--run", str(run), "--section", "test"])
+    assert shown.exit_code == 0, shown.output
+    observed.assert_called_once_with(run)
+    expected = ["pypots-cli", "backtest", "test", "--run", str(run), "--retry", "--bootstrap", "3"]
+    assert shlex.split(shown.output.splitlines()[-1]) == expected + (["--block", block] if block else [])

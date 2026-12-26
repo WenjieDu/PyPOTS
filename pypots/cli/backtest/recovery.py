@@ -24,7 +24,7 @@ def verify_args(run, task):
     return [TOOL, "backtest", *group, "verify", *run_args(run)]
 
 
-def show_notice():
+def show_notice(attempts=None):
     from ...forecasting.backtest.attempts import test_state
 
     ctx = click.get_current_context()
@@ -32,7 +32,8 @@ def show_notice():
         return None
     run = ctx.params["output"]
     task = ctx.parent.command.name
-    attempts = test_state(run)["attempts"]
+    if attempts is None:
+        attempts = test_state(run)["attempts"]
     if attempts and attempts[-1]["status"] == "started":
         return STARTED.format(command=shlex.join(verify_args(run, task)))
 

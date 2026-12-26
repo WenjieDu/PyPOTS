@@ -10,7 +10,7 @@ import click
 from ..agent_contract import machine_requested, record_error
 from ..workflows.backtest_presentation import GUIDANCE, SECTIONS, echo_json, show_run, table
 from .options import JSON_OPTION, RUN_OPTION
-from .recovery import show_notice
+from .recovery import run_args, show_notice
 
 
 @click.command(help="Read a compact section of saved backtest results")
@@ -22,7 +22,8 @@ def show(output, section, offset, json_output):
     json_output = json_output or machine_requested()
     try:
         result = show_run(output, section, offset)
-        notice = None if json_output else show_notice()
+        attempts = result.get("test_attempts")
+        notice = None if json_output else show_notice(attempts)
     except (ValueError, OSError, KeyError) as error:
         raise record_error(error, target="--run", fix="Pass a valid saved backtest run.") from error
     if json_output:
@@ -44,7 +45,13 @@ def show(output, section, offset, json_output):
     elif result.get("status") == "not_tested":
         if not notice:
             click.echo("No completed test receipt.")
-            click.echo(shlex.join(["pypots-cli", "backtest", "test", "--run", str(output)]))
+            command = ["pypots-cli", "backtest", "test", *run_args(output)]
+            if attempts and attempts[-1]["status"] == "failed":
+                settings = attempts[-1]["bootstrap"]
+                command.extend(["--retry", "--bootstrap", str(settings["replicates"])])
+                if settings["block"] is not None:
+                    command.extend(["--block", str(settings["block"])])
+            click.echo(shlex.join(command))
     else:
         click.echo(table(section, result["rows"]))
         if section == "validation":

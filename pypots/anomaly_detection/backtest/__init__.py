@@ -14,7 +14,7 @@ _EXPORTS = {
     "validate_bootstrap": ".run",
 }
 # These can be imported, but they are not in docs/public_api.rst and may change.
-_INTERNAL = {"commit_selection", "recover_selection"}
+_INTERNAL = {"commit_selection", "recover_selection", "validate_bootstrap"}
 __all__ = [name for name in _EXPORTS if name not in _INTERNAL]
 
 

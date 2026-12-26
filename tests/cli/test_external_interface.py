@@ -79,7 +79,11 @@ def test_external_import(module, name):
 def test_a_package_lists_only_the_names_on_the_public_page(module):
     page = (Path(__file__).parents[2] / "docs/public_api.rst").read_text()
     own = page.split(f"* ``{module}`` exports")[1].split("\n* ")[0]
-    shared = page.split("Each backtest package exports")[1]
+    shared = page.split("Each backtest package exports")[1].split("For forecasting,")[0]
+    if module == "pypots.forecasting.backtest":
+        own += page.split("For forecasting,")[1].split("For imputation,")[0]
+    if module == "pypots.imputation.backtest":
+        own += page.split("For imputation,")[1].split("\n\n")[0]
     assert [name for name in import_module(module).__all__ if f"``{name}" not in own + shared] == []
 
 
