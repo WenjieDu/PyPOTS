@@ -5,6 +5,7 @@
 import json
 from hashlib import sha256
 from importlib import import_module
+from pathlib import Path
 
 import pytest
 
@@ -69,6 +70,17 @@ EXTERNAL_IMPORTS = (
 @pytest.mark.parametrize(("module", "name"), EXTERNAL_IMPORTS)
 def test_external_import(module, name):
     assert getattr(import_module(module), name) is not None
+
+
+@pytest.mark.parametrize(
+    "module",
+    sorted({module for module, _ in EXTERNAL_IMPORTS if module.endswith("backtest")} - {"pypots.cli.backtest"}),
+)
+def test_a_package_lists_only_the_names_on_the_public_page(module):
+    page = (Path(__file__).parents[2] / "docs/public_api.rst").read_text()
+    own = page.split(f"* ``{module}`` exports")[1].split("\n* ")[0]
+    shared = page.split("Each backtest package exports")[1]
+    assert [name for name in import_module(module).__all__ if f"``{name}" not in own + shared] == []
 
 
 def test_validate_bootstrap_uses_planned_origin_spacing():

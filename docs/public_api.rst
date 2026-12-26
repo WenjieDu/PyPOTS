@@ -39,3 +39,4 @@ are available through the task packages above.
 
 Existing imports from backtest submodules and ``pypots.cli.utils`` continue
 to work. The package exports listed here are the stable paths for new callers.
+The packages also resolve a few internal names. These are not in ``__all__`` and may change.

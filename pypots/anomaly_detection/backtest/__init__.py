@@ -13,7 +13,9 @@ _EXPORTS = {
     "validate_candidates": ".candidates",
     "validate_bootstrap": ".run",
 }
-__all__ = list(_EXPORTS)
+# These can be imported, but they are not in docs/public_api.rst and may change.
+_INTERNAL = {"commit_selection", "recover_selection"}
+__all__ = [name for name in _EXPORTS if name not in _INTERNAL]
 
 
 def __getattr__(name):
