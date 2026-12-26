@@ -106,7 +106,6 @@ def test_sample_answer_leaves_out_other_candidates(task, score):
 def test_imputation_intervals_name_the_weights_of_the_selection_metric():
     from pypots.utils.interval_report import paired_interval_lines
 
-    wide, narrow = ({"interval_95": [low, 1.0], "valid_replicates": 9} for low in (-2.0, -1.0))
     settings = {
         "scheme": "shared_time_blocks",
         "block": "2",
@@ -115,12 +114,12 @@ def test_imputation_intervals_name_the_weights_of_the_selection_metric():
         "replicates": 9,
         "seed": 1,
     }
-
-    def table(macro):
-        row = {"macro_mae": macro, "micro_mae": narrow, "per_feature": {"load": narrow}}
-        result = {"bootstrap": settings, "selected_method": "SAITS", "comparison": {"LOCF": row}}
-        return "\n".join(paired_interval_lines(result))
-
-    assert "| LOCF | Normalized MAE, equal weight for each series (macro mae) | [-2, 1] | 9 |" in table(wide)
-    assert "(macro mae)" not in table(narrow)  # a single series has one mean, shown once
-    assert "| LOCF | Normalized MAE, equal weight for each value (micro mae) | [-1, 1] | 9 |" in table(narrow)
+    interval = {"interval_95": [-2.0, 1.0], "valid_replicates": 9}
+    row = {"macro_mae": interval, "micro_mae": interval, "per_feature": {"load": interval}}
+    lines = paired_interval_lines({"bootstrap": settings, "selected_method": "SAITS", "comparison": {"LOCF": row}})
+    # Both stay when they are equal: the reader looks for the one that the plan names.
+    assert lines[-3:] == [
+        "| LOCF | Normalized MAE, equal weight for each series (macro mae) | [-2, 1] | 9 |",
+        "| LOCF | Normalized MAE, equal weight for each value (micro mae) | [-2, 1] | 9 |",
+        "| LOCF | Normalized MAE (load) | [-2, 1] | 9 |",
+    ]

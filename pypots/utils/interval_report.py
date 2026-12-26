@@ -80,9 +80,8 @@ def paired_interval_lines(result):
     ]
     for name, metrics in comparison.items():
         if "per_feature" in metrics:
-            macro = {"Normalized MAE, equal weight for each series (macro_mae)": metrics["macro_mae"]}
             metrics = {
-                **(macro if metrics["macro_mae"] != metrics["micro_mae"] else {}),  # equal for a single series
+                "Normalized MAE, equal weight for each series (macro_mae)": metrics["macro_mae"],
                 "Normalized MAE, equal weight for each value (micro_mae)": metrics["micro_mae"],
                 **{f"Normalized MAE ({feature})": interval for feature, interval in metrics["per_feature"].items()},
             }
