@@ -41,6 +41,7 @@ from .pyraformer import Pyraformer
 from .reformer import Reformer
 from .revinscinet import RevIN_SCINet
 from .saits import SAITS
+from .s_mamba import SMamba
 from .scinet import SCINet
 from .segrnn import SegRNN
 from .stemgnn import StemGNN
@@ -59,8 +60,7 @@ from .tsicl import TSICL
 from .tslanet import TSLANet
 from .usgan import USGAN
 
-__all__ = [
-    "BRITS",
+__all__ = ["BRITS",
     "CSAI",
     "CSDI",
     "FITS",
@@ -113,4 +113,5 @@ __all__ = [
     "TimesNet",
     "Transformer",
     "iTransformer",
+    "SMamba",
 ]

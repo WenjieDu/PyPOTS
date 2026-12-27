@@ -2,6 +2,18 @@ pypots.imputation
 =========================
 
 pypots.imputation.saits
+
+S-Mamba
+~~~~~~
+
+.. automodule:: pypots.imputation.s_mamba
+   :members:
+
+S-Mamba
+~~~~~~
+
+.. automodule:: pypots.imputation.s_mamba
+   :members:
 ------------------------------
 
 .. automodule:: pypots.imputation.saits
