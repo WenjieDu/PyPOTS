@@ -241,13 +241,13 @@ class CRLI(BaseNNClusterer):
 
         try:
             with record:
-                epoch_train_loss_G_collector = []
-                epoch_train_loss_D_collector = []
                 for epoch in range(1, self.epochs + 1):
                     record.start_epoch()
                     validation_metric = None
                     self.model.train()
                     log_steps = self.summary_writer is not None
+                    epoch_train_loss_G_collector = []
+                    epoch_train_loss_D_collector = []
                     epoch_batches_G, epoch_batches_D = [], []
                     for idx, data in enumerate(train_dataloader):
                         inputs = self._assemble_input_for_training(data)
