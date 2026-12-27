@@ -2,7 +2,6 @@
 
 # License: BSD-3-Clause
 
-import errno
 import hashlib
 import inspect
 import json
@@ -201,9 +200,9 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
             # are atomic; filesystems without them use an exclusive copy.
             try:
                 os.link(temp_path, path)
-            except OSError as error:
-                if error.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV):
-                    raise
+            except FileExistsError:
+                raise
+            except OSError:  # The code of the error differs between systems.
                 fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
                 try:
                     with os.fdopen(fd, "wb") as output, open(temp_path, "rb") as source:

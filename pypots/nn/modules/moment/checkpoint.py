@@ -71,7 +71,7 @@ class CheckpointMOMENT(nn.Module):
         if forecast_horizon is not None and finetuning_mode == "zero-shot":
             raise ValueError("The pretrained reconstruction head does not provide a trained forecasting head.")
         snapshot = Path(snapshot_download(checkpoint, allow_patterns=["config.json", "model.safetensors"]))
-        config = json.loads((snapshot / "config.json").read_text())
+        config = json.loads((snapshot / "config.json").read_text(encoding="utf-8"))
         model = cls(config, head_dropout=head_dropout)
         weights = snapshot / "model.safetensors"
         state = load_file(weights)

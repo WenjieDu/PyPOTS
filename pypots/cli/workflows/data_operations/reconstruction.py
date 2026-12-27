@@ -6,6 +6,7 @@
 import json
 import os
 import secrets
+import shutil
 
 import click
 
@@ -142,9 +143,20 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
         # Not `tempfile`, which would make the table readable for its owner only.
         temporary = os.path.join(parent, f".pypots-{secrets.token_hex(8)}")
         try:
-            with open(temporary, "x", encoding="utf-8") as stream:
+            with open(temporary, "x", encoding="utf-8", newline="") as stream:
                 output_df.to_csv(stream, index=False)
-            os.link(temporary, output_path)
+            try:
+                os.link(temporary, output_path)
+            except FileExistsError:
+                raise
+            except OSError:  # A file system without hard links, such as exFAT.
+                with open(temporary, "rb") as source, open(output_path, "xb") as target:
+                    try:
+                        shutil.copyfileobj(source, target)
+                    except BaseException:
+                        target.close()
+                        os.unlink(output_path)
+                        raise
         finally:
             if os.path.exists(temporary):
                 os.unlink(temporary)

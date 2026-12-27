@@ -15,7 +15,7 @@ def resume_variant(bound_plan, saved):
 
     try:
         run = bound_plan.parent
-        manifest = json.loads((run / "manifest.json").read_text())
+        manifest = json.loads((run / "manifest.json").read_text(encoding="utf-8"))
         hashes = manifest["artifacts"]
         intact = (
             file_sha256(bound_plan) == saved["identity"]["plan_sha256"] == hashes["plan.json"]

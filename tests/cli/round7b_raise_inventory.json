@@ -421,6 +421,7 @@
   ],
   "cli/workflows/data_operations/reconstruction.py": [
     ["_registry", "click.ClickException", "none", 1],
+    ["reconstruct_data", "<bare>", "none", 2],
     ["reconstruct_data", "click.ClickException", "OUTPUT_OCCUPIED", 1],
     ["reconstruct_data", "click.ClickException", "none", 6]
   ],

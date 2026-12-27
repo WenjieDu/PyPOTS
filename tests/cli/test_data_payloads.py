@@ -253,6 +253,10 @@ def test_data_payload(tmp_path, monkeypatch, case, transport):
         assert_golden(golden, doc)
 
 
+def _no_links(*args):
+    raise OSError(errno.EINVAL, "The parameter is incorrect")  # exFAT on Windows
+
+
 @pytest.fixture
 def windows(monkeypatch):
     """Refuse to remove or replace a file that this process holds open, as Windows does."""
@@ -277,8 +281,11 @@ def windows(monkeypatch):
     monkeypatch.setattr(checkpoint, "_WINDOWS", True)
 
 
-def test_windows_exports_a_table(tmp_path, monkeypatch, windows):
+@pytest.mark.parametrize("links", [True, False])
+def test_windows_exports_a_table(tmp_path, monkeypatch, windows, links):
     monkeypatch.chdir(tmp_path)
+    if not links:
+        monkeypatch.setattr(os, "link", _no_links)
     _fixtures("semantic", "reconstruct")
     before = set(tmp_path.iterdir())
     doc = run_payload(["data", *CASES["semantic"].split(), "--json"], "in-process", "")
@@ -294,11 +301,8 @@ def test_windows_saves_and_records_a_model(tmp_path, monkeypatch, windows, overw
 
     from pypots.utils import checkpoint
 
-    def no_links(*args):
-        raise OSError(errno.EPERM, "no links")
-
     if not links:
-        monkeypatch.setattr(os, "link", no_links)
+        monkeypatch.setattr(os, "link", _no_links)
     path, recorded = tmp_path / "model.pypots", []
     token = checkpoint._saved.set(lambda file: recorded.append)
     try:
