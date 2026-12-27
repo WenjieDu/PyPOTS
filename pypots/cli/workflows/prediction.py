@@ -8,9 +8,10 @@ import math
 
 import click
 
+from pypots.utils._model_registry import check_constructor
 from pypots.utils.refusals import refusal
 
-from ..training_records import check_h5, check_model
+from ..training_records import check_h5, check_model, require_model
 from ..training_records import config as load_config
 from .composition import resolve_model_spec
 from .model_registry import get_model_class, load_user_model_class
@@ -116,8 +117,7 @@ def predict_model(
             model_spec, resolved_task, model_name, model_config, explicit_model=model is not None
         )
     else:
-        assert resolved_task is not None, "Task must be specified via --task or in the config file"
-        assert model_name is not None, "Model name must be specified via --model or in the config file (model.name)"
+        require_model(resolved_task, model_name)
         logger.info(f"Resolving model class '{model_name}' for task '{resolved_task}'...")
         model_class = get_model_class(resolved_task, model_name)
         model_kwargs = {k: v for k, v in model_config.items() if k != "name"}
@@ -144,6 +144,8 @@ def predict_model(
     check_model(model_path, trusted_legacy)
     logger.info(f"Instantiating {model_class.__name__} for loading...")
     if model_spec is None:
+        if model_class_ref is None:
+            check_constructor(model_class, model_kwargs)
         model_instance = model_class(**model_kwargs)
 
     # Restore the trained model from disk

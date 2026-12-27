@@ -13,6 +13,7 @@ from .agent_contract import publish
 from .base import safe_print
 from .data_payloads import invalid
 from .training_payloads import save_json, scoring
+from .training_records import bad
 from .workflows.evaluation.anomaly import evaluate_anomaly
 from .workflows.evaluation.classification import evaluate_classification
 from .workflows.evaluation.clustering import evaluate_clustering
@@ -117,7 +118,8 @@ def evaluate(predictions, ground_truth, task, metrics, output):
         requested = [m.strip() for m in metrics.split(",")]
         valid = TASK_METRICS[task]
         for m in requested:
-            assert m in valid, f"Metric '{m}' is not available for task '{task}'. Available metrics: {valid}"
+            if m not in valid:
+                bad("--metrics", f"Metric '{m}' is not available for task '{task}'. Available metrics: {valid}")
 
     pred_data, gt_data = load_evaluation_data(predictions, ground_truth, logger)
 

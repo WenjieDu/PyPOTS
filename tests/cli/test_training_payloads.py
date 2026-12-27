@@ -254,7 +254,7 @@ def _check(case, doc):
             assert candidates[0] == {"model": "SAITS", "status": "failed"}
             assert candidates[1]["model"] == "Mean" and candidates[1]["status"] == "completed"
             failed_work = json.loads(Path("run/failures.json").read_bytes())
-            assert set(failed_work) == {"SAITS"} and failed_work["SAITS"]["type"] == "TypeError"
+            assert set(failed_work) == {"SAITS"} and failed_work["SAITS"]["type"] == "ValueError"
             assert "n_steps" in failed_work["SAITS"]["message"]
             metrics = json.loads(Path("run/Mean/metrics.json").read_bytes())
             assert json.loads(Path("run/results.json").read_bytes()) == {

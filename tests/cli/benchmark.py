@@ -271,3 +271,23 @@ def test_failed_candidate_preserves_completed_artifacts(tmp_path, monkeypatch):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@pytest.mark.parametrize("task,expected", [("imputation", ["mse", "mae"]), ("classification", ["accuracy", "f1"])])
+def test_metrics_left_out_follow_the_task(tmp_path, monkeypatch, task, expected):
+    import json
+    from types import SimpleNamespace
+
+    from pypots.cli.workflows import benchmarking
+
+    config, _ = _artifact_config(tmp_path)
+    cfg = json.loads(config.read_text())
+    del cfg["metrics"]
+    config.write_text(json.dumps({**cfg, "task": task, "models": [{"name": "SAITS", "params": {}}]}))
+    used = []
+    model = SimpleNamespace(fit=lambda **data: None, predict=lambda data: {})
+    monkeypatch.setattr(benchmarking, "check_constructor", lambda *args: None)
+    monkeypatch.setattr(benchmarking, "instantiate_candidate", lambda *args: model)
+    monkeypatch.setattr(benchmarking, "compute_metrics", lambda task, results, test, names: used.extend(names) or {})
+    benchmarking.run_benchmark(str(config), None, None, None, None)
+    assert set(expected) <= set(used) and ("mse" in used) == (task == "imputation")

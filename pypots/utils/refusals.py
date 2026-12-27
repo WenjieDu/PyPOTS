@@ -26,6 +26,13 @@ def resume_variant(bound_plan, saved):
     return "invocation_mismatch" if intact else "bound_config_changed"
 
 
+def invalid_config(field, message):
+    """Identify the invalid field before passing the configuration to a library."""
+    return refusal(
+        ValueError(message), "CONFIGURATION_INVALID", variant="correct", details={"field": field, "check": "format"}
+    )
+
+
 def invalid_overrides(message, *, constructor=False):
     """Keep candidate configuration errors consistent at validation and execution."""
     return refusal(

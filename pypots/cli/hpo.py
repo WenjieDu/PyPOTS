@@ -11,7 +11,7 @@ import click
 
 from .base import training_log
 from .training_payloads import study
-from .training_records import check_h5
+from .training_records import check_h5, require_model
 from .training_records import config as load_config
 from .utils import SUPPORTED_TASKS, merge_config_with_overrides
 
@@ -80,9 +80,8 @@ def hpo(config, task, model, n_trials, device):
         tuner = cfg.get("tuner", {})
         model_config = cfg.get("model", {})
         model_name = model if model is not None else model_config.get("name")
-        assert model_name is not None, "Model name must be specified in the config file (model.name) or via --model"
         resolved_task = cfg.get("task")
-        assert resolved_task is not None, "Task type must be specified in the config file or via --task"
+        require_model(resolved_task, model_name)
 
         training = cfg.get("training", {})
         fixed_params = {k: v for k, v in model_config.items() if k != "name"}

@@ -80,6 +80,13 @@ def _parameters(params, prefix):
             bad(field)
 
 
+def require_model(task, name):
+    if task is None:
+        bad("task", "Specify task in the configuration or use --task.")
+    if name is None:
+        bad("model.name", "Specify model.name in the configuration or use --model.")
+
+
 def config(path, command):
     read(path, "config", hidden=command == "predict")
     cfg = _mapping(load_config(path), "config")

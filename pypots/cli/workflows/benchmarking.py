@@ -8,6 +8,7 @@ from pathlib import Path
 
 import click
 
+from pypots.utils._model_registry import check_constructor
 from pypots.utils.refusals import refusal
 
 from ..base import training_log
@@ -15,6 +16,7 @@ from ..training_payloads import benchmark, candidate_failed, checkpoints, predic
 from ..training_records import bad, benchmark_fields, check_h5
 from ..training_records import config as load_config
 from .configuration import merge_config_with_overrides
+from .evaluation.workflow import TASK_METRICS
 from .model_registry import filter_model_kwargs, get_model_class, instantiate_candidate
 
 
@@ -134,6 +136,13 @@ def validate_benchmark_config(config_path: str):
 def _validate(cfg):
     benchmark_fields(cfg)
     task = cfg["task"]
+    if task in TASK_METRICS:
+        valid = TASK_METRICS[task]
+        if task == "clustering":
+            valid = [*valid, "silhouette", "chs", "dbs"]
+        for metric in cfg.get("metrics", []):
+            if metric.lower() not in valid:
+                bad("metrics", f"Unknown metric '{metric}' for {task}. Choose from {valid}.")
     models = cfg["models"]
     if len({entry["name"] for entry in models}) != len(models):
         bad("models[].name", "Candidate names must be unique. List each models[].name once in --config.")
@@ -157,7 +166,8 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
     task = cfg["task"]
     models_cfg = cfg["models"]
     data_cfg = cfg["data"]
-    metrics_list = cfg.get("metrics", ["mse", "mae"])
+    defaults = ["mse", "mae"] if task in ("imputation", "forecasting") else TASK_METRICS.get(task, [])
+    metrics_list = cfg.get("metrics", defaults)
     resolved_device = cfg.get("device")
     resolved_seed = cfg.get("seed", 2024)
 
@@ -183,7 +193,7 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
     if artifact_root:
         artifact_root.mkdir(parents=True, exist_ok=False)
 
-    for model_entry in models_cfg:
+    for index, model_entry in enumerate(models_cfg):
         model_name = model_entry["name"]
         model_params = model_entry.get("params", {})
 
@@ -198,6 +208,7 @@ def run_benchmark(config, device, seed, output, artifacts_dir):
         kwargs = filter_model_kwargs(model_class, kwargs)
 
         try:
+            check_constructor(model_class, kwargs, f"models[{index}].params")
             model = instantiate_candidate(model_class, kwargs)
             from ...base import BaseNNModel
 

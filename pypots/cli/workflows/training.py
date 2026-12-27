@@ -8,12 +8,13 @@ from pathlib import Path
 
 import click
 
+from pypots.utils._model_registry import check_constructor
 from pypots.utils.refusals import refusal
 
 from ..agent_contract import publish
 from ..base import training_log
 from ..training_payloads import checkpoints, identity
-from ..training_records import check_h5
+from ..training_records import bad, check_h5, require_model
 from ..training_records import config as load_config
 from .composition import resolve_model_spec
 from .configuration import merge_config_with_overrides
@@ -85,8 +86,7 @@ def run_training(
         )
         resolved_task, model_name = model_kwargs["spec"]["task"], model_class.__name__
     else:
-        assert resolved_task is not None, "Task type must be specified in the config file or via --task"
-        assert model_name is not None, "Model name must be specified in the config file or via --model"
+        require_model(resolved_task, model_name)
         logger.info(f"Resolving model class: task='{resolved_task}', model='{model_name}'")
         model_class = get_model_class(resolved_task, model_name)
         model_kwargs = {k: v for k, v in model_config.items() if k != "name"}
@@ -148,6 +148,8 @@ def run_training(
     # Step 8: Instantiate the model
     logger.info(f"Instantiating model '{model_name}'...")
     try:
+        if model_class_ref is None and model_spec is None:
+            check_constructor(model_class, model_kwargs)
         model_instance = model_class(**model_kwargs)
     except (OSError, ValueError) as error:
         if model_spec is not None:
@@ -165,9 +167,8 @@ def run_training(
         raise refusal(
             error, "CONFIGURATION_INVALID", variant="correct", details={"field": "data.train_set", "check": "required"}
         )
-    assert resolved_train_set is not None, (
-        "Training data path must be specified in the config file (data.train_set) or via --train_set"
-    )
+    if resolved_train_set is None:
+        bad("data.train_set", "Provide data.train_set in the config file or use --train_set.")
 
     check_h5(resolved_train_set, dataset=True)
     if resolved_val_set is not None:

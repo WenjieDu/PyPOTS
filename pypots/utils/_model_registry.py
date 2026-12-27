@@ -5,7 +5,7 @@
 from difflib import get_close_matches
 from importlib import import_module
 
-from .refusals import refusal
+from .refusals import invalid_config, refusal
 
 SUPPORTED_TASKS = [
     "imputation",
@@ -36,6 +36,16 @@ OPTIMIZER_REGISTRY = {
 }
 
 
+def check_constructor(model_class, kwargs, field="model"):
+    """Report missing options before entering the constructor."""
+    from inspect import signature
+
+    try:
+        signature(model_class).bind(**kwargs)
+    except TypeError as error:
+        raise invalid_config(field, f"Check {field} for {model_class.__name__}: {error}.") from error
+
+
 def get_model_class(task: str, model_name: str):
     """Lazily resolve a model class from a task name and model name.
 
@@ -51,7 +61,8 @@ def get_model_class(task: str, model_name: str):
     model_class : type
         The resolved model class.
     """
-    assert task in SUPPORTED_TASKS, f"Unknown task '{task}'. Supported tasks: {SUPPORTED_TASKS}"
+    if task not in SUPPORTED_TASKS:
+        raise invalid_config("task", f"Unknown task '{task}'. Supported tasks: {SUPPORTED_TASKS}")
     module_path = TASK_MODULES[task]
     try:
         module = import_module(module_path)
@@ -84,9 +95,11 @@ def get_optimizer_class(optimizer_name: str):
     optimizer_class : type
         The resolved optimizer class.
     """
-    assert optimizer_name in OPTIMIZER_REGISTRY, (
-        f"Unknown optimizer '{optimizer_name}'. Supported optimizers: {list(OPTIMIZER_REGISTRY.keys())}"
-    )
+    if optimizer_name not in OPTIMIZER_REGISTRY:
+        raise invalid_config(
+            "training.optimizer.name",
+            f"Unknown optimizer '{optimizer_name}'. Supported optimizers: {list(OPTIMIZER_REGISTRY)}",
+        )
     module_path = OPTIMIZER_REGISTRY[optimizer_name].rsplit(".", 1)[0]
     class_name = OPTIMIZER_REGISTRY[optimizer_name].rsplit(".", 1)[1]
     module = import_module(module_path)

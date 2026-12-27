@@ -749,14 +749,17 @@
   "forecasting/tsicl/core.py": [],
   "forecasting/tsicl/model.py": [],
   "hpo.py": [
+    ["_create_pruner", "invalid_config", "none", 2],
     ["_create_sampler", "ValueError", "none", 1],
+    ["_create_sampler", "invalid_config", "none", 1],
     ["_expire_budget", "<value _BudgetExpired>", "<dynamic>", 1],
     ["_load_optuna", "ImportError", "none", 1],
     ["_suggest_param", "ValueError", "none", 1],
     ["_within_budget", "<value _BudgetExpired>", "<dynamic>", 2],
-    ["optimize", "AssertionError", "none", 1],
+    ["optimize", "AssertionError", "CONFIGURATION_INVALID", 1],
     ["optimize", "ValueError", "TRAINING_DECLARATION_INVALID", 1],
     ["optimize", "ValueError", "none", 3],
+    ["optimize", "invalid_config", "none", 2],
     ["optimize.objective", "optuna.TrialPruned", "none", 1]
   ],
   "imputation/__init__.py": [],
@@ -1462,8 +1465,11 @@
   "timeseries_ai/client.py": [],
   "utils/__init__.py": [],
   "utils/_model_registry.py": [
+    ["check_constructor", "invalid_config", "none", 1],
     ["get_model_class", "ImportError", "none", 1],
-    ["get_model_class", "ValueError", "MODEL_NAME_UNKNOWN", 1]
+    ["get_model_class", "ValueError", "MODEL_NAME_UNKNOWN", 1],
+    ["get_model_class", "invalid_config", "none", 1],
+    ["get_optimizer_class", "invalid_config", "none", 1]
   ],
   "utils/artifact.py": [
     ["_unique_object", "ValueError", "ARTIFACT_METADATA_INVALID", 1],

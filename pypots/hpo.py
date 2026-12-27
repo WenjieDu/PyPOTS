@@ -12,8 +12,8 @@ from threading import current_thread, main_thread
 from time import monotonic
 from typing import Any
 
-from pypots.utils._model_registry import get_model_class, get_optimizer_class
-from pypots.utils.refusals import classified
+from pypots.utils._model_registry import check_constructor, get_model_class, get_optimizer_class
+from pypots.utils.refusals import invalid_config, refusal
 
 # Mapping from config sampler names to Optuna sampler classes
 _SAMPLER_MAPPING = {
@@ -95,9 +95,10 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None, **sampl
     """
     import optuna
 
-    assert sampler_name in _SAMPLER_MAPPING, (
-        f"Unknown sampler '{sampler_name}'. Supported samplers: {list(_SAMPLER_MAPPING.keys())}"
-    )
+    if sampler_name not in _SAMPLER_MAPPING:
+        raise invalid_config(
+            "tuner.sampler", f"Unknown sampler '{sampler_name}'. Supported samplers: {list(_SAMPLER_MAPPING)}"
+        )
     cls_name = _SAMPLER_MAPPING[sampler_name]
     sampler_cls = getattr(optuna.samplers, cls_name)
     if sampler_name == "Grid":
@@ -132,9 +133,14 @@ def _create_pruner(pruner_name: str):
     """
     import optuna
 
-    assert pruner_name in _PRUNER_MAPPING, (
-        f"Unknown pruner '{pruner_name}'. Supported pruners: {list(_PRUNER_MAPPING.keys())}"
-    )
+    if pruner_name not in _PRUNER_MAPPING:
+        raise invalid_config(
+            "tuner.pruner", f"Unknown pruner '{pruner_name}'. Supported pruners: {list(_PRUNER_MAPPING)}"
+        )
+    if pruner_name == "PercentilePruner":
+        raise invalid_config(
+            "tuner.pruner", "PercentilePruner needs a percentile. Choose another pruner such as MedianPruner."
+        )
     cls_name = _PRUNER_MAPPING[pruner_name]
     return getattr(optuna.pruners, cls_name)()
 
@@ -284,12 +290,14 @@ def optimize(
     if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
         raise ValueError("timeout must be a finite, non-negative number of seconds")
     if not search_space:
-        raise classified(
+        raise refusal(
             AssertionError(
                 "A non-empty 'search_space' is required. "
                 "See https://docs.pypots.com/en/latest/hyperparameter_tuning.html for ranges and examples."
             ),
-            "INPUT",
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "search_space", "check": "required"},
         )
     deadline = None if timeout is None else started + timeout
     optuna = _load_optuna()
@@ -310,15 +318,15 @@ def optimize(
         )
     logger.info(f"Search space parameters validated: {sorted(search_space)}")
 
-    assert train_set is not None, "data.train_set must be specified in the config file"
-    assert val_set is not None, "data.val_set must be specified in the config file"
+    if train_set is None:
+        raise invalid_config("data.train_set", "Specify data.train_set in the config file.")
+    if val_set is None:
+        raise invalid_config("data.val_set", "Specify data.val_set in the config file.")
     train_set = fspath(train_set) if isinstance(train_set, PathLike) else train_set
     val_set = fspath(val_set) if isinstance(val_set, PathLike) else val_set
 
     if max_epochs is not None:
         if type(max_epochs) is not int or max_epochs < 1:
-            from pypots.utils.refusals import refusal
-
             raise refusal(
                 ValueError("max_epochs must be a positive integer"),
                 "TRAINING_DECLARATION_INVALID",
@@ -382,6 +390,8 @@ def optimize(
                     logger.debug(f"Trial {trial.number}: skipping params not accepted by {model_name}: {skipped}")
                 kwargs = {k: v for k, v in kwargs.items() if k in accepted_params}
 
+            if isinstance(model, str):
+                check_constructor(model_class, kwargs)
             instance = model_class(**kwargs)
             if trial is not None and neural_model:
                 instance.optuna_trial = trial

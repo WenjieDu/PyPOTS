@@ -100,7 +100,8 @@ def test_config_reader_coverage():
         "forecasting/backtest/configuration.py": 4,
         "forecasting/backtest/inputs.py": 1,
         "utils/probe.py": 3,
-        "utils/refusals.py": 2,
+        "hpo.py": 1,
+        "utils/refusals.py": 3,
     }
     package = Path(__file__).resolve().parents[2] / "pypots"
     actual = {}

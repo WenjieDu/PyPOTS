@@ -140,3 +140,69 @@ def test_no_predictions(tmp_path):
     item = diagnostic(caught.value)
     assert item["reason"] == "VALIDATION_PREDICTIONS_MISSING" and "unknown" in item["message"]
     assert "--candidates" in item["fix"] and "complete data" in item["fix"]
+
+
+@pytest.mark.parametrize(
+    "command,update,field",
+    [
+        ("train", {"training": {"optimizer": {"name": "adam"}}}, "training.optimizer.name"),
+        ("train", {"task": "IMPUTATION"}, "task"),
+        ("train", {"task": None}, "task"),
+        ("train", {"model": {}}, "model.name"),
+        ("train", {"model": {"name": "Mean"}, "data": {}}, "data.train_set"),
+        ("train", {}, "model"),
+        ("predict", {"task": "IMPUTATION"}, "task"),
+        ("predict", {"task": None}, "task"),
+        ("predict", {"model": {}}, "model.name"),
+        ("predict", {}, "model"),
+        ("benchmark", {"task": "IMPUTATION"}, "task"),
+        ("benchmark", {"models": [{"name": "Mean"}], "metrics": ["foo"]}, "metrics"),
+        ("benchmark", {}, "models[0].params"),
+        ("evaluate", {"metrics": "MAE"}, "--metrics"),
+        ("hpo", {"task": "IMPUTATION"}, "task"),
+        ("hpo", {"task": None}, "task"),
+        ("hpo", {"model": {}}, "model.name"),
+        ("hpo", {"search_space": None}, "search_space"),
+        ("hpo", {"data": {}}, "data.train_set"),
+        ("hpo", {}, "data.val_set"),
+        ("hpo", {"tuner": {"sampler": "tpe"}}, "tuner.sampler"),
+        ("hpo", {"tuner": {"pruner": "median"}}, "tuner.pruner"),
+        ("hpo", {"tuner": {"pruner": "PercentilePruner"}}, "tuner.pruner"),
+        ("hpo", {"training": {"optimizer": {"name": "adam"}}}, "training.optimizer.name"),
+        ("hpo", {}, "model"),
+    ],
+)
+def test_config_option(tmp_path, monkeypatch, command, update, field):
+    import h5py
+
+    data = str(tmp_path / "data.h5")
+    with h5py.File(data, "w") as f:
+        f["X_ori"] = np.ones((2, 3, 1))
+        f["X"] = f["X_ori"][:]
+        f["X"][0, 0, 0] = np.nan
+    cfg = {"task": "imputation", "model": {"name": "SAITS"}, "data": {"train_set": data, "val_set": data}}
+    path = tmp_path / "config.json"
+    args = ["--config", str(path)]
+    if command == "benchmark":
+        cfg["models"] = [cfg.pop("model")]
+        cfg["data"]["test_set"] = data
+    elif command == "predict":
+        monkeypatch.setattr("pypots.cli.workflows.prediction.check_model", lambda *args: None)
+        args += ["--model_path", data, "--test_set", data]
+    elif command == "evaluate":
+        args = ["--predictions", data, "--ground_truth", data, "--task", "imputation", "--metrics", update["metrics"]]
+    elif command == "hpo":
+        pytest.importorskip("optuna")
+        cfg["search_space"] = {"lr": {"type": "categorical", "choices": [0.1]}}
+        args += ["--n_trials", "1"]
+        if field == "data.val_set":
+            del cfg["data"]["val_set"]
+    path.write_text(json.dumps({k: v for k, v in {**cfg, **update}.items() if v is not None}))
+    result = CliRunner().invoke(cli, [command, *args, "--json"])
+    item = json.loads(result.stdout)["diagnostics"][0]
+    assert result.exit_code and item.get("reason") == "CONFIGURATION_INVALID" and item.get("fix"), item
+    assert item["details"]["field"] == field
+    if field in ("model", "models[0].params"):
+        assert "n_steps" in item["message"]
+    if "PercentilePruner" in str(update):
+        assert "percentile" in item["message"]
