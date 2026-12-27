@@ -14,11 +14,11 @@ def _default_block(settings):
     from ai4ts.evaluation.bootstrap import cube_root
 
     rule, length, stride = settings["block_rule"], settings["block_length"], settings["block_rule"].get("stride", 1)
-    unit = "origins" if "block_origins" in settings else "observations"
-    spaced = "" if stride == 1 else f", one every {stride} steps"
+    unit = "origin" if "block_origins" in settings else "observation"
+    spaced = "" if stride == 1 else f", with one {unit} every {stride} steps"
     steps = max(rule["floor"], cube_root(rule["span"]))
     text = (
-        f"the default length, {length} {unit}{spaced}: the larger of the evaluation's dependence ({rule['floor']}) and "
+        f"the default length, {length} {unit}{'s' if length > 1 else ''} each{spaced}: the larger of the evaluation's dependence ({rule['floor']}) and "
         f"the ceiling cube root of the {rule['span']}-step test span ({cube_root(rule['span'])})"
     )
     if season := rule.get("season"):

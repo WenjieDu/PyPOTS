@@ -698,7 +698,9 @@ def test_test_without_a_block_records_the_default_rule(source_plan, tmp_path):
 
     # The summary says whether whole seasons applied: only when the length is a whole number of them.
     summary = bootstrap_summary({"bootstrap": bootstrap})
-    assert f"default length, {bootstrap['block_length']} origins" in summary
+    assert f"default length, {bootstrap['block_length']} origins each, with one origin every 2 steps:" in summary
+    single = bootstrap_summary({"bootstrap": {**bootstrap, "block_length": 1}})
+    assert "default length, 1 origin each, with one origin every 2 steps:" in single
     unrounded = {**bootstrap, "block_length": 6, "block_rule": {**rule, "span": 390, "floor": 12, "season": 24}}
     assert "whole seasons of 24 would leave fewer than 20 blocks" in bootstrap_summary({"bootstrap": unrounded})
     rounded = {**unrounded, "block_length": 12}
