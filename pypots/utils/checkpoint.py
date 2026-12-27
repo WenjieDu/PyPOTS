@@ -10,7 +10,6 @@ import os
 import pickle
 import secrets
 import shutil
-import tempfile
 from collections import OrderedDict
 from contextvars import ContextVar
 from pathlib import Path
@@ -179,13 +178,15 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
     encoded = encode_metadata(metadata)
 
     path = Path(path)
-    fd, temp_path = tempfile.mkstemp(prefix=".pypots-", dir=path.parent)
-    os.close(fd)
+    temp_path = path.parent / f".pypots-{secrets.token_hex(8)}"
+    with open(temp_path, "xb") as file:
+        usual = os.fstat(file.fileno()).st_mode
     observer = _saved.get()
     handle = None
     published = False
     try:
         save_file(tensors, temp_path, metadata={"format": FORMAT_ID, "metadata": encoded})
+        os.chmod(temp_path, usual)  # safetensors can leave a file that only its owner may read.
         _seal_payload(temp_path, marker, metadata["state"]["tensor_size_bytes"])
         if observer:
             record = observer(path)
@@ -201,7 +202,7 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
             except OSError as error:
                 if error.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV):
                     raise
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
                 try:
                     with os.fdopen(fd, "wb") as output, open(temp_path, "rb") as source:
                         shutil.copyfileobj(source, output)

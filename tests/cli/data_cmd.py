@@ -526,6 +526,7 @@ def test_semantic_export_and_legacy_keys(tmp_path):
     assert exported["id"].tolist() == ["001", "001"]
     assert exported["x"].tolist() == ["999.0", "1.00"]
     assert exported["note"].tolist() == ["NA", "first"]
+    assert output.stat().st_mode == source.stat().st_mode  # Not private to the owner.
     original = source.read_bytes()
     failed = runner.invoke(data, args[:-1] + [str(source), "--source_csv", str(source)])
     assert failed.exit_code != 0 and source.read_bytes() == original

@@ -5,6 +5,7 @@
 
 import json
 import os
+import secrets
 
 import click
 
@@ -105,7 +106,6 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
 
     if source_csv:
         require_source_bridge()
-        import tempfile
 
         import h5py
         from ai4ts.data_protocols.preparation.reconstruction import reconstruct_semantic_csv
@@ -141,8 +141,9 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
         os.makedirs(parent, exist_ok=True)
         temporary = None
         try:
+            # `tempfile` would make the table readable for its owner only.
             with writer(
-                tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=parent, delete=False), output_path
+                open(os.path.join(parent, f".pypots-{secrets.token_hex(8)}"), "x", encoding="utf-8"), output_path
             ) as stream:
                 temporary = stream.name
                 output_df.to_csv(stream, index=False)

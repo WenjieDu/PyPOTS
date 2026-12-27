@@ -2,6 +2,8 @@
 
 # License: BSD-3-Clause
 
+import errno
+import os
 from unittest.mock import patch
 
 import pytest
@@ -194,6 +196,17 @@ def test_existing_checkpoint_not_overwritten(tmp_path):
     assert path.read_bytes() == original
     model.save(str(path), overwrite=True)
     assert path.read_bytes() != original
+
+
+@pytest.mark.parametrize("links", [True, False])
+def test_a_saved_model_has_the_usual_permissions(tmp_path, links):
+    usual = tmp_path / "usual"
+    usual.touch()
+    path = tmp_path / "shared.pypots"
+    with patch("os.link", wraps=os.link, side_effect=None if links else OSError(errno.EPERM, "no links")):
+        DummyModel().save(str(path))
+    assert path.stat().st_mode == usual.stat().st_mode  # Colleagues can load it, as before 2.2.
+    assert sorted(file.name for file in tmp_path.iterdir()) == ["shared.pypots", "usual"]
 
 
 def test_trusted_cli_legacy_inspection(tmp_path):
