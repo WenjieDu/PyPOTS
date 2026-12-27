@@ -50,6 +50,11 @@ def _prepare(case, tmp_path, monkeypatch):
     for tool, code in tools.items():
         stand_in = bin_dir / tool
         marker = tmp_path / f"{tool}.ran"
+        if os.name == "nt":
+            stand_in.with_suffix(".cmd").write_text(
+                f'@echo off\ntype nul > "{marker}"\necho {tool} stand-in\necho {tool} stand-in >&2\nexit /b {code}\n'
+            )
+            continue
         stand_in.write_text(f"#!/bin/sh\n: > '{marker}'\necho {tool} stand-in\necho {tool} stand-in >&2\nexit {code}\n")
         stand_in.chmod(0o755)
     monkeypatch.setenv("PATH", str(bin_dir))
@@ -127,3 +132,14 @@ def test_controls_are_unmarked(args):
     result = CliRunner().invoke(cli, [*args, "--json"])
     assert "payloads" not in core.load_child(result.stdout_bytes)
     assert result.exit_code == (0 if "--help" in args else 2)
+
+
+def test_pip_extras_are_quoted_for_both_shells(monkeypatch):
+    from pypots.cli import env
+
+    commands = []
+    monkeypatch.setattr(env, "execute_command", commands.append)
+    monkeypatch.setattr(env, "check_if_under_root_dir", lambda **kwargs: True)
+    env.env.callback("dev", "pip")
+    assert ' -e ".[optional]" ' in commands[0]
+    assert commands[1].endswith(' -e ".[dev]"')

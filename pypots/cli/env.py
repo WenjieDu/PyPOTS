@@ -56,9 +56,9 @@ def env(install, tool):
             torch_version = torch_version + "+cpu"
 
         execute_command(
-            f"python -m pip install -e '.[optional]' -f https://data.pyg.org/whl/torch-{torch_version}.html"
+            f'python -m pip install -e ".[optional]" -f https://data.pyg.org/whl/torch-{torch_version}.html'
         )
 
         if install != "optional":
-            execute_command(f"pip install -e '.[{install}]'")
+            execute_command(f'pip install -e ".[{install}]"')
     logger.info("Installation finished. Enjoy your play with PyPOTS! Bye ;-)")
