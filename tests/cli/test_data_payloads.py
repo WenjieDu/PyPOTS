@@ -345,6 +345,16 @@ def test_pickle_failure(tmp_path, monkeypatch, replace):
     assert CliRunner().invoke(cli, args).exit_code == 0
 
 
+@pytest.mark.parametrize("name, content", [("x.csv", b"a\n\xe9\n"), ("x.npy", b""), ("x.npz", b"PK\x03\x04")])
+def test_convert_refuses_a_file_that_cannot_be_read(tmp_path, name, content):
+    source = tmp_path / name
+    source.write_bytes(content)
+    doc = run_payload(
+        ["data", "convert", "--input", str(source), "--output", str(tmp_path / "x.h5"), "--json"], "in-process"
+    )
+    assert doc["diagnostics"][0]["reason"] == "DATASET_INVALID", doc
+
+
 def test_replaced_before_append(tmp_path, monkeypatch):
     from pypots.cli.workflows.data_operations import preparation
 

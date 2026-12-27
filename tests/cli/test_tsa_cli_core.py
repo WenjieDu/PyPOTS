@@ -199,6 +199,8 @@ def test_errors_carry_their_contract():
     assert core.from_error(FileExistsError("out"), "ai4ts-cli")["category"] == "STATE"
     assert core.from_error(FileNotFoundError("in"), "ai4ts-cli")["category"] == "INPUT"
     assert core.from_error(ModuleNotFoundError("statsmodels"), "ai4ts-cli")["category"] == "ENVIRONMENT"
+    undecodable = core.from_error(UnicodeDecodeError("utf-8", b"\xff", 0, 1, "invalid start byte"), "ai4ts-cli")
+    assert undecodable["category"] == "INPUT" and "reason" not in undecodable
 
     upstream = ValueError("x")
     upstream.diagnostic = {"severity": "error", "origin": "pypots-cli", "category": "STATE", "message": "No receipt."}

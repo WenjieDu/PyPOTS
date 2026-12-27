@@ -5,6 +5,7 @@
 
 import os
 import shlex
+from zipfile import BadZipFile
 
 import click
 
@@ -34,18 +35,22 @@ def convert_data(input_path, output_path):
 
     read(input_path)
     # load input data
-    if input_ext == ".csv":
-        import pandas as pd
+    if input_ext in (".csv", ".npy", ".npz"):
+        try:
+            if input_ext == ".csv":
+                import pandas as pd
 
-        df = pd.read_csv(input_path)
-        data = {"X": df.values}
-        logger.info(f"Loaded CSV with shape {df.shape}")
-    elif input_ext == ".npy":
-        data = {"X": np.load(input_path)}
-        logger.info(f"Loaded NumPy array with shape {data['X'].shape}")
-    elif input_ext == ".npz":
-        data = dict(np.load(input_path))
-        logger.info(f"Loaded NumPy archive with keys: {list(data.keys())}")
+                df = pd.read_csv(input_path)
+                data = {"X": df.values}
+                logger.info(f"Loaded CSV with shape {df.shape}")
+            elif input_ext == ".npy":
+                data = {"X": np.load(input_path)}
+                logger.info(f"Loaded NumPy array with shape {data['X'].shape}")
+            elif input_ext == ".npz":
+                data = dict(np.load(input_path))
+                logger.info(f"Loaded NumPy archive with keys: {list(data.keys())}")
+        except (ValueError, EOFError, BadZipFile) as error:
+            invalid(input_ext[1:], message=f"Cannot read {input_ext} input: {error}")
     elif input_ext == ".pkl":
         from ....data.saving.pickle import _load, pickle_load
 

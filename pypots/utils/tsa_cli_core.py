@@ -396,7 +396,8 @@ def from_error(error, origin, *, message=None, target=None, category=None, sever
         category,
         getattr(error, "diagnostic_message", None) or message or str(error) or type(error).__name__,
         severity=severity or getattr(error, "severity", None) or "error",
-        reason=getattr(error, "reason", None),
+        # Python's own UnicodeError has a `reason` too, a text that is no reason code.
+        reason=getattr(error, "reason", None) if carries_contract(error) else None,
         target=target or getattr(error, "target", None),
         protects=getattr(error, "protects", None),
         fix=getattr(error, "fix", None) if owned else None,
