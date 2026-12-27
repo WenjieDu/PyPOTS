@@ -861,8 +861,8 @@ still affect measured epochs. A later
 ``select`` can use the estimate directory. Use ``--input_variants targets`` to run
 just the target-only variant and ``--input_variants full`` to run just the full
 variant. For a newly declared known-future plan, ``--input_variants scheduled``
-uses a versioned per-model schedule: DLinear, TEFN, FITS and SegRNN use
-``targets_only``; ModernTCN uses ``full`` and keeps
+uses a versioned per-model schedule: DLinear, TEFN, FITS, SegRNN, FiLM and
+MixLinear use ``targets_only``; ModernTCN uses ``full`` and keeps
 ``apply_nonstationary_norm`` on. Other included models retain both variants. The schedule is bound
 to the estimate and selection; reuse it and the same configs on resume.
 This scheduled path uses frozen overrides, not tuning. The default

@@ -8,8 +8,7 @@ import re
 
 from ...utils.refusals import refusal
 
-_LOCAL = {"DLinear", "TEFN", "FITS", "SegRNN"}
-_CHANNELWISE = _LOCAL | {"FiLM", "MixLinear"}
+_CHANNELWISE = {"DLinear", "TEFN", "FITS", "SegRNN", "FiLM", "MixLinear"}
 _UNSUPPORTED = {"BTTF", "CSDI", "LIFTS", "TSICL"}
 _SCHEDULE = ("variant_schedule_version", "variant_schedule", "candidate_order")
 
@@ -104,7 +103,7 @@ def forecast_variant_schedule(candidates):
     for name in candidates:
         if not isinstance(name, str) or not name.isidentifier() or name in schedule:
             raise _invalid("Use each model name once in the forecast schedule.")
-        if name in _LOCAL:
+        if name in _CHANNELWISE:
             schedule[name] = ["targets_only"]
         elif name == "ModernTCN":
             schedule[name] = ["full"]

@@ -152,6 +152,11 @@ def _check_modern_tcn_path(config, monkeypatch):
     assert not np.allclose(predictions[1], predictions[2])
 
 
+def test_schedule_leaves_out_inputs_that_cannot_act():
+    schedule = backtest.forecast_variant_schedule(["MixLinear", "FiLM", "TimesNet"])
+    assert schedule == {"MixLinear": ["targets_only"], "FiLM": ["targets_only"], "TimesNet": ["full", "targets_only"]}
+
+
 def test_schedule_across_apis(known, tmp_path, monkeypatch):
     from pypots.forecasting.backtest.inputs import check_estimate_schedule
     from pypots.forecasting.backtest.status import run_status
