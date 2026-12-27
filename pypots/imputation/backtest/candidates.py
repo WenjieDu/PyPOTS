@@ -11,8 +11,8 @@ from pypots.utils.refusals import ineligible_model, invalid_overrides, refusal
 from ...cli.workflows.model_registry import (
     filter_model_kwargs,
     get_model_class,
-    get_optimizer_class,
     instantiate_candidate,
+    resolve_optimizer,
 )
 from ...forecasting.backtest.budget import capped_epochs
 from ...forecasting.backtest.configuration import DEFAULT_EPOCHS, DEFAULT_PATIENCE
@@ -87,8 +87,8 @@ def build_model(cls, params, device, seed, seconds=None):
     kwargs = dict(params, device=device, saving_path=None, model_saving_strategy=None, training_time_limit=seconds)
     optimizer = kwargs.get("optimizer")
     if optimizer is not None:
-        optimizer = dict(optimizer)
-        kwargs["optimizer"] = get_optimizer_class(optimizer.pop("name", "Adam"))(**optimizer)
+        optimizer_class, options = resolve_optimizer(optimizer, "optimizer")
+        kwargs["optimizer"] = optimizer_class(**options)
     if kwargs.get("training_loss") is None:
         kwargs.pop("training_loss", None)
     if kwargs.get("optimizer") is None:

@@ -15,8 +15,8 @@ import torch
 from ...cli.workflows.model_registry import (
     filter_model_kwargs,
     get_model_class,
-    get_optimizer_class,
     instantiate_candidate,
+    resolve_optimizer,
 )
 from ...model_recommendation import recommend_hyperparams
 from ...utils.devices import (
@@ -156,15 +156,8 @@ def build_candidate(name, config, data, device, seed, max_epochs=None):
             params["patience"] = min(patience, params["epochs"])
     optimizer = params.pop("optimizer", None)
     if optimizer is not None:
-        if not isinstance(optimizer, dict):
-            raise refusal(
-                ValueError("Set optimizer to a mapping with a name and constructor parameters."),
-                "CONFIGURATION_INVALID",
-                variant="correct",
-                details={"field": "optimizer", "check": "mapping"},
-            )
-        optimizer = dict(optimizer)
-        params["optimizer"] = get_optimizer_class(optimizer.pop("name", "Adam"))(**optimizer)
+        optimizer_class, options = resolve_optimizer(optimizer, "optimizer")
+        params["optimizer"] = optimizer_class(**options)
     params.update(device=device, saving_path=None, model_saving_strategy=None)
     set_random_seed(seed)
     return instantiate_candidate(model_class, filter_model_kwargs(model_class, params, strict=True))

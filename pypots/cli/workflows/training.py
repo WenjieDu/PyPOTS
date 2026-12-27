@@ -8,7 +8,7 @@ from pathlib import Path
 
 import click
 
-from pypots.utils._model_registry import check_constructor
+from pypots.utils._model_registry import check_constructor, resolve_optimizer
 from pypots.utils.refusals import refusal
 
 from ..agent_contract import publish
@@ -18,7 +18,7 @@ from ..training_records import bad, check_h5, require_model
 from ..training_records import config as load_config
 from .composition import resolve_model_spec
 from .configuration import merge_config_with_overrides
-from .model_registry import get_optimizer_class, load_user_model_class
+from .model_registry import load_user_model_class
 
 
 def run_training(
@@ -96,12 +96,9 @@ def run_training(
     optimizer_config = training_config.get("optimizer", None)
     optimizer = None
     if optimizer_config is not None:
-        optimizer_name = optimizer_config.get("name", "Adam")
-        optimizer_cls = get_optimizer_class(optimizer_name)
-        # Extract optimizer kwargs (everything except 'name')
-        optimizer_kwargs = {k: v for k, v in optimizer_config.items() if k != "name"}
+        optimizer_cls, optimizer_kwargs = resolve_optimizer(optimizer_config)
         optimizer = optimizer_cls(**optimizer_kwargs)
-        logger.info(f"Using optimizer: {optimizer_name}")
+        logger.info(f"Using optimizer: {optimizer_cls.__name__}")
 
     # Step 6: Build model constructor kwargs from config
     # Apply training params

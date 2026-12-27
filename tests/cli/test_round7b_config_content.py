@@ -96,7 +96,6 @@ def test_config_reader_coverage():
         "cli/workflows/training.py": 2,
         "compose/checkpoint.py": 2,
         "compose/model.py": 2,
-        "forecasting/backtest/candidates.py": 1,
         "forecasting/backtest/configuration.py": 4,
         "forecasting/backtest/inputs.py": 1,
         "utils/probe.py": 3,

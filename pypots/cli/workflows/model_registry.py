@@ -19,6 +19,7 @@ from ...utils._model_registry import (  # noqa: F401
     get_model_class,
     get_optimizer_class,
     list_available_models,
+    resolve_optimizer,
 )
 
 

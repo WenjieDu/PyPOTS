@@ -106,6 +106,16 @@ def get_optimizer_class(optimizer_name: str):
     return getattr(module, class_name)
 
 
+def resolve_optimizer(config, field="training.optimizer"):
+    """Return the optimizer class and the options that a configuration names."""
+    if not isinstance(config, dict):
+        raise invalid_config(field, f"Set {field} to a mapping with a name and constructor parameters.")
+    options = {k: v for k, v in config.items() if k != "name"}
+    optimizer_class = get_optimizer_class(config.get("name", "Adam"))
+    check_constructor(optimizer_class, options, field)
+    return optimizer_class, options
+
+
 def list_available_models(task: str | None = None) -> dict:
     """List available model names, optionally filtered by task.
 
@@ -122,7 +132,8 @@ def list_available_models(task: str | None = None) -> dict:
     tasks_to_list = [task] if task else SUPPORTED_TASKS
     result = {}
     for t in tasks_to_list:
-        assert t in SUPPORTED_TASKS, f"Unknown task '{t}'. Supported tasks: {SUPPORTED_TASKS}"
+        if t not in SUPPORTED_TASKS:
+            raise invalid_config("task", f"Unknown task '{t}'. Supported tasks: {SUPPORTED_TASKS}")
         module_path = TASK_MODULES[t]
         try:
             module = import_module(module_path)

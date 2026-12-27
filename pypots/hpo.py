@@ -12,7 +12,7 @@ from threading import current_thread, main_thread
 from time import monotonic
 from typing import Any
 
-from pypots.utils._model_registry import check_constructor, get_model_class, get_optimizer_class
+from pypots.utils._model_registry import check_constructor, get_model_class, resolve_optimizer
 from pypots.utils.refusals import invalid_config, refusal
 
 # Mapping from config sampler names to Optuna sampler classes
@@ -134,9 +134,8 @@ def _create_pruner(pruner_name: str):
     import optuna
 
     if pruner_name not in _PRUNER_MAPPING:
-        raise invalid_config(
-            "tuner.pruner", f"Unknown pruner '{pruner_name}'. Supported pruners: {list(_PRUNER_MAPPING)}"
-        )
+        supported = [name for name in _PRUNER_MAPPING if name != "PercentilePruner"]
+        raise invalid_config("tuner.pruner", f"Unknown pruner '{pruner_name}'. Supported pruners: {supported}")
     if pruner_name == "PercentilePruner":
         raise invalid_config(
             "tuner.pruner", "PercentilePruner needs a percentile. Choose another pruner such as MedianPruner."
@@ -370,8 +369,7 @@ def optimize(
             kwargs = {**fixed, **{name: value for name, value in params.items() if name != "lr"}}
             sampled_lr = params.get("lr")
             if sampled_lr is not None or optimizer_config is not None:
-                opt_kwargs = dict(optimizer_config or {})
-                opt_class = get_optimizer_class(opt_kwargs.pop("name", "Adam"))
+                opt_class, opt_kwargs = resolve_optimizer({} if optimizer_config is None else optimizer_config)
                 if sampled_lr is not None:
                     opt_kwargs = {"lr": sampled_lr}
                 kwargs.update({name: opt_class(**opt_kwargs) for name in optimizer_names})

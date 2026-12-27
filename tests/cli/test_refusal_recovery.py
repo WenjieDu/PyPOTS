@@ -146,6 +146,8 @@ def test_no_predictions(tmp_path):
     "command,update,field",
     [
         ("train", {"training": {"optimizer": {"name": "adam"}}}, "training.optimizer.name"),
+        ("train", {"training": {"optimizer": {"learning_rate": 0.1}}}, "training.optimizer"),
+        ("train", {"training": {"optimizer": "Adam"}}, "training.optimizer"),
         ("train", {"task": "IMPUTATION"}, "task"),
         ("train", {"task": None}, "task"),
         ("train", {"model": {}}, "model.name"),
@@ -169,6 +171,14 @@ def test_no_predictions(tmp_path):
         ("hpo", {"tuner": {"pruner": "median"}}, "tuner.pruner"),
         ("hpo", {"tuner": {"pruner": "PercentilePruner"}}, "tuner.pruner"),
         ("hpo", {"training": {"optimizer": {"name": "adam"}}}, "training.optimizer.name"),
+        (
+            "hpo",
+            {
+                "training": {"optimizer": {"learning_rate": 0.1}},
+                "search_space": {"n_layers": {"type": "categorical", "choices": [1]}},
+            },
+            "training.optimizer",
+        ),
         ("hpo", {}, "model"),
     ],
 )
