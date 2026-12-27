@@ -257,10 +257,25 @@ def _no_links(*args):
     raise OSError(errno.EINVAL, "The parameter is incorrect")  # exFAT on Windows
 
 
+class _ByDescriptor:
+    st_ctime_ns = 0  # Windows gives another time by descriptor than by path since Python 3.12.
+
+    def __init__(self, info):
+        self._info = info
+
+    def __getattr__(self, name):
+        return getattr(self._info, name)
+
+
 @pytest.fixture
 def windows(monkeypatch):
-    """Refuse to remove or replace a file that this process holds open, as Windows does."""
+    """Refuse to remove or replace a file that this process holds open, and answer `fstat`, as Windows does."""
+    from pypots.cli import model_payloads
     from pypots.utils import checkpoint
+
+    fstat = os.fstat
+    monkeypatch.setattr(os, "fstat", lambda fd: _ByDescriptor(fstat(fd)))
+    monkeypatch.setattr(model_payloads, "_WINDOWS", True)
 
     def strict(operation):
         def call(file, *args, **kwargs):

@@ -8,6 +8,8 @@ from ..utils.tsa_cli_core import encode
 from .agent_contract import _active
 from .backtest.payloads import _details, path
 
+_WINDOWS = os.name == "nt"
+
 
 def capabilities(values):
     return [{"capability": key, **item} for key, item in values.items()]
@@ -123,11 +125,10 @@ def matches_file(file, original):
         current = os.stat(file)
     except OSError:
         return False
-    return os.path.samestat(original, current) and (original.st_size, original.st_mtime_ns, original.st_ctime_ns) == (
-        current.st_size,
-        current.st_mtime_ns,
-        current.st_ctime_ns,
-    )
+    # `original` was read by descriptor. Since Python 3.12, `st_ctime` on Windows is the last change by descriptor and
+    # the creation by path.
+    fields = ("st_size", "st_mtime_ns") if _WINDOWS else ("st_size", "st_mtime_ns", "st_ctime_ns")
+    return os.path.samestat(original, current) and all(getattr(original, f) == getattr(current, f) for f in fields)
 
 
 def config_artifacts(response):
