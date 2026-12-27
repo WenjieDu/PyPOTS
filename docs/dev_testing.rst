@@ -309,7 +309,8 @@ The CI workflows currently perform these core checks:
    wheel and run six public synthetic-data examples outside the source checkout,
    then reinstall the sdist and check the installed CLI.
 4. Nightly compatibility: Linux Python 3.10–3.14 full tests and representative
-   macOS ARM64/Windows installed-package smoke tests. Scheduled runs check dev.
+   macOS ARM64/Windows installed-package smoke tests. The Windows job
+   also runs the tests of the commands, the data and the utilities. Scheduled runs check dev.
 5. Weekly examples: offline and pretrained-weight examples run in separate jobs;
    either job fails on an example error. Manual dispatch tests the selected ref.
 

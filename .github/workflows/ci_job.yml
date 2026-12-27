@@ -50,6 +50,10 @@ jobs:
             PIP_INDEX_URL: https://pypi.org/simple
 
         steps:
+            - name: Check out files byte for byte
+              if: runner.os == 'Windows'
+              run: git config --global core.autocrlf false
+
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ inputs.checkout-ref }}
@@ -106,6 +110,17 @@ jobs:
               env:
                   SUITE: ${{ inputs.suite }}
               run: python scripts/ci_pipeline.py examples --scope "$SUITE" --output "$RUNNER_TEMP/pypots-ci"
+
+            - name: Test the commands on Windows
+              if: inputs.suite == 'smoke' && runner.os == 'Windows'
+              env:
+                TSA_CONFORMANCE_STRICT: "1"
+                # Windows keeps its own default encoding, as users have it.
+                PYTHONUTF8: '0'
+              run: |
+                  PYTHONUTF8=1 python tests/global_test_config.py
+                  python -m pytest -q -rfE --tb=short tests/cli/*.py tests/base/*.py tests/data/*.py tests/utils/*.py \
+                      --junitxml="$RUNNER_TEMP/pypots-ci/pytest.xml"
 
             - name: Submit coverage to Coveralls
               if: inputs.coverage && success()
