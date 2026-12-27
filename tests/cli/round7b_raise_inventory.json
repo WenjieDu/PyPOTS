@@ -1584,6 +1584,9 @@
     ["plot_anomalies", "ValueError", "none", 3]
   ],
   "utils/visual/attention_map.py": [],
+  "utils/visual/classification.py": [
+    ["plot_confusion_matrix", "ValueError", "none", 3]
+  ],
   "utils/visual/clustering.py": [
     ["plot_cluster_means", "ValueError", "none", 1],
     ["plot_clusters", "ValueError", "none", 1]

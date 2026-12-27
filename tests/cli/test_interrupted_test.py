@@ -42,6 +42,12 @@ def _test(task, *args):
     return _command(task, "test", "--run", RUN, *(args or options))
 
 
+@pytest.fixture(autouse=True)
+def _replace_through_os(monkeypatch):
+    """Python 3.10 binds os.replace when it imports pathlib, so Path.replace would miss the patched one."""
+    monkeypatch.setattr(Path, "replace", lambda self, target: Path(os.replace(self, target) or target))
+
+
 def _kill(task, monkeypatch, count, *, committed=False, exploratory=False):
     """Stop before the next private write, digest replacement, publication move or close."""
     replace = os.replace
