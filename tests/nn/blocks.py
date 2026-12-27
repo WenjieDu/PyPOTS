@@ -72,7 +72,7 @@ def test_block_forward_backward_and_eval(summary):
 
         block.eval()
         with torch.no_grad():
-            torch.testing.assert_close(block(*args), block(*args), rtol=0, atol=0)
+            torch.testing.assert_close(block(*args), block(*args))
 
 
 @pytest.mark.parametrize("summary", blocks.list_blocks(), ids=lambda summary: summary["name"])

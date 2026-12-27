@@ -66,7 +66,8 @@ def test_legacy_test_ledger(tmp_path, monkeypatch):
         legacy = load_child((root / f"legacy-{verb}.json").read_bytes())
         assert "payloads" not in legacy and legacy["command"] == f"backtest {verb}"
         assert legacy["status"] == ("error" if verb == "test" else "ok")
-    assert hashes(root) == before
+    lock = "backtest/.lock"  # Windows removes the lock file when it is released
+    assert {**hashes(root), lock: before[lock]} == before
     source = root / "x.csv"
     source.write_bytes(b"X" + source.read_bytes()[1:])
     with pytest.raises(ValueError, match="source|Source"):

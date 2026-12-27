@@ -143,7 +143,8 @@ def test_model_training_time_limit(tuning_data, timeout):
     if timeout is None:
         assert limits == [300, 300]
     else:
-        assert all(0 < limit < timeout for limit in limits)
+        # The clock of Windows may not have moved yet.
+        assert all(0 < limit <= timeout for limit in limits)
 
 
 @pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="requires a POSIX interval timer")
