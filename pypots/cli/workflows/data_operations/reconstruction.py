@@ -139,21 +139,17 @@ def reconstruct_data(predictions, registry_path, output_path, key, source_csv):
         verify_source(source_csv, read_source, registry.source_sha256)
         parent = os.path.dirname(os.path.abspath(output_path))
         os.makedirs(parent, exist_ok=True)
-        temporary = None
+        # Not `tempfile`, which would make the table readable for its owner only.
+        temporary = os.path.join(parent, f".pypots-{secrets.token_hex(8)}")
         try:
-            # `tempfile` would make the table readable for its owner only.
-            with writer(
-                open(os.path.join(parent, f".pypots-{secrets.token_hex(8)}"), "x", encoding="utf-8"), output_path
-            ) as stream:
-                temporary = stream.name
+            with open(temporary, "x", encoding="utf-8") as stream:
                 output_df.to_csv(stream, index=False)
-                stream.flush()
-                os.link(temporary, output_path)
-                os.unlink(temporary)
-                temporary = None
+            os.link(temporary, output_path)
         finally:
-            if temporary:
+            if os.path.exists(temporary):
                 os.unlink(temporary)
+        with writer(open(output_path, "rb"), output_path):
+            pass  # Recorded once it is published: Windows does not remove an open file.
         logger.info(f"Semantic imputation CSV saved: {output_path}")
         return
     logger.warning(

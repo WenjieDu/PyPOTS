@@ -113,6 +113,7 @@ def verify_checkpoint_integrity(path, metadata):
 
 
 _saved = ContextVar("checkpoint_saved", default=None)
+_WINDOWS = os.name == "nt"
 _EXTRA_TENSOR_PREFIX = "__extra__/"
 
 
@@ -190,8 +191,9 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
         _seal_payload(temp_path, marker, metadata["state"]["tensor_size_bytes"])
         if observer:
             record = observer(path)
-            # Keep the published inode through unlink, which changes its ctime.
-            handle = os.open(temp_path, os.O_RDONLY)
+            if not _WINDOWS:  # It neither replaces nor removes an open file.
+                # Keep the published inode through unlink, which changes its ctime.
+                handle = os.open(temp_path, os.O_RDONLY)
         if overwrite:
             os.replace(temp_path, path)
         else:
@@ -206,7 +208,7 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
                 try:
                     with os.fdopen(fd, "wb") as output, open(temp_path, "rb") as source:
                         shutil.copyfileobj(source, output)
-                        if observer:
+                        if handle is not None:
                             output.flush()
                             duplicate = os.dup(output.fileno())
                             os.close(handle)
@@ -226,6 +228,8 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
                         record(os.fstat(handle))
                 finally:
                     os.close(handle)
+            elif published and observer:
+                record(os.stat(path))
 
 
 def load_checkpoint(path, *, trusted_legacy=False):

@@ -1,7 +1,9 @@
 """Data command presentations and current-file evidence through the contract root."""
 
+import errno
 import hashlib
 import json
+import os
 import pickle
 from functools import partial
 from pathlib import Path
@@ -249,6 +251,63 @@ def test_data_payload(tmp_path, monkeypatch, case, transport):
         from golden_index import assert_golden
 
         assert_golden(golden, doc)
+
+
+@pytest.fixture
+def windows(monkeypatch):
+    """Refuse to remove or replace a file that this process holds open, as Windows does."""
+    from pypots.utils import checkpoint
+
+    def strict(operation):
+        def call(file, *args, **kwargs):
+            info = os.stat(file)
+            for fd in range(3, 256):
+                try:
+                    held = os.path.samestat(info, os.fstat(fd))
+                except OSError:
+                    continue
+                if held:
+                    raise PermissionError(errno.EACCES, "The file is used by another process", str(file))
+            return operation(file, *args, **kwargs)
+
+        return call
+
+    for name in ("unlink", "replace"):
+        monkeypatch.setattr(os, name, strict(getattr(os, name)))
+    monkeypatch.setattr(checkpoint, "_WINDOWS", True)
+
+
+def test_windows_exports_a_table(tmp_path, monkeypatch, windows):
+    monkeypatch.chdir(tmp_path)
+    _fixtures("semantic", "reconstruct")
+    before = set(tmp_path.iterdir())
+    doc = run_payload(["data", *CASES["semantic"].split(), "--json"], "in-process", "")
+    assert doc["status"] == "ok", doc
+    _check_files("semantic", doc["data"])
+    assert {file.name for file in set(tmp_path.iterdir()) - before} == {"result.csv"}
+
+
+@pytest.mark.parametrize("links", [True, False])
+@pytest.mark.parametrize("overwrite", [True, False])
+def test_windows_saves_and_records_a_model(tmp_path, monkeypatch, windows, overwrite, links):
+    import torch
+
+    from pypots.utils import checkpoint
+
+    def no_links(*args):
+        raise OSError(errno.EPERM, "no links")
+
+    if not links:
+        monkeypatch.setattr(os, "link", no_links)
+    path, recorded = tmp_path / "model.pypots", []
+    token = checkpoint._saved.set(lambda file: recorded.append)
+    try:
+        checkpoint.save_checkpoint(path, {"model_state_dict": {"w": torch.ones(2)}}, overwrite=overwrite)
+    finally:
+        checkpoint._saved.reset(token)
+    (info,) = recorded
+    assert os.path.samestat(info, path.stat())
+    assert list(tmp_path.iterdir()) == [path]
 
 
 def test_controls(monkeypatch):
