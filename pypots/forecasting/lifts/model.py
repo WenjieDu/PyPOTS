@@ -18,6 +18,11 @@ from .core import _LIFTS
 class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     """Latent-driven Imputation and Forecasting in Time Series :cite:`wu2026lifts`.
 
+    From the original paper: LIFTS jointly models complete trajectories and their observation masks with a shared
+    latent dynamic process. A forward filtering mechanism estimates latent states and generates forecasts. A
+    backward smoothing mechanism generates conditional multiple imputations, with training based on a masked energy
+    score and self-masking.
+
     Parameters
     ----------
     n_steps, n_features : int
@@ -46,6 +51,9 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     batch_size, epochs, patience : int
         Training batch size and epoch count. Original LIFTS runs all epochs;
         patience is retained for API compatibility and does not stop training.
+    training_time_limit : int, optional
+        Wall-clock training limit in seconds, checked after every epoch. Once reached, training stops and the
+        best eligible checkpoint so far is kept (or the lowest-loss epoch if none is eligible yet). None disables it.
     validation_metric : Criterion or type
         Retained for API compatibility; checkpoints follow original training loss.
     optimizer : Optimizer or type

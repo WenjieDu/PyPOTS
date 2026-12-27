@@ -36,11 +36,12 @@ class PatchtstEncoder(nn.Module):
             attn_dropout,
         )
 
-    def forward(self, x, attn_mask=None):
+    def forward(self, x, attn_mask=None, *, n_features=None):
 
         enc_out, attns = self.encoder(x, attn_mask)
 
-        enc_out = enc_out.reshape(-1, self.d_model, enc_out.shape[-2], enc_out.shape[-1])
-        # [bz, d_model, d_model, n_patches] ->  [bz, d_model, n_patches, d_model]
+        n_features = self.d_model if n_features is None else n_features
+        enc_out = enc_out.reshape(-1, n_features, enc_out.shape[-2], enc_out.shape[-1])
+        # [bz, n_features, n_patches, d_model] -> [bz, n_features, d_model, n_patches]
         enc_out = enc_out.permute(0, 1, 3, 2)
         return enc_out, attns

@@ -21,6 +21,10 @@ from ..base import BaseNNDetector
 class ETSformer(BaseNNDetector):
     """The PyTorch implementation of the ETSformer model for the anomaly detection task.
 
+    From the original paper: ETSformer integrates exponential smoothing principles into a forecasting Transformer.
+    The encoder extracts level, growth and seasonal components with exponential smoothing attention and frequency
+    attention. The decoder extrapolates the components and combines them to form the forecast.
+
     ETSformer is originally proposed by Woo et al. in :cite:`woo2023etsformer`.
 
     Parameters
@@ -70,6 +74,10 @@ class ETSformer(BaseNNDetector):
     patience : int, optional
         Number of epochs to wait for improvement before triggering early stopping.
 
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     training_loss : Criterion or type, optional
         Loss function used during training. Defaults to MAE.
 
@@ -112,6 +120,7 @@ class ETSformer(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -128,6 +137,7 @@ class ETSformer(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

@@ -19,6 +19,10 @@ from .core import _iTransformer
 class iTransformer(BaseNNClassifier):
     """The PyTorch implementation of the iTransformer classification model :cite:`liu2024itransformer`.
 
+    From the original paper: iTransformer embeds the history of each variate as a token rather than embedding time
+    points as tokens. Attention models relations among variates, while feed-forward networks learn temporal
+    representations within tokens. A projection maps each token to its forecast horizon.
+
     Parameters
     ----------
     n_steps :
@@ -69,6 +73,10 @@ class iTransformer(BaseNNClassifier):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -126,6 +134,7 @@ class iTransformer(BaseNNClassifier):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = CrossEntropy,
         validation_metric: Criterion | type = CrossEntropy,
         optimizer: Optimizer | type = Adam,
@@ -140,6 +149,7 @@ class iTransformer(BaseNNClassifier):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             training_loss=training_loss,
             validation_metric=validation_metric,
             num_workers=num_workers,

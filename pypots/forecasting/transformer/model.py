@@ -18,6 +18,11 @@ from .core import _Transformer
 class Transformer(BaseNNForecaster):
     """The PyTorch implementation of the Transformer model :cite:`vaswani2017Transformer`.
 
+    From the original paper: The Transformer is an encoder-decoder architecture for sequence transduction. It
+    replaces recurrent processing with self-attention and uses positional encoding to represent token order.
+    Encoder-decoder attention connects the source representation to an autoregressive decoder for machine
+    translation.
+
     Parameters
     ----------
     n_steps :
@@ -30,7 +35,8 @@ class Transformer(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. The decoder output is projected to ``n_pred_features`` outputs
+        (``c_out`` in the original), so the other input channels can affect the target forecasts.
 
     n_encoder_layers :
         The number of layers in the Transformer encoder.
@@ -74,6 +80,10 @@ class Transformer(BaseNNForecaster):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -133,6 +143,7 @@ class Transformer(BaseNNForecaster):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MSE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -148,6 +159,7 @@ class Transformer(BaseNNForecaster):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

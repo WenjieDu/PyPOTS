@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
 from ...nn.modules.loss import MAE, MSE, Criterion
+from ...nn.modules.moment import MOMENT_CHECKPOINTS
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ..base import BaseNNImputer
@@ -20,6 +21,11 @@ from .core import _MOMENT
 
 class MOMENT(BaseNNImputer):
     """The PyTorch implementation of the MOMENT model :cite:`goswami2024moment`.
+
+    From the original paper: MOMENT pretrains a family of Transformer encoders from scratch on a large collection of
+    public time series. The model uses patch embeddings and masked reconstruction to learn general representations.
+    Task-specific heads, linear probing, or zero-shot reconstruction support downstream analysis under limited
+    supervision.
 
     Parameters
     ----------
@@ -35,8 +41,11 @@ class MOMENT(BaseNNImputer):
         The stride for patch embedding.
 
     transformer_backbone :
-        The backbone of the transformer model. It has to be one of ["t5-small","t5-base","t5-large","t5-3b","t5-11b",
-        "google/flan-t5-small","google/flan-t5-base","google/flan-t5-large","google/flan-t5-xl","google/flan-t5-xxl"].
+        "AutonLab/MOMENT-1-small", "AutonLab/MOMENT-1-base" or "AutonLab/MOMENT-1-large" loads that pretrained
+        MOMENT checkpoint, as the official ``MOMENTPipeline`` does. Its 512-step context, 8-step patches and encoder
+        dimensions then replace the architecture arguments, and every channel is processed independently. A T5
+        or FLAN-T5 identifier keeps the legacy architecture: a T5 encoder with newly initialized time-series
+        layers, built from the supplied architecture arguments.
 
     transformer_type :
         The type of the transformer model. It has to be one of ["encoder_only","decoder_only","encoder_decoder"].
@@ -48,7 +57,7 @@ class MOMENT(BaseNNImputer):
         The hidden size of the feed-forward network.
 
     d_model :
-        The hidden size of the model backbone.
+        The patch embedding and encoder width in the legacy MOMENT path.
 
     d_ffn :
         The hidden size of the feed-forward network .
@@ -87,6 +96,10 @@ class MOMENT(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -150,6 +163,7 @@ class MOMENT(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -165,6 +179,7 @@ class MOMENT(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             enable_amp=True,
@@ -260,6 +275,15 @@ class MOMENT(BaseNNImputer):
         val_set: dict | str | None = None,
         file_type: str = "hdf5",
     ) -> None:
+        if self.transformer_backbone in MOMENT_CHECKPOINTS:
+            if self.finetuning_mode == "zero-shot":
+                raise ValueError("Use predict() for zero-shot MOMENT reconstruction, or select a fine-tuning mode.")
+            patch_size = getattr(self.model, "module", self.model).backbone.patch_size
+            if not 0 < self.mask_ratio <= 1 or self.mask_ratio * (self.n_steps // patch_size) < 1:
+                raise ValueError(
+                    "MOMENT fine-tuning requires enough history and a mask_ratio that hides a complete patch."
+                )
+
         # Step 1: wrap the input data with classes Dataset and DataLoader
         train_dataset = DatasetForSAITS(train_set, return_X_ori=False, return_y=False, file_type=file_type)
         train_dataloader = DataLoader(

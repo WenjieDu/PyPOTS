@@ -72,8 +72,9 @@ class _TimeLLM(ModelCore):
 
         # TimeLLM processing
         forecasting_result = self.backbone(X, missing_mask)
-        # the raw output has length = n_steps+n_pred_steps, we only need the last n_pred_steps
-        forecasting_result = forecasting_result[:, -self.n_pred_steps :]
+        # the raw output covers n_steps + n_pred_steps steps of every input channel; keep the forecast horizon and the
+        # leading n_pred_features channels, which hold the targets
+        forecasting_result = forecasting_result[:, -self.n_pred_steps :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

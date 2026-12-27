@@ -9,7 +9,7 @@ from torch import nn
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
 from ...nn.modules.patchtst import PatchEmbedding, PatchtstEncoder, PredictionHead
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
 
 
 class _PatchTST(ModelCore):
@@ -33,8 +33,6 @@ class _PatchTST(ModelCore):
     ):
         super().__init__()
 
-        self.n_steps = n_steps
-        self.d_model = d_model
         self.n_layers = n_layers
         self.training_loss = training_loss
         if validation_metric.__class__.__name__ == "Criterion":
@@ -47,7 +45,7 @@ class _PatchTST(ModelCore):
         n_patches = int((n_steps - patch_size) / patch_stride + 2)  # number of patches
         padding = patch_stride
 
-        self.saits_embedding = SaitsEmbedding(n_features * 2, d_model, with_pos=False)
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
         self.patch_embedding = PatchEmbedding(d_model, patch_size, patch_stride, padding, dropout)
         self.encoder = PatchtstEncoder(
             n_layers,
@@ -60,7 +58,7 @@ class _PatchTST(ModelCore):
             attn_dropout,
         )
         self.head = PredictionHead(d_model, n_patches, n_steps, dropout)
-        self.projection = nn.Linear(d_model * n_steps, n_classes)
+        self.projection = nn.Linear(n_features * n_steps, n_classes)
 
     def forward(
         self,
@@ -71,15 +69,15 @@ class _PatchTST(ModelCore):
         input_X = self.saits_embedding(X, missing_mask)
 
         # do patch  embedding
-        enc_out = self.patch_embedding(input_X.permute(0, 2, 1))  # [bz * d_model, n_patches, d_model]
+        enc_out = self.patch_embedding(input_X.permute(0, 2, 1))  # [bz * n_features, n_patches, d_model]
 
         # PatchTST encoder processing
-        enc_out, _attns = self.encoder(enc_out)
+        enc_out, _attns = self.encoder(enc_out, n_features=X.shape[-1])
 
         # project back the original data space
-        dec_out = self.head(enc_out)  # [bz, n_steps, d_model]
+        dec_out = self.head(enc_out)  # [bz, n_steps, n_features]
 
-        logits = self.projection(dec_out.reshape(-1, self.n_steps * self.d_model))
+        logits = self.projection(dec_out.flatten(start_dim=1))
 
         classification_proba = torch.softmax(logits, dim=1)
 

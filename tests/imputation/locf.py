@@ -96,6 +96,14 @@ class TestLOCF(unittest.TestCase):
         logger.info(f"LOCF (nan) still have {num_of_missing} missing values.")
 
     @pytest.mark.xdist_group(name="imputation-locf")
+    def test_1_backward_output_and_list_input(self):
+        X = np.array([[[np.nan, 5], [2, np.nan], [np.nan, 7]]])
+        expected = torch.tensor([[[2, 5], [2, 5], [2, 7]]], dtype=torch.float64)
+        for data in (X, X.tolist()):
+            imputation = self.locf_backward.predict({"X": data})["imputation"]
+            torch.testing.assert_close(torch.from_numpy(imputation), expected, rtol=0, atol=0)
+
+    @pytest.mark.xdist_group(name="imputation-locf")
     def test_4_lazy_loading(self):
         self.locf_backward.fit(GENERAL_H5_TRAIN_SET_PATH, GENERAL_H5_VAL_SET_PATH)
         imputation_results = self.locf_backward.predict(GENERAL_H5_TEST_SET_PATH)
@@ -142,13 +150,25 @@ def test_torch_device(strategy, dtype, device):
     if strategy == "zero":
         expected = torch.nan_to_num(expected)
     elif strategy in ["backward", "median"]:
-        # Both first observations and the existing lower-middle medians are 2, 6.
-        expected[:, :, 0] = torch.nan_to_num(expected[:, :, 0], nan=2)
-        expected[:, :, 1] = torch.nan_to_num(expected[:, :, 1], nan=6)
+        # The first observations are 2, 6; the medians of the filled columns [2, 2, 4, 4] and [6, 6, 6] are 3, 6.
+        first_fill = (2, 6) if strategy == "backward" else (3, 6)
+        expected[:, :, 0] = torch.nan_to_num(expected[:, :, 0], nan=first_fill[0])
+        expected[:, :, 1] = torch.nan_to_num(expected[:, :, 1], nan=first_fill[1])
         expected[:, :, 2] = 0
     actual = LOCF(first_step_imputation=strategy).predict({"X": X})["imputation"]
     torch.testing.assert_close(actual, expected, rtol=0, atol=0, equal_nan=True)
     torch.testing.assert_close(X, original, equal_nan=True)
+
+
+@pytest.mark.xdist_group(name="imputation-locf")
+def test_tensor_median_matches_numpy_for_an_even_count():
+    """The tensor path averages the two middle values like the numpy path, rather than picking the lower one."""
+    X = np.array([[[np.nan], [1.0], [2.0]]], dtype=np.float32)
+    locf = LOCF(first_step_imputation="median")
+    from_numpy = locf.predict({"X": X.copy()})["imputation"]
+    from_tensor = locf.predict({"X": torch.from_numpy(X.copy())})["imputation"]
+    assert from_numpy[0, 0, 0] == 1.5
+    np.testing.assert_array_equal(from_tensor.numpy(), from_numpy)
 
 
 if __name__ == "__main__":

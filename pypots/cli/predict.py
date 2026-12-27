@@ -20,7 +20,7 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config
     "--config",
     default=None,
     type=click.Path(exists=True),
-    help="Path to the config file used for training (recommended, needed for correct model architecture)",
+    help="Training configuration. Optional for restorable PyPOTS artifacts.",
 )
 @click.option(
     "--task",
@@ -37,10 +37,52 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config
 )
 @click.option("--device", default=None, type=str, help="Device override (e.g. 'cpu', 'cuda:0')")
 @click.option("--file_type", default="hdf5", type=str, help="Input file type for the test set (default: hdf5)")
-def predict(model_path, test_set, config, task, model, output, device, file_type):
+@click.option("--trusted-legacy", is_flag=True, help="Allow code-executing legacy deserialization; trusted files only.")
+def predict(model_path, test_set, config, task, model, output, device, file_type, trusted_legacy):
     """Execute the predict command."""
     import numpy as np
 
+    from ..utils.logging import logger
+
+    if config is None and task is None and model is None:
+        from .. import load_model
+
+        if trusted_legacy:
+            raise click.ClickException("Trusted legacy prediction requires --config or explicit --task and --model.")
+        try:
+            model_instance = load_model(model_path, device=device or "cpu")
+        except (ValueError, OSError) as error:
+            raise click.ClickException(str(error)) from error
+    else:
+        model_instance = _load_configured_model(model_path, config, task, model, device, trusted_legacy)
+
+    # Run prediction
+    logger.info(f"Running prediction on '{test_set}' (file_type={file_type})...")
+    results = model_instance.predict(test_set, file_type=file_type)
+
+    # Print a summary of results
+    logger.info("Prediction finished. Results summary:")
+    for key, value in results.items():
+        if isinstance(value, np.ndarray):
+            logger.info(f"  {key}: ndarray, shape={value.shape}, dtype={value.dtype}")
+        elif hasattr(value, "shape"):
+            logger.info(f"  {key}: {type(value).__name__}, shape={value.shape}")
+        else:
+            logger.info(f"  {key}: {type(value).__name__}, value={value}")
+
+    # Optionally save results to H5
+    if output is not None:
+        from ..data.saving.h5 import save_dict_into_h5
+
+        saving_dir = os.path.dirname(output) or "."
+        file_name = os.path.basename(output)
+        save_dict_into_h5(results, saving_dir, file_name)
+        logger.info(f"Predictions saved to '{output}'")
+
+    logger.info("Predict command completed successfully.")
+
+
+def _load_configured_model(model_path, config, task, model, device, trusted_legacy):
     from ..utils.logging import logger
 
     # Load config if provided
@@ -84,29 +126,5 @@ def predict(model_path, test_set, config, task, model, output, device, file_type
 
     # Restore the trained model from disk
     logger.info(f"Loading model from '{model_path}'...")
-    model_instance.load(model_path)
-
-    # Run prediction
-    logger.info(f"Running prediction on '{test_set}' (file_type={file_type})...")
-    results = model_instance.predict(test_set, file_type=file_type)
-
-    # Print a summary of results
-    logger.info("Prediction finished. Results summary:")
-    for key, value in results.items():
-        if isinstance(value, np.ndarray):
-            logger.info(f"  {key}: ndarray, shape={value.shape}, dtype={value.dtype}")
-        elif hasattr(value, "shape"):
-            logger.info(f"  {key}: {type(value).__name__}, shape={value.shape}")
-        else:
-            logger.info(f"  {key}: {type(value).__name__}, value={value}")
-
-    # Optionally save results to H5
-    if output is not None:
-        from ..data.saving.h5 import save_dict_into_h5
-
-        saving_dir = os.path.dirname(output) or "."
-        file_name = os.path.basename(output)
-        save_dict_into_h5(results, saving_dir, file_name)
-        logger.info(f"Predictions saved to '{output}'")
-
-    logger.info("Predict command completed successfully.")
+    model_instance.load(model_path, trusted_legacy=trusted_legacy)
+    return model_instance

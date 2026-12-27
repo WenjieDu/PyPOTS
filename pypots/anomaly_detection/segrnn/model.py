@@ -21,6 +21,12 @@ from ..base import BaseNNDetector
 class SegRNN(BaseNNDetector):
     """The PyTorch implementation of the SegRNN model :cite:`lin2026segrnn` on the anomaly detection task.
 
+    From the original paper: SegRNN adapts recurrent neural networks to long-term time series forecasting by
+    processing segments rather than individual time points. A recurrent encoder summarizes the historical sequence,
+    and a parallel decoder combines its hidden state with positional embeddings to predict future segments. The
+    model reconstructs the forecast sequence from these segments and uses a channel-independent strategy with
+    optional channel identifiers.
+
     Parameters
     ----------
     n_steps :
@@ -57,6 +63,10 @@ class SegRNN(BaseNNDetector):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -96,6 +106,7 @@ class SegRNN(BaseNNDetector):
 
     verbose :
         Whether to print out the training logs during the training process.
+
     """
 
     def __init__(
@@ -111,6 +122,7 @@ class SegRNN(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -127,6 +139,7 @@ class SegRNN(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

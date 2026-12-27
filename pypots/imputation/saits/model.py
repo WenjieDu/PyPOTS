@@ -23,6 +23,10 @@ from .data import DatasetForSAITS
 class SAITS(BaseNNImputer):
     """The PyTorch implementation of the SAITS model :cite:`du2023SAITS`.
 
+    From the original paper: SAITS imputes missing values using diagonally masked self-attention. Its architecture
+    combines representations from attention blocks using learned weights that depend on attention and missingness
+    information. The training objective jointly optimizes observed-value reconstruction and masked-value imputation.
+
     Parameters
     ----------
     n_steps :
@@ -80,6 +84,10 @@ class SAITS(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -139,6 +147,7 @@ class SAITS(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -154,6 +163,7 @@ class SAITS(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

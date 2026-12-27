@@ -8,6 +8,7 @@ Test cases for CRLI clustering model.
 import os
 import unittest
 
+import numpy as np
 import pytest
 
 from pypots.clustering import CRLI
@@ -148,6 +149,34 @@ class TestCRLI(unittest.TestCase):
         )
         logger.info(f"Lazy-loading CRLI-LSTM external_metrics: {external_metrics}")
         logger.info(f"Lazy-loading CRLI-LSTM internal_metrics: {internal_metrics}")
+
+    @pytest.mark.xdist_group(name="clustering-crli")
+    def test_5_epoch_training_loss(self):
+        # without a validation set, the training loss of each epoch alone selects the best model
+        n_batches, epochs = 2, 3
+        for saving_path in [None, os.path.join(self.saving_path, "epoch_training_loss")]:
+            crli = CRLI(
+                n_steps=DATA["n_steps"],
+                n_features=DATA["n_features"],
+                n_clusters=DATA["n_classes"],
+                n_generator_layers=2,
+                rnn_hidden_size=32,
+                batch_size=len(TRAIN_SET["X"]) // n_batches,
+                epochs=epochs,
+                saving_path=saving_path,
+                device=DEVICE,
+            )
+            batch_losses = []
+            crli.model.register_forward_hook(
+                lambda module, inputs, results, losses=batch_losses: losses.extend(
+                    [results["generation_loss"].item()] if "generation_loss" in results else []
+                )
+            )
+            crli.fit(TRAIN_SET)
+
+            epoch_losses = np.reshape(batch_losses, (epochs, n_batches)).mean(axis=1)
+            self.assertAlmostEqual(crli.best_loss, epoch_losses.min(), places=5)
+            self.assertEqual(crli.best_epoch, epoch_losses.argmin() + 1)
 
 
 if __name__ == "__main__":

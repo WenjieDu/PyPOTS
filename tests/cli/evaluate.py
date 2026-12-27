@@ -5,6 +5,7 @@ Test cases for the CLI command `pypots.cli.evaluate`.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import json
 import os
 import shutil
 import tempfile
@@ -81,6 +82,34 @@ class TestPyPOTSCLIEvaluate(unittest.TestCase):
         )
         assert result.exit_code == 0, result.output
         assert os.path.exists(output_path)
+
+    @pytest.mark.xdist_group(name="cli-evaluate")
+    def test_2_evaluate_anomaly_detection(self):
+        # detectors save flattened step-wise predictions, while the labels keep the shape [n_samples, n_steps]
+        labels = np.random.randint(0, 2, size=(50, 6))
+        pred_path = os.path.join(self.temp_dir, "anomaly_predictions.h5")
+        gt_path = os.path.join(self.temp_dir, "anomaly_ground_truth.h5")
+        output_path = os.path.join(self.temp_dir, "anomaly_results.json")
+        save_dict_into_h5({"anomaly_detection": labels.reshape(-1)}, pred_path)
+        save_dict_into_h5({"y": labels}, gt_path)
+
+        result = CliRunner().invoke(
+            evaluate,
+            [
+                "--predictions",
+                pred_path,
+                "--ground_truth",
+                gt_path,
+                "--task",
+                "anomaly_detection",
+                "--output",
+                output_path,
+            ],
+            catch_exceptions=False,
+        )
+        assert result.exit_code == 0, result.output
+        with open(output_path, encoding="utf-8") as f:
+            assert json.load(f)["f1"] == 1.0
 
 
 if __name__ == "__main__":

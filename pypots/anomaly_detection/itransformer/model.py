@@ -21,6 +21,10 @@ from ..base import BaseNNDetector
 class iTransformer(BaseNNDetector):
     """The PyTorch implementation of the iTransformer model :cite:`liu2024itransformer` for the anomaly detection task.
 
+    From the original paper: iTransformer embeds the history of each variate as a token rather than embedding time
+    points as tokens. Attention models relations among variates, while feed-forward networks learn temporal
+    representations within tokens. A projection maps each token to its forecast horizon.
+
     Parameters
     ----------
     n_steps : int
@@ -64,6 +68,10 @@ class iTransformer(BaseNNDetector):
 
     patience : int, optional
         Number of epochs to wait for improvement before triggering early stopping. Disabled if None.
+
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss : Criterion or type, optional
         Loss function used during training. Defaults to MAE.
@@ -112,6 +120,7 @@ class iTransformer(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -130,6 +139,7 @@ class iTransformer(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

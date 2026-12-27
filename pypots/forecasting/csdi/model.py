@@ -23,6 +23,11 @@ from .data import DatasetForCSDI, TestDatasetForCSDI
 class CSDI(BaseNNForecaster):
     """The PyTorch implementation of the CSDI model :cite:`tashiro2021csdi`.
 
+    From the original paper: CSDI is a conditional score-based diffusion model for imputing missing values in
+    multivariate time series. It conditions a learned denoising process on observed values and uses masks to
+    distinguish the conditioning observations from imputation targets. Temporal and feature attention capture
+    dependencies, and generated samples can be used for probabilistic or deterministic predictions.
+
     Parameters
     ----------
     n_steps :
@@ -84,6 +89,10 @@ class CSDI(BaseNNForecaster):
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
 
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     optimizer :
         The optimizer for model training.
         If not given, will use a default Adam optimizer.
@@ -137,6 +146,7 @@ class CSDI(BaseNNForecaster):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         optimizer: Optimizer | type = Adam,
         num_workers: int = 0,
         device: str | torch.device | list | None = None,
@@ -150,6 +160,7 @@ class CSDI(BaseNNForecaster):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

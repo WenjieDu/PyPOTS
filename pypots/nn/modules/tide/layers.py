@@ -32,11 +32,13 @@ class ResBlock(nn.Module):
         self.relu = nn.ReLU()
         self.ln = LayerNorm(output_dim, bias=bias)
 
-    def forward(self, x):
+    def forward(self, x, *, normalize=True):
         out = self.fc1(x)
         out = self.relu(out)
         out = self.fc2(out)
         out = self.dropout(out)
         out = out + self.fc3(x)
-        out = self.ln(out)
-        return out
+        if normalize:
+            return self.ln(out)
+        out = out * self.ln.weight
+        return out if self.ln.bias is None else out + self.ln.bias

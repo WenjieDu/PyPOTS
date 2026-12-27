@@ -10,6 +10,8 @@ import os
 
 import click
 
+from .base import safe_print
+
 TASK_CHOICES = ["imputation", "classification", "forecasting", "anomaly_detection", "clustering"]
 
 TASK_METRICS = {
@@ -82,15 +84,18 @@ def _evaluate_classification(pred_data, gt_data, metrics_to_compute):
 
     from ..nn.functional import calc_binary_classification_metrics
 
-    prob_key = "classification_proba" if "classification_proba" in pred_data else "classification"
-    assert prob_key in pred_data, (
-        f"Key 'classification' or 'classification_proba' not found in predictions file. "
-        f"Available keys: {list(pred_data.keys())}"
+    # anomaly detectors name their output "anomaly_detection", classifiers use the "classification*" keys
+    candidate_keys = ["classification_proba", "classification", "anomaly_detection"]
+    prob_key = next((key for key in candidate_keys if key in pred_data), None)
+    assert prob_key is not None, (
+        f"None of the keys {candidate_keys} found in predictions file. Available keys: {list(pred_data.keys())}"
     )
     assert "y" in gt_data, f"Key 'y' not found in ground truth file. Available keys: {list(gt_data.keys())}"
 
     prob_predictions = np.asarray(pred_data[prob_key], dtype=np.float64)
     targets = np.asarray(gt_data["y"], dtype=np.int64)
+    if prob_key == "anomaly_detection":
+        targets = targets.reshape(-1)  # labels are [n_samples, n_steps], predictions are flattened
 
     all_metrics = calc_binary_classification_metrics(prob_predictions, targets)
 
@@ -162,12 +167,12 @@ def _print_results(task, results):
     logger.info(f"Evaluation results for task '{task}':")
     header = f"{'Metric':<30} {'Value':>15}"
     separator = "-" * 46
-    print(separator)
-    print(header)
-    print(separator)
+    safe_print(separator)
+    safe_print(header)
+    safe_print(separator)
     for metric_name, value in results.items():
-        print(f"{metric_name:<30} {value:>15.6f}")
-    print(separator)
+        safe_print(f"{metric_name:<30} {value:>15.6f}")
+    safe_print(separator)
 
 
 def _save_results(output_path, results):
@@ -178,7 +183,7 @@ def _save_results(output_path, results):
     if output_dir:
         os.makedirs(output_dir, exist_ok=True)
 
-    with open(output_path, "w") as f:
+    with open(output_path, "w", encoding="utf-8") as f:
         json.dump(results, f, indent=4)
     logger.info(f"Evaluation results saved to {output_path}")
 

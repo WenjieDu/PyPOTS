@@ -18,7 +18,7 @@ from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ...utils.logging import logger
-from ..base import BaseNNDetector
+from ..base import BaseNNDetector, _calc_anomaly_score
 
 
 class TEFN(BaseNNDetector):
@@ -27,6 +27,11 @@ class TEFN(BaseNNDetector):
     ----------
     n_steps :
         The number of time steps in the time-series data sample.
+
+    From the original paper: TEFN is a forecasting backbone derived from evidence theory and fuzzy reasoning. It
+    projects a time series along its temporal dimension and constructs basic probability assignments associated with
+    time and channel dimensions. The resulting evidence is combined through expectation-based fusion to produce a
+    forecast in the original scale.
 
     n_features :
         The number of features in the time-series data sample.
@@ -57,6 +62,10 @@ class TEFN(BaseNNDetector):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -110,6 +119,7 @@ class TEFN(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -126,6 +136,7 @@ class TEFN(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,
@@ -267,12 +278,11 @@ class TEFN(BaseNNDetector):
 
         # Step 2: process the data with the model
         score_collector = []
-        anomaly_criterion = torch.nn.MSELoss(reduce=False)
         for idx, data in enumerate(train_loader):
             inputs = self._assemble_input_for_testing(data)
             results = self.model(inputs)
             outputs = results["reconstruction"]
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
+            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
             score = score.detach().cpu().numpy()
             score_collector.append(score)
 
@@ -286,7 +296,7 @@ class TEFN(BaseNNDetector):
             results = self.model(inputs)
             outputs = results["reconstruction"]
             # criterion
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
+            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
             score = score.detach().cpu().numpy()
             score_collector.append(score)
 

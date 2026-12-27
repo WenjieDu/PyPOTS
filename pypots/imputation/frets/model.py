@@ -22,6 +22,10 @@ class FreTS(BaseNNImputer):
     """The PyTorch implementation of the FreTS model.
     FreTS is originally proposed by Yi et al. in :cite:`yi2023frets`.
 
+    From the original paper: FreTS learns time series dependencies with multilayer perceptrons in the frequency
+    domain. Fourier transformations convert the channel and temporal dimensions into complex-valued spectra.
+    Separate spectral learners and an inverse transformation produce representations for forecasting.
+
     Parameters
     ----------
     n_steps :
@@ -31,7 +35,7 @@ class FreTS(BaseNNImputer):
         The number of features in the time-series data sample.
 
     embed_size :
-        The size of the embedding layer in the FreTS model.
+        The width of the shared value embedding and frequency learners.
         The default value is 128, the same as the fixed one in the original implementation.
 
     hidden_size :
@@ -39,7 +43,7 @@ class FreTS(BaseNNImputer):
         The default value is 256, the same as the fixed one in the original implementation
 
     channel_independence :
-        Whether to use the channel independence mechanism in the FreTS model.
+        If True, use only the temporal frequency learner. If False, also use the channel frequency learner.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -57,6 +61,10 @@ class FreTS(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -110,6 +118,7 @@ class FreTS(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -125,6 +134,7 @@ class FreTS(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

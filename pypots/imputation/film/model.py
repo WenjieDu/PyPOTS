@@ -6,6 +6,8 @@ The implementation of FiLM for the partially-observed time-series imputation tas
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 from torch.utils.data import DataLoader
 
@@ -21,6 +23,11 @@ from .core import _FiLM
 class FiLM(BaseNNImputer):
     """The PyTorch implementation of the FiLM model.
     FiLM is originally proposed by Zhou et al. in :cite:`zhou2022film`.
+
+    From the original paper: FiLM is a model for long-term forecasting that compresses historical observations into
+    a Legendre polynomial representation. A frequency-enhanced layer filters spectral components, with a low-rank
+    approximation to reduce computation. Multiscale experts combine forecasts derived from different historical
+    windows.
 
     Parameters
     ----------
@@ -45,7 +52,7 @@ class FiLM(BaseNNImputer):
         It has to be one of [0, 1, 2].
 
     d_model :
-        The dimension of the model.
+        Deprecated and unused.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -63,6 +70,10 @@ class FiLM(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -102,6 +113,7 @@ class FiLM(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
     """
 
     def __init__(
@@ -113,12 +125,13 @@ class FiLM(BaseNNImputer):
         modes1: int = 32,
         dropout: float = 0.5,
         mode_type: int = 0,
-        d_model: int = 128,
+        d_model: int | None = None,
         ORT_weight: float = 1,
         MIT_weight: float = 1,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -134,6 +147,7 @@ class FiLM(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,
@@ -150,6 +164,8 @@ class FiLM(BaseNNImputer):
         self.modes1 = modes1
         self.dropout = dropout
         self.mode_type = mode_type
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by FiLM.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
@@ -163,7 +179,6 @@ class FiLM(BaseNNImputer):
             modes1=self.modes1,
             ratio=self.dropout,
             mode_type=self.mode_type,
-            d_model=self.d_model,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
             training_loss=self.training_loss,

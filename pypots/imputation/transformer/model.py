@@ -25,6 +25,11 @@ class Transformer(BaseNNImputer):
     and gets re-implemented as a time-series imputation model by Du et al. in :cite:`du2023SAITS`.
     Here you should refer to :cite:`du2023SAITS` for details about this Transformer imputation model.
 
+    From the original paper: The Transformer is an encoder-decoder architecture for sequence transduction. It
+    replaces recurrent processing with self-attention and uses positional encoding to represent token order.
+    Encoder-decoder attention connects the source representation to an autoregressive decoder for machine
+    translation.
+
     Parameters
     ----------
     n_steps :
@@ -78,6 +83,10 @@ class Transformer(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -136,6 +145,7 @@ class Transformer(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -151,6 +161,7 @@ class Transformer(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

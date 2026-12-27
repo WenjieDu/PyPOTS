@@ -6,8 +6,6 @@ The implementation of GPT4TS for the partially-observed time-series forecasting 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from copy import deepcopy
-
 import torch
 
 from ...nn.modules.loss import MSE, Criterion
@@ -19,6 +17,11 @@ from .core import _GPT4TS
 
 class GPT4TS(BaseNNForecaster):
     """The PyTorch implementation of the GPT4TS forecasting model :cite:`zhou2023gpt4ts`.
+
+    From the original paper: The method adapts a pretrained language Transformer to time series tasks. Input and
+    output layers are adapted to numerical sequences while attention and feed-forward layers remain frozen. Patching
+    and channel-independent processing reduce the input burden, and different output heads support several analysis
+    tasks.
 
     Parameters
     ----------
@@ -70,6 +73,10 @@ class GPT4TS(BaseNNForecaster):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -129,6 +136,7 @@ class GPT4TS(BaseNNForecaster):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MSE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -144,6 +152,7 @@ class GPT4TS(BaseNNForecaster):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             enable_amp=True,
@@ -196,16 +205,4 @@ class GPT4TS(BaseNNForecaster):
         self.optimizer.init_optimizer(self.model.parameters())
 
     def _organize_content_to_save(self):
-        from ...version import __version__ as pypots_version
-
-        if isinstance(self.device, list):
-            # to save a DataParallel model generically, save the model.module.state_dict()
-            model_state_dict = deepcopy(self.model.module.state_dict())
-        else:
-            model_state_dict = deepcopy(self.model.state_dict())
-        model_state_dict = {k: v for k, v in model_state_dict.items() if "gpt2" not in k}
-
-        all_attrs = {}
-        all_attrs["model_state_dict"] = model_state_dict
-        all_attrs["pypots_version"] = pypots_version
-        return all_attrs
+        return super()._organize_content_to_save(frozen_prefix="backbone.gpt2.")

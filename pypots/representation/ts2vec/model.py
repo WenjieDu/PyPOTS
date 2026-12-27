@@ -21,6 +21,11 @@ from .core import _TS2Vec
 class TS2Vec(BaseNNRepresentor):
     """The PyTorch implementation of the TS2Vec model :cite:`yue2022ts2vec`.
 
+    From the original paper: TS2Vec learns contextual timestamp-level representations using hierarchical contrastive
+    learning. Random cropping and timestamp masking create augmented views, and temporal and instance-wise
+    contrastive objectives train a dilated convolutional encoder. Aggregation of timestamp representations supports
+    downstream tasks at different semantic granularities.
+
     Parameters
     ----------
     n_steps :
@@ -52,6 +57,10 @@ class TS2Vec(BaseNNRepresentor):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     optimizer :
         The optimizer for model training.
@@ -96,6 +105,7 @@ class TS2Vec(BaseNNRepresentor):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         optimizer: Optimizer | type = Adam,
         num_workers: int = 0,
         device: str | torch.device | list | None = None,
@@ -109,6 +119,7 @@ class TS2Vec(BaseNNRepresentor):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

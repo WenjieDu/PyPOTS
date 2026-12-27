@@ -23,13 +23,13 @@ class BackboneFreTS(nn.Module):
         self.n_steps = n_steps
         self.n_features = n_features
         self.n_pred_steps = n_pred_steps
-        self.embed_size = embed_size  # embed_size, the input is already embedded
+        self.embed_size = embed_size
         self.hidden_size = hidden_size  # hidden_size
         self.channel_independence = channel_independence
         self.sparsity_threshold = 0.01
         self.scale = 0.02
 
-        # self.embeddings = nn.Parameter(torch.randn(1, self.embed_size)) # original embedding method, deprecate here
+        self.embeddings = nn.Parameter(torch.randn(1, self.embed_size))
         self.r1 = nn.Parameter(self.scale * torch.randn(self.embed_size, self.embed_size))
         self.i1 = nn.Parameter(self.scale * torch.randn(self.embed_size, self.embed_size))
         self.rb1 = nn.Parameter(self.scale * torch.randn(self.embed_size))
@@ -44,15 +44,6 @@ class BackboneFreTS(nn.Module):
             nn.LeakyReLU(),
             nn.Linear(self.hidden_size, self.n_pred_steps),
         )
-
-    # # dimension extension
-    # def tokenEmb(self, x):
-    #     # x: [Batch, Input length, Channel]
-    #     x = x.permute(0, 2, 1)
-    #     x = x.unsqueeze(3)
-    #     # N*T*1 x 1*D = N*T*D
-    #     y = self.embeddings
-    #     return x * y
 
     # frequency temporal learner
     def MLP_temporal(self, x, B, N, L):
@@ -91,15 +82,15 @@ class BackboneFreTS(nn.Module):
         return y
 
     def forward(self, x):
-        # x: [Batch, n_steps, embed_size]
+        # x: [B, T, N]
         B, T, N = x.shape
 
-        x = x.permute(0, 2, 1)
-        x = x.unsqueeze(3)
+        # Extend each input value with the same learned embedding vector.
+        x = x.transpose(1, 2).unsqueeze(-1) * self.embeddings
 
         bias = x
         # [B, N, T, D]
-        if self.channel_independence == "0":
+        if self.channel_independence in (False, "0"):
             x = self.MLP_channel(x, B, N, T)
         # [B, N, T, D]
         x = self.MLP_temporal(x, B, N, T)

@@ -28,6 +28,7 @@ from tests.global_test_config import (
     VAL_SET,
     check_tb_and_model_checkpoints_existence,
 )
+from tests.tiny_llms import GPT4TS_WIDTH, tiny_gpt2
 
 
 class TestGPT4TS(unittest.TestCase):
@@ -41,21 +42,22 @@ class TestGPT4TS(unittest.TestCase):
     optimizer = Adam(lr=0.001, weight_decay=1e-5)
 
     # initialize a GPT4TS model
-    gpt4ts = GPT4TS(
-        DATA["n_steps"],
-        DATA["n_features"],
-        patch_size=DATA["n_steps"],
-        patch_stride=8,
-        n_layers=2,
-        train_gpt_mlp=True,
-        d_ffn=128,
-        dropout=0.1,
-        batch_size=8,
-        epochs=EPOCHS,
-        saving_path=saving_path,
-        optimizer=optimizer,
-        device=DEVICE,
-    )
+    with tiny_gpt2(GPT4TS_WIDTH):
+        gpt4ts = GPT4TS(
+            DATA["n_steps"],
+            DATA["n_features"],
+            patch_size=DATA["n_steps"],
+            patch_stride=8,
+            n_layers=2,
+            train_gpt_mlp=True,
+            d_ffn=128,
+            dropout=0.1,
+            batch_size=8,
+            epochs=EPOCHS,
+            saving_path=saving_path,
+            optimizer=optimizer,
+            device=DEVICE,
+        )
 
     @pytest.mark.xdist_group(name="imputation-gpt4ts")
     def test_0_fit(self):

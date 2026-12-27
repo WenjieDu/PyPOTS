@@ -24,6 +24,10 @@ class Koopa(BaseNNImputer):
     """The PyTorch implementation of the Koopa model.
     Koopa is originally proposed by Liu et al. in :cite:`liu2023koopa`.
 
+    From the original paper: Koopa models non-stationary time series using Koopman operators. A Fourier filter
+    separates time-variant and time-invariant components. Stacked predictors encode temporal segments and advance
+    them through learned or locally estimated linear operators before decoding the forecasts.
+
     Parameters
     ----------
     n_steps :
@@ -69,6 +73,10 @@ class Koopa(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     optimizer :
         The optimizer for model training.
@@ -118,6 +126,7 @@ class Koopa(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -133,6 +142,7 @@ class Koopa(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

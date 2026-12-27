@@ -5,6 +5,8 @@ The implementation of FiLM for the partially-observed time-series anomaly detect
 # Created by Yiyuan Yang <yyy1997sjz@gmail.com>
 # License: BSD-3-Clause
 
+import warnings
+
 import torch
 from torch.utils.data import DataLoader
 
@@ -20,6 +22,11 @@ from ..base import BaseNNDetector
 class FiLM(BaseNNDetector):
     """The PyTorch implementation of the FiLM model for the anomaly detection task.
     FiLM is originally proposed by Zhou et al. in :cite:`zhou2022film`.
+
+    From the original paper: FiLM is a model for long-term forecasting that compresses historical observations into
+    a Legendre polynomial representation. A frequency-enhanced layer filters spectral components, with a low-rank
+    approximation to reduce computation. Multiscale experts combine forecasts derived from different historical
+    windows.
 
     Parameters
     ----------
@@ -48,7 +55,7 @@ class FiLM(BaseNNDetector):
         The mode type of the SpectralConv1d layers. Must be one of {0, 1, 2}.
 
     d_model : int, optional
-        The dimension of the model. Default is 128.
+        Deprecated and unused.
 
     ORT_weight : float, optional
         The weight for the ORT loss. Default is 1.
@@ -64,6 +71,10 @@ class FiLM(BaseNNDetector):
 
     patience : int, optional
         Number of epochs to wait for improvement before triggering early stopping. Disabled if None.
+
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss : Criterion or type, optional
         Loss function used during training. Defaults to MAE.
@@ -88,6 +99,7 @@ class FiLM(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print training logs during execution.
+
     """
 
     def __init__(
@@ -100,12 +112,13 @@ class FiLM(BaseNNDetector):
         modes1: int = 32,
         dropout: float = 0.5,
         mode_type: int = 0,
-        d_model: int = 128,
+        d_model: int | None = None,
         ORT_weight: float = 1,
         MIT_weight: float = 1,
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -122,6 +135,7 @@ class FiLM(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,
@@ -137,6 +151,8 @@ class FiLM(BaseNNDetector):
         self.modes1 = modes1
         self.dropout = dropout
         self.mode_type = mode_type
+        if d_model is not None:
+            warnings.warn("d_model is deprecated and unused by FiLM.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
@@ -150,7 +166,6 @@ class FiLM(BaseNNDetector):
             modes1=self.modes1,
             ratio=self.dropout,
             mode_type=self.mode_type,
-            d_model=self.d_model,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
             training_loss=self.training_loss,

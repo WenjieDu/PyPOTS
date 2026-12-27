@@ -21,6 +21,11 @@ from ..base import BaseNNDetector
 class Transformer(BaseNNDetector):
     """The PyTorch implementation of the Transformer model for the anomaly detection task.
 
+    From the original paper: The Transformer is an encoder-decoder architecture for sequence transduction. It
+    replaces recurrent processing with self-attention and uses positional encoding to represent token order.
+    Encoder-decoder attention connects the source representation to an autoregressive decoder for machine
+    translation.
+
     Transformer is originally proposed by Vaswani et al. in :cite:`vaswani2017Transformer`,
     and gets re-implemented for partially-observed time-series modeling by Du et al. in :cite:`du2023SAITS`.
     Here we adapt it specifically for anomaly detection tasks.
@@ -78,6 +83,10 @@ class Transformer(BaseNNDetector):
         Number of epochs to wait without improvement before early stopping is triggered.
         If None, early stopping is disabled.
 
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     training_loss : Criterion or type, optional
         Loss function used for training. If not specified, defaults to Mean Absolute Error (MAE).
 
@@ -126,6 +135,7 @@ class Transformer(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -146,6 +156,7 @@ class Transformer(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

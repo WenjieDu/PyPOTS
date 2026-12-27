@@ -22,6 +22,10 @@ class RevIN_SCINet(BaseNNImputer):
     """The PyTorch implementation of the RevIN_SCINet model.
     RevIN_SCINet is originally proposed by Kim et al. in :cite:`kim2022revin`.
 
+    From the original paper: Reversible instance normalization removes instance-specific statistics before a
+    forecasting model and restores them to its prediction. It includes a learnable affine transformation. The
+    original paper evaluates the normalization method with SCINet and other forecast backbones.
+
     Parameters
     ----------
     n_steps :
@@ -73,6 +77,10 @@ class RevIN_SCINet(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -132,6 +140,7 @@ class RevIN_SCINet(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -147,6 +156,7 @@ class RevIN_SCINet(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

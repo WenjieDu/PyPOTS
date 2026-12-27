@@ -20,6 +20,10 @@ from ..base import BaseNNDetector
 class Crossformer(BaseNNDetector):
     """The PyTorch implementation of the Crossformer model :cite:`zhang2023crossformer` for the anomaly detection task.
 
+    From the original paper: Crossformer models dependencies across time and variables in multivariate forecasting.
+    Dimension-segment-wise embedding preserves the temporal and variable axes of the input. A two-stage attention
+    layer processes those axes, and a hierarchical encoder-decoder combines information at different scales.
+
     Parameters
     ----------
     n_steps : int
@@ -70,6 +74,10 @@ class Crossformer(BaseNNDetector):
     patience : int, optional
         Number of epochs to wait for improvement before triggering early stopping. Disabled if None.
 
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     training_loss : Criterion or type, optional
         Loss function used during training. Defaults to MAE.
 
@@ -113,6 +121,7 @@ class Crossformer(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -130,6 +139,7 @@ class Crossformer(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

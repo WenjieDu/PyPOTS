@@ -22,6 +22,10 @@ class NonstationaryTransformer(BaseNNDetector):
     """The PyTorch implementation of the Nonstationary-Transformer model for the anomaly detection task.
     Originally proposed by Liu et al. in :cite:`liu2022nonstationary`.
 
+    From the original paper: Non-stationary Transformers modify forecasting Transformers to deal with varying time
+    series distributions. Series Stationarization standardizes each input series and restores the output statistics.
+    De-stationary Attention uses learned factors to recover non-stationary information lost in standardization.
+
     Parameters
     ----------
     n_steps : int
@@ -72,6 +76,10 @@ class NonstationaryTransformer(BaseNNDetector):
     patience : int, optional
         Early stopping patience. Disabled if None.
 
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     training_loss : Criterion or type, optional
         Loss function for training. Defaults to MAE.
 
@@ -115,6 +123,7 @@ class NonstationaryTransformer(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -131,6 +140,7 @@ class NonstationaryTransformer(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

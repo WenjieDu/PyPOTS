@@ -6,7 +6,7 @@
 from torch import nn
 
 from ...nn.modules.loss import Criterion
-from ...nn.modules.saits import SaitsEmbedding
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding
 from ...nn.modules.segrnn import BackboneSegRNN
 
 
@@ -41,11 +41,7 @@ class _SegRNN(nn.Module):
         else:
             self.validation_metric = validation_metric
 
-        self.embedding = SaitsEmbedding(
-            n_features * 2,
-            n_features,
-            with_pos=False,
-        )
+        self.embedding = ChannelwiseSaitsEmbedding(n_features)
         self.backbone = BackboneSegRNN(
             n_steps,
             n_features,
@@ -62,7 +58,8 @@ class _SegRNN(nn.Module):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
         X = self.embedding(X, missing_mask)
-        forecasting_result = self.backbone(X)
+        # the original design forecasts every channel; X_pred holds the first n_pred_features of them (targets first)
+        forecasting_result = self.backbone(X)[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

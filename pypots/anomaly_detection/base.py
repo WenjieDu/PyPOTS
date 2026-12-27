@@ -18,6 +18,21 @@ from ..nn.modules.loss import Criterion
 from ..utils.logging import logger
 
 
+def _calc_anomaly_score(
+    X: torch.Tensor,
+    reconstruction: torch.Tensor,
+    missing_mask: torch.Tensor,
+) -> torch.Tensor:
+    """Calculate the per-step anomaly score as the reconstruction MSE over the observed features.
+
+    Missing values are filled with zeros in ``X``, so they are left out of the error,
+    as they are in the masked training loss. A step with no observed feature gets a score of 0.
+    """
+    squared_error = torch.square(X - reconstruction) * missing_mask
+    n_observed = torch.clamp(torch.sum(missing_mask, dim=-1), min=1)
+    return torch.sum(squared_error, dim=-1) / n_observed
+
+
 class BaseDetector(BaseModel):
     """Abstract class for all anomaly detection models.
 
@@ -188,6 +203,10 @@ class BaseNNDetector(BaseNNModel):
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
 
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     training_loss:
         The customized loss function designed by users for training the model.
         If not given, will use the default loss as claimed in the original paper.
@@ -244,6 +263,7 @@ class BaseNNDetector(BaseNNModel):
         batch_size: int,
         epochs: int,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         num_workers: int = 0,
         device: str | torch.device | list | None = None,
         enable_amp: bool = False,
@@ -257,6 +277,7 @@ class BaseNNDetector(BaseNNModel):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             enable_amp=enable_amp,
@@ -365,13 +386,12 @@ class BaseNNDetector(BaseNNModel):
 
         # Step 2: process the data with the model
         score_collector = []
-        anomaly_criterion = torch.nn.MSELoss(reduce=False)
         for idx, data in enumerate(train_dataloader):
             inputs = self._assemble_input_for_testing(data)
             with autocast(self._autocast_device_type, enabled=self.amp_enabled):
                 results = self.model(inputs, **kwargs)
             outputs = results["reconstruction"]
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
+            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
             score = score.detach().cpu().numpy()
             score_collector.append(score)
 
@@ -386,7 +406,7 @@ class BaseNNDetector(BaseNNModel):
                 results = self.model(inputs, **kwargs)
             outputs = results["reconstruction"]
             # criterion
-            score = torch.mean(anomaly_criterion(inputs["X"], outputs), dim=-1)
+            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
             score = score.detach().cpu().numpy()
             score_collector.append(score)
 

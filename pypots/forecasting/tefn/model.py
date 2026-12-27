@@ -18,6 +18,11 @@ from .core import _TEFN
 class TEFN(BaseNNForecaster):
     """The PyTorch implementation of the TEFN forecasting model :cite:`zhan2025tefn`.
 
+    From the original paper: TEFN is a forecasting backbone derived from evidence theory and fuzzy reasoning. It
+    projects a time series along its temporal dimension and constructs basic probability assignments associated with
+    time and channel dimensions. The resulting evidence is combined through expectation-based fusion to produce a
+    forecast in the original scale.
+
     Parameters
     ----------
     n_steps :
@@ -30,7 +35,10 @@ class TEFN(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. TEFN forecasts every input channel, as in its original design,
+        and returns the first ``n_pred_features`` of them, so the target features must be the first columns of
+        ``X``. Its missing-value embedding works along time within each channel, so the other input channels do
+        not affect the target forecasts.
 
     n_fod :
         The number of FOD (frame of discernment) in the TEFN model.
@@ -48,6 +56,10 @@ class TEFN(BaseNNForecaster):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -100,6 +112,7 @@ class TEFN(BaseNNForecaster):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MSE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -115,6 +128,7 @@ class TEFN(BaseNNForecaster):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

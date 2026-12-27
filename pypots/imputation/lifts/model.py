@@ -18,6 +18,11 @@ from .core import _LIFTS
 class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNImputer):
     """Latent-driven Imputation and Forecasting in Time Series :cite:`wu2026lifts`.
 
+    From the original paper: LIFTS jointly models complete trajectories and their observation masks with a shared
+    latent dynamic process. A forward filtering mechanism estimates latent states and generates forecasts. A
+    backward smoothing mechanism generates conditional multiple imputations, with training based on a masked energy
+    score and self-masking.
+
     Parameters
     ----------
     n_steps, n_features : int

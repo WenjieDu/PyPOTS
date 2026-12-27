@@ -22,6 +22,11 @@ class FITS(BaseNNImputer):
     """The PyTorch implementation of the FITS imputation model.
     FITS is originally proposed by Xu et al. in :cite:`xu2024fits`.
 
+    From the original paper: FITS treats time series forecasting and reconstruction as interpolation in the complex
+    frequency domain. It transforms normalized input segments into a frequency representation, removes selected high
+    frequency components, and learns an interpolation through a complex-valued linear layer. The interpolated
+    representation is transformed back to the time domain for forecasting or reconstruction-based anomaly detection.
+
     Parameters
     ----------
     n_steps :
@@ -55,6 +60,10 @@ class FITS(BaseNNImputer):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -94,6 +103,7 @@ class FITS(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
     """
 
     def __init__(
@@ -108,6 +118,7 @@ class FITS(BaseNNImputer):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -123,6 +134,7 @@ class FITS(BaseNNImputer):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

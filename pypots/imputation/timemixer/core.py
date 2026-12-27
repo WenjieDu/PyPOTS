@@ -69,12 +69,13 @@ class _TimeMixer(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
+        X_in = X  # the model input; X stays on the original scale for the imputed data and the loss
         if self.apply_nonstationary_norm:
             # Normalization from Non-stationary Transformer
-            X, means, stdev = nonstationary_norm(X, missing_mask)
+            X_in, means, stdev = nonstationary_norm(X, missing_mask)
 
         # TimesMixer processing
-        reconstruction = self.model.imputation(X, None)
+        reconstruction = self.model.imputation(X_in, None)
 
         if self.apply_nonstationary_norm:
             # De-Normalization from Non-stationary Transformer

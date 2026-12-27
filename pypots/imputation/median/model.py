@@ -13,6 +13,7 @@ import numpy as np
 import torch
 
 from ..base import BaseImputer
+from .core import nanmedian_torch
 
 
 class Median(BaseImputer):
@@ -71,7 +72,7 @@ class Median(BaseImputer):
             imputed_data = X_imputed_reshaped.reshape(n_samples, n_steps, n_features)
         elif isinstance(X, torch.Tensor):
             X_imputed_reshaped = torch.clone(X).reshape(-1, n_features)
-            median_values = torch.nanmedian(X_imputed_reshaped, dim=0).values
+            median_values = nanmedian_torch(X_imputed_reshaped)
             # Use 0.0 as fallback for features where all values are NaN
             median_values = torch.nan_to_num(median_values, nan=0.0)
             nan_mask = torch.isnan(X_imputed_reshaped)

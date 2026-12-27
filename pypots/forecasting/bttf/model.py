@@ -19,6 +19,11 @@ from .core import BTTF_forecast
 class BTTF(BaseForecaster):
     """The implementation of the BTTF model :cite:`chen2021BTMF`.
 
+    From the original paper: BTTF is a Bayesian factorization method for multidimensional time series with missing
+    observations. It represents a tensor through latent spatial and temporal factors and places a vector
+    autoregressive prior on the temporal factors. Gibbs sampling estimates posterior quantities and supports rolling
+    predictions by updating temporal factors as new observations become available.
+
     Parameters
     ----------
     n_steps :

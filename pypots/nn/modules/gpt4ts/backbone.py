@@ -9,7 +9,7 @@ from einops import rearrange
 from torch import nn
 from transformers.models.gpt2.modeling_gpt2 import GPT2Model
 
-from ....utils.hf_offline import resolve_hf_repo_id
+from ....utils.hf_offline import load_pretrained_backbone, resolve_hf_repo_id
 from ..transformer.embedding import DataEmbedding
 
 
@@ -55,11 +55,13 @@ class BackboneGPT4TS(nn.Module):
             dropout,
         )
 
-        self.gpt2 = GPT2Model.from_pretrained(
+        self.gpt2, source = load_pretrained_backbone(
+            GPT2Model,
             resolve_hf_repo_id("gpt2"),
             output_attentions=True,
             output_hidden_states=True,
         )
+        self._artifact_pretrained_sources = [source] if source else None
         self.gpt2.h = self.gpt2.h[:n_layers]
 
         for i, (name, param) in enumerate(self.gpt2.named_parameters()):
@@ -113,8 +115,10 @@ class BackboneGPT4TS(nn.Module):
         dec_out = self.out_layer(outputs)
 
         # De-Normalization from Non-stationary Transformer
-        dec_out = dec_out * (stdev[:, 0, :].unsqueeze(1).repeat(1, self.n_pred_steps + self.n_steps, 1))
-        dec_out = dec_out + (means[:, 0, :].unsqueeze(1).repeat(1, self.n_pred_steps + self.n_steps, 1))
+        # The output layer may produce only the targets, which are the leading input channels.
+        n_out = dec_out.shape[-1]
+        dec_out = dec_out * stdev[:, :, :n_out]
+        dec_out = dec_out + means[:, :, :n_out]
         return dec_out
 
     def forecast(
@@ -149,8 +153,10 @@ class BackboneGPT4TS(nn.Module):
         # dec_out = dec_out.reshape(B, self.pred_len + self.seq_len, -1)
 
         # De-Normalization from Non-stationary Transformer
-        dec_out = dec_out * (stdev[:, 0, :].unsqueeze(1).repeat(1, self.n_pred_steps + self.n_steps, 1))
-        dec_out = dec_out + (means[:, 0, :].unsqueeze(1).repeat(1, self.n_pred_steps + self.n_steps, 1))
+        # The output layer may produce only the targets, which are the leading input channels.
+        n_out = dec_out.shape[-1]
+        dec_out = dec_out * stdev[:, :, :n_out]
+        dec_out = dec_out + means[:, :, :n_out]
 
         return dec_out
 

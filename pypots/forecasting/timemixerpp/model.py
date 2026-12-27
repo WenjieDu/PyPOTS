@@ -18,6 +18,10 @@ from .core import _TimeMixerPP
 class TimeMixerPP(BaseNNForecaster):
     """The PyTorch implementation of the TimeMixer++ forecasting model :cite:`wang2025timemixerpp`.
 
+    From the original paper: TimeMixer++ processes time series at several temporal scales. It transforms the series
+    into time images at multiple resolutions, then separates seasonal and trend information with attention. Mixing
+    across scales and resolutions supports task-specific predictive heads.
+
     Parameters
     ----------
     n_steps :
@@ -30,7 +34,11 @@ class TimeMixerPP(BaseNNForecaster):
         The number of steps in the forecasting time series.
 
     n_pred_features :
-        The number of features in the forecasting time series.
+        The number of forecast target features. With ``channel_independence=True`` (the default), TimeMixer++
+        forecasts every input channel and returns the first ``n_pred_features`` of them, so the target features
+        must be the first columns of ``X``; its coarse-scale channel-mixing attention still lets the other input
+        channels affect the target forecasts. With ``channel_independence=False``, it projects the channel-
+        mixing representation to ``n_pred_features`` outputs.
 
     term :
         The forecasting term, which can be either 'long' or 'short'.
@@ -82,6 +90,10 @@ class TimeMixerPP(BaseNNForecaster):
         The patience for the early-stopping mechanism. Given a positive integer, the training process will be
         stopped when the model does not perform better after that number of epochs.
         Leaving it default as None will disable the early-stopping.
+
+    training_time_limit :
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
 
     training_loss:
         The customized loss function designed by users for training the model.
@@ -145,6 +157,7 @@ class TimeMixerPP(BaseNNForecaster):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MSE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -160,6 +173,7 @@ class TimeMixerPP(BaseNNForecaster):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

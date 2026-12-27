@@ -156,6 +156,33 @@ class TestPyPOTSCLIData(unittest.TestCase):
         assert parsed["format"] == "csv"
 
     @pytest.mark.xdist_group(name="cli-data")
+    def test_6_describe_csv_with_string_columns(self):
+        """Text columns are not features and must not stop the command."""
+        import json
+
+        import pandas as pd
+
+        from pypots.cli.data import _extract_labels
+
+        csv_path = os.path.join(self.temp_dir, "test_text.csv")
+        df = pd.DataFrame(
+            {
+                "SAMPLE_ID": [0, 0, 1, 1],
+                "station": ["north", "north", "south", "south"],
+                "feat_0": [1.0, np.nan, 3.0, 4.0],
+                "CLAF_TARGET": ["sit", "sit", "walk", "walk"],
+            }
+        )
+        df.to_csv(csv_path, index=False)
+
+        runner = CliRunner()
+        result = runner.invoke(data, ["describe", "--input", csv_path, "--json"], catch_exceptions=False)
+        assert result.exit_code == 0, result.output
+        parsed = json.loads(result.output)
+        assert parsed["feature_columns"] == ["feat_0"]
+        np.testing.assert_array_equal(_extract_labels(df, "SAMPLE_ID", "CLAF_TARGET"), [0.0, 1.0])
+
+    @pytest.mark.xdist_group(name="cli-data")
     def test_7_prepare_single_file(self):
         """Test data prepare in single-file mode."""
         import pandas as pd

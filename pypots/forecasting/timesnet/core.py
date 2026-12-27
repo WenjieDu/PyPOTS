@@ -85,7 +85,9 @@ class _TimesNet(nn.Module):
 
         if self.apply_nonstationary_norm:
             # De-Normalization from Non-stationary Transformer
-            dec_out = nonstationary_denorm(dec_out, means, stdev)
+            # The projection outputs the targets, which are the leading input channels, so use their statistics.
+            n_out = dec_out.shape[-1]
+            dec_out = nonstationary_denorm(dec_out, means[..., :n_out], stdev[..., :n_out])
 
         forecasting_result = dec_out[:, -self.pred_len :]
 

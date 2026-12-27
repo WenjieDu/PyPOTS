@@ -19,6 +19,10 @@ from .core import forecast_with_tsicl
 class TSICL(BaseForecaster):
     """The PyPOTS wrapper of the TS-ICL time-series foundation model :cite:`lenaour2026tsicl`.
 
+    From the original paper: TS-ICL treats time series imputation and forecasting as timestamp-aligned regression.
+    An encoder-regressor Transformer uses observed timestamps and values as in-context examples and predicts at
+    query timestamps. Synthetic causal dependency structures support covariate-aware probabilistic prediction.
+
     TS-ICL is a pretrained time-indexed foundation model that forecasts **zero-shot**,
     without any gradient step: its architecture and pretrained checkpoint are vendored
     into PyPOTS (see ``pypots.nn.modules.tsicl``), and ``fit()`` is a no-op, the model
@@ -49,6 +53,10 @@ class TSICL(BaseForecaster):
 
     checkpoint_version :
         Checkpoint release to fetch from the Hub when ``model_path`` is None.
+
+    trusted_checkpoint :
+        Explicitly trust a non-official or unpinned legacy checkpoint. Only enable for files with verified provenance.
+        The default official checkpoint is verified by SHA256 before loading.
 
     allow_auto_download :
         Whether to automatically download the checkpoint from the Hub when it isn't
@@ -114,6 +122,8 @@ class TSICL(BaseForecaster):
         device: str | torch.device | list | None = None,
         saving_path: str | None = None,
         verbose: bool = True,
+        *,
+        trusted_checkpoint: bool = False,
     ):
         super().__init__(device=device, saving_path=saving_path, verbose=verbose)
 
@@ -126,7 +136,10 @@ class TSICL(BaseForecaster):
         self.point_estimator = point_estimator
         self.quantile_levels = quantile_levels or [0.1, 0.3, 0.5, 0.7, 0.9]
 
-        checkpoint = load_tsicl_checkpoint(model_path, checkpoint_version, allow_auto_download)
+        checkpoint = load_tsicl_checkpoint(
+            model_path, checkpoint_version, allow_auto_download, trusted_checkpoint=trusted_checkpoint
+        )
+        self._artifact_pretrained_sources = checkpoint.get("_pypots_source")
         # zero-shot inference runs on a single device
         self.device = resolve_inference_device(self.device)
         self.model = build_tsicl_network(checkpoint, "forecaster").to(self.device)

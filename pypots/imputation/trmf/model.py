@@ -22,6 +22,10 @@ from .data import DatasetForTRMF
 class TRMF(BaseImputer):
     """Temporal Regularized Matrix Factorization (TRMF) imputation method.
 
+    From the original paper: Temporal regularized matrix factorization jointly learns latent factors and temporal
+    dependencies for high-dimensional time series. An autoregressive regularizer captures dependencies among latent
+    temporal factors. The learned factors support both future prediction and reconstruction of missing observations.
+
     Parameters
     ----------
 
@@ -134,6 +138,8 @@ class TRMF(BaseImputer):
 
         # Step 2: train the model and freeze it
         X = train_dataset.fetch_entire_dataset()["X"]
+        if isinstance(X, list):
+            X = np.asarray(X)
         X = inverse_sliding_window(X, train_dataset.n_steps)
         if isinstance(X, torch.Tensor):
             X = X.numpy()
@@ -166,6 +172,8 @@ class TRMF(BaseImputer):
         )
 
         X = test_dataset.fetch_entire_dataset()["X"]
+        if isinstance(X, list):
+            X = np.asarray(X)
         X = inverse_sliding_window(X, test_dataset.n_steps)
         if isinstance(X, torch.Tensor):
             X = X.numpy()

@@ -81,11 +81,12 @@ class LOCF(BaseImputer):
         else:
             X = test_set["X"]
 
+        if isinstance(X, list):
+            X = np.asarray(X)
+
         assert len(X.shape) == 3, (
             f"Input X should have 3 dimensions [n_samples, n_steps, n_features], but the actual shape of X: {X.shape}"
         )
-        if isinstance(X, list):
-            X = np.asarray(X)
 
         if isinstance(X, np.ndarray):
             imputed_data = locf_numpy(X, self.first_step_imputation)

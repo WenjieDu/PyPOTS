@@ -21,6 +21,11 @@ from ..base import BaseNNDetector
 class TimesNet(BaseNNDetector):
     """The PyTorch implementation of the TimesNet model :cite:`wu2023timesnet` for the anomaly detection task.
 
+    From the original paper: TimesNet models temporal variation by identifying periodic patterns in time series. It
+    reshapes a sequence into period-aligned tensors to expose variations within and across periods. A convolutional
+    block processes the resulting representations, which are combined and used for different time series analysis
+    tasks.
+
     Parameters
     ----------
     n_steps : int
@@ -62,6 +67,10 @@ class TimesNet(BaseNNDetector):
     patience : int, optional
         Number of epochs to wait for improvement before triggering early stopping. Disabled if None.
 
+    training_time_limit : int, optional
+        The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
+        and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
     training_loss : Criterion or type, optional
         Loss function used during training. Defaults to MAE.
 
@@ -102,6 +111,7 @@ class TimesNet(BaseNNDetector):
         batch_size: int = 32,
         epochs: int = 100,
         patience: int | None = None,
+        training_time_limit: int | None = None,
         training_loss: Criterion | type = MAE,
         validation_metric: Criterion | type = MSE,
         optimizer: Optimizer | type = Adam,
@@ -118,6 +128,7 @@ class TimesNet(BaseNNDetector):
             batch_size=batch_size,
             epochs=epochs,
             patience=patience,
+            training_time_limit=training_time_limit,
             num_workers=num_workers,
             device=device,
             saving_path=saving_path,

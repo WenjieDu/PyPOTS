@@ -28,6 +28,7 @@ from tests.global_test_config import (
     VAL_SET,
     check_tb_and_model_checkpoints_existence,
 )
+from tests.tiny_llms import TINY_T5_WIDTH, tiny_t5
 
 
 class TestMOMENT(unittest.TestCase):
@@ -41,29 +42,30 @@ class TestMOMENT(unittest.TestCase):
     optimizer = Adam(lr=0.001, weight_decay=1e-5)
 
     # initialize a MOMENT model
-    moment = MOMENT(
-        n_steps=DATA["n_steps"],
-        n_features=DATA["n_features"],
-        patch_size=2,
-        patch_stride=2,
-        n_layers=1,
-        d_ffn=512,
-        dropout=0.1,
-        d_model=512,
-        transformer_backbone="t5-small",
-        transformer_type="encoder_only",
-        head_dropout=0.1,
-        finetuning_mode="zero-shot",
-        revin_affine=False,
-        add_positional_embedding=False,
-        value_embedding_bias=False,
-        orth_gain=1.41,
-        mask_ratio=0,
-        epochs=EPOCHS,
-        saving_path=saving_path,
-        optimizer=optimizer,
-        device=DEVICE,
-    )
+    with tiny_t5():
+        moment = MOMENT(
+            n_steps=DATA["n_steps"],
+            n_features=DATA["n_features"],
+            patch_size=2,
+            patch_stride=2,
+            n_layers=1,
+            d_ffn=16,
+            dropout=0.1,
+            d_model=TINY_T5_WIDTH,
+            transformer_backbone="t5-small",
+            transformer_type="encoder_only",
+            head_dropout=0.1,
+            finetuning_mode="zero-shot",
+            revin_affine=False,
+            add_positional_embedding=False,
+            value_embedding_bias=False,
+            orth_gain=1.41,
+            mask_ratio=0,
+            epochs=EPOCHS,
+            saving_path=saving_path,
+            optimizer=optimizer,
+            device=DEVICE,
+        )
 
     @pytest.mark.xdist_group(name="imputation-moment")
     def test_0_fit(self):
