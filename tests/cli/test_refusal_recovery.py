@@ -15,7 +15,7 @@ from pypots.cli.workflows.model_registry import filter_model_kwargs
 from pypots.forecasting.backtest import candidates as forecasters
 from pypots.forecasting.backtest.candidates import _candidate_model_class, training_device
 from pypots.imputation.backtest.candidates import candidate_config, model_class
-from pypots.model_registry import get_model_class
+from pypots.model_registry import SUPPORTED_TASKS, get_model_class, list_available_models
 from pypots.sample_backtest.candidates import model_config, neural_class, validate_candidates
 from tests.cli.test_tsa_cli_reasons import REGISTRY, assert_produced
 
@@ -37,6 +37,21 @@ def test_suggestions_stay_in_task():
     with pytest.raises(ValueError) as caught:
         neural_class("classification", "unknown")
     assert diagnostic(caught.value)["reason"] == "MODEL_NAME_UNKNOWN"
+
+
+@pytest.mark.parametrize("task", SUPPORTED_TASKS)
+def test_other_spelling_names_the_model(task):
+    with pytest.raises(ValueError, match="not found in task"):
+        get_model_class(task, "__class__")
+    for name in list_available_models(task)[task]:
+        assert get_model_class(task, name).__name__ == name
+        if name == name.lower():
+            continue
+        with pytest.raises(ValueError) as caught:
+            get_model_class(task, name.lower())
+        item = diagnostic(caught.value)
+        assert item["reason"] == "MODEL_NAME_UNKNOWN"
+        assert name in item["message"].split("Closest names: ")[1].split(". Available")[0].split(", ")
 
 
 @pytest.mark.parametrize(

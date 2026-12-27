@@ -58,9 +58,10 @@ def get_model_class(task: str, model_name: str):
     except ImportError as e:
         raise ImportError(f"Failed to import module '{module_path}'. Ensure PyPOTS is properly installed. Error: {e}")
 
-    if not hasattr(module, model_name):
-        available = list_available_models(task)
-        closest = get_close_matches(model_name, available[task])
+    available = list_available_models(task)
+    if model_name not in available[task]:  # an attribute can also be the module of a model, such as "saits"
+        names = {name.lower(): name for name in available[task]}
+        closest = [names[match] for match in get_close_matches(model_name.lower(), names)]
         hint = f" Closest names: {', '.join(closest)}." if closest else ""
         raise refusal(
             ValueError(f"Model '{model_name}' not found in task '{task}'.{hint} Available models: {available}"),
