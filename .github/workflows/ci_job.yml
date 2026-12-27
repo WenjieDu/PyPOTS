@@ -115,8 +115,9 @@ jobs:
               if: inputs.suite == 'smoke' && runner.os == 'Windows'
               env:
                 TSA_CONFORMANCE_STRICT: "1"
-                # Windows keeps its own default encoding, as users have it.
+                # Windows keeps its own default encodings, as users have them.
                 PYTHONUTF8: '0'
+                PYTHONIOENCODING: ''
               run: |
                   PYTHONUTF8=1 python tests/global_test_config.py
                   python -m pytest -q -rfE --tb=short tests/cli/*.py tests/base/*.py tests/data/*.py tests/utils/*.py \

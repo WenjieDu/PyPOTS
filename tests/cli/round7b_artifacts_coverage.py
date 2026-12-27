@@ -7,6 +7,8 @@ from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 
+from tests.cli.round7b_raise_inventory import structure
+
 
 def sites(source, reasons):
     tree = ast.parse(source)
@@ -51,11 +53,9 @@ def sites(source, reasons):
             if isinstance(node, ast.Raise) and node.exc is call and kind == "refusal":
                 raises.add(node.lineno)
             if isinstance(node, (ast.If, ast.While)):
-                conditions.append(
-                    ("else" if child in node.orelse else "body", ast.dump(node.test, include_attributes=False))
-                )
+                conditions.append(("else" if child in node.orelse else "body", structure(node.test)))
             elif isinstance(node, ast.ExceptHandler):
-                conditions.append(("except", ast.dump(node.type, include_attributes=False) if node.type else "*"))
+                conditions.append(("except", structure(node.type) if node.type else "*"))
         digest = sha256(repr(conditions).encode()).hexdigest()[:20]
         for name in names:
             rows[(function, kind, name, digest)] += 1

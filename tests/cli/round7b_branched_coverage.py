@@ -6,6 +6,8 @@ import json
 from hashlib import sha256
 from pathlib import Path
 
+from tests.cli.round7b_raise_inventory import structure
+
 
 def snapshot(package):
     targets = {
@@ -23,7 +25,7 @@ def snapshot(package):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if not isinstance(node, ast.FunctionDef) or node.name not in names:
                 continue
-            body = ast.dump(node, include_attributes=False)
+            body = structure(node)
             if node.name == "invoke" and "detail_path_problem" not in body:
                 continue
             rows.append([node.name, sha256(body.encode()).hexdigest()])
