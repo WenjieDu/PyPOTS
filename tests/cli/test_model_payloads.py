@@ -15,6 +15,7 @@ from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
 from pypots.utils import tsa_cli_core as core
+from tests.cli.payload_runner import replace_output
 from tests.cli.payload_runner import run_payload as _run
 
 GOLDEN = Path(__file__).with_name("golden")
@@ -157,7 +158,7 @@ def _artifacts(case, args, data):
         file = args[args.index("--output") + 1]
         expected.append(("config", "written", str(Path(file).resolve()) if case == "yaml" else file))
     if case in ("mixed", "left"):
-        expected.append(("config", "left" if case == "left" else "written", "out/DLinear.yaml"))
+        expected.append(("config", "left" if case == "left" else "written", str(Path("out/DLinear.yaml"))))
     rows = data.get("artifacts", [])
     assert [(r["role"], r["access"], r["path"]["path"]) for r in rows] == expected
     for row in rows:
@@ -297,7 +298,7 @@ def test_writer_evidence(tmp_path, monkeypatch):
     def replaced(value, stream, **kwargs):
         interrupted_file = Path("other")
         interrupted_file.write_text("unrelated")
-        interrupted_file.replace(file)
+        replace_output(patch, interrupted_file, file, config=True)
         raise OSError("replaced")
 
     for writer in (interrupted, replaced):

@@ -128,7 +128,7 @@ def test_external_selection_commit(tmp_path, interrupted):
         pending = tmp_path / ".workflow-selection.json"
         contents = json.dumps(choice, ensure_ascii=False, indent=2) + "\n"
         pending.write_text(json.dumps({"prior_sha256": previous, "receipt": contents}))
-        selection.write_text(contents)
+        selection.write_bytes(contents.encode("utf-8"))
         recover_selection(tmp_path)
         assert not pending.exists()
         recover_selection(tmp_path)

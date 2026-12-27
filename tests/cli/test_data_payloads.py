@@ -16,7 +16,7 @@ from click.testing import CliRunner
 from pypots.cli.pypots_cli import cli
 from pypots.data.saving.h5 import save_bound_predictions
 from pypots.utils import tsa_cli_core as core
-from tests.cli.payload_runner import run_payload
+from tests.cli.payload_runner import replace_output, run_payload
 
 PREPARE = "prepare --task imputation --window_size 4 --schema_mapping roles.json"
 LOAD = "load --output_dir out --dataset"
@@ -177,7 +177,7 @@ def _check_files(case, data):
         if case == "csv-left":
             assert row["path"]["path"] == "result.csv" and Path("result.csv").read_bytes() == b"partial"
         if case in ("split-left", "load-left"):
-            assert row["split_role"] == "train" and row["path"]["path"] == "out/train.h5"
+            assert row["split_role"] == "train" and row["path"]["path"] == str(Path("out/train.h5"))
             assert Path("out/test.h5").read_bytes() == b"old"
     elif case in ERRORS:
         assert data == {}
@@ -408,7 +408,7 @@ def test_pickle_failure(tmp_path, monkeypatch, replace):
         stream.write(b"partial")
         if replace:
             Path("new").write_bytes(b"other")
-            Path("new").replace(target)
+            replace_output(monkeypatch, Path("new"), target)
         raise OSError("interrupted")
 
     monkeypatch.setattr(pickle, "dump", fail)

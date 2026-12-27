@@ -5,6 +5,7 @@
 
 import hashlib
 import json
+import os
 import shlex
 import shutil
 import subprocess
@@ -152,7 +153,7 @@ def test_select_artifacts_and_registry_alignment(source_plan, tmp_path):
     assert manifest["plan_sha256"] == hashlib.sha256(plan_path.read_bytes()).hexdigest()
     assert manifest["source_sha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
     files = {
-        str(path.relative_to(output)): hashlib.sha256(path.read_bytes()).hexdigest()
+        path.relative_to(output).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
         for path in output.rglob("*")
         if path.is_file() and path.name not in ("manifest.json", ".lock")
     }
@@ -1111,7 +1112,9 @@ def test_estimate_only_uses_selection_inputs_and_budget(source_plan, tmp_path, m
     assert estimate["stage"] == artifact["status"]
     assert all(row.items() <= raw.items() for row, raw in zip(estimate["candidates"], artifact["candidates"]))
     assert estimate["pages"][0]["total"] == len(artifact["candidates"])
-    assert {path.name for path in output.iterdir()} == {".lock", "estimate.json"}
+    assert {path.name for path in output.iterdir()} == (
+        {"estimate.json"} if os.name == "nt" else {".lock", "estimate.json"}
+    )
     assert estimate["budget_seconds"] == 120
     assert estimate["estimate_scope"] == "candidate_configurations"
     assert estimate["estimated_seconds"] == 187
@@ -1204,7 +1207,7 @@ def test_budget_stop_metadata_and_exact_variant_retry(source_plan, tmp_path, mon
     result = CliRunner().invoke(cli, ["backtest", "report", "--run", str(output), "--output", str(markdown)])
     assert result.exit_code == 0, result.output
     assert "Inconclusive comparisons (budget stopped while still improving) — MixLinear/targets_only." in (
-        markdown.read_text()
+        markdown.read_text(encoding="utf-8")
     )
 
 
@@ -1484,7 +1487,7 @@ def test_text_select_logs_epochs_and_names_next_command(source_plan, tmp_path):
     assert "Epoch 001" not in result.output
     log = run / ".training.log"
     assert str(log) in result.stdout
-    assert "Epoch 001" in log.read_text()
+    assert "Epoch 001" in log.read_text(encoding="utf-8")
     assert log.name not in _read(run / "manifest.json")["artifacts"]
     assert _invoke(["backtest", "verify", "--run", str(run), "--json"])["checks"][0]["state"] == "passed"
     scored = CliRunner().invoke(cli, ["backtest", "test", "--run", str(run), "--bootstrap", "3", "--block", "2"])

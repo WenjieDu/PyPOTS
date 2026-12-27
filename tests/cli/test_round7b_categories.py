@@ -1,7 +1,9 @@
 """Producer tests for approved category-only boundaries."""
 
 import json
+import os
 import shlex
+import subprocess
 import sys
 
 import pytest
@@ -66,7 +68,7 @@ def test_failed_subprocess_diagnostic_does_not_disclose_child_output(tmp_path, m
         dev,
         "execute_command",
         lambda _: execute_command(
-            shlex.join(
+            (subprocess.list2cmdline if os.name == "nt" else shlex.join)(
                 [
                     sys.executable,
                     "-c",

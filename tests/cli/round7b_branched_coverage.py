@@ -28,7 +28,7 @@ def snapshot(package):
                 continue
             rows.append([node.name, sha256(body.encode()).hexdigest()])
         if rows:
-            result[str(path.relative_to(package))] = rows
+            result[path.relative_to(package).as_posix()] = rows
     return result
 
 

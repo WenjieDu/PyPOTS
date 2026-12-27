@@ -6,6 +6,7 @@ This file and contract_vectors.json are identical in AI4TS, PyPOTS and AgenticTS
 import hashlib
 import importlib.util
 import json
+import os
 import stat
 from pathlib import Path
 
@@ -141,7 +142,8 @@ def test_render(vector, tmp_path):
         for key in core.LISTS:
             assert printed[key] == full[key][: len(printed[key])]
             assert printed["detail"][key] == len(full[key])
-        assert stat.S_IMODE(Path(printed["detail"]["path"]).stat().st_mode) == 0o600
+        if os.name != "nt":
+            assert stat.S_IMODE(Path(printed["detail"]["path"]).stat().st_mode) == 0o600
 
 
 def test_detail_files_never_overwrite(tmp_path):
@@ -567,10 +569,11 @@ def test_step_refuses_what_it_cannot_publish(argv, flag, why):
 
 def test_step_defaults_to_approval_and_keeps_argument_boundaries():
     assert core.step(["tool", "leaf"])["requires_approval"] is True
-    built = core.step(["tool", "leaf", "--input", Path("a b/c.csv"), "--n", 3], requires_approval=False, why="Next.")
+    path = Path("a b/c.csv")
+    built = core.step(["tool", "leaf", "--input", path, "--n", 3], requires_approval=False, why="Next.")
     assert built == {
-        "command": "tool leaf --input 'a b/c.csv' --n 3",
-        "argv": ["tool", "leaf", "--input", "a b/c.csv", "--n", "3"],
+        "command": f"tool leaf --input '{path}' --n 3",
+        "argv": ["tool", "leaf", "--input", str(path), "--n", "3"],
         "requires_approval": False,
         "why": "Next.",
     }

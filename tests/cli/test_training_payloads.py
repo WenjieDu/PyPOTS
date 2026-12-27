@@ -12,7 +12,7 @@ from click.testing import CliRunner
 
 from pypots.cli.pypots_cli import cli
 from pypots.utils import tsa_cli_core as core
-from tests.cli.payload_runner import run_payload
+from tests.cli.payload_runner import replace_output, run_payload
 
 MODEL = {"n_steps": 4, "n_features": 2, "n_heads": 1, "d_k": 4, "d_v": 4, "d_model": 4, "n_layers": 1, "d_ffn": 8}
 FIT = {"epochs": 1, "batch_size": 4, "verbose": False}
@@ -394,7 +394,7 @@ def test_interrupted_output(tmp_path, monkeypatch, replace):
         if replace:
             other = Path("other")
             other.write_text("foreign")
-            other.replace(target)
+            replace_output(monkeypatch, other, target)
         raise OSError("interrupted")
 
     monkeypatch.setattr(json, "dump", fail)

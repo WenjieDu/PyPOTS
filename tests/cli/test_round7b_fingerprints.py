@@ -427,7 +427,7 @@ def test_fingerprints_ast_coverage():
     names = {name for name, reason in REGISTRY["reasons"].items() if "fingerprints_bindings" in reason["groups"]}
     actual = {}
     for path in root.rglob("*.py"):
-        source = path.read_text()
+        source = path.read_text(encoding="utf-8")
         rows = [
             (node.exc.args[1].value, node.lineno)
             for node in ast.walk(ast.parse(source))

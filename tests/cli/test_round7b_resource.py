@@ -181,6 +181,6 @@ def test_resource_ast_coverage():
         name for name, entry in REGISTRY["reasons"].items() if "resource_bounds" in entry["groups"]
     )
     for path, raises in required.items():
-        assert not coverage_problems((package / path).read_text(), set(REGISTRY["reasons"]), required_lines=raises), (
-            path
-        )
+        assert not coverage_problems(
+            (package / path).read_text(encoding="utf-8"), set(REGISTRY["reasons"]), required_lines=raises
+        ), path

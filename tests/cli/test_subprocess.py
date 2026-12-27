@@ -2,7 +2,9 @@
 
 # License: BSD-3-Clause
 
+import os
 import shlex
+import subprocess
 import sys
 
 import pytest
@@ -19,8 +21,12 @@ def test_failed_command_reports_bounded_decoded_tails(verbose, capfd):
         "sys.exit(7)"
     )
 
+    if os.name == "nt":
+        child = child.replace("\n", "; ")
     with pytest.raises(RuntimeError) as error:
-        execute_command(shlex.join([sys.executable, "-c", child]), verbose=verbose)
+        execute_command(
+            (subprocess.list2cmdline if os.name == "nt" else shlex.join)([sys.executable, "-c", child]), verbose=verbose
+        )
     message = str(error.value)
     assert "exit code 7" in message
     assert "stdout café" in message
