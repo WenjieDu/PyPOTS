@@ -245,6 +245,22 @@ def _answer(tested, metric="macro_mae"):
     return " ".join(lines)
 
 
+def _fallbacks(rows):
+    """Name the scores that hold values of a simpler rule, because the method could not forecast everything."""
+    found = [
+        f"`{method}` ({row['scored_fallback_count']} of "
+        f"{sum(entity['scored_positions'] for entity in metrics['per_entity'].values())})"
+        for method, row, metrics in rows
+        if row.get("scored_fallback_count")
+    ]
+    if not found:
+        return []
+    return [
+        "Not all scored forecasts come from the method itself. Where it could not forecast, a simpler rule did, such as "
+        "repeating the last season: " + ", ".join(found) + "."
+    ]
+
+
 def render_report(run, *, validation_only=False):
     from ...forecasting.backtest.attempts import read_receipts, test_state
     from ...utils.interval_report import bootstrap_summary
@@ -268,6 +284,9 @@ def render_report(run, *, validation_only=False):
         "### Validation",
         source("selection.json"),
         table("validation", _validation_rows(selection, extra=extra), markdown=True, extra=extra),
+        *_fallbacks(
+            (row["method"], row, row.get("validation")) for row in [*selection["baselines"], *selection["candidates"]]
+        ),
         "### Cost",
         source("selection.json"),
         table("cost", _cost_rows(selection), markdown=True),
@@ -285,6 +304,10 @@ def render_report(run, *, validation_only=False):
             [
                 f"Source `{receipt}` (SHA-256 `{attempt['artifacts']['test.json']}`).",
                 table("test", _test_rows(tested, extra), markdown=True, extra=extra),
+                *_fallbacks(
+                    (method, row, row["metrics"])
+                    for method, row in {tested["selected_method"]: tested["selected"], **tested["baselines"]}.items()
+                ),
                 table("comparisons", test_comparisons(tested["comparison"]), markdown=True),
             ]
         )

@@ -1257,6 +1257,29 @@ def test_a_losing_trial_that_the_budget_cut_short_leaves_the_comparison_open(
     assert f"while still improving) — {named}." in render_report(tmp_path, validation_only=True)
 
 
+def test_the_report_names_scores_that_a_simpler_rule_helped_to_make(tmp_path, monkeypatch):
+    from pypots.cli.workflows.backtest_presentation import render_report
+
+    def row(method, fallbacks):
+        entities = {name: {"mae": 1.0, "rmse": 1.0, "scored_positions": 20} for name in "ab"}
+        return {
+            "method": method,
+            "status": "evaluated",
+            "validation": {"macro_mae": 1.0, "macro_rmse": 1.0, "per_entity": entities},
+            "scored_fallback_count": fallbacks,
+        }
+
+    selection = {"selected_method": "theta", "baselines": [row("persistence", 0)]}
+    monkeypatch.setattr(
+        "ai4ts.evaluation.receipts.read_receipts",
+        lambda run, **options: (selection, None, {"selection.json": "digest"}),
+    )
+    selection["candidates"] = [row("ets", 0), row("theta", 16)]
+    assert "such as repeating the last season: `theta` (16 of 40)." in render_report(tmp_path, validation_only=True)
+    selection["candidates"] = [row("theta", 0)]
+    assert "simpler rule" not in render_report(tmp_path, validation_only=True)
+
+
 def test_candidates_default_to_100_epochs_with_patience_10_unless_overridden(tmp_path):
     from pypots.forecasting.backtest.selection import _candidate_config
 
