@@ -54,7 +54,8 @@ def bootstrap_summary(result):
     if "block" in settings and settings["block"] is None:
         units = f"{count} complete blocks of {_default_block(settings)}"
     elif "block" in settings:
-        units = f"{count} complete blocks of length `{settings['block']}` ({settings['block_length']} steps)"
+        length, unit = settings["block_length"], "origin" if "block_origins" in settings else "step"
+        units = f"{count} complete blocks of length `{settings['block']}` ({length} {unit}{'s' if length > 1 else ''})"
     else:
         units = f"{count} resampling units with one unit per draw"
     return f"{_SCHEMES[scheme]} (`{scheme}`) used {units}, {settings['replicates']} replicates and seed {settings['seed']}."
