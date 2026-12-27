@@ -62,6 +62,27 @@ variable and overlays cluster means with their 95% confidence intervals as bands
 The legacy ``pypots.utils.visual.data.plot_data`` helper creates its own
 figure and returns ``None``.
 
+Classification
+--------------
+
+Pass class labels or the result of a classifier's ``predict()`` call to
+``plot_confusion_matrix``. Rows are true classes and columns are predicted
+classes. By default the cells show counts. Use ``normalize="true"`` to
+compare error rates across classes of different sizes, ``"pred"`` to
+normalize each column, or ``"all"`` to divide by the total sample count.
+
+.. code-block:: python
+
+   from pypots.utils.visual import plot_confusion_matrix
+
+   truth = [0, 0, 0, 1, 1]
+   result = {"classification": [0, 0, 1, 1, 1]}
+   fig = plot_confusion_matrix(truth, result, labels=[0, 1, 2], normalize="true")
+
+Here one of the three class 0 samples was predicted as class 1. Passing
+``labels`` keeps the same class order across folds, even when a class
+such as 2 is absent from a fold.
+
 Forecasting
 -----------
 

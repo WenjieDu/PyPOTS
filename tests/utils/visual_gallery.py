@@ -112,7 +112,12 @@ def realistic_plots():
     members[rng.random(members.shape) < 0.05] = np.nan
     grouped = visual.clustering.clusters_for_plotting(visual.clustering.get_cluster_members(members, labels_cluster))
 
+    # Classification: some daily profiles are assigned to a neighboring class.
+    predicted = labels_cluster.copy()
+    predicted[[1, 3, 12, 25]] = [1, 1, 2, 1]
+
     return [
+        (visual.plot_confusion_matrix, (labels_cluster, predicted), {"normalize": "true"}),
         (visual.plot_forecast, (history, draws, future), {"sample_idx": 0}),
         (visual.plot_imputation_uncertainty, (observed, imputation_draws), {}),
         (visual.plot_imputer_comparison, (one, imputers), {"ground_truth": truth[0, :, 0]}),
