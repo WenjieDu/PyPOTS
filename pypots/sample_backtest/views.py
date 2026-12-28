@@ -52,9 +52,11 @@ def render_report(output, *, validation_only=False):
             "is trained in a period in which another is tested."
         )
     if task == "clustering":
+        from_labels = plan["cluster_count_basis"] == "training labels"
         lines.extend(
             [
-                f"The proposal used {plan['n_clusters']} clusters from {plan['cluster_count_basis']}.",
+                f"The number of groups, {plan['n_clusters']}, "
+                + ("comes from the training labels." if from_labels else "was set for the plan."),
                 (
                     "Silhouette says how compact and separate the groups are (1 is best). Each method measures it in its own "
                     "feature space, so it does not rank the methods. A dash means that it cannot be measured, "
