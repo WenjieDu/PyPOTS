@@ -11,6 +11,7 @@ from .classification import plot_confusion_matrix
 from .clustering import plot_cluster_means, plot_clusters
 from .data import plot_missingness
 from .forecasting import plot_forecast
+from .hpo import plot_hpo_history, plot_hpo_param_importances
 from .imputation import plot_imputation_error_by_gap, plot_imputation_uncertainty, plot_imputer_comparison
 from .missingness import (
     co_missingness,
@@ -35,6 +36,8 @@ __all__ = [
     "plot_confusion_matrix",
     "plot_forecast",
     "plot_gap_lengths",
+    "plot_hpo_history",
+    "plot_hpo_param_importances",
     "plot_imputation_error_by_gap",
     "plot_imputation_uncertainty",
     "plot_imputer_comparison",

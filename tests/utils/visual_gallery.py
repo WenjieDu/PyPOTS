@@ -10,6 +10,7 @@ seasonality, contiguous outages and probabilistic outputs.
 import numpy as np
 
 from pypots.utils import visual
+from tests.utils.visual_cases import example_study
 
 HISTORY, HORIZON, PERIOD = 96, 24, 24
 
@@ -54,6 +55,7 @@ def _linear(series):
 
 def realistic_plots():
     rng = np.random.default_rng(7)
+    study = example_study(100)
 
     # Forecasting: two features, draws whose spread grows with the horizon.
     series = _seasonal(rng, 3, HISTORY + HORIZON, 2)
@@ -130,4 +132,6 @@ def realistic_plots():
         (visual.plot_attention, (steps, attention), {}),
         (visual.plot_clusters, ({cluster: grouped[cluster] for cluster in (0, 1)},), {}),
         (visual.plot_cluster_means, (visual.clustering.get_cluster_means(grouped),), {}),
+        (visual.plot_hpo_history, (study,), {}),
+        (visual.plot_hpo_param_importances, (study,), {}),
     ]

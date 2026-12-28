@@ -6,7 +6,7 @@ import inspect
 import math
 import signal
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from os import PathLike, fspath
 from threading import current_thread, main_thread
 from time import monotonic
@@ -148,7 +148,11 @@ class HPOTrial:
 
 @dataclass
 class HPOResult:
-    """Hyperparameter optimization outcome. Best fields are None when no trial completes."""
+    """Hyperparameter optimization outcome and its Optuna study.
+
+    Best fields are None when no trial completes. The summary fields describe
+    the run at return time, even if the study is later extended.
+    """
 
     best_trial_number: int | None
     best_params: dict[str, Any] | None
@@ -156,6 +160,7 @@ class HPOResult:
     trials: list[HPOTrial]
     model: Any | None
     timed_out: bool
+    study: Any | None = field(default=None, repr=False, compare=False)
 
 
 class _BudgetExpired(BaseException):
@@ -273,7 +278,8 @@ def optimize(
     -------
     HPOResult
         Best sampled parameters and validation metric, trial table, optional
-        refitted model, and whether the time budget was reached.
+        refitted model, whether the time budget was reached, and the Optuna
+        study with the original search distributions.
     """
     started = monotonic()
     if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
@@ -400,4 +406,5 @@ def optimize(
         trials=trials,
         model=best_model,
         timed_out=deadline is not None and monotonic() >= deadline,
+        study=study,
     )

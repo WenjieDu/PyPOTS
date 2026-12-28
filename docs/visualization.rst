@@ -206,3 +206,30 @@ the bottom band, so both remain visible when their time spans coincide.
        true_anomalies=[0, 0, 1, 0],
        predicted_anomalies=result,
    )
+
+Hyperparameter optimization
+---------------------------
+
+Pass the result of ``pypots.hpo.optimize()`` or a single-objective Optuna
+study to either function. For example, with ``result`` from the
+:doc:`Python HPO tutorial <tutorials>`, draw the two panels side by side.
+
+.. code-block:: python
+
+   import matplotlib.pyplot as plt
+   from pypots.utils.visual import plot_hpo_history, plot_hpo_param_importances
+
+   fig, (history, importance) = plt.subplots(1, 2, figsize=(9, 3))
+   plot_hpo_history(result, ax=history)
+   plot_hpo_param_importances(result, ax=importance)
+
+``plot_hpo_history`` shows each completed trial with a finite
+objective value. Trial numbers keep their original gaps, and the step line
+tracks the running minimum or maximum according to the study direction.
+
+``plot_hpo_param_importances`` uses Optuna's fANOVA evaluator with a fixed
+random seed by default. The bars show relative importance for parameters
+shared across completed trials. The evaluator needs at least two distinct
+finite objective values. Run more trials across the search space before
+interpreting the ranking, especially if the first few trials cover only a
+small range of parameter values.
