@@ -7,7 +7,7 @@ Visualization utilities.
 
 from .anomaly_detection import plot_anomalies
 from .attention_map import plot_attention
-from .classification import plot_confusion_matrix
+from .classification import plot_confusion_matrix, plot_precision_recall_curve, plot_roc_curve
 from .clustering import plot_cluster_means, plot_clusters
 from .data import plot_missingness
 from .forecasting import plot_forecast
@@ -40,4 +40,6 @@ __all__ = [
     "plot_imputer_comparison",
     "plot_missing_rate",
     "plot_missingness",
+    "plot_precision_recall_curve",
+    "plot_roc_curve",
 ]
