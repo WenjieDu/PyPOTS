@@ -8,7 +8,7 @@ The implementation of VaDER for the partially-observed time-series clustering ta
 
 import numpy as np
 import torch
-from scipy.stats import multivariate_normal
+from scipy.stats import norm
 from sklearn.mixture import GaussianMixture
 from torch.utils.data import DataLoader
 
@@ -429,15 +429,6 @@ class VaDER(BaseNNClusterer):
         imputation_latent_collector = []
         clustering_results_collector = []
 
-        def func_to_apply(
-            mu_t_: np.ndarray,
-            mu_: np.ndarray,
-            stddev_: np.ndarray,
-            phi_: np.ndarray,
-        ) -> np.ndarray:
-            # the covariance matrix is diagonal, so we can just take the product
-            return np.log(1e-9 + phi_) + np.log(1e-9 + multivariate_normal.pdf(mu_t_, mean=mu_, cov=np.diag(stddev_)))
-
         for idx, data in enumerate(test_dataloader):
             inputs = self._assemble_input_for_testing(data)
             results = self.model(inputs)
@@ -451,7 +442,10 @@ class VaDER(BaseNNClusterer):
             phi = results["phi"].cpu().numpy()
             phi_collector.append(phi)
 
-            p = np.array([func_to_apply(mu_tilde, mu[i], var[i], phi[i]) for i in np.arange(mu.shape[0])])
+            # The log density of each sample in each cluster, whose dimensions are independent. As densities they would
+            # underflow for a sample far from every cluster, and scipy refuses variances of very different sizes.
+            log_pdf = norm.logpdf(mu_tilde, mu[:, None], np.sqrt(var + 1e-9)[:, None]).sum(axis=-1)
+            p = np.log(1e-9 + phi)[:, None] + log_pdf
             clustering_results = np.argmax(p, axis=0)
             clustering_results_collector.append(np.atleast_1d(clustering_results))
 

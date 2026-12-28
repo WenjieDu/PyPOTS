@@ -12,11 +12,11 @@ from pypots.utils.metrics import calc_mse
 
 def main():
     n_steps = 48
-    n_features = 35
+    n_features = 5
 
     # 1. Generate a random walk time-series dataset
     dataset = preprocess_random_walk(
-        n_steps=n_steps, n_features=n_features, n_classes=5, n_samples_each_class=40, missing_rate=0.1
+        n_steps=n_steps, n_features=n_features, n_classes=5, n_samples_each_class=20, missing_rate=0.1
     )
 
     # 2. Extract training and test sets
@@ -29,7 +29,7 @@ def main():
     model = TimeLLM(
         n_steps,
         n_features,
-        n_layers=32,
+        n_layers=2,
         patch_size=2,
         patch_stride=2,
         d_model=32,
@@ -40,7 +40,7 @@ def main():
         dropout=0.1,
         domain_prompt_content="The next value in a random walk is a modification of the previous value in the "
         f"sequence. This dataset contains {n_steps} steps of a random walk with {n_features} features.",
-        batch_size=8,
+        batch_size=4,
         epochs=2,
         device="cpu",
     )
