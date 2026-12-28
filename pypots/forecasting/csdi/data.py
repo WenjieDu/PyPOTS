@@ -21,11 +21,12 @@ class DatasetForCSDI(BaseDataset):
         self,
         data: dict | str,
         file_type: str = "hdf5",
+        return_X_pred: bool = True,
     ):
         super().__init__(
             data=data,
             return_X_ori=False,
-            return_X_pred=True,
+            return_X_pred=return_X_pred,
             return_y=False,
             file_type=file_type,
         )
@@ -207,6 +208,7 @@ class TestDatasetForCSDI(DatasetForCSDI):
         super().__init__(
             data=data,
             file_type=file_type,
+            return_X_pred=False,
         )
         self.n_pred_steps = n_pred_steps
         self.n_pred_features = n_pred_features
