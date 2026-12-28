@@ -46,6 +46,18 @@ def test_task_family_roundtrip(tmp_path, task, name, config):
     assert pypots.inspect_model(path)["model"]["task"] == task
 
 
+@pytest.mark.parametrize("kernel", ["cauchy", "diffusion", "rbf", "matern"])
+def test_gpvae_roundtrip_keeps_the_kernel(tmp_path, kernel):
+    model_type = get_model_class("imputation", "GPVAE")
+    source = model_type(n_steps=4, n_features=2, latent_size=2, kernel=kernel, device="cpu")
+    path = tmp_path / "model.pypots"
+    source.save(path)
+    restored = pypots.load_model(path, device="cpu")
+    assert restored.kernel == kernel
+    for key, tensor in source.model.state_dict().items():
+        assert torch.equal(restored.model.state_dict()[key], tensor)
+
+
 def test_static_diagnostics_report_unknown_model_and_parameter(tmp_path):
     path = tmp_path / "model.pypots"
     model_type = get_model_class("imputation", "SAITS")
