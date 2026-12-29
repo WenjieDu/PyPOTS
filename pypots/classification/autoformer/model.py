@@ -23,6 +23,8 @@ class Autoformer(BaseNNClassifier):
     aggregates time-delayed representations. The encoder and decoder separate trend and seasonal components during
     prediction.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -48,9 +50,12 @@ class Autoformer(BaseNNClassifier):
 
     factor :
         The factor of the auto correlation mechanism for the Autoformer model.
+        Suggested tuning range: 1 to 5 (linear). Use a positive integer.
 
     moving_avg_window_size :
         The window size of moving average.
+        Decision parameter: choose an odd window on the time scale that separates the trend from shorter fluctuations.
+        If the time scale is unclear, compare a few candidates on validation data.
 
     dropout :
         The dropout rate for the model.

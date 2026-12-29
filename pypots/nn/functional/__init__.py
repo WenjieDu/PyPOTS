@@ -31,7 +31,7 @@ from .error import (
     calc_rmse,
 )
 from .gathering import gather_listed_dicts
-from .normalization import nonstationary_denorm, nonstationary_norm
+from .normalization import nonstationary_denorm, nonstationary_norm, normalize_windows
 
 __all__ = [
     # cuda functions
@@ -64,4 +64,5 @@ __all__ = [
     "nonstationary_denorm",
     # normalization functions
     "nonstationary_norm",
+    "normalize_windows",
 ]

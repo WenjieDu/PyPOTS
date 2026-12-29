@@ -30,6 +30,8 @@ class PatchTST(BaseNNImputer):
     variable is processed independently using shared embedding and Transformer weights. The same architecture can be
     trained for direct forecasting or pretrained with masked patch reconstruction for downstream prediction.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -40,9 +42,13 @@ class PatchTST(BaseNNImputer):
 
     patch_size :
         The patch length for patch embedding.
+        Decision parameter: choose the patch span for the patterns the model should see together, within the input
+        length. If the time scale is unclear, compare a few candidates on validation data.
 
     patch_stride :
         The stride for patch embedding.
+        Decision parameter: choose the spacing between adjacent patch starts, at most the patch size for full coverage.
+        If the time scale is unclear, compare a few candidates on validation data.
 
     n_layers :
         The number of layers in the PatchTST model.
@@ -130,6 +136,14 @@ class PatchTST(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The paper normalizes the window (§3.1). Set it to True to follow the authors.
     """
 
     def __init__(
@@ -160,6 +174,7 @@ class PatchTST(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -197,6 +212,7 @@ class PatchTST(BaseNNImputer):
         self.attn_dropout = attn_dropout
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
+        self.apply_nonstationary_norm = apply_nonstationary_norm
 
         # set up the model
         self.model = _PatchTST(
@@ -214,6 +230,7 @@ class PatchTST(BaseNNImputer):
             attn_dropout=self.attn_dropout,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
+            apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

@@ -27,6 +27,8 @@ class MOMENT(BaseNNImputer):
     Task-specific heads, linear probing, or zero-shot reconstruction support downstream analysis under limited
     supervision.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -36,9 +38,13 @@ class MOMENT(BaseNNImputer):
         The number of features in the time-series data sample.
     patch_size :
         The patch length for patch embedding.
+        Decision parameter: choose a divisor of the input length on the configurable path or use the checkpoint-defined
+        width. Fix this setting before hyperparameter search.
 
     patch_stride :
         The stride for patch embedding.
+        Decision parameter: choose a stride equal to patch_size on the configurable path or use the checkpoint-defined
+        stride. Fix this setting before hyperparameter search.
 
     transformer_backbone :
         "AutonLab/MOMENT-1-small", "AutonLab/MOMENT-1-base" or "AutonLab/MOMENT-1-large" loads that pretrained
@@ -67,24 +73,35 @@ class MOMENT(BaseNNImputer):
 
     head_dropout :
         The dropout rate for the head of the model.
+        Suggested tuning range: 0.0 to 0.3 (linear).
 
     finetuning_mode :
         The fine-tuning mode for the model. It has to be one of ["linear-probing","end-to-end","zero-shot"].
+        Decision parameter: choose linear-probing to adapt the head only or end-to-end when the encoder needs updating.
+        Fix this setting before hyperparameter search.
 
     revin_affine :
         Whether to use affine transformation in the RevIn module.
+        Decision parameter: choose True when the configurable backbone needs learned scale and bias in its
+        normalization. If the need for affine adjustment is uncertain, compare fixed alternatives before searching.
 
     add_positional_embedding :
         Whether to add positional embedding in the model.
+        Decision parameter: choose True when the configurable backbone should encode absolute patch positions. Fix this
+        setting before hyperparameter search.
 
     value_embedding_bias :
         Whether to add bias in the value embedding.
+        Decision parameter: choose True when the configurable backbone should use an affine patch value projection. Fix
+        this setting before hyperparameter search.
 
     orth_gain :
         The gain for the orthogonal initialization.
+        Suggested tuning range: 0.5 to 2 (log). Applies to the configurable backbone.
 
     mask_ratio :
         The ratio of the mask for the model.
+        Suggested tuning range: 0.1 to 0.5 (linear). For checkpoint weights the rate times the full patch count must be at least 1.
 
     batch_size :
         The batch size for training and evaluating the model.

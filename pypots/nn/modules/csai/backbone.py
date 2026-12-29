@@ -129,14 +129,7 @@ class BackboneCSAI(nn.Module):
 
     def forward(self, x, mask, deltas, last_obs, intervals, h=None):
 
-        if intervals is not None:
-            medians_tensor = torch.tensor(list(intervals.values())).float()
-        else:
-            medians_tensor = torch.zeros(x.shape[2]).float()
-
-        medians = medians_tensor.unsqueeze(0).repeat(x.shape[0], 1).to(x.device)
-
-        decay_factor = self.weighted_obs(deltas - medians.unsqueeze(1))
+        decay_factor = self.weighted_obs(deltas - intervals)
 
         if h is None:
             data_last_obs = self.input_projection(last_obs.permute(0, 2, 1)).permute(0, 2, 1)
@@ -149,7 +142,7 @@ class BackboneCSAI(nn.Module):
 
             data = self.time_layer(data)
             data = self.output_projection1(data.permute(0, 2, 1)).permute(0, 2, 1)
-            h = self.output_projection2(data).squeeze()
+            h = self.output_projection2(data).squeeze(1)
 
         x_loss = 0
         x_imp = x.clone()
@@ -209,6 +202,8 @@ class BackboneBCSAI(nn.Module):
 
         self.model_f = BackboneCSAI(n_steps, n_features, rnn_hidden_size, step_channels, training_loss)
         self.model_b = BackboneCSAI(n_steps, n_features, rnn_hidden_size, step_channels, training_loss)
+        # the median interval between the observations of each feature, taken from the training data
+        self.register_buffer("intervals", torch.zeros(n_features))
 
     def forward(self, xdata):
 
@@ -224,15 +219,13 @@ class BackboneBCSAI(nn.Module):
         d_b = xdata["backward"]["deltas"]
         last_obs_b = xdata["backward"]["last_obs"]
 
-        intervals = xdata["intervals"]
-
         # Call forward model
         (
             f_imputed_data,
             f_reconstruction,
             f_hidden_states,
             f_reconstruction_loss,
-        ) = self.model_f(x, m, d_f, last_obs_f, intervals)
+        ) = self.model_f(x, m, d_f, last_obs_f, self.intervals)
 
         # Call backward model
         (
@@ -240,14 +233,18 @@ class BackboneBCSAI(nn.Module):
             b_reconstruction,
             b_hidden_states,
             b_reconstruction_loss,
-        ) = self.model_b(x_b, m_b, d_b, last_obs_b, intervals)
+        ) = self.model_b(x_b, m_b, d_b, last_obs_b, self.intervals)
+
+        # put the backward estimates back in the order of time
+        b_imputed_data = b_imputed_data.flip(dims=[1])
+        b_reconstruction = b_reconstruction.flip(dims=[1])
 
         # Averaging the imputations and prediction
-        x_imp = (f_imputed_data + b_imputed_data.flip(dims=[1])) / 2
+        x_imp = (f_imputed_data + b_imputed_data) / 2
         imputed_data = (x * m) + ((1 - m) * x_imp)
 
         # average consistency loss
-        consistency_loss = torch.abs(f_imputed_data - b_imputed_data.flip(dims=[1])).mean() * 1e-1
+        consistency_loss = torch.abs(f_imputed_data - b_imputed_data).mean() * 1e-1
 
         # Merge the regression loss
         reconstruction_loss = f_reconstruction_loss + b_reconstruction_loss

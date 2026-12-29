@@ -21,9 +21,11 @@ class LOCF(BaseImputer):
     with the last observed value. When time-series data gets inverse on the time dimension, this method can also be
     seen as NOCB (Next Observation Carried Backward). Simple but commonly used in practice.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
-    first_step_imputation : str, default='backward'
+    first_step_imputation : str, default='zero'
         With LOCF, the observed values are carried forward to impute the missing ones. But if the first value
         is missing, there is no value to carry forward. This parameter is used to determine the strategy to
         impute the missing values at the beginning of the time-series sequence after LOCF is applied.
@@ -37,6 +39,22 @@ class LOCF(BaseImputer):
         median values of features in the dataset.
         If `first_step_imputation` is not "nan", if missing values still exist (this is usually caused by whole feature
         missing) after applying `first_step_imputation`, they will be filled with 0.
+        Decision parameter: choose backward when later observations may fill leading gaps, or zero when a zero fallback
+        is required. Fix this setting before hyperparameter search.
+
+    device :
+        Device selection passed to the PyPOTS base class. Imputation itself runs in NumPy for a NumPy input
+        or on the input tensor's device for a PyTorch input.
+
+    Notes
+    -----
+    fit() is unnecessary; predict returns imputation. Leading and all-missing values depend on first_step_imputation
+    (public default zero, helper default backward).
+
+    Capabilities
+    ------------
+    training : fit_free
+        No separate fit is required; prediction applies the algorithm to the supplied data.
 
     """
 

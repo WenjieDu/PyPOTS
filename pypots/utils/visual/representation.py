@@ -82,8 +82,8 @@ def plot_representation(result, *, labels=None, ax: Axes | None = None, style: s
         size = np.clip(600 / np.sqrt(len(points)), 5, 25)
         scatter = {"s": size, "alpha": 0.8 if size >= 16 else 0.55}
         if style == "pypots":
-            ax.margins(x=0.05)
             if create_axes:
+                ax.margins(x=0.05)
                 ax.grid(True, axis="both")
             if size >= 16:
                 scatter.update(edgecolors=SURFACE, linewidths=0.5)

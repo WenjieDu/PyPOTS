@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.imputeformer.core import _ImputeFormer
 from ...imputation.saits.data import DatasetForSAITS
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -24,6 +25,9 @@ class ImputeFormer(BaseNNDetector):
     From the original paper: ImputeFormer incorporates low-rank inductive biases into a spatiotemporal Transformer.
     Temporal and spatial attention modules learn dependencies across observations and sensor locations. A Fourier
     sparsity regularizer encourages low-rank reconstructions during masked training.
+    PyPOTS trains with the loss of SAITS and without this regularizer.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -42,16 +46,19 @@ class ImputeFormer(BaseNNDetector):
     d_input_embed :
         The dimension of the input embedding.
         It is the input dimension of the input embedding layer.
+        Suggested tuning range: 4 to 32 (log). The sum with d_learnable_embed must be divisible by n_temporal_heads.
 
     d_learnable_embed :
         The dimension of the learnable node embedding.
         It is the dimension of the learnable node embedding (spatial positional embedding)
         used in spatial attention layers.
+        Suggested tuning range: 4 to 32 (log). The sum with d_input_embed must be divisible by n_temporal_heads.
 
     d_proj :
         The dimension of the learnable projector.
         It is the dimension of the learnable projector
         used in temporal attention layers.
+        Suggested tuning range: 2 to 16 (log).
 
     d_ffn :
         The dimension of the layer in the Feed-Forward Networks (FFN).
@@ -61,6 +68,7 @@ class ImputeFormer(BaseNNDetector):
 
     n_temporal_heads :
         The number of attention heads in temporal attention layers.
+        Suggested tuning range: 1 to 8 (log). Use a divisor of the combined embedding width.
 
     input_dim :
         The dimension of the input feature dimension, default is 1.
@@ -127,6 +135,12 @@ class ImputeFormer(BaseNNDetector):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
     """
 
     def __init__(
@@ -157,6 +171,7 @@ class ImputeFormer(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             anomaly_rate=anomaly_rate,
@@ -205,6 +220,9 @@ class ImputeFormer(BaseNNDetector):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

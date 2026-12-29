@@ -26,6 +26,8 @@ class TimesNet(BaseNNDetector):
     block processes the resulting representations, which are combined and used for different time series analysis
     tasks.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -42,6 +44,7 @@ class TimesNet(BaseNNDetector):
 
     top_k : int
         The number of top-k frequency amplitudes selected in frequency domain operations.
+        Suggested tuning range: 1 to 6 (linear). At most n_steps // 2.
 
     d_model : int
         The dimensionality of the model input and output features.
@@ -51,12 +54,17 @@ class TimesNet(BaseNNDetector):
 
     n_kernels : int
         The number of 2D convolution kernels in the Inception block.
+        Suggested tuning range: 2 to 6 (linear).
 
     dropout : float, optional
         Dropout rate used throughout the model. Default is 0.
 
     apply_nonstationary_norm : bool, optional
-        Whether to apply non-stationary normalization as described in :cite:`liu2022nonstationary`.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
+        The paper normalizes the window (Appendix A). Set it to True to follow the authors.
 
     batch_size : int, optional
         The number of samples per batch during training and evaluation.
@@ -94,6 +102,11 @@ class TimesNet(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print training logs during execution.
+
+    Notes
+    -----
+    The periods come from the spectrum averaged over the whole batch, as in the official code, so a prediction can
+    change with the other samples of its batch. Set ``model.batch_size = 1`` before predicting to avoid that.
     """
 
     def __init__(
@@ -159,6 +172,7 @@ class TimesNet(BaseNNDetector):
             apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
+            task_name="anomaly_detection",
         )
 
         self._send_model_to_given_device()

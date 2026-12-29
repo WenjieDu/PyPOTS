@@ -8,12 +8,14 @@ Test cases for TS2Vec classification model.
 import os
 import unittest
 
+import numpy as np
 import pytest
+import torch
 
 from pypots.classification import TS2Vec
 from pypots.nn.functional import calc_binary_classification_metrics
 from pypots.optim import Adam
-from pypots.utils.checkpoint import load_checkpoint
+from pypots.utils.checkpoint import checkpoint_tensor_shapes, load_checkpoint
 from pypots.utils.logging import logger
 from tests.global_test_config import (
     DATA,
@@ -121,6 +123,21 @@ class TestTS2Vec(unittest.TestCase):
         # test loading the saved model, not necessary, but need to test
         self.ts2vec.load(saved_model_path)
 
+        # a new instance classifies as the fitted one does, and an untrained one says what is missing
+        def small():
+            return TS2Vec(DATA["n_steps"], DATA["n_features"], 2, n_output_dims=8, d_hidden=8, n_layers=1, epochs=1)
+
+        fitted, restored = small(), small()
+        with self.assertRaisesRegex(RuntimeError, "Call fit"):
+            restored.predict(TEST_SET)
+        fitted.fit(TRAIN_SET)
+        path = os.path.join(self.saving_path, "small_ts2vec.pypots")
+        fitted.save(path, overwrite=True)
+        restored.load(path)
+        np.testing.assert_allclose(
+            restored.predict(TEST_SET)["classification_proba"], fitted.predict(TEST_SET)["classification_proba"]
+        )
+
         # A fresh instance loaded from the checkpoint must also be able to
         # predict: predict() fits the downstream classifier on the training
         # representations, so they have to be restored from the checkpoint.
@@ -185,6 +202,20 @@ class TestTS2Vec(unittest.TestCase):
         fitted.fit(TRAIN_SET)
         assert fitted.train_reprs is not None
         assert fitted.train_labels is not None
+
+        # stored representations are no weights of the network
+        path_with_reprs = os.path.join(self.saving_path, "saved_TS2Vec_model_with_reprs.pypots")
+        fitted.save(path_with_reprs, overwrite=True)
+        assert set(checkpoint_tensor_shapes(path_with_reprs)) == set(fitted.model.state_dict())
+
+        # a legacy file that holds the whole network has none
+        path_legacy = os.path.join(self.saving_path, "legacy_TS2Vec_module.pypots")
+        torch.save(fitted.model, path_legacy)
+        fitted.load(path_legacy, trusted_legacy=True)
+        assert fitted.train_reprs is None
+        assert fitted.train_labels is None
+        fitted.load(path_with_reprs)
+        assert fitted.train_reprs is not None
 
         # an unfitted model is saved without representations
         path_without_reprs = os.path.join(self.saving_path, "saved_TS2Vec_model_without_reprs.pypots")

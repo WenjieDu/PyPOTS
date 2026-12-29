@@ -25,6 +25,8 @@ class FiLM(BaseNNForecaster):
     approximation to reduce computation. Multiscale experts combine forecasts derived from different historical
     windows.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -43,9 +45,18 @@ class FiLM(BaseNNForecaster):
 
     window_size :
         A list including the window sizes for the HiPPO projection layers.
+        Suggested tuning range: 2 to 16 per entry (linear). Use a nonempty list of positive integer orders.
 
     multiscale :
         A list including the multiscale factors for the HiPPO projection layers.
+        Decision parameter: choose positive multiples of the output length that cover the intended historical time
+        scales. Fix this setting before hyperparameter search.
+
+    modes1 :
+        Number of Fourier modes requested per spectral convolution when ``mode_type`` is 1 or 2,
+        capped at half the input length. Values above 1000 select the per-index Fourier computation path.
+        Decision parameter: choose the bin count for the selected spectral policy, using above 1000 when forward should
+        follow the bin indices. Fix this setting before hyperparameter search.
 
     dropout :
         The dropout ratio for the HiPPO projection layers.
@@ -54,6 +65,8 @@ class FiLM(BaseNNForecaster):
     mode_type :
         The mode type of the SpectralConv1d layers.
         It has to be one of [0, 1, 2].
+        Decision parameter: choose 0 for fixed low bins, 1 to size the low band, or 2 with modes1 above 1000 to use
+        shuffled bin indices. Fix this setting before hyperparameter search.
 
     d_model :
         Deprecated and unused.
@@ -111,6 +124,32 @@ class FiLM(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The paper normalizes the window (§3.3). Set it to True to follow the authors.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
+    channel_mixing : unsupported
+        Each output channel depends on its own input history and observation mask.
+
+    covariate_use : unsupported
+        Other historical channels cannot affect the target forecasts.
+
+    input_missingness : joint
+        The input embedding combines values and observation masks within each channel, not across them.
+
+    target_subset : supported
+        Forecasts every input channel and returns the leading n_pred_features. Put targets first.
+
     """
 
     def __init__(
@@ -137,6 +176,7 @@ class FiLM(BaseNNForecaster):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -166,6 +206,7 @@ class FiLM(BaseNNForecaster):
         if d_model is not None:
             warnings.warn("d_model is deprecated and unused by FiLM.", DeprecationWarning, stacklevel=2)
         self.d_model = d_model
+        self.apply_nonstationary_norm = apply_nonstationary_norm
 
         # set up the model
         self.model = _FiLM(
@@ -178,6 +219,7 @@ class FiLM(BaseNNForecaster):
             modes1=self.modes1,
             ratio=self.dropout,
             mode_type=self.mode_type,
+            apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

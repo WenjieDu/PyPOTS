@@ -35,8 +35,8 @@ class _TEFN(ModelCore):
             self.validation_metric = validation_metric
 
         self.saits_embedding = SaitsEmbedding(
-            n_features * 2,
-            n_features,
+            n_steps * 2,
+            n_steps,
             with_pos=False,
         )
         self.model = BackboneTEFN(
@@ -57,7 +57,8 @@ class _TEFN(ModelCore):
         X, missing_mask = inputs["X"], inputs["missing_mask"]
         bz = X.shape[0]
 
-        enc_out = self.saits_embedding(X, missing_mask)
+        # along time, as the projection of Equation 9: nothing else in TEFN relates one step to another
+        enc_out = self.saits_embedding(X.permute(0, 2, 1), missing_mask.permute(0, 2, 1)).permute(0, 2, 1)
 
         # TEFN processing
         out = self.model(enc_out)

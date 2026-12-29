@@ -113,8 +113,13 @@ class _MOMENT(ModelCore):
             input_mask = torch.ones([batch_size, self.n_steps], device=X.device)
             input_X = input_X.permute(0, 2, 1)
 
+            # hiding patches is part of training only; for imputation the network sees all of the input
+            mask = input_mask
+            if self.training:
+                mask = self.backbone.mask_generator.generate_mask(x=input_X, input_mask=input_mask).to(X.device)
+
             # MOMENT backbone processing
-            reconstruction = self.backbone(input_X, input_mask=input_mask).reconstruction
+            reconstruction = self.backbone(input_X, input_mask=input_mask, mask=mask).reconstruction
             reconstruction = reconstruction.permute(0, 2, 1)
 
         # replace the observed part with values from X
@@ -129,8 +134,12 @@ class _MOMENT(ModelCore):
         if calc_criterion:
             if self.training:  # if in the training mode (the training stage), return loss result from training_loss
                 # `loss` is always the item for backward propagating to update the model
-                loss_mask = hidden_observed if from_checkpoint else missing_mask
-                loss = self.training_loss(reconstruction, X, loss_mask)
+                # the target is what the network did not see: values hidden one by one or with their patch
+                if from_checkpoint:
+                    loss_mask = hidden_observed
+                else:
+                    loss_mask = inputs["indicating_mask"] + missing_mask * (1 - mask).unsqueeze(-1)
+                loss = self.training_loss(reconstruction, inputs["X_ori"], loss_mask)
                 results["loss"] = loss
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric
                 X_ori, indicating_mask = inputs["X_ori"], inputs["indicating_mask"]

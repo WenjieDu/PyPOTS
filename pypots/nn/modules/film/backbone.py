@@ -50,6 +50,11 @@ class BackboneFiLM(nn.Module):
         )
         self.mlp = nn.Linear(len(multiscale) * len(window_size), 1)
 
+    @classmethod
+    def with_low_modes(cls, n_steps, in_channels, n_pred_steps, window_order):
+        """Build a two-scale predictor with fixed low-frequency modes."""
+        return cls(n_steps, in_channels, n_pred_steps, [window_order], [1, 2], 0, 0, 0)
+
     def forward(self, X) -> torch.Tensor:
         x_enc = X * self.affine_weight + self.affine_bias
 

@@ -26,9 +26,11 @@ class _TimesNet(ModelCore):
         apply_nonstationary_norm,
         training_loss: Criterion,
         validation_metric: Criterion,
+        task_name: str = "imputation",
     ):
         super().__init__()
 
+        self.task_name = task_name
         self.seq_len = n_steps
         self.n_layers = n_layers
         self.apply_nonstationary_norm = apply_nonstationary_norm
@@ -67,13 +69,14 @@ class _TimesNet(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        X_in = X  # the model input; X stays on the original scale for the imputed data and the loss
+        # keep X as given, for the returned observed values and the loss
+        input_X = X
         if self.apply_nonstationary_norm:
             # Normalization from Non-stationary Transformer
-            X_in, means, stdev = nonstationary_norm(X, missing_mask)
+            input_X, means, stdev = nonstationary_norm(X, missing_mask)
 
         # embedding
-        input_X = self.enc_embedding(X_in)  # [B,T,C]
+        input_X = self.enc_embedding(input_X)  # [B,T,C]
         # TimesNet processing
         enc_out = self.model(input_X)
 
@@ -93,7 +96,10 @@ class _TimesNet(ModelCore):
         if calc_criterion:
             if self.training:  # if in the training mode (the training stage), return loss result from training_loss
                 # `loss` is always the item for backward propagating to update the model
-                loss = self.training_loss(reconstruction, X, missing_mask)
+                if self.task_name == "anomaly_detection":  # a detector learns to reconstruct its input
+                    loss = self.training_loss(reconstruction, X, missing_mask)
+                else:  # an imputer learns from the values hidden from it, as in the official code
+                    loss = self.training_loss(reconstruction, inputs["X_ori"], inputs["indicating_mask"])
                 results["loss"] = loss
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric
                 X_ori, indicating_mask = inputs["X_ori"], inputs["indicating_mask"]

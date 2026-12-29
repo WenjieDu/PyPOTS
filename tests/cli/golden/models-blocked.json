@@ -1,0 +1,83 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "model inspect",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "artifacts": [
+      {
+        "role": "model",
+        "access": "read",
+        "path": {
+          "path": "bad.pypots",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ],
+    "checks": [
+      {
+        "check": "format",
+        "state": "findings",
+        "errors": 1,
+        "warnings": 0,
+        "compatibility": "incompatible"
+      },
+      {
+        "check": "metadata",
+        "state": "not_executed",
+        "errors": 0,
+        "warnings": 0,
+        "compatibility": "not_checked",
+        "blocked_by": "format"
+      },
+      {
+        "check": "architecture",
+        "state": "not_executed",
+        "errors": 0,
+        "warnings": 0,
+        "compatibility": "not_checked",
+        "blocked_by": "format"
+      },
+      {
+        "check": "environment",
+        "state": "not_executed",
+        "errors": 0,
+        "warnings": 0,
+        "compatibility": "not_checked",
+        "blocked_by": "format"
+      },
+      {
+        "check": "external_dependencies",
+        "state": "not_executed",
+        "errors": 0,
+        "warnings": 0,
+        "compatibility": "not_checked",
+        "blocked_by": "format"
+      },
+      {
+        "check": "integrity",
+        "state": "not_executed",
+        "errors": 0,
+        "warnings": 0,
+        "compatibility": "not_checked",
+        "blocked_by": "format"
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "severity": "error",
+      "message": "Error while deserializing header: invalid JSON in header: EOF while parsing a value at line 1 column 0",
+      "origin": "pypots-cli",
+      "reason": "ARTIFACT_PAYLOAD_INVALID",
+      "category": "INPUT",
+      "protects": "Tensor payload is a valid supported tensor container and shape."
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

@@ -150,5 +150,7 @@ def doc(gene_rst, branch, gene_html, view_doc, port, cleanup):
 
     except ImportError:
         raise ImportError(IMPORT_ERROR_MESSAGE)
+    except RuntimeError:
+        raise  # a failed child command keeps its own diagnostic, which never repeats the child's output
     except Exception as e:
         raise RuntimeError(e) from e

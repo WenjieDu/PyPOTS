@@ -9,14 +9,18 @@ import os
 import shutil
 import tempfile
 import unittest
+from unittest.mock import Mock, patch
 
+import h5py
 import numpy as np
-import pandas as pd
 import pytest
 from click.testing import CliRunner
 
+from pypots.cli.pypots_cli import cli
 from pypots.cli.recommend import recommend
+from pypots.cli.train import train
 from pypots.data.saving.h5 import save_dict_into_h5
+from pypots.utils.tsa_cli_core import load_child
 from tests.cli.config import PROJECT_ROOT_DIR
 
 
@@ -24,7 +28,7 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
     os.chdir(PROJECT_ROOT_DIR)
 
     def setUp(self):
-        self.temp_dir = tempfile.mkdtemp(dir=PROJECT_ROOT_DIR)
+        self.temp_dir = tempfile.mkdtemp()
         self.runner = CliRunner()
 
     def tearDown(self):
@@ -54,12 +58,13 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
         assert "Recommended Configuration" in result.output
         assert "n_steps: 24" in result.output
         assert "n_features: 10" in result.output
+        assert len(result.output.splitlines()) <= 20
 
     @pytest.mark.xdist_group(name="cli-recommend")
     def test_1_recommend_from_h5(self):
         """Test recommend with an H5 data file."""
         np.random.seed(42)
-        h5_path = os.path.join(self.temp_dir, "train.h5")
+        h5_path = os.path.join(self.temp_dir, "prepared_windows.h5")
         X = np.random.randn(100, 16, 8)
         X[np.random.rand(*X.shape) < 0.15] = np.nan
         save_dict_into_h5({"X": X}, h5_path)
@@ -92,32 +97,45 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
         assert config["model"]["name"] == "SAITS"
         assert config["model"]["n_steps"] == 16
         assert config["model"]["n_features"] == 8
+        assert config["data"]["train_set"] == h5_path
+        assert config["data"]["file_type"] == "hdf5"
+        assert config["model"]["d_model"] == 64
+        assert config["training"]["epochs"] == 200
+
+        model = Mock()
+        with (
+            patch("pypots.cli.train.get_model_class", return_value=Mock(return_value=model)),
+            patch("pypots.utils.random.set_random_seed"),
+        ):
+            trained = self.runner.invoke(train, ["--config", output_yaml])
+        assert trained.exit_code == 0, repr(trained.exception)
+        model.fit.assert_called_once_with(train_set=h5_path, val_set=None)
 
     @pytest.mark.xdist_group(name="cli-recommend")
-    def test_2_recommend_from_csv(self):
-        """Test recommend with a CSV data file."""
+    def test_2_recommend_rejects_csv(self):
+        """Reject CSV at the CLI boundary with a useful error."""
         csv_path = os.path.join(self.temp_dir, "data.csv")
-        rows = []
-        for sid in range(15):
-            for step in range(12):
-                rows.append(
-                    {
-                        "SAMPLE_ID": sid,
-                        "feat_0": np.random.randn(),
-                        "feat_1": np.random.randn(),
-                        "feat_2": np.random.randn(),
-                        "CLAF_TARGET": sid % 2,
-                    }
-                )
-        pd.DataFrame(rows).to_csv(csv_path, index=False)
+        with open(csv_path, "w") as f:
+            f.write("value\n1\n2\n")
 
         result = self.runner.invoke(
             recommend,
             ["--task", "classification", "--model", "TimesNet", "--data", csv_path],
             catch_exceptions=False,
         )
-        assert result.exit_code == 0, result.output
-        assert "n_classes" in result.output or "n_classes:" in result.output
+        assert result.exit_code == 2, result.output
+        assert "training H5" in result.output
+
+    def test_recommend_rejects_non_training_split(self):
+        h5_path = os.path.join(self.temp_dir, "windows.h5")
+        with h5py.File(h5_path, "w") as handle:
+            handle.attrs["split_role"] = "test"
+            handle.create_dataset("X", data=np.ones((2, 3, 4)))
+
+        result = self.runner.invoke(recommend, ["--task", "imputation", "--data", h5_path])
+        assert result.exit_code == 1
+        assert "test split" in result.output
+        assert "Set --data to the prepared train.h5" in result.output
 
     @pytest.mark.xdist_group(name="cli-recommend")
     def test_3_recommend_default_model(self):
@@ -162,3 +180,82 @@ class TestPyPOTSCLIRecommend(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_forecasting_recommend_validates_models_on_h5(tmp_path):
+    import json
+
+    import yaml
+
+    train_path = tmp_path / "train.h5"
+    save_dict_into_h5(
+        {"X": np.ones((16, 12, 2)), "X_pred": np.ones((16, 3, 1))},
+        str(train_path),
+    )
+    with h5py.File(train_path, "a") as handle:
+        handle.attrs["task_state"] = json.dumps({"target_features": ["pm"]})
+    output = tmp_path / "configs"
+    result = CliRunner().invoke(
+        cli,
+        [
+            "recommend",
+            "--task",
+            "forecasting",
+            "--data",
+            str(train_path),
+            "--models",
+            "TEFN,DLinear",
+            "--output_dir",
+            str(output),
+            "--device",
+            "cpu",
+            "--json",
+        ],
+    )
+    assert result.exit_code == 0, result.output
+    records = {row["model"]: row for row in load_child(result.stdout)["data"]["models"]}
+    details = {row["model"]: row for row in load_child(result.stdout)["data"]["unstable"]["probe_details"]}
+    tefn = records["TEFN"]
+    assert tefn["outcome"] == "ok"
+    assert tefn["parameter_count"] > 0
+    assert tefn["seconds_per_epoch"] == details["TEFN"]["train_seconds_per_epoch"] > 0
+    assert details["TEFN"]["validation_seconds_per_epoch"] == 0
+    # DLinear forecasts every channel and returns the leading target channels (PyPOTS #978)
+    assert records["DLinear"]["outcome"] == "ok"
+    assert yaml.safe_load((output / "DLinear.yaml").read_text())["model"]["n_pred_features"] == 1
+    config = yaml.safe_load((output / "TEFN.yaml").read_text())
+    assert config["model"]["n_pred_steps"] == 3
+    assert config["model"]["n_pred_features"] == 1
+    assert config["data"]["train_set"] == str(train_path)
+    assert load_child(result.stdout)["data"]["data_properties"]["target_features"] == ["pm"]
+
+
+def test_model_list_reports_capabilities():
+
+    from pypots.model_docs import describe_model
+
+    result = CliRunner().invoke(cli, ["model", "list", "--task", "forecasting", "--json"])
+    assert result.exit_code == 0, result.output
+    records = {row["model"]: row for row in load_child(result.stdout)["data"]["models"]}
+    assert records["TEFN"]["capabilities"] == [
+        {"capability": k, **v} for k, v in describe_model("forecasting", "TEFN")["capabilities"].items()
+    ]
+    assert (
+        next(row for row in records["DLinear"]["capabilities"] if row["capability"] == "channel_mixing")["value"]
+        == "unsupported"
+    )
+    result = CliRunner().invoke(cli, ["model", "list", "--task", "imputation", "--json"])
+    assert result.exit_code == 0, result.output
+    records = {row["model"]: row for row in load_child(result.stdout)["data"]["models"]}
+    assert records["BRITS"]["capabilities"] == []
+
+
+def test_tide_recommendation_disables_the_deprecated_width():
+
+    result = CliRunner().invoke(
+        cli,
+        ["recommend", "--task", "imputation", "--model", "TiDE", "--n_steps", "24", "--n_features", "3", "--json"],
+    )
+    assert result.exit_code == 0, (result.output, result.exception)
+    row = load_child(result.stdout)["data"]["models"][0]
+    assert {"section": "model", "parameter": "d_model", "value_text": "null"} in row["settings"]

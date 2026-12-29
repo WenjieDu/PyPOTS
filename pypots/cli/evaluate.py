@@ -1,6 +1,4 @@
-"""
-CLI command to evaluate model predictions against ground truth.
-"""
+"""CLI command to evaluate model predictions against ground truth."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
@@ -10,154 +8,49 @@ import os
 
 import click
 
+from ..utils import tsa_cli_core as core
+from .agent_contract import publish
 from .base import safe_print
+from .data_payloads import invalid
+from .training_payloads import save_json, scoring
+from .training_records import bad
+from .workflows.evaluation.anomaly import evaluate_anomaly
+from .workflows.evaluation.classification import evaluate_classification
+from .workflows.evaluation.clustering import evaluate_clustering
+from .workflows.evaluation.ground_truth import load_imputation_ground_truth
+from .workflows.evaluation.regression import (
+    describe_regression_units,
+    evaluate_forecasting,
+    evaluate_imputation_forecasting,
+    imputation_scoring_mask,
+)
+from .workflows.evaluation.workflow import TASK_CHOICES, TASK_METRICS, load_evaluation_data, score_predictions
 
-TASK_CHOICES = ["imputation", "classification", "forecasting", "anomaly_detection", "clustering"]
+# Retain the original helper imports for existing callers.
+_evaluate_anomaly = evaluate_anomaly
+_evaluate_classification = evaluate_classification
+_evaluate_clustering = evaluate_clustering
+_describe_regression_units = describe_regression_units
+_evaluate_forecasting = evaluate_forecasting
+_evaluate_imputation_forecasting = evaluate_imputation_forecasting
 
-TASK_METRICS = {
-    "imputation": ["mse", "mae", "rmse", "mre"],
-    "forecasting": ["mse", "mae", "rmse", "mre"],
-    "classification": ["accuracy", "precision", "recall", "f1", "pr_auc", "roc_auc"],
-    "anomaly_detection": ["accuracy", "precision", "recall", "f1", "pr_auc", "roc_auc"],
-    "clustering": ["rand_index", "adjusted_rand_index", "nmi", "cluster_purity", "silhouette", "chs", "dbs"],
-}
-
-
-def _evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_compute):
-    """Evaluate imputation or forecasting predictions."""
-    import numpy as np
-    import torch
-
-    from ..nn.functional import calc_mae, calc_mre, calc_mse, calc_rmse
-    from ..utils.logging import logger
-
-    pred_key = task  # "imputation" or "forecasting"
-    assert pred_key in pred_data, (
-        f"Key '{pred_key}' not found in predictions file. Available keys: {list(pred_data.keys())}"
-    )
-    assert "X_ori" in gt_data, f"Key 'X_ori' not found in ground truth file. Available keys: {list(gt_data.keys())}"
-
-    targets_np = np.asarray(gt_data["X_ori"], dtype=np.float32)
-
-    masks = None
-    if "indicating_mask" in gt_data:
-        masks = torch.from_numpy(np.asarray(gt_data["indicating_mask"], dtype=np.float32))
-        logger.info("Using 'indicating_mask' from ground truth file for evaluation.")
-    elif "X" in gt_data:
-        # Auto-compute indicating_mask: positions observed in X_ori but artificially masked in X
-        X = np.asarray(gt_data["X"], dtype=np.float32)
-        indicating_mask = (~np.isnan(targets_np)) & np.isnan(X)
-        n_eval_positions = int(indicating_mask.sum())
-        n_natural_nan = int(np.isnan(targets_np).sum())
-        masks = torch.from_numpy(indicating_mask.astype(np.float32))
-        logger.info(
-            f"Auto-computed indicating_mask from X and X_ori: "
-            f"{n_eval_positions} artificially masked positions will be evaluated "
-            f"({n_natural_nan} naturally missing positions excluded)."
-        )
-
-    # Replace NaN in targets with 0 at positions where mask is 0 (not evaluated),
-    # so metric functions' NaN assertion passes while only masked positions contribute
-    targets_np = np.nan_to_num(targets_np, nan=0.0)
-
-    predictions = torch.from_numpy(np.asarray(pred_data[pred_key], dtype=np.float32))
-    targets = torch.from_numpy(targets_np)
-
-    metric_funcs = {
-        "mse": calc_mse,
-        "mae": calc_mae,
-        "rmse": calc_rmse,
-        "mre": calc_mre,
-    }
-
-    results = {}
-    for metric_name in metrics_to_compute:
-        func = metric_funcs[metric_name]
-        value = func(predictions, targets, masks)
-        results[metric_name] = float(value)
-    return results
-
-
-def _evaluate_classification(pred_data, gt_data, metrics_to_compute):
-    """Evaluate classification or anomaly detection predictions."""
-    import numpy as np
-
-    from ..nn.functional import calc_binary_classification_metrics
-
-    # anomaly detectors name their output "anomaly_detection", classifiers use the "classification*" keys
-    candidate_keys = ["classification_proba", "classification", "anomaly_detection"]
-    prob_key = next((key for key in candidate_keys if key in pred_data), None)
-    assert prob_key is not None, (
-        f"None of the keys {candidate_keys} found in predictions file. Available keys: {list(pred_data.keys())}"
-    )
-    assert "y" in gt_data, f"Key 'y' not found in ground truth file. Available keys: {list(gt_data.keys())}"
-
-    prob_predictions = np.asarray(pred_data[prob_key], dtype=np.float64)
-    targets = np.asarray(gt_data["y"], dtype=np.int64)
-    if prob_key == "anomaly_detection":
-        targets = targets.reshape(-1)  # labels are [n_samples, n_steps], predictions are flattened
-
-    all_metrics = calc_binary_classification_metrics(prob_predictions, targets)
-
-    results = {}
-    for metric_name in metrics_to_compute:
-        assert metric_name in all_metrics, (
-            f"Metric '{metric_name}' not found in classification metrics output. Available: {list(all_metrics.keys())}"
-        )
-        results[metric_name] = float(all_metrics[metric_name])
-    return results
-
-
-def _evaluate_clustering(pred_data, gt_data, metrics_to_compute):
-    """Evaluate clustering predictions."""
-    import numpy as np
-
-    from ..nn.functional import (
-        calc_external_cluster_validation_metrics,
-        calc_internal_cluster_validation_metrics,
-    )
-
-    assert "clustering" in pred_data, (
-        f"Key 'clustering' not found in predictions file. Available keys: {list(pred_data.keys())}"
-    )
-
-    predicted_labels = np.asarray(pred_data["clustering"], dtype=np.int64)
-
-    external_metrics = {"rand_index", "adjusted_rand_index", "nmi", "cluster_purity"}
-    internal_metrics = {"silhouette", "chs", "dbs"}
-    internal_key_map = {
-        "silhouette": "silhouette_score",
-        "chs": "calinski_harabasz_score",
-        "dbs": "davies_bouldin_score",
-    }
-
-    results = {}
-
-    # compute external metrics if any are requested
-    requested_external = [m for m in metrics_to_compute if m in external_metrics]
-    if requested_external:
-        assert "y" in gt_data, (
-            f"Key 'y' not found in ground truth file (needed for external clustering metrics). "
-            f"Available keys: {list(gt_data.keys())}"
-        )
-        targets = np.asarray(gt_data["y"], dtype=np.int64)
-        ext_results = calc_external_cluster_validation_metrics(predicted_labels, targets)
-        for m in requested_external:
-            results[m] = float(ext_results[m])
-
-    # compute internal metrics if any are requested
-    requested_internal = [m for m in metrics_to_compute if m in internal_metrics]
-    if requested_internal:
-        assert "X" in pred_data, (
-            f"Key 'X' not found in predictions file (needed for internal clustering metrics). "
-            f"Available keys: {list(pred_data.keys())}"
-        )
-        X = np.asarray(pred_data["X"], dtype=np.float64)
-        int_results = calc_internal_cluster_validation_metrics(X, predicted_labels)
-        for m in requested_internal:
-            results[m] = float(int_results[internal_key_map[m]])
-
-    return results
+__all__ = [
+    "_describe_regression_units",
+    "_evaluate_anomaly",
+    "_evaluate_classification",
+    "_evaluate_clustering",
+    "_evaluate_forecasting",
+    "_evaluate_imputation_forecasting",
+    "describe_regression_units",
+    "evaluate",
+    "evaluate_anomaly",
+    "evaluate_classification",
+    "evaluate_clustering",
+    "evaluate_forecasting",
+    "evaluate_imputation_forecasting",
+    "imputation_scoring_mask",
+    "load_imputation_ground_truth",
+]
 
 
 def _print_results(task, results):
@@ -171,7 +64,10 @@ def _print_results(task, results):
     safe_print(header)
     safe_print(separator)
     for metric_name, value in results.items():
-        safe_print(f"{metric_name:<30} {value:>15.6f}")
+        if isinstance(value, (int, float)):
+            safe_print(f"{metric_name:<30} {value:>15.6f}")
+        else:
+            safe_print(f"{metric_name}: {json.dumps(value, allow_nan=False)}")
     safe_print(separator)
 
 
@@ -183,8 +79,7 @@ def _save_results(output_path, results):
     if output_dir:
         os.makedirs(output_dir, exist_ok=True)
 
-    with open(output_path, "w", encoding="utf-8") as f:
-        json.dump(results, f, indent=4)
+    save_json(output_path, results, "metrics", indent=4)
     logger.info(f"Evaluation results saved to {output_path}")
 
 
@@ -223,14 +118,10 @@ def evaluate(predictions, ground_truth, task, metrics, output):
         requested = [m.strip() for m in metrics.split(",")]
         valid = TASK_METRICS[task]
         for m in requested:
-            assert m in valid, f"Metric '{m}' is not available for task '{task}'. Available metrics: {valid}"
+            if m not in valid:
+                bad("--metrics", f"Metric '{m}' is not available for task '{task}'. Available metrics: {valid}")
 
-    from ..data.saving.h5 import load_dict_from_h5
-
-    logger.info(f"Loading predictions from {predictions}...")
-    pred_data = load_dict_from_h5(predictions)
-    logger.info(f"Loading ground truth from {ground_truth}...")
-    gt_data = load_dict_from_h5(ground_truth)
+    pred_data, gt_data = load_evaluation_data(predictions, ground_truth, logger)
 
     # determine which metrics to compute
     if metrics is not None:
@@ -240,16 +131,19 @@ def evaluate(predictions, ground_truth, task, metrics, output):
 
     logger.info(f"Computing metrics for task '{task}': {metrics_to_compute}")
 
-    if task in ("imputation", "forecasting"):
-        results = _evaluate_imputation_forecasting(task, pred_data, gt_data, metrics_to_compute)
-    elif task in ("classification", "anomaly_detection"):
-        results = _evaluate_classification(pred_data, gt_data, metrics_to_compute)
-    elif task == "clustering":
-        results = _evaluate_clustering(pred_data, gt_data, metrics_to_compute)
-    else:
-        raise ValueError(f"Unknown task type: {task}")
+    try:
+        results = score_predictions(task, pred_data, gt_data, metrics_to_compute)
+    except (ValueError, KeyError, IndexError, TypeError, OverflowError) as error:
+        message = f"{error}. Inspect --predictions {predictions!r} and --ground_truth {ground_truth!r} for task {task}."
+        if core.carries_contract(error):
+            raise click.ClickException(message) from error
+        field = error.args[0] if isinstance(error, KeyError) else task
+        invalid(field, "scoring", message)
 
+    scores, extras = scoring(results)
     _print_results(task, results)
 
     if output is not None:
         _save_results(output, results)
+
+    publish({"task": task, "metrics": scores, **extras})

@@ -25,6 +25,8 @@ class TimeMixerPP(BaseNNImputer):
     into time images at multiple resolutions, then separates seasonal and trend information with attention. Mixing
     across scales and resolutions supports task-specific predictive heads.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -44,6 +46,7 @@ class TimeMixerPP(BaseNNImputer):
 
     top_k :
         The number of top-k amplitude values to be selected to  obtain the most significant frequencies.
+        Suggested tuning range: 1 to 6 (linear). Start within the non-DC bin count at the coarsest scale.
 
     n_heads:
         The head number of full attention in the model.
@@ -51,26 +54,38 @@ class TimeMixerPP(BaseNNImputer):
 
     n_kernels:
         num_kernels for Inception module.
+        Suggested tuning range: 2 to 6 (linear).
 
     dropout :
         The dropout rate for the model.
 
     channel_mixing :
         Whether to apply channel mixing in the model.
+        Decision parameter: choose True when separately encoded channels should interact at the coarsest scale and the
+        head width is positive. If uncertain, compare fixed alternatives on validation data before searching other
+        settings.
 
     channel_independence :
         Whether to use channel independence in the model.
+        Decision parameter: choose True when channels should be encoded separately based on their relationships. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     downsampling_layers :
         The number of downsampling layers in the model.
+        Decision parameter: choose a scale depth that leaves enough time steps for the coarsest stage. Fix this setting
+        before hyperparameter search.
 
     downsampling_window :
-        The window size for downsampling.
+        Stride of the learned temporal convolution shared across scales. TimeMixer++ uses 2 (Eq. 1).
+        Decision parameter: keep 2 to halve the length at each scale and check the resulting coarsest length.
 
     apply_nonstationary_norm :
-        Whether to apply non-stationary normalization to the input data for TimeMixer++.
-        Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization,
-        which is not the idea of the original TimeMixer++ paper. Hence, we make it optional and default not to use here.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The official code normalizes the window. Set it to True to follow the authors.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -125,6 +140,11 @@ class TimeMixerPP(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Notes
+    -----
+    The periods come from the spectrum averaged over the whole batch, as in the official code, so a prediction can
+    change with the other samples of its batch. Set ``model.batch_size = 1`` before predicting to avoid that.
     """
 
     def __init__(

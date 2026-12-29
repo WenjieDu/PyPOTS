@@ -10,6 +10,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -25,6 +26,11 @@ class Crossformer(BaseNNImputer):
     From the original paper: Crossformer models dependencies across time and variables in multivariate forecasting.
     Dimension-segment-wise embedding preserves the temporal and variable axes of the input. A two-stage attention
     layer processes those axes, and a hierarchical encoder-decoder combines information at different scales.
+
+    The paper's hierarchical decoder produces forecasts. PyPOTS reconstructs the input window from the
+    last encoder scale.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -48,12 +54,17 @@ class Crossformer(BaseNNImputer):
 
     factor :
         The num of routers in Cross-Dimension Stage of TSA (c).
+        Suggested tuning range: 2 to 8 (linear). Use a positive router count.
 
     seg_len :
         The length of the segment in the model.
+        Decision parameter: choose a segment length for the temporal patterns to aggregate, no larger than the input
+        window. If the time scale is unclear, compare a few candidates on validation data.
 
     win_size :
         The window size for merging segment.
+        Decision parameter: choose the number of adjacent segments to merge for the desired hierarchy of time scales.
+        Fix this setting before hyperparameter search.
 
     dropout :
         The dropout rate for the model.
@@ -117,6 +128,13 @@ class Crossformer(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
     """
 
     def __init__(
@@ -145,6 +163,7 @@ class Crossformer(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -190,6 +209,9 @@ class Crossformer(BaseNNImputer):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

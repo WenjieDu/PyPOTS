@@ -10,7 +10,7 @@ from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
 from ...data.saving.h5 import load_dict_from_h5
-from ...nn.functional import gather_listed_dicts
+from ...nn.functional import gather_listed_dicts, normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -27,6 +27,8 @@ class CSAI(BaseNNImputer):
     recurrent hidden states and domain-informed decay represents clinical recording patterns. Non-uniform masking
     simulates missingness during training and the model supports downstream mortality prediction.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,21 +39,29 @@ class CSAI(BaseNNImputer):
 
     rnn_hidden_size :
         The size of the GRU hidden state, also the number of hidden units in the GRU cell.
+        Suggested tuning range: 16 to 128 (log).
 
     imputation_weight :
         The weight assigned to the reconstruction loss during training.
+        Suggested tuning range: 0.1 to 2 (log).
 
     consistency_weight :
         The weight assigned to the consistency loss during training.
+        Suggested tuning range: 0.1 to 2 (log).
 
     removal_percent :
         The percentage of data to be removed during training for imputation tasks.
+        Decision parameter: choose the fraction of observed values to hide according to the missingness scenario being
+        evaluated. Fix this setting before hyperparameter search.
 
     increase_factor :
         A scaling factor used to adjust the amount of missing data during training.
+        Decision parameter: choose the missingness skew across features according to their observed counts and the
+        intended scenario. Fix this setting before hyperparameter search.
 
     step_channels :
         The number of channels for each step in the sequence.
+        Suggested tuning range: 16 to 128 (log). Use multiples of 8 for the internal attention.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -107,6 +117,13 @@ class CSAI(BaseNNImputer):
     verbose :
         Whether to print out the training logs during the training process.
 
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+
     Notes
     -----
     CSAI (Consistent Sequential Imputation) is a bidirectional model designed for time-series imputation.
@@ -124,7 +141,7 @@ class CSAI(BaseNNImputer):
         rnn_hidden_size: int,
         imputation_weight: float,
         consistency_weight: float,
-        removal_percent: int,
+        removal_percent: float,
         increase_factor: float,
         step_channels: int,
         batch_size: int = 32,
@@ -139,6 +156,7 @@ class CSAI(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -175,6 +193,9 @@ class CSAI(BaseNNImputer):
             validation_metric=self.validation_metric,
         )
 
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 
@@ -209,7 +230,6 @@ class CSAI(BaseNNImputer):
                 "deltas": back_deltas,
                 "last_obs": back_last_obs,
             },
-            "intervals": self.intervals,
         }
 
         return inputs
@@ -248,12 +268,11 @@ class CSAI(BaseNNImputer):
             },
             "X_ori": X_ori,
             "indicating_mask": indicating_mask,
-            "intervals": self.intervals,
         }
         return inputs
 
     def _assemble_input_for_testing(self, data: list) -> dict:
-        return self._assemble_input_for_validating(data)
+        return self._assemble_input_for_training(data)
 
     def fit(
         self,
@@ -277,7 +296,8 @@ class CSAI(BaseNNImputer):
             self.removal_percent,
             self.increase_factor,
         )
-        self.intervals = train_dataset.intervals
+        intervals = torch.tensor(list(train_dataset.intervals.values()))
+        (self.model.module if isinstance(self.device, list) else self.model).model.intervals.copy_(intervals)
         self.replacement_probabilities = train_dataset.replacement_probabilities
 
         train_dataloader = DataLoader(
@@ -336,12 +356,10 @@ class CSAI(BaseNNImputer):
             test_set = load_dict_from_h5(test_set)
         test_dataset = DatasetForCSAI(
             test_set,
-            True,
+            False,
             False,
             file_type,
-            self.removal_percent,
-            self.increase_factor,
-            self.replacement_probabilities,
+            removal_percent=0,  # keep every observed value
         )
 
         test_dataloader = DataLoader(

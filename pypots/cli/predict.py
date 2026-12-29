@@ -1,16 +1,16 @@
-"""
-CLI command to run predictions with trained PyPOTS models.
-"""
+"""CLI command to predict with a trained model."""
 
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import inspect
-import os
-
 import click
 
-from .utils import SUPPORTED_TASKS, get_model_class, load_config
+from .agent_contract import publish
+from .compose import SPEC_PATH
+from .data_payloads import read
+from .training_payloads import predictions
+from .workflows.model_registry import SUPPORTED_TASKS
+from .workflows.prediction import predict_model
 
 
 @click.command(name="predict", help="Run predictions with a trained PyPOTS model")
@@ -20,7 +20,7 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config
     "--config",
     default=None,
     type=click.Path(exists=True),
-    help="Training configuration. Optional for restorable PyPOTS artifacts.",
+    help="Path to the config file used for training (recommended, needed for correct model architecture)",
 )
 @click.option(
     "--task",
@@ -30,6 +30,18 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config
 )
 @click.option("--model", default=None, type=str, help="Model class name override (read from config if not given)")
 @click.option(
+    "--model-spec",
+    type=SPEC_PATH,
+    help="Validate against the forecasting, imputation, or classification spec in the composed checkpoint",
+)
+@click.option(
+    "--model-class",
+    "model_class_ref",
+    default=None,
+    type=str,
+    help="Load a user-written model class, FILE.py:Class or package.module:Class (imports and runs that code)",
+)
+@click.option(
     "--output",
     default=None,
     type=str,
@@ -37,28 +49,46 @@ from .utils import SUPPORTED_TASKS, get_model_class, load_config
 )
 @click.option("--device", default=None, type=str, help="Device override (e.g. 'cpu', 'cuda:0')")
 @click.option("--file_type", default="hdf5", type=str, help="Input file type for the test set (default: hdf5)")
+@click.option("--threshold", type=float, help="Anomaly detection only. Apply a finite nonnegative cutoff to scores.")
+@click.option("--return-scores", is_flag=True, help="Anomaly detection only. Return scores without requiring a cutoff.")
 @click.option("--trusted-legacy", is_flag=True, help="Allow code-executing legacy deserialization; trusted files only.")
-def predict(model_path, test_set, config, task, model, output, device, file_type, trusted_legacy):
+def predict(
+    model_path,
+    test_set,
+    config,
+    task,
+    model,
+    model_spec,
+    model_class_ref,
+    output,
+    device,
+    file_type,
+    trusted_legacy,
+    threshold,
+    return_scores,
+):
     """Execute the predict command."""
+
     import numpy as np
 
     from ..utils.logging import logger
 
-    if config is None and task is None and model is None:
-        from .. import load_model
-
-        if trusted_legacy:
-            raise click.ClickException("Trusted legacy prediction requires --config or explicit --task and --model.")
-        try:
-            model_instance = load_model(model_path, device=device or "cpu")
-        except (ValueError, OSError) as error:
-            raise click.ClickException(str(error)) from error
-    else:
-        model_instance = _load_configured_model(model_path, config, task, model, device, trusted_legacy)
-
-    # Run prediction
-    logger.info(f"Running prediction on '{test_set}' (file_type={file_type})...")
-    results = model_instance.predict(test_set, file_type=file_type)
+    read(model_path, "model")
+    source = read(test_set)
+    results = predict_model(
+        model_path,
+        test_set,
+        config,
+        task,
+        model,
+        model_spec,
+        model_class_ref,
+        device,
+        file_type,
+        trusted_legacy=trusted_legacy,
+        threshold=threshold,
+        return_scores=return_scores,
+    )
 
     # Print a summary of results
     logger.info("Prediction finished. Results summary:")
@@ -72,59 +102,14 @@ def predict(model_path, test_set, config, task, model, output, device, file_type
 
     # Optionally save results to H5
     if output is not None:
-        from ..data.saving.h5 import save_dict_into_h5
-
-        saving_dir = os.path.dirname(output) or "."
-        file_name = os.path.basename(output)
-        save_dict_into_h5(results, saving_dir, file_name)
+        predictions(results, output, test_set, input_row=source)
         logger.info(f"Predictions saved to '{output}'")
 
+    publish(
+        {
+            "predictions": [
+                {"key": key, "shape": list(value.shape)} for key, value in results.items() if hasattr(value, "shape")
+            ],
+        }
+    )
     logger.info("Predict command completed successfully.")
-
-
-def _load_configured_model(model_path, config, task, model, device, trusted_legacy):
-    from ..utils.logging import logger
-
-    # Load config if provided
-    cfg = {}
-    if config is not None:
-        cfg = load_config(config)
-
-    # Resolve task and model name from config or CLI args
-    resolved_task = task or cfg.get("task")
-    model_config = cfg.get("model", {})
-    model_name = model or model_config.get("name")
-    assert resolved_task is not None, "Task must be specified via --task or in the config file"
-    assert model_name is not None, "Model name must be specified via --model or in the config file (model.name)"
-
-    logger.info(f"Resolving model class '{model_name}' for task '{resolved_task}'...")
-    model_class = get_model_class(resolved_task, model_name)
-
-    # Build model kwargs from config for correct architecture
-    model_kwargs = {k: v for k, v in model_config.items() if k != "name"}
-
-    # Apply training params that are part of model constructor
-    training_config = cfg.get("training", {})
-    for key in ["epochs", "batch_size", "patience", "saving_path", "model_saving_strategy", "verbose"]:
-        if key in training_config:
-            model_kwargs[key] = training_config[key]
-
-    # Apply device
-    resolved_device = device or cfg.get("device")
-    if resolved_device is not None:
-        model_kwargs["device"] = resolved_device
-
-    # Filter kwargs to only those accepted by the model's __init__
-    sig = inspect.signature(model_class.__init__)
-    accepted_params = set(sig.parameters.keys()) - {"self"}
-    has_var_keyword = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
-    if not has_var_keyword:
-        model_kwargs = {k: v for k, v in model_kwargs.items() if k in accepted_params}
-
-    logger.info(f"Instantiating {model_class.__name__} for loading...")
-    model_instance = model_class(**model_kwargs)
-
-    # Restore the trained model from disk
-    logger.info(f"Loading model from '{model_path}'...")
-    model_instance.load(model_path, trusted_legacy=trusted_legacy)
-    return model_instance

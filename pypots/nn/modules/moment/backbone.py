@@ -83,7 +83,7 @@ class BackboneMOMENT(nn.Module):
             value_embedding_bias=configs.getattr("value_embedding_bias", False),
             orth_gain=configs.getattr("orth_gain", 1.41),
         ).to(configs.device)
-        self.mask_generator = Masking(mask_ratio=configs.getattr("mask_ratio", 0.0))
+        self.mask_generator = Masking(configs.getattr("mask_ratio", 0.0), configs.patch_len, configs.patch_stride_len)
 
         # Transformer backbone
         self.encoder = self._get_transformer_backbone(configs)

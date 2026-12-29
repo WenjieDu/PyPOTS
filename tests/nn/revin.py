@@ -54,3 +54,12 @@ def test_revin_all_missing_mask_stays_finite():
     revin = RevIN(3, affine=False)
     out = revin(x, mask, mode="norm")
     assert torch.isfinite(out).all()
+
+
+def test_masked_normalization_leaves_gaps_neutral():
+    x = torch.full((1, 8, 2), 5.0)  # a constant channel has a tiny scale, so a wrong value would be huge
+    x[0, ::2, 1] = 7
+    mask = torch.ones_like(x)
+    mask[:, 3] = 0
+    normalized = RevIN(2)(x * mask, missing_mask=mask, mode="norm")
+    assert torch.equal(normalized[:, 3], torch.zeros(1, 2))

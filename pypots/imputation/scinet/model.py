@@ -10,6 +10,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -26,6 +27,8 @@ class SCINet(BaseNNImputer):
     with distinct convolutions. Interactive transformations exchange information between the subsequences. A
     hierarchical tree of blocks, residual connections and a decoder generate forecasts.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -36,30 +39,43 @@ class SCINet(BaseNNImputer):
 
     n_stacks :
         The number of stacks in the model.
+        Decision parameter: choose one stack for a single pass or two when the architecture calls for a refinement pass.
+        Fix this setting before hyperparameter search.
 
     n_levels :
         The number of levels in the model.
+        Decision parameter: choose the dyadic depth for the input length, which must be divisible by 2 raised to
+        n_levels. Fix this setting before hyperparameter search.
 
     n_groups :
         The number of groups in the model.
+        Decision parameter: choose groups for the intended channel connectivity that divide both input and hidden
+        channel counts. Fix this setting before hyperparameter search.
 
     n_decoder_layers :
         The number of decoder layers in the model.
+        Suggested tuning range: 1 to 3 (linear).
 
     d_hidden :
         The hidden dimension for the model.
+        Suggested tuning range: 1 to 4 (linear). This scales the feature width.
 
     kernel_size :
         The kernel size for the model.
+        Suggested tuning range: 3 to 7 (linear).
 
     dropout :
         The dropout rate for the model.
 
     concat_len :
         The length for concatenation.
+        Decision parameter: choose 0 for the full input or a positive tail length within it when the second stack needs
+        less history. Fix this setting before hyperparameter search.
 
     pos_enc :
         Whether to use positional encoding in the model.
+        Decision parameter: choose True when the model should distinguish locations within each input window. Fix this
+        setting before hyperparameter search.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -120,6 +136,13 @@ class SCINet(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
     """
 
     def __init__(
@@ -149,6 +172,7 @@ class SCINet(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -199,6 +223,9 @@ class SCINet(BaseNNImputer):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

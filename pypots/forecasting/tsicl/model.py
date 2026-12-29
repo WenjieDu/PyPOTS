@@ -37,6 +37,8 @@ class TSICL(BaseForecaster):
     https://huggingface.co/taharnbl/TS-ICL for the license terms, and contact
     tsicl-contact@edf.fr for commercial licensing.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_pred_steps :
@@ -68,6 +70,8 @@ class TSICL(BaseForecaster):
         input series is longer, only its most recent ``context_length`` steps are used;
         unlike imputation, this is a silent truncation rather than an error, since
         forecasting a long history through a short lookback window is a normal use case.
+        Decision parameter: choose the amount of recent history inference should retain, within the checkpoint context
+        limit. Fix this setting before hyperparameter search.
 
     batch_size :
         Number of univariate series forecast per forward pass. Note that a
@@ -78,10 +82,14 @@ class TSICL(BaseForecaster):
         How the point estimate is derived from the predicted quantiles, either
         ``'median'`` or ``'mean'``. The median is optimal under absolute error,
         so it is the better default when evaluating with MAE.
+        Decision parameter: choose median with quantile level 0.5 for median output, or mean to average the selected
+        quantiles. Fix this setting before hyperparameter search.
 
     quantile_levels :
         Quantile levels requested from the model. Only used to derive the point
         estimate here; PyPOTS' forecasting contract returns point values only.
+        Decision parameter: choose checkpoint-supported levels for the point estimate and include 0.5 when requesting
+        the median. Fix this setting before hyperparameter search.
 
     device :
         The device for the model to run on.
@@ -106,6 +114,29 @@ class TSICL(BaseForecaster):
     (672 for ``tsicl-v1``) per forward pass; forecasting further ahead rolls the
     context forward autoregressively, feeding each chunk's prediction back in as
     context for the next, the same way the original implementation does.
+
+
+    fit() is a no-op. Longer histories are truncated to the most recent context_length steps; long horizons roll out
+    in chunks. Official pretrained weights have a non-commercial license.
+
+    Capabilities
+    ------------
+    training : zero_shot
+        Uses pretrained weights without fine-tuning.
+
+    channel_mixing : unknown
+        Features are flattened into univariate rows without a joint channel model, but context padding depends on
+        batch missingness. Strict cross-channel invariance is not established.
+
+    covariate_use : unsupported
+        Every input series is independently forecast; neither non-target conditioning channels nor future covariates
+        are exposed.
+
+    input_missingness : unqualified
+        No validation-based point-forecast adapter for known future inputs.
+
+    target_subset : unsupported
+        All input features independently. No n_pred_features parameter; point estimates only.
 
     """
 

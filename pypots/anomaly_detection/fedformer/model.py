@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.fedformer.core import _FEDformer
 from ...imputation.saits.data import DatasetForSAITS
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -26,6 +27,8 @@ class FEDformer(BaseNNDetector):
     temporal attention with a reduced set of spectral modes.
 
     FEDformer was originally proposed by Zhou et al. in :cite:`zhou2022fedformer`.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -50,20 +53,26 @@ class FEDformer(BaseNNDetector):
     d_ffn : int
         Dimension of feed-forward network.
 
-    moving_avg_window_size : int
-        Window size of moving average module.
+    moving_avg_window_size : int or sequence of int
+        Pass a positive integer for a single moving average or a list or tuple of window sizes
+        for FEDformer's learned mixture. The paper uses [7, 12, 14, 24, 48] (Appendix E.5).
 
     dropout : float, optional
         Dropout rate. Default is 0.
 
     version : str, optional
         FEDformer version: "Wavelets" or "Fourier". Default is "Fourier".
+        Decision parameter: choose Fourier for a frequency-mode representation or Wavelets for a wavelet decomposition.
+        Fix this setting before hyperparameter search.
 
     modes : int, optional
         Number of frequency modes. Default is 32.
+        Suggested tuning range: 4 to 32 (linear). In Fourier mode, extra modes above n_steps // 2 are unused.
 
     mode_select : str, optional
         Mode selection strategy: "random" or "low". Default is "random".
+        Decision parameter: choose low for a low-frequency prior or random when the Fourier block should sample from a
+        broader band. Fix this setting before hyperparameter search.
 
     ORT_weight : float, optional
         Weight for ORT loss term.
@@ -107,6 +116,12 @@ class FEDformer(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print training logs.
+
+    apply_nonstationary_norm : bool, optional
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
     """
 
     def __init__(
@@ -118,7 +133,7 @@ class FEDformer(BaseNNDetector):
         d_model: int,
         n_heads: int,
         d_ffn: int,
-        moving_avg_window_size: int,
+        moving_avg_window_size: int | list[int] | tuple[int, ...],
         dropout: float = 0,
         version="Fourier",
         modes=32,
@@ -137,6 +152,7 @@ class FEDformer(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         # Initialize base detector with anomaly rate and basic configs
         super().__init__(
@@ -187,6 +203,9 @@ class FEDformer(BaseNNDetector):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

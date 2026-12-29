@@ -1,0 +1,77 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "data prepare",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "task": "imputation",
+    "splits": [
+      {
+        "n_samples": 1,
+        "n_windows": 15,
+        "n_steps": 4,
+        "n_features": 2,
+        "strategy": "sliding_window",
+        "split_role": "val",
+        "feature_columns": [
+          "b",
+          "a"
+        ],
+        "natural_missing_rate": 0.0,
+        "actual_missing_rate": 0.06666666666666667
+      }
+    ],
+    "artifacts": [
+      {
+        "role": "schema_mapping",
+        "access": "read",
+        "path": {
+          "path": "roles.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "values.csv",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false,
+        "split_role": "val",
+        "sha256": "87ff47e10ee22abb715fc73d820357c21c8f3b1e7139de7e2e65a5960c7f94b8",
+        "bytes": 359
+      },
+      {
+        "role": "data",
+        "access": "written",
+        "path": {
+          "path": "x.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "split_role": "val"
+      },
+      {
+        "role": "registry",
+        "access": "written",
+        "path": {
+          "path": "x_registry.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "split_role": "val"
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

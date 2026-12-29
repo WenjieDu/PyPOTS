@@ -74,7 +74,10 @@ class _TimeMixer(ModelCore):
         calc_criterion: bool = False,
     ) -> dict:
         X = inputs["X"]
-        # missing_mask = inputs["missing_mask"]
+        if self.model.use_norm:  # a gap holds 0, which would enter the statistics; use the mean of the observed values
+            missing_mask = inputs["missing_mask"]
+            observed_mean = (X * missing_mask).sum(1, keepdim=True) / missing_mask.sum(1, keepdim=True).clamp(min=1)
+            X = missing_mask * X + (1 - missing_mask) * observed_mean
 
         # TimesMixer processing
         enc_out = self.model.forecast(X, None)

@@ -26,6 +26,8 @@ class TimesNet(BaseNNImputer):
     block processes the resulting representations, which are combined and used for different time series analysis
     tasks.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -39,6 +41,7 @@ class TimesNet(BaseNNImputer):
 
     top_k :
         The number of top-k amplitude values to be selected to  obtain the most significant frequencies.
+        Suggested tuning range: 1 to 6 (linear). At most n_steps // 2.
 
     d_model :
         The dimension of the model.
@@ -48,14 +51,18 @@ class TimesNet(BaseNNImputer):
 
     n_kernels :
         The number of 2D kernels (2D convolutional layers) to use in the submodule InceptionBlockV1.
+        Suggested tuning range: 2 to 6 (linear).
 
     dropout :
         The dropout rate for the model.
 
     apply_nonstationary_norm :
-        Whether to apply non-stationary normalization to the input data for TimesNet.
-        Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization,
-        which is not the idea of the original TimesNet paper. Hence, we make it optional and default not to use here.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The paper normalizes the window (Appendix A). Set it to True to follow the authors.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -110,6 +117,11 @@ class TimesNet(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Notes
+    -----
+    The periods come from the spectrum averaged over the whole batch, as in the official code, so a prediction can
+    change with the other samples of its batch. Set ``model.batch_size = 1`` before predicting to avoid that.
     """
 
     def __init__(

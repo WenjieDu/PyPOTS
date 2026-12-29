@@ -26,6 +26,8 @@ class Raindrop(BaseNNClassifier):
     sample. Message passing estimates dependencies between sensors and generates representations for misaligned
     observations. Temporal attention aggregates sensor embeddings for classification.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -61,9 +63,11 @@ class Raindrop(BaseNNClassifier):
 
     sensor_wise_mask :
         Whether to apply the sensor-wise masking.
+        Decision parameter: choose True when each sensor needs a copy of the time encoding and the resulting width fits
+        n_heads. Fix this setting before hyperparameter search.
 
     static :
-        Whether to use the static features.
+        Whether to use the static features. PyPOTS data sets do not carry any yet, so it has to stay False.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -118,6 +122,12 @@ class Raindrop(BaseNNClassifier):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
     """
 
     def __init__(
@@ -161,6 +171,8 @@ class Raindrop(BaseNNClassifier):
             model_saving_strategy=model_saving_strategy,
             verbose=verbose,
         )
+
+        assert not static, "Raindrop can't use static features yet: PyPOTS data sets do not carry them."
 
         self.n_features = n_features
         self.n_steps = n_steps

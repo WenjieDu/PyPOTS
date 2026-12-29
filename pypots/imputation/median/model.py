@@ -17,7 +17,10 @@ from .core import nanmedian_numpy, nanmedian_torch
 
 
 class Median(BaseImputer):
-    """Median value imputation method."""
+    """Median value imputation method.
+
+    See :ref:`hyperparameter-tuning` for common settings.
+    """
 
     def __init__(
         self,

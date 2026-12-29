@@ -144,6 +144,36 @@ class BackboneModernTCN(nn.Module):
                 individual,
             )
 
+    @classmethod
+    def with_one_stage(
+        cls,
+        n_steps,
+        n_features,
+        patch_size,
+        patch_stride,
+        ffn_ratio,
+        num_blocks,
+        large_size,
+        small_size,
+        d_model,
+        dropout,
+    ):
+        """Build a patch stem followed by one ModernTCN stage."""
+        return cls(
+            n_steps,
+            n_features,
+            1,
+            patch_size,
+            patch_stride,
+            2,
+            ffn_ratio,
+            [num_blocks],
+            [large_size],
+            [small_size],
+            [d_model],
+            backbone_dropout=dropout,
+        )
+
     def structural_reparam(self):
         for m in self.modules():
             if hasattr(m, "merge_kernel"):

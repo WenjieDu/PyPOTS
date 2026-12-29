@@ -23,6 +23,8 @@ class GPT4TS(BaseNNForecaster):
     and channel-independent processing reduce the input burden, and different output heads support several analysis
     tasks.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -38,25 +40,28 @@ class GPT4TS(BaseNNForecaster):
         The number of features in the forecasting time series.
 
     term :
-        The forecasting term, which can be either 'long' or 'short'.
+        The network of the original paper to use, either 'long' or 'short'. 'long' reads each channel alone as a sequence
+        of patches. 'short' reads one token of all channels for each time step.
 
     patch_size :
-        The size of the patch for the patching mechanism.
+        The number of steps in a patch, used by term='long' only.
 
     patch_stride :
-        The stride for the patching mechanism.
+        The number of steps between the starts of two patches, used by term='long' only.
 
     n_layers :
         The number of hidden layers to use in GPT2.
 
     train_gpt_mlp :
         Whether to train the MLP in GPT2 during tuning.
+        Decision parameter: choose True when adapting GPT-2 feed-forward weights is part of the fine-tuning plan. Fix
+        this setting before hyperparameter search.
 
     d_ffn :
-        The hidden size of the feed-forward network .
+        The number of GPT-2 output channels that term='short' reads. It has no effect with term='long'.
 
     dropout :
-        The dropout rate for the model.
+        The dropout rate of the embedding of term='short'.
 
     embed :
         The embedding method for the model.
@@ -116,6 +121,25 @@ class GPT4TS(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    training : pretrained_finetune
+        Loads GPT-2 weights and trains selected parameters and task layers.
+
+    channel_mixing : configurable
+        With term='short' the value embedding convolves across input channels; term='long' forecasts each channel
+        alone.
+
+    covariate_use : configurable
+        Historical channels can affect the targets only with term='short'; there is no separate future covariate API.
+
+    input_missingness : unqualified
+        The forecast adapter passes temporal marks, not a verified observation mask.
+
+    target_subset : supported
+        Returns the leading n_pred_features input channels. Put targets first.
+
     """
 
     def __init__(

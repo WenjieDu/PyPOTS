@@ -9,6 +9,7 @@ the partially-observed time-series clustering task.
 
 import numpy as np
 import torch
+from sklearn.metrics import pairwise_distances_argmin
 from torch.utils.data import DataLoader
 
 from ...nn.modules.loss import Criterion
@@ -28,6 +29,8 @@ class CRLI(BaseNNClusterer):
     generator imputes values while a discriminator encourages agreement with observed data. Joint clustering and
     reconstruction objectives guide representation learning.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -41,25 +44,33 @@ class CRLI(BaseNNClusterer):
 
     n_generator_layers :
         The number of layers in the generator.
+        Suggested tuning range: 1 to 3 (linear).
 
     rnn_hidden_size :
         The size of the RNN hidden state, also the number of hidden units in the RNN cell.
+        Suggested tuning range: 16 to 128 (log).
 
     rnn_cell_type :
         The type of RNN cell to use. Can be either "GRU" or "LSTM".
+        Decision parameter: choose GRU for a simpler gated cell or LSTM when the design calls for a separate cell state.
+        Fix this setting before hyperparameter search.
 
     decoder_fcn_output_dims :
         The output dimensions of each layer in the FCN (fully-connected network) of the decoder.
+        Suggested tuning range: 8 to 64 per layer (log). Use a nonempty list of positive widths.
 
     lambda_kmeans :
         The weight of the k-means loss,
         i.e. the item :math:`\\lambda` ahead of :math:`\\mathcal{L}_{k-means}` in Eq.13 of the original paper.
+        Suggested tuning range: 0.1 to 2 (log).
 
     G_steps :
         The number of steps to train the generator in each iteration.
+        Suggested tuning range: 1 to 3 (linear).
 
     D_steps :
         The number of steps to train the discriminator in each iteration.
+        Suggested tuning range: 1 to 3 (linear).
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -110,6 +121,16 @@ class CRLI(BaseNNClusterer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Notes
+    -----
+    Prediction supports return_latent_vars=True, which also returns latent_vars.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
     """
 
     def __init__(
@@ -242,6 +263,8 @@ class CRLI(BaseNNClusterer):
         try:
             with record:
                 for epoch in range(1, self.epochs + 1):
+                    if self._stop_before_backtest_epoch(record):
+                        break
                     record.start_epoch()
                     validation_metric = None
                     self.model.train()
@@ -396,6 +419,7 @@ class CRLI(BaseNNClusterer):
         test_set: dict | str,
         file_type: str = "hdf5",
         return_latent_vars: bool = False,
+        cluster_centers: np.ndarray | None = None,
     ) -> dict:
         """Make predictions for the input data with the trained model.
 
@@ -413,7 +437,13 @@ class CRLI(BaseNNClusterer):
             The type of the given file if test_set is a path string.
 
         return_latent_vars : bool
-            Whether to return the latent variables in VaDER, e.g. mu and phi, etc.
+            Whether to return the clustering and imputation latent variables in CRLI.
+
+        cluster_centers : optional
+            Saved training cluster centers with shape [n_clusters, clustering_latent_dim].
+            When supplied, assign samples to their nearest center without fitting KMeans.
+            When None, preserve the default behavior of fitting KMeans on the input samples.
+            Centers are external inference state and are not included in model.save().
 
         Returns
         -------
@@ -443,7 +473,14 @@ class CRLI(BaseNNClusterer):
                 imputation_collector.append(inputs["imputation_latent"])
 
         clustering_latent = torch.cat(clustering_latent_collector).cpu().detach().numpy()
-        if isinstance(self.device, list):
+        if cluster_centers is not None:
+            centers = np.asarray(cluster_centers, dtype=clustering_latent.dtype)
+            if centers.shape != (self.n_clusters, clustering_latent.shape[1]) or not np.isfinite(centers).all():
+                raise ValueError("cluster_centers must be finite with shape [n_clusters, clustering_latent_dim]")
+            if not np.isfinite(clustering_latent).all():
+                raise ValueError("Clustering latent variables must be finite")
+            clustering = pairwise_distances_argmin(clustering_latent, centers)
+        elif isinstance(self.device, list):
             clustering = self.model.module.kmeans.fit_predict(clustering_latent)
         else:
             clustering = self.model.kmeans.fit_predict(clustering_latent)

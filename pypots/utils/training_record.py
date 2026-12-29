@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import torch
 
+from . import random
 from .artifact import utc_timestamp
 from .artifact_capture import component_description
 from .distributed import ddp_world_size
@@ -33,7 +34,7 @@ def _start_training(model, train_loader, val_loader, *, lower_better, monitor, e
             "max_epochs": model.epochs,
             "training_time_limit": model.training_time_limit,
             "batch_size": train_loader.batch_size,
-            "random_seed": None,
+            "random_seed": random._last_seed,
             "optimizer": component_description(model.optimizer),
             "training_loss": component_description(model.training_loss),
             "validation_metric": component_description(model.validation_metric),

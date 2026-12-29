@@ -1,0 +1,32 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "hpo",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "artifacts": [
+      {
+        "role": "worker_log",
+        "access": "left",
+        "path": {
+          "path": "training.log",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "No trials are completed yet."
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

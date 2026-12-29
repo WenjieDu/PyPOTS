@@ -99,12 +99,13 @@ def plot_hpo_param_importances(
     importances = get_param_importances(finite_study, evaluator=FanovaImportanceEvaluator(seed=seed))
     if not importances:
         raise ValueError("No shared parameters to evaluate across completed trials.")
+    create_axes = ax is None
     with _plot_style(style):
         fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
         names = list(reversed(importances))
         ax.barh(names, [importances[name] for name in names], color=SEMANTIC_COLORS["bar"])
         ax.set(xlabel="Parameter importance", xlim=(0, 1))
-        if style == "pypots":
+        if style == "pypots" and create_axes:
             ax.grid(False, axis="y")
             ax.grid(True, axis="x")
             ax.set_axisbelow(True)

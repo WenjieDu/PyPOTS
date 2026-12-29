@@ -1,38 +1,41 @@
-pypots.data
+pypots.data package
 ===================
 
-pypots.data.dataset
------------------------
+Subpackages
+-----------
 
-.. automodule:: pypots.data.dataset
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
+.. toctree::
+   :maxdepth: 4
 
-pypots.data.saving
------------------------------
+   pypots.data.dataset
+   pypots.data.saving
 
-.. automodule:: pypots.data.saving
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
+Submodules
+----------
 
-pypots.data.checking
------------------------------
+pypots.data.checking module
+---------------------------
 
 .. automodule:: pypots.data.checking
-   :members:
-   :undoc-members:
-   :show-inheritance:
    :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:
 
-pypots.data.utils
+pypots.data.utils module
 ------------------------
 
 .. automodule:: pypots.data.utils
-   :members:
-   :undoc-members:
-   :show-inheritance:
    :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:
+
+Module contents
+---------------
+
+.. automodule:: pypots.data
+   :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:

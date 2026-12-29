@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.saits.core import _SAITS
 from ...imputation.saits.data import DatasetForSAITS
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -24,6 +25,8 @@ class SAITS(BaseNNDetector):
     From the original paper: SAITS imputes missing values using diagonally masked self-attention. Its architecture
     combines representations from attention blocks using learned weights that depend on attention and missingness
     information. The training objective jointly optimizes observed-value reconstruction and masked-value imputation.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -68,6 +71,8 @@ class SAITS(BaseNNDetector):
     diagonal_attention_mask :
         Whether to apply a diagonal attention mask to the self-attention mechanism.
         If so, the attention layers will use DMSA. Otherwise, the attention layers will use the original.
+        Decision parameter: choose True when the attention blocks should reconstruct a step without attending to that
+        same step. Fix this setting before hyperparameter search.
 
     ORT_weight :
         The weight for the ORT loss.
@@ -128,6 +133,12 @@ class SAITS(BaseNNDetector):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
     """
 
     def __init__(
@@ -158,6 +169,7 @@ class SAITS(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             anomaly_rate=anomaly_rate,
@@ -206,6 +218,9 @@ class SAITS(BaseNNDetector):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

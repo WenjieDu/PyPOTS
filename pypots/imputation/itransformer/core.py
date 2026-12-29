@@ -6,7 +6,6 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-import torch
 from torch import nn
 
 from ...nn.modules import ModelCore
@@ -39,7 +38,7 @@ class _iTransformer(ModelCore):
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
 
-        self.saits_embedding = SaitsEmbedding(n_steps, d_model, with_pos=False, dropout=dropout)
+        self.saits_embedding = SaitsEmbedding(n_steps * 2, d_model, with_pos=False, dropout=dropout)
         self.encoder = TransformerEncoder(
             n_layers,
             d_model,
@@ -68,19 +67,17 @@ class _iTransformer(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        # WDU: the original Informer paper isn't proposed for imputation task. Hence the model doesn't take
+        # WDU: the original iTransformer paper isn't proposed for imputation task. Hence the model doesn't take
         # the missing mask into account, which means, in the process, the model doesn't know which part of
-        # the input data is missing, and this may hurt the model's imputation performance. Therefore, I apply the
-        # SAITS embedding method to project the concatenation of features and masks into a hidden space, as well as
-        # the output layers to project back from the hidden space to the original space.
-        input_X = torch.cat([X.permute(0, 2, 1), missing_mask.permute(0, 2, 1)], dim=1)
-        input_X = self.saits_embedding(input_X)
+        # the input data is missing, and this may hurt the model's imputation performance. Therefore, the token of
+        # each variable is made from its series and its own mask.
+        input_X = self.saits_embedding(X.permute(0, 2, 1), missing_mask.permute(0, 2, 1))
 
         # Transformer encoder processing
         enc_output, _ = self.encoder(input_X)
         # project the representation from the d_model-dimensional space to the original data space for output
         reconstruction = self.output_projection(enc_output)
-        reconstruction = reconstruction.permute(0, 2, 1)[:, :, : self.n_features]
+        reconstruction = reconstruction.permute(0, 2, 1)
 
         # replace the observed part with values from X
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction

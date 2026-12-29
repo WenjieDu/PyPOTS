@@ -1,0 +1,23 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest status",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "process": {
+      "state": "not_started"
+    },
+    "current_candidate": null,
+    "done": 0,
+    "remaining": 0,
+    "epoch": null,
+    "trial": null,
+    "elapsed_seconds": "<time>",
+    "last_error": null
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

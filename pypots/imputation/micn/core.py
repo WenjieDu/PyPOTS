@@ -7,9 +7,8 @@ and takes over the forward progress of the algorithm.
 # License: BSD-3-Clause
 
 from ...nn.modules import ModelCore
-from ...nn.modules.fedformer.layers import SeriesDecompositionMultiBlock
 from ...nn.modules.loss import Criterion
-from ...nn.modules.micn import BackboneMICN
+from ...nn.modules.micn import BackboneMICN, MultiScaleDecomposition
 from ...nn.modules.saits import SaitsEmbedding, SaitsLoss
 
 
@@ -36,28 +35,8 @@ class _MICN(ModelCore):
             dropout=dropout,
         )
 
-        decomp_kernel = []  # kernel of decomposition operation
-        isometric_kernel = []  # kernel of isometric convolution
-        for ii in conv_kernel:
-            if ii % 2 == 0:  # the kernel of decomposition operation must be odd
-                decomp_kernel.append(ii + 1)
-                isometric_kernel.append((n_steps + n_steps + ii) // ii)
-            else:
-                decomp_kernel.append(ii)
-                isometric_kernel.append((n_steps + n_steps + ii - 1) // ii)
-
-        self.decomp_multi = SeriesDecompositionMultiBlock(decomp_kernel)
-        self.backbone = BackboneMICN(
-            n_steps,
-            n_features,
-            n_steps,
-            n_features,
-            n_layers,
-            d_model,
-            decomp_kernel,
-            isometric_kernel,
-            conv_kernel,
-        )
+        self.decomp_multi = MultiScaleDecomposition(BackboneMICN.decomposition_kernels(conv_kernel))
+        self.backbone = BackboneMICN(n_steps, n_features, n_layers, d_model, conv_kernel, dropout)
 
         # apply SAITS loss function to MICN on the imputation task
         self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)

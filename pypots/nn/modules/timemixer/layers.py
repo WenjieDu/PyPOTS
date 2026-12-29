@@ -11,7 +11,7 @@ from ..autoformer import SeriesDecompositionBlock
 
 class DFT_series_decomp(nn.Module):
     """
-    Series decomposition block
+    TimeMixer Appendix F.2 seasonal decomposition over time, with DC in the trend.
     """
 
     def __init__(self, top_k=5):
@@ -19,12 +19,11 @@ class DFT_series_decomp(nn.Module):
         self.top_k = top_k
 
     def forward(self, x):
-        xf = torch.fft.rfft(x)
-        freq = abs(xf)
-        freq[0] = 0
-        top_k_freq, _top_list = torch.topk(freq, self.top_k)
-        xf[freq <= top_k_freq.min()] = 0
-        x_season = torch.fft.irfft(xf)
+        xf = torch.fft.rfft(x, dim=1)
+        k = min(self.top_k, xf.size(1) - 1)
+        indices = xf[:, 1:].abs().topk(k, dim=1).indices + 1
+        seasonal = torch.zeros_like(xf).scatter(1, indices, xf.gather(1, indices))
+        x_season = torch.fft.irfft(seasonal, n=x.size(1), dim=1)
         x_trend = x - x_season
         return x_season, x_trend
 

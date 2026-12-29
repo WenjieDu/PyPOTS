@@ -26,6 +26,8 @@ class GRUD(BaseNNClassifier):
     observed values while elapsed times drive learned decay mechanisms for inputs and hidden states. The recurrent
     representation is used for classification of partially observed multivariate time series.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -39,6 +41,7 @@ class GRUD(BaseNNClassifier):
 
     rnn_hidden_size :
         The size of the RNN hidden state.
+        Suggested tuning range: 16 to 128 (log).
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -93,6 +96,12 @@ class GRUD(BaseNNClassifier):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
     """
 
     def __init__(
@@ -209,6 +218,8 @@ class GRUD(BaseNNClassifier):
     ) -> None:
         # Step 1: wrap the input data with classes Dataset and DataLoader
         train_dataset = DatasetForGRUD(train_set, file_type=file_type)
+        network = self.model.module if isinstance(self.device, list) else self.model
+        network.empirical_mean.copy_(train_dataset.empirical_mean)
         train_dataloader = DataLoader(
             train_dataset,
             batch_size=self.batch_size,
@@ -217,7 +228,7 @@ class GRUD(BaseNNClassifier):
         )
         val_dataloader = None
         if val_set is not None:
-            val_dataset = DatasetForGRUD(val_set, file_type=file_type)
+            val_dataset = DatasetForGRUD(val_set, file_type=file_type, empirical_mean=network.empirical_mean)
             val_dataloader = DataLoader(
                 val_dataset,
                 batch_size=self.batch_size,
@@ -241,10 +252,12 @@ class GRUD(BaseNNClassifier):
         self.model.eval()  # set the model to evaluation mode
 
         # Step 1: wrap the input data with classes Dataset and DataLoader
+        network = self.model.module if isinstance(self.device, list) else self.model
         test_dataset = DatasetForGRUD(
             test_set,
             return_y=False,
             file_type=file_type,
+            empirical_mean=network.empirical_mean,
         )
         test_dataloader = DataLoader(
             test_dataset,
