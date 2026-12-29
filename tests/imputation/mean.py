@@ -85,5 +85,16 @@ class TestMean(unittest.TestCase):
         logger.info(f"Lazy-loading Mean test_MSE: {test_MSE}")
 
 
+@pytest.mark.parametrize("array", [np.asarray, torch.as_tensor])
+def test_half_precision_mean(array):
+    # The sum of the observed values exceeds the float16 range, but their mean fits.
+    expected = np.full((1, 1024, 1), 100, dtype=np.float16)
+    X = array(expected.copy())
+    X[0, 777, 0] = float("nan")
+    actual = Mean().predict({"X": X})["imputation"]
+    assert actual.dtype == X.dtype
+    np.testing.assert_array_equal(actual, expected)
+
+
 if __name__ == "__main__":
     unittest.main()

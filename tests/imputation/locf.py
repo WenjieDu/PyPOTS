@@ -161,13 +161,16 @@ def test_torch_device(strategy, dtype, device):
 
 
 @pytest.mark.xdist_group(name="imputation-locf")
-def test_tensor_median_matches_numpy_for_an_even_count():
+@pytest.mark.parametrize(
+    ("dtype", "values", "expected"), [(np.float32, [1, 2], 1.5), (np.float16, [40000, 48000], 44000)]
+)
+def test_tensor_median_matches_numpy_for_an_even_count(dtype, values, expected):
     """The tensor path averages the two middle values like the numpy path, rather than picking the lower one."""
-    X = np.array([[[np.nan], [1.0], [2.0]]], dtype=np.float32)
+    X = np.array([np.nan, *values], dtype=dtype).reshape(1, 3, 1)
     locf = LOCF(first_step_imputation="median")
     from_numpy = locf.predict({"X": X.copy()})["imputation"]
     from_tensor = locf.predict({"X": torch.from_numpy(X.copy())})["imputation"]
-    assert from_numpy[0, 0, 0] == 1.5
+    assert from_numpy[0, 0, 0] == expected
     np.testing.assert_array_equal(from_tensor.numpy(), from_numpy)
 
 
