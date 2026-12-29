@@ -202,3 +202,103 @@ class PlotArtistChecks:
         np.testing.assert_array_equal(labelled[3].get_xdata(), [0, 2])
         assert ax.get_xlabel() == "Time step"
         assert plt.rcParams.copy() == before
+
+    @pytest.mark.parametrize(("direction", "best"), [("minimize", [2, 1, 1]), ("maximize", [2, 2, 3])])
+    def test_optimization_history(self, direction, best, monkeypatch):
+        import optuna
+
+        study = optuna.create_study(direction=direction)
+        study.tell(study.ask(), 2.0)
+        study.tell(study.ask(), state=optuna.trial.TrialState.FAIL)
+        trial = study.ask()
+        trial.report(-1, step=0)
+        study.tell(trial, state=optuna.trial.TrialState.PRUNED)
+        study.tell(study.ask(), 1.0)
+        study.tell(study.ask(), np.inf)
+        study.tell(study.ask(), 3.0)
+        monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+        fig, ax = plt.subplots()
+        before = plt.rcParams.copy()
+        assert visual.plot_hpo_history(study, ax=ax) is fig
+        np.testing.assert_array_equal(ax.collections[0].get_offsets(), [[0, 2], [3, 1], [5, 3]])
+        np.testing.assert_array_equal(ax.lines[0].get_xdata(), [0, 3, 5])
+        np.testing.assert_array_equal(ax.lines[0].get_ydata(), best)
+        assert ax.lines[0].get_drawstyle() == "steps-post"
+        assert ax.lines[0].get_label() == "Best finite value so far"
+        assert plt.rcParams.copy() == before
+
+    def test_param_importances(self):
+        from optuna.importance import FanovaImportanceEvaluator, get_param_importances
+
+        from tests.utils.visual_cases import example_study
+
+        study = example_study(24)
+        expected = get_param_importances(study, evaluator=FanovaImportanceEvaluator(seed=7))
+        fig, ax = plt.subplots()
+        before = plt.rcParams.copy()
+        assert visual.plot_hpo_param_importances(study, seed=7, ax=ax) is fig
+        assert [label.get_text() for label in ax.get_yticklabels()] == list(reversed(expected))
+        np.testing.assert_allclose([bar.get_width() for bar in ax.patches], list(reversed(expected.values())))
+        assert plt.rcParams.copy() == before
+
+    def test_param_importances_ignore_infinite_trial(self):
+        import optuna
+        from optuna.distributions import IntDistribution
+        from optuna.trial import create_trial
+
+        study = optuna.create_study()
+        for width, value in ((1, 3.0), (2, 1.0)):
+            study.add_trial(
+                create_trial(params={"width": width}, distributions={"width": IntDistribution(1, 2)}, value=value)
+            )
+        study.add_trial(create_trial(value=np.inf))
+
+        ax = visual.plot_hpo_param_importances(study).axes[0]
+        assert [label.get_text() for label in ax.get_yticklabels()] == ["width"]
+        assert ax.patches[0].get_width() == pytest.approx(1.0)
+        assert len(study.trials) == 3
+
+    def test_hpo_plot_validation(self):
+        import optuna
+
+        from pypots.hpo import HPOResult
+
+        with pytest.raises(TypeError, match="HPOResult with a study"):
+            visual.plot_hpo_history(HPOResult(None, None, None, [], None, True))
+        with pytest.raises(ValueError, match="single-objective"):
+            visual.plot_hpo_param_importances(optuna.create_study(directions=["minimize", "maximize"]))
+        study = optuna.create_study()
+        with pytest.raises(ValueError, match="completed trial"):
+            visual.plot_hpo_history(study)
+        study.tell(study.ask(), 1.0)
+        with pytest.raises(ValueError, match="distinct"):
+            visual.plot_hpo_param_importances(study)
+        study.tell(study.ask(), 2.0)
+        with pytest.raises(ValueError, match="shared parameter"):
+            visual.plot_hpo_param_importances(study)
+
+    def test_plots_from_hpo_result(self):
+        from pypots import hpo
+
+        class Model:
+            def __init__(self, width):
+                self.width = width
+
+            def fit(self, train_set, val_set):
+                self.best_loss = abs(self.width - 2)
+
+        result = hpo.optimize(
+            Model,
+            task="imputation",
+            train_set={},
+            val_set={},
+            search_space={"width": {"type": "categorical", "choices": [1, 2, 4]}},
+            sampler="Grid",
+            n_trials=3,
+        )
+        fig, (history, importance) = plt.subplots(1, 2)
+        assert visual.plot_hpo_history(result, ax=history) is fig
+        assert visual.plot_hpo_param_importances(result, ax=importance) is fig
+        assert history.lines[0].get_ydata()[-1] == result.best_metric
+        assert importance.get_yticklabels()[0].get_text() == "width"
+        assert importance.patches[0].get_width() == pytest.approx(1.0)

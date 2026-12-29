@@ -8,7 +8,21 @@ import numpy as np
 from pypots.utils import visual
 
 
+def example_study(n_trials):
+    import optuna
+
+    study = optuna.create_study(sampler=optuna.samplers.RandomSampler(seed=7))
+    for _ in range(n_trials):
+        trial = study.ask()
+        lr = trial.suggest_float("lr", 1e-4, 1e-2, log=True)
+        layers = trial.suggest_int("n_layers", 1, 6)
+        dropout = trial.suggest_float("dropout", 0, 0.5)
+        study.tell(trial, np.log10(lr / 0.001) ** 2 + 0.05 * (layers - 3) ** 2 + dropout**2)
+    return study
+
+
 def example_plots():
+    study = example_study(8)
     observed = np.array([0.0, 1.0, np.nan, np.nan, 2.0, 3.0])
     truth = np.array([0.0, 1.0, 1.5, 1.2, 2.0, 3.0])
     draws = np.stack([np.where(np.isnan(observed), truth + offset, observed) for offset in [-0.4, 0.1, 0.6]])
@@ -34,6 +48,8 @@ def example_plots():
         ),
         (visual.plot_missing_rate, (dataset,), {}),
         (visual.plot_missingness, (~np.isnan(dataset),), {}),
+        (visual.plot_hpo_history, (study,), {}),
+        (visual.plot_hpo_param_importances, (study,), {}),
     ]
 
 
