@@ -10,7 +10,9 @@ import unittest
 
 import numpy as np
 import pytest
+import torch
 
+from pypots.nn.modules.ts2vec import TS2VecEncoder
 from pypots.optim import Adam
 from pypots.representation import TS2Vec
 from pypots.utils.logging import logger
@@ -100,6 +102,34 @@ class TestTS2Vec(unittest.TestCase):
         assert not np.isnan(representor_results["representation"]).any(), (
             "Output still has missing values after running impute()."
         )
+
+
+@pytest.mark.parametrize(("sliding_length", "dims"), [(3, 2), (5, 2), (7, 1)])
+def test_sliding_encoding_excludes_padding(monkeypatch, sliding_length, dims):
+    encoder = TS2VecEncoder(n_features=dims, n_pred_features=dims, d_hidden=4, n_layers=1)
+    # Make padded positions win the maximum if they reach full-series pooling.
+    monkeypatch.setattr(encoder, "forward", lambda x, mask: x.nan_to_num(nan=100.0))
+    x = torch.arange(5 * dims, dtype=torch.float32).reshape(1, 5, dims)
+    steps = encoder.encode(x, sliding_length=sliding_length, sliding_padding=1)
+    pooled = encoder.encode(x, sliding_length=sliding_length, sliding_padding=1, encoding_window="full_series")
+    torch.testing.assert_close(steps, x)
+    torch.testing.assert_close(pooled, x.amax(dim=1))
+
+
+@pytest.mark.parametrize("encoding_window", [3, 4, "multiscale"])
+@pytest.mark.parametrize(("sliding_length", "sliding_padding"), [(16, 0), (6, 2)])
+def test_sliding_local_pooling(monkeypatch, encoding_window, sliding_length, sliding_padding):
+    encoder = TS2VecEncoder(n_features=1, n_pred_features=1, d_hidden=4, n_layers=1)
+    monkeypatch.setattr(encoder, "forward", lambda x, mask: x.nan_to_num(nan=100.0))
+    # Peaks on either side of the window boundary must remain available as real context.
+    x = torch.tensor([-6.0, -5, -4, -3, -2, -1, -2, -3, -4, -5]).view(1, 10, 1).repeat(2, 1, 1)
+    x[1, 6] = torch.nan  # A missing observation is still a real time step.
+
+    expected = encoder.encode(x, encoding_window=encoding_window)
+    actual = encoder.encode(
+        x, encoding_window=encoding_window, sliding_length=sliding_length, sliding_padding=sliding_padding
+    )
+    torch.testing.assert_close(actual, expected)
 
 
 if __name__ == "__main__":

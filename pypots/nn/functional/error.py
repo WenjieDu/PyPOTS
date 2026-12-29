@@ -384,6 +384,8 @@ def calc_quantile_crps_sum(
     if isinstance(masks, np.ndarray):
         masks = torch.from_numpy(masks)
 
+    if not (masks.is_floating_point() or masks.is_complex()):
+        masks = masks.float()
     masks = masks.mean(-1)
     targets = targets * scaler_stddev + scaler_mean
     targets = targets.sum(-1)

@@ -10,6 +10,87 @@ from pypots.utils import visual
 
 
 class PlotArtistChecks:
+    def test_representation_keeps_two_coordinates(self, monkeypatch):
+        monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+        points = [[4, 3], [1, 2], [5, -1]]
+        fig, ax = plt.subplots()
+        ax.grid(False, axis="x")
+        ax.grid(True, axis="y")
+        before = plt.rcParams.copy()
+        assert visual.plot_representation(points, ax=ax) is fig
+        np.testing.assert_array_equal(ax.collections[0].get_offsets(), points)
+        assert (ax.get_xlabel(), ax.get_ylabel()) == ("Dimension 1", "Dimension 2")
+        assert ax.get_aspect() == "auto"
+        assert not any(line.get_visible() for line in ax.get_xgridlines())
+        assert all(line.get_visible() for line in ax.get_ygridlines())
+        assert not fig.legends
+        assert plt.rcParams.copy() == before
+
+    @pytest.mark.parametrize("scale", [1.0, 1e20])
+    def test_representation_projects_classes_together(self, scale):
+        from matplotlib.colors import to_rgb
+        from sklearn.decomposition import PCA
+
+        vectors = np.array([[1, 2, 4], [2, 0, 1], [4, 1, 3], [3, 6, 2]], dtype=np.float32) * scale
+        labels = np.array(["walk", "rest", "walk", "rest"])
+        pca = PCA(n_components=2, svd_solver="full")
+        expected = pca.fit_transform(vectors.astype(float))
+        fig = visual.plot_representation({"representation": vectors}, labels=labels)
+        ax = fig.axes[0]
+        (dots,) = ax.collections
+        offsets = dots.get_offsets()
+        for handle, label in zip(fig.legends[0].get_lines(), ["rest", "walk"]):
+            group = offsets[np.all(dots.get_facecolors()[:, :3] == to_rgb(handle.get_color()), axis=1)]
+            target = expected[labels == label]
+            np.testing.assert_allclose(group[group[:, 0].argsort()], target[target[:, 0].argsort()])
+        assert [t.get_text() for t in fig.legends[0].texts] == ["Class rest", "Class walk"]
+        assert ax.get_xlabel() == f"PC 1 ({pca.explained_variance_ratio_[0]:.1%})"
+        assert ax.get_ylabel() == f"PC 2 ({pca.explained_variance_ratio_[1]:.1%})"
+        assert ax.get_aspect() == 1 and ax.get_adjustable() == "datalim"
+        assert all(line.get_visible() for line in ax.get_xgridlines() + ax.get_ygridlines())
+        np.testing.assert_allclose(dots.get_edgecolors()[0, :3], 1)
+        assert dots.get_linewidths()[0] > 0
+
+    def test_representation_mixes_classes_reproducibly(self):
+        points = np.random.default_rng(7).normal(size=(10000, 2))
+        labels = 3 * np.arange(len(points)) // len(points)
+        small = visual.plot_representation(points[:120]).axes[0].collections[0]
+        first = visual.plot_representation(points, labels=labels).axes[0].collections[0]
+        second = visual.plot_representation(points, labels=labels).axes[0].collections[0]
+        np.testing.assert_array_equal(first.get_offsets(), second.get_offsets())
+        assert len(np.unique(first.get_facecolors()[:100], axis=0)) == 3
+        assert first.get_sizes()[0] < small.get_sizes()[0]
+        assert first.get_alpha() < small.get_alpha()
+
+    def test_representation_changes_marker_when_colors_repeat(self):
+        points = np.column_stack([np.arange(14), np.arange(14)])
+        fig = visual.plot_representation(points, labels=np.arange(14))
+        dots = fig.axes[0].collections[0]
+        order = dots.get_offsets()[:, 0].argsort()
+        np.testing.assert_array_equal(dots.get_facecolors()[order[0]], dots.get_facecolors()[order[8]])
+        assert dots.get_paths()[order[0]] != dots.get_paths()[order[8]]
+
+    def test_representation_rejects_mixed_label_types(self):
+        with pytest.raises(ValueError):
+            visual.plot_representation([[1, 2], [3, 4]], labels=[1, "1"])
+
+    @pytest.mark.parametrize(
+        ("result", "labels", "message"),
+        [
+            ({}, None, "representation"),
+            (np.zeros((2, 3, 4)), None, "full_series"),
+            (np.empty((0, 2)), None, "shape"),
+            ([[1], [2]], None, "shape"),
+            ([[1, np.nan]], None, "finite"),
+            ([[1, 2, 3]], None, "distinct"),
+            (np.ones((3, 4)), None, "distinct"),
+            ([[1, 2], [3, 4]], [0], "one class label"),
+        ],
+    )
+    def test_representation_validation(self, result, labels, message):
+        with pytest.raises(ValueError, match=message):
+            visual.plot_representation(result, labels=labels)
+
     def test_plot_confusion_matrix(self, monkeypatch):
         monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
         fig, ax = plt.subplots()
@@ -50,6 +131,56 @@ class PlotArtistChecks:
             visual.plot_confusion_matrix([0, 1], [0, 1], labels=[0, 0, 1])
         with pytest.raises(ValueError, match="at least one"):
             visual.plot_confusion_matrix([], [])
+
+    @pytest.mark.parametrize("pos_label", [0, 1])
+    def test_binary_classification_curves(self, pos_label, monkeypatch):
+        from sklearn.metrics import auc, precision_recall_curve, roc_curve
+
+        monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+        truth = np.array([1, 0, 1, 0, 0])
+        scores = np.array([0.9, 0.8, 0.4, 0.4, 0.1])
+        proba = np.column_stack([1 - scores, scores])
+        result = {"classification": proba.argmax(axis=1), "classification_proba": proba}
+        fig, (roc, pr) = plt.subplots(1, 2)
+        before = plt.rcParams.copy()
+        assert visual.plot_roc_curve(truth, result, pos_label=pos_label, ax=roc) is fig
+        assert visual.plot_precision_recall_curve(truth, result, pos_label=pos_label, ax=pr) is fig
+        assert plt.rcParams.copy() == before
+
+        fpr, tpr, _ = roc_curve(truth, proba[:, pos_label], pos_label=pos_label)
+        precision, recall, _ = precision_recall_curve(truth, proba[:, pos_label], pos_label=pos_label)
+        np.testing.assert_allclose(roc.lines[0].get_data(), [fpr, tpr])
+        np.testing.assert_allclose(pr.lines[0].get_data(), [recall, precision])
+        np.testing.assert_allclose(roc.lines[1].get_data(), [[0, 1], [0, 1]])
+        np.testing.assert_allclose(pr.lines[1].get_ydata(), np.mean(truth == pos_label))
+        assert (roc.get_xlabel(), roc.get_ylabel()) == ("False positive rate", "True positive rate")
+        assert (pr.get_xlabel(), pr.get_ylabel()) == ("Recall", "Precision")
+        assert f"AUC = {auc(fpr, tpr):.3f}" in roc.get_title(loc="left")
+        assert f"AUC = {auc(recall, precision):.3f}" in pr.get_title(loc="left")
+
+    @pytest.mark.parametrize("plot", [visual.plot_roc_curve, visual.plot_precision_recall_curve])
+    def test_binary_curve_scores(self, plot):
+        scores = np.array([0.1, 0.6, 0.4, 0.8])
+        truth = [0, 0, 1, 1]
+        vector = plot(truth, scores)
+        column = plot(truth, scores[:, None])
+        matrix = plot(truth, np.column_stack([1 - scores, scores]))
+        np.testing.assert_allclose(vector.axes[0].lines[0].get_data(), column.axes[0].lines[0].get_data())
+        np.testing.assert_allclose(vector.axes[0].lines[0].get_data(), matrix.axes[0].lines[0].get_data())
+        with pytest.raises(ValueError, match="classification_proba"):
+            plot(truth, {"classification": truth})
+        with pytest.raises(ValueError, match="two classes"):
+            plot([0] * 4, scores)
+        with pytest.raises(ValueError, match="two classes"):
+            plot([0, 1, 2, 2], scores)
+        with pytest.raises(ValueError, match="pos_label"):
+            plot(truth, scores, pos_label=2)
+        with pytest.raises(ValueError, match="two-column"):
+            plot(truth, np.ones((4, 3)))
+        with pytest.raises(ValueError, match="single vector"):
+            plot([-1, -1, 1, 1], np.column_stack([1 - scores, scores]))
+        with pytest.raises(ValueError, match="NaN"):
+            plot(truth, [0.2, 0.3, np.nan, 0.4])
 
     def test_plot_forecast_facets(self, monkeypatch):
         monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
@@ -152,3 +283,103 @@ class PlotArtistChecks:
         np.testing.assert_array_equal(labelled[3].get_xdata(), [0, 2])
         assert ax.get_xlabel() == "Time step"
         assert plt.rcParams.copy() == before
+
+    @pytest.mark.parametrize(("direction", "best"), [("minimize", [2, 1, 1]), ("maximize", [2, 2, 3])])
+    def test_optimization_history(self, direction, best, monkeypatch):
+        import optuna
+
+        study = optuna.create_study(direction=direction)
+        study.tell(study.ask(), 2.0)
+        study.tell(study.ask(), state=optuna.trial.TrialState.FAIL)
+        trial = study.ask()
+        trial.report(-1, step=0)
+        study.tell(trial, state=optuna.trial.TrialState.PRUNED)
+        study.tell(study.ask(), 1.0)
+        study.tell(study.ask(), np.inf)
+        study.tell(study.ask(), 3.0)
+        monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+        fig, ax = plt.subplots()
+        before = plt.rcParams.copy()
+        assert visual.plot_hpo_history(study, ax=ax) is fig
+        np.testing.assert_array_equal(ax.collections[0].get_offsets(), [[0, 2], [3, 1], [5, 3]])
+        np.testing.assert_array_equal(ax.lines[0].get_xdata(), [0, 3, 5])
+        np.testing.assert_array_equal(ax.lines[0].get_ydata(), best)
+        assert ax.lines[0].get_drawstyle() == "steps-post"
+        assert ax.lines[0].get_label() == "Best finite value so far"
+        assert plt.rcParams.copy() == before
+
+    def test_param_importances(self):
+        from optuna.importance import FanovaImportanceEvaluator, get_param_importances
+
+        from tests.utils.visual_cases import example_study
+
+        study = example_study(24)
+        expected = get_param_importances(study, evaluator=FanovaImportanceEvaluator(seed=7))
+        fig, ax = plt.subplots()
+        before = plt.rcParams.copy()
+        assert visual.plot_hpo_param_importances(study, seed=7, ax=ax) is fig
+        assert [label.get_text() for label in ax.get_yticklabels()] == list(reversed(expected))
+        np.testing.assert_allclose([bar.get_width() for bar in ax.patches], list(reversed(expected.values())))
+        assert plt.rcParams.copy() == before
+
+    def test_param_importances_ignore_infinite_trial(self):
+        import optuna
+        from optuna.distributions import IntDistribution
+        from optuna.trial import create_trial
+
+        study = optuna.create_study()
+        for width, value in ((1, 3.0), (2, 1.0)):
+            study.add_trial(
+                create_trial(params={"width": width}, distributions={"width": IntDistribution(1, 2)}, value=value)
+            )
+        study.add_trial(create_trial(value=np.inf))
+
+        ax = visual.plot_hpo_param_importances(study).axes[0]
+        assert [label.get_text() for label in ax.get_yticklabels()] == ["width"]
+        assert ax.patches[0].get_width() == pytest.approx(1.0)
+        assert len(study.trials) == 3
+
+    def test_hpo_plot_validation(self):
+        import optuna
+
+        from pypots.hpo import HPOResult
+
+        with pytest.raises(TypeError, match="HPOResult with a study"):
+            visual.plot_hpo_history(HPOResult(None, None, None, [], None, True))
+        with pytest.raises(ValueError, match="single-objective"):
+            visual.plot_hpo_param_importances(optuna.create_study(directions=["minimize", "maximize"]))
+        study = optuna.create_study()
+        with pytest.raises(ValueError, match="completed trial"):
+            visual.plot_hpo_history(study)
+        study.tell(study.ask(), 1.0)
+        with pytest.raises(ValueError, match="distinct"):
+            visual.plot_hpo_param_importances(study)
+        study.tell(study.ask(), 2.0)
+        with pytest.raises(ValueError, match="shared parameter"):
+            visual.plot_hpo_param_importances(study)
+
+    def test_plots_from_hpo_result(self):
+        from pypots import hpo
+
+        class Model:
+            def __init__(self, width):
+                self.width = width
+
+            def fit(self, train_set, val_set):
+                self.best_loss = abs(self.width - 2)
+
+        result = hpo.optimize(
+            Model,
+            task="imputation",
+            train_set={},
+            val_set={},
+            search_space={"width": {"type": "categorical", "choices": [1, 2, 4]}},
+            sampler="Grid",
+            n_trials=3,
+        )
+        fig, (history, importance) = plt.subplots(1, 2)
+        assert visual.plot_hpo_history(result, ax=history) is fig
+        assert visual.plot_hpo_param_importances(result, ax=importance) is fig
+        assert history.lines[0].get_ydata()[-1] == result.best_metric
+        assert importance.get_yticklabels()[0].get_text() == "width"
+        assert importance.patches[0].get_width() == pytest.approx(1.0)

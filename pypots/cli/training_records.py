@@ -125,9 +125,13 @@ def config(path, command):
             bad("tuner.timeout")
         if tuner.get("direction", "minimize") not in ("maximize", "minimize"):
             bad("tuner.direction")
-        for key in ("sampler", "pruner"):
-            if key in tuner and not _text(tuner[key]) and not (key == "pruner" and tuner[key] is None):
-                bad("tuner." + key)
+        if "sampler" in tuner and not _text(tuner["sampler"]):
+            bad("tuner.sampler")
+        pruner = tuner.get("pruner")
+        if isinstance(pruner, dict):
+            _parameters(pruner, "tuner.pruner")
+        elif pruner is not None and not _text(pruner):
+            bad("tuner.pruner")
         for key, spec in _mapping(cfg.get("search_space", {}), "search_space").items():
             field = "search_space." + key
             kind = _mapping(spec, field).get("type")

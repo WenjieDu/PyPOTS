@@ -83,6 +83,61 @@ Here one of the three class 0 samples was predicted as class 1. Passing
 ``labels`` keeps the same class order across folds, even when a class
 such as 2 is absent from a fold.
 
+For binary classification, compare thresholds with a receiver operating
+characteristic (ROC) curve and a precision-recall curve. Pass a classifier's
+``predict()`` result, its two-column probability matrix or a vector of scores
+for the positive class. Both classes must occur in the true labels. The
+curves use ``classification_proba`` because predicted class labels alone lose
+the ranking of the samples.
+
+.. code-block:: python
+
+   import matplotlib.pyplot as plt
+   from pypots.utils.visual import plot_precision_recall_curve, plot_roc_curve
+
+   truth = [0, 0, 0, 1, 1]
+   result = {"classification_proba": [[0.9, 0.1], [0.7, 0.3], [0.4, 0.6],
+                                     [0.6, 0.4], [0.2, 0.8]]}
+   fig, (roc, pr) = plt.subplots(1, 2, figsize=(9, 4), layout="constrained")
+   plot_roc_curve(truth, result, ax=roc)
+   plot_precision_recall_curve(truth, result, ax=pr)
+
+With two probability columns, ``pos_label=1`` selects the second column.
+Set ``pos_label=0`` to evaluate the first class. With a single score vector,
+higher scores must indicate stronger evidence for the chosen positive class.
+The dashed lines show chance performance on the ROC plot and the fraction
+of positive samples on the precision-recall plot. Both titles report
+trapezoidal areas, matching ``calc_roc_auc`` and ``calc_pr_auc`` in PyPOTS.
+
+Learned representations
+-----------------------
+
+``plot_representation`` draws one point per time series. Pass a matrix with
+one row per sample or a prediction dictionary with a ``representation`` key.
+For a fitted TS2Vec model, request one vector per series with
+``encoding_window="full_series"``. The default output has a vector at each
+time step.
+
+.. code-block:: python
+
+   from pypots.utils.visual import plot_representation
+
+   result = model.predict(test_set, encoding_window="full_series")
+   fig = plot_representation(result, labels=test_set["y"])
+
+Omit ``labels`` to plot all points in one color. With two features, the
+coordinates are used directly. With more features, the function fits PCA
+once across all samples and labels each axis with its share of explained
+variance. The vectors must be finite, and PCA requires at least two distinct
+vectors. To compare groups in the same coordinate system, pass them together
+with their class labels or supply two-dimensional coordinates from a shared
+projection.
+
+New axes use the same scale in both directions to preserve distances. Pass
+an existing ``ax`` to keep its aspect ratio. The plot draws labeled points
+in a reproducibly shuffled order so no class always appears on top. Larger
+datasets use smaller, more transparent markers.
+
 Forecasting
 -----------
 
@@ -206,3 +261,34 @@ the bottom band, so both remain visible when their time spans coincide.
        true_anomalies=[0, 0, 1, 0],
        predicted_anomalies=result,
    )
+
+Hyperparameter optimization
+---------------------------
+
+Pass the result of ``pypots.hpo.optimize()`` or a single-objective Optuna
+study to either function. For example, with ``result`` from the
+:doc:`Python HPO tutorial <tutorials>`, draw the two panels side by side.
+
+.. code-block:: python
+
+   import matplotlib.pyplot as plt
+   from pypots.utils.visual import plot_hpo_history, plot_hpo_param_importances
+
+   fig, (history, importance) = plt.subplots(1, 2, figsize=(9, 3))
+   plot_hpo_history(result, ax=history)
+   plot_hpo_param_importances(result, ax=importance)
+
+When you pass a result, both plots read the live Optuna study from
+``result.study``. After unpickling a result, ``result.study`` is ``None``.
+Pass the original Optuna study directly if you saved it separately.
+
+Only completed trials with finite objective values contribute to either
+plot. ``plot_hpo_history`` preserves gaps in the original trial numbers.
+The step line tracks the best finite value so far in the study's direction.
+
+``plot_hpo_param_importances`` uses Optuna's fANOVA evaluator with a fixed
+random seed by default. The bars show relative importance for parameters
+shared across those trials. The evaluator needs at least two distinct
+finite objective values. Run more trials across the search space before
+interpreting the ranking, especially if the first few trials cover only a
+small range of parameter values.

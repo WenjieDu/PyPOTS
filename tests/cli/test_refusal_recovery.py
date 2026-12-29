@@ -170,6 +170,8 @@ def test_no_predictions(tmp_path):
         ("hpo", {"tuner": {"sampler": "tpe"}}, "tuner.sampler"),
         ("hpo", {"tuner": {"pruner": "median"}}, "tuner.pruner"),
         ("hpo", {"tuner": {"pruner": "PercentilePruner"}}, "tuner.pruner"),
+        ("hpo", {"tuner": {"pruner": {"name": "PercentilePruner", "percentile": 101}}}, "tuner.pruner"),
+        ("hpo", {"tuner": {"pruner": {"name": "MedianPruner", "unknown": 1}}}, "tuner.pruner"),
         ("hpo", {"training": {"optimizer": {"name": "adam"}}}, "training.optimizer.name"),
         (
             "hpo",

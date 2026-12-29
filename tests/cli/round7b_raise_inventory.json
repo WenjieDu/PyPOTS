@@ -749,7 +749,7 @@
   "forecasting/tsicl/core.py": [],
   "forecasting/tsicl/model.py": [],
   "hpo.py": [
-    ["_create_pruner", "invalid_config", "none", 2],
+    ["_create_pruner", "invalid_config", "none", 3],
     ["_create_sampler", "ValueError", "none", 1],
     ["_create_sampler", "invalid_config", "none", 1],
     ["_expire_budget", "<value _BudgetExpired>", "<dynamic>", 1],
@@ -1585,6 +1585,7 @@
   ],
   "utils/visual/attention_map.py": [],
   "utils/visual/classification.py": [
+    ["_binary_scores", "ValueError", "none", 4],
     ["plot_confusion_matrix", "ValueError", "none", 3]
   ],
   "utils/visual/clustering.py": [
@@ -1597,6 +1598,11 @@
   "utils/visual/forecasting.py": [
     ["plot_forecast", "ValueError", "none", 9]
   ],
+  "utils/visual/hpo.py": [
+    ["_study_and_trials", "TypeError", "none", 1],
+    ["_study_and_trials", "ValueError", "none", 2],
+    ["plot_hpo_param_importances", "ValueError", "none", 3]
+  ],
   "utils/visual/imputation.py": [
     ["_matching_series", "ValueError", "none", 1],
     ["plot_imputation_error_by_gap", "ValueError", "none", 2],
@@ -1604,5 +1610,9 @@
     ["plot_imputer_comparison", "ValueError", "none", 1]
   ],
   "utils/visual/missingness.py": [],
+  "utils/visual/representation.py": [
+    ["_project_representation", "ValueError", "none", 5],
+    ["plot_representation", "ValueError", "none", 1]
+  ],
   "version.py": []
 }

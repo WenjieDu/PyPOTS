@@ -2,10 +2,14 @@
 
 # License: BSD-3-Clause
 
+import json
+import pickle
 import signal
+from dataclasses import asdict
 from time import monotonic, sleep
 
 import numpy as np
+import optuna
 import pytest
 
 import pypots
@@ -99,6 +103,77 @@ def test_decision_parameters_can_be_searched(tuning_data):
     assert "Decision parameter:" in SAITS.__doc__
     assert {trial.params["diagonal_attention_mask"] for trial in result.trials} == {False, True}
     assert all(trial.status == "COMPLETE" for trial in result.trials)
+
+
+def test_result_serialization_without_refit(tuning_data):
+    class Model:
+        def __init__(self, width):
+            self.width = width
+
+        def fit(self, train_set, val_set):
+            self.best_loss = float(self.width)
+
+    result = hpo.optimize(
+        Model,
+        task="imputation",
+        train_set=tuning_data[0],
+        val_set=tuning_data[1],
+        search_space={"width": {"type": "categorical", "choices": [2]}},
+        n_trials=1,
+        refit=False,
+    )
+    study = result.study
+    assert study is not None
+    exported = json.loads(json.dumps(asdict(result)))
+    assert "study" not in exported
+    assert exported["best_params"] == {"width": 2}
+    restored = pickle.loads(pickle.dumps(result))
+    assert restored == result
+    assert restored.study is None
+    assert result.study is study
+
+
+@pytest.mark.parametrize(
+    ("percentile", "status"), [(0, "PRUNED"), (25.0, "PRUNED"), (75.0, "COMPLETE"), (100, "COMPLETE")]
+)
+def test_percentile_pruner(tuning_data, percentile, status):
+    class Model:
+        def __init__(self, width, optuna_trial):
+            self.trial = optuna_trial
+
+        def fit(self, train_set, val_set):
+            # The third value lies between the 25th and 75th percentiles of the first two.
+            self.best_loss = [1.0, 5.0, 3.0][self.trial.number]
+            self.trial.report(self.best_loss, step=0)
+            if self.trial.should_prune():
+                raise optuna.TrialPruned()
+
+    config = {"name": "PercentilePruner", "percentile": percentile, "n_startup_trials": 2}
+    result = hpo.optimize(
+        Model,
+        task="imputation",
+        train_set=tuning_data[0],
+        val_set=tuning_data[1],
+        search_space={"width": {"type": "categorical", "choices": [2]}},
+        pruner=config,
+        n_trials=3,
+    )
+    assert [trial.status for trial in result.trials] == ["COMPLETE", "COMPLETE", status]
+    assert config["name"] == "PercentilePruner"
+
+
+@pytest.mark.parametrize("percentile", [None, True, "25", -1, 101, float("nan")])
+def test_invalid_percentile(percentile):
+    with pytest.raises(ValueError, match="percentile"):
+        hpo._create_pruner({"name": "PercentilePruner", "percentile": percentile})
+
+
+def test_pruner_names():
+    assert isinstance(hpo._create_pruner("NopPruner"), optuna.pruners.NopPruner)
+    with pytest.raises(ValueError, match="percentile"):
+        hpo._create_pruner("PercentilePruner")
+    with pytest.raises(ValueError, match="Unknown pruner"):
+        hpo._create_pruner({"name": "UnknownPruner"})
 
 
 def test_unknown_constructor_parameter(tuning_data):
