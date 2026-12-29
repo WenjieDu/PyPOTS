@@ -21,6 +21,7 @@ from .missingness import (
     plot_gap_lengths,
     plot_missing_rate,
 )
+from .representation import plot_representation
 
 __all__ = [
     "clustering",
@@ -44,5 +45,6 @@ __all__ = [
     "plot_missing_rate",
     "plot_missingness",
     "plot_precision_recall_curve",
+    "plot_representation",
     "plot_roc_curve",
 ]

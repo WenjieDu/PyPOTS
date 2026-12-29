@@ -37,6 +37,7 @@ def example_plots():
         (visual.plot_confusion_matrix, ([0, 0, 1, 1], [0, 1, 1, 1]), {}),
         (visual.plot_roc_curve, ([0, 0, 1, 1], [0.1, 0.6, 0.4, 0.8]), {}),
         (visual.plot_precision_recall_curve, ([0, 0, 1, 1], [0.1, 0.6, 0.4, 0.8]), {}),
+        (visual.plot_representation, ([[0, 1], [1, 2], [3, 0], [4, 1]],), {"labels": [0, 0, 1, 1]}),
         (visual.plot_forecast, (observed, draws[None, :, -3:, None], truth[-3:]), {}),
         (visual.plot_gap_lengths, (dataset,), {}),
         (visual.plot_imputation_error_by_gap, (truth, draws[0], np.isnan(observed)), {}),
