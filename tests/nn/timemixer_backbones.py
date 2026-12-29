@@ -6,6 +6,7 @@ import pytest
 import torch
 
 from pypots.nn.modules.timemixer import BackboneTimeMixer
+from pypots.nn.modules.timemixer.layers import DFT_series_decomp
 from pypots.nn.modules.timemixerpp import BackboneTimeMixerPP
 
 
@@ -155,3 +156,57 @@ def test_dft_keeps_dominant_temporal_frequency_per_sample_and_channel(steps):
     season, trend = DFT_series_decomp(top_k=1)(dominant + residual)
     torch.testing.assert_close(season, dominant)
     torch.testing.assert_close(trend, residual)
+
+
+@pytest.mark.parametrize("n_steps", [1, 2, 5, 12])
+@pytest.mark.parametrize("n_channels", [1, 7, 32])
+def test_dft_decomposition_with_few_steps_or_channels(n_steps, n_channels):
+    x = torch.randn(3, n_steps, n_channels, dtype=torch.float64)
+    season, trend = DFT_series_decomp(top_k=5)(x)
+    assert season.shape == trend.shape == x.shape
+    torch.testing.assert_close(season + trend, x)
+    torch.testing.assert_close(season.mean(dim=1), torch.zeros(3, n_channels, dtype=torch.float64))
+
+
+@pytest.mark.parametrize("d_model", [4, 32])
+@pytest.mark.parametrize("task_name", ["long_term_forecast", "imputation", "anomaly_detection"])
+def test_timemixer_with_dft_decomposition_does_not_mix_samples(task_name, d_model):
+    n_steps, n_features = 12, 3
+    n_pred_steps = 4 if task_name == "long_term_forecast" else n_steps
+    torch.manual_seed(0)
+    backbone = BackboneTimeMixer(
+        task_name=task_name,
+        n_steps=n_steps,
+        n_features=n_features,
+        n_pred_steps=n_pred_steps,
+        n_pred_features=n_features,
+        n_layers=2,
+        d_model=d_model,
+        d_ffn=16,
+        dropout=0.0,
+        top_k=5,
+        channel_independence=True,
+        decomp_method="dft_decomp",
+        moving_avg=3,
+        downsampling_layers=1,
+        downsampling_window=2,
+        downsampling_method="avg",
+        use_future_temporal_feature=False,
+        use_norm=True,
+        embed="fixed",
+        freq="h",
+    ).eval()
+    x = torch.randn(4, n_steps, n_features)
+
+    def run(samples):
+        if task_name == "long_term_forecast":
+            return backbone.forecast(samples, None)
+        if task_name == "imputation":
+            return backbone.imputation(samples, None)
+        return backbone.anomaly_detection(samples)
+
+    with torch.no_grad():
+        together = run(x)
+        alone = torch.cat([run(sample.unsqueeze(0)) for sample in x])
+    assert together.shape == (4, n_pred_steps, n_features)
+    torch.testing.assert_close(together, alone, atol=1e-5, rtol=1e-4)
