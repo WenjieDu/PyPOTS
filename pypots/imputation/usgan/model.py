@@ -325,6 +325,8 @@ class USGAN(BaseNNImputer):
                             if log_steps
                             else {}
                         )
+                    self.G_optimizer.finish_epoch()
+                    self.D_optimizer.finish_epoch()
 
                     imputation_loss_collector = []
                     if val_dataloader is not None:

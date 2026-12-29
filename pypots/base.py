@@ -1196,6 +1196,7 @@ class BaseNNModel(BaseModel):
                         epoch_train_loss_collector.append(loss.detach())
 
                         record.step(results)
+                    self.optimizer.finish_epoch()
                     if val_dataloader is not None:
                         self.model.eval()
                         with torch.inference_mode():

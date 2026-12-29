@@ -11,7 +11,8 @@ import numpy as np
 import pytest
 import torch
 
-from pypots.imputation import SAITS
+from pypots.clustering import CRLI, VaDER
+from pypots.imputation import LIFTS, SAITS, USGAN
 from pypots.nn.functional import calc_mae
 from pypots.optim import SGD, Adadelta, Adagrad, Adam, AdamW, RMSprop
 from pypots.optim.lr_scheduler import (
@@ -263,32 +264,31 @@ SCHEDULER_PAIRS = {
 
 @pytest.mark.parametrize("name", list(SCHEDULER_PAIRS))
 def test_lr_schedule_matches_torch(name):
-    """The schedulers are documented to work the same as the torch ones, so every optimization step,
+    """The schedulers are documented to work the same as the torch ones, so every epoch,
     including the very first one, has to run with the learning rate the torch scheduler would set."""
     make_pypots_scheduler, make_torch_scheduler = SCHEDULER_PAIRS[name]
-    n_updates = 8
+    n_epochs, n_batches = 8, 3
 
-    def run_updates(get_lr, step):
+    def run_updates(get_lr, step, finish_epoch):
         lrs = []
-        for _ in range(n_updates):
-            lrs.append(get_lr())  # the learning rate this update is made with
-            step()
+        for _ in range(n_epochs):
+            for _ in range(n_batches):
+                lrs.append(get_lr())  # the learning rate this update is made with
+                step()
+            finish_epoch()
         return lrs
 
     pypots_scheduler = make_pypots_scheduler()
     pypots_sgd = SGD(lr=0.05, lr_scheduler=pypots_scheduler)
     pypots_sgd.init_optimizer(torch.nn.Linear(2, 1).parameters())
     assert pypots_scheduler.get_last_lr() == [pypots_sgd.torch_optimizer.param_groups[0]["lr"]]
-    pypots_lrs = run_updates(lambda: pypots_sgd.torch_optimizer.param_groups[0]["lr"], pypots_sgd.step)
+    pypots_lrs = run_updates(
+        lambda: pypots_sgd.torch_optimizer.param_groups[0]["lr"], pypots_sgd.step, pypots_sgd.finish_epoch
+    )
 
     torch_sgd = torch.optim.SGD(torch.nn.Linear(2, 1).parameters(), lr=0.05)
     torch_scheduler = make_torch_scheduler(torch_sgd)
-
-    def torch_step():
-        torch_sgd.step()
-        torch_scheduler.step()
-
-    torch_lrs = run_updates(lambda: torch_sgd.param_groups[0]["lr"], torch_step)
+    torch_lrs = run_updates(lambda: torch_sgd.param_groups[0]["lr"], torch_sgd.step, torch_scheduler.step)
 
     np.testing.assert_allclose(pypots_lrs, torch_lrs, rtol=1e-10, atol=0)
 
@@ -302,4 +302,70 @@ def test_lr_scheduler_restarts_with_a_new_optimizer():
         sgd.init_optimizer(torch.nn.Linear(2, 1).parameters())
         lrs.append(sgd.torch_optimizer.param_groups[0]["lr"])
         sgd.step()
+        sgd.finish_epoch()
     assert lrs == [0.025, 0.025]
+
+
+class RecordingAdam(Adam):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.used_lrs = []
+
+    def step(self, closure=None):
+        self.used_lrs.append(self.torch_optimizer.param_groups[0]["lr"])
+        super().step(closure)
+
+
+N_EPOCHS = 3
+SMALL = {"n_steps": 4, "n_features": 3, "epochs": N_EPOCHS, "batch_size": 4, "device": "cpu", "verbose": False}
+
+
+def make_saits(new_adam):
+    return SAITS(n_layers=1, d_model=8, n_heads=2, d_k=4, d_v=4, d_ffn=8, optimizer=new_adam(), **SMALL)
+
+
+def make_lifts(new_adam):
+    layers = {"d_latent": 2, "d_model": 8, "n_heads": 2, "d_ffn": 16, "n_layers": 1, "n_inner_layers": 1}
+    return LIFTS(**layers, optimizer=new_adam(), **SMALL)
+
+
+def make_usgan(new_adam):
+    return USGAN(rnn_hidden_size=4, G_optimizer=new_adam(), D_optimizer=new_adam(), **SMALL)
+
+
+def make_crli(new_adam):
+    layers = {"n_clusters": 2, "n_generator_layers": 1, "rnn_hidden_size": 4, "D_steps": 2}
+    return CRLI(**layers, G_optimizer=new_adam(), D_optimizer=new_adam(), **SMALL)
+
+
+def make_vader(new_adam):
+    layers = {"n_clusters": 2, "rnn_hidden_size": 4, "d_mu_stddev": 2, "pretrain_epochs": 2}
+    return VaDER(**layers, optimizer=new_adam(), **SMALL)
+
+
+@pytest.mark.parametrize(
+    "make_model, n_epochs",
+    [
+        (make_saits, N_EPOCHS),
+        (make_lifts, N_EPOCHS),
+        (make_usgan, N_EPOCHS),
+        (make_crli, N_EPOCHS),
+        (make_vader, 2 + N_EPOCHS),  # the pretraining epochs count
+    ],
+)
+def test_models_keep_the_learning_rate_during_an_epoch(make_model, n_epochs):
+    """Every training loop moves the schedule on after an epoch, not after a batch."""
+    optimizers = []
+
+    def new_adam():
+        optimizers.append(RecordingAdam(lr=1e-3, lr_scheduler=StepLR(step_size=1, gamma=0.5)))
+        return optimizers[-1]
+
+    X = np.random.default_rng(0).normal(size=(12, 4, 3)).astype("float32")  # 3 batches per epoch
+    make_model(new_adam).fit({"X": X})
+
+    for optimizer in optimizers:
+        n_updates = len(optimizer.used_lrs) // n_epochs
+        assert n_updates > 1
+        expected = np.repeat(1e-3 * 0.5 ** np.arange(n_epochs), n_updates)
+        np.testing.assert_allclose(optimizer.used_lrs, expected)

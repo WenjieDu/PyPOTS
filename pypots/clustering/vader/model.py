@@ -225,6 +225,7 @@ class VaDER(BaseNNClusterer):
                         epoch_train_loss_collector.append(loss.detach())
 
                         record.step(results)
+                    self.optimizer.finish_epoch()
 
                     if val_dataloader is not None:
                         self.model.eval()
@@ -312,6 +313,7 @@ class VaDER(BaseNNClusterer):
                 self.optimizer.step()
 
                 record.step(results)
+            self.optimizer.finish_epoch()
 
         with torch.no_grad():
             sample_collector = []
