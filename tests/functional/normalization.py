@@ -87,3 +87,29 @@ def test_nonstationary_norm_treats_statistics_as_constants(masked: bool) -> None
 
     expected = (mask if masked else torch.ones_like(mask)) / stdev
     torch.testing.assert_close(X.grad, expected.expand_as(X))
+
+
+@pytest.mark.parametrize("masked", [False, True])
+def test_nonstationary_norm_float16(masked: bool) -> None:
+    # The three channels exercise a large sum, a constant signal and a large variance.
+    X = torch.tensor([[[99, 4, -300], [100, 4, 300]]], dtype=torch.float16).repeat(1, 512, 1).requires_grad_()
+    mask = torch.ones_like(X) if masked else None
+    X_enc, means, stdev = nonstationary_norm(X, mask)
+    reference = nonstationary_norm(X.detach().float(), mask)
+
+    dtype = torch.float32 if masked else X.dtype
+    for actual, expected in zip((X_enc, means, stdev), reference):
+        torch.testing.assert_close(actual, expected.to(dtype))
+    assert not means.requires_grad and not stdev.requires_grad
+    torch.testing.assert_close(nonstationary_denorm(X_enc, means, stdev), X.to(dtype))
+
+    X_enc.mean().backward()
+    assert torch.isfinite(X.grad).all()
+
+
+def test_nonstationary_denorm_float16_large_intermediate() -> None:
+    # The product exceeds the half range, but adding the mean brings the result back into range.
+    X = torch.tensor([[[-2.0]]], dtype=torch.float16)
+    means = torch.full_like(X, 30000)
+    stdev = torch.full_like(X, 40000)
+    torch.testing.assert_close(nonstationary_denorm(X, means, stdev), torch.full_like(X, -50000))

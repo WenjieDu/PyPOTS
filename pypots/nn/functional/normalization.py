@@ -41,6 +41,11 @@ def nonstationary_norm(
         else:
             raise ValueError("missing_mask is given but X still contains nan values.")
 
+    # A float16 sum or variance can overflow, and 1e-9 rounds to zero on constant channels.
+    half_input = X.dtype == torch.float16
+    if half_input:
+        X = X.float()
+
     if missing_mask is None:
         means = X.mean(1, keepdim=True).detach()
         X_enc = X - means
@@ -58,6 +63,9 @@ def nonstationary_norm(
         stdev = torch.sqrt(variance / missing_sum).detach()
 
     X_enc /= stdev
+    # The masked path already promotes half inputs when dividing by the observation counts.
+    if half_input and missing_mask is None:
+        return X_enc.half(), means.half(), stdev.half()
     return X_enc, means, stdev
 
 
@@ -92,6 +100,10 @@ def nonstationary_denorm(
         means = means.unsqueeze(1)
     if len(stdev.shape) == 2:
         stdev = stdev.unsqueeze(1)
+
+    # The intermediate product can overflow even when the restored value fits in float16.
+    if X.dtype == stdev.dtype == means.dtype == torch.float16:
+        return (X.float() * stdev + means).half()
 
     X = X * stdev  # (stdev.repeat(1, n_steps, 1))
     X = X + means  # (means.repeat(1, n_steps, 1))
