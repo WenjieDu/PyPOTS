@@ -223,13 +223,17 @@ study to either function. For example, with ``result`` from the
    plot_hpo_history(result, ax=history)
    plot_hpo_param_importances(result, ax=importance)
 
-``plot_hpo_history`` shows each completed trial with a finite
-objective value. Trial numbers keep their original gaps, and the step line
-tracks the running minimum or maximum according to the study direction.
+When you pass a result, both plots read the live Optuna study from
+``result.study``. After unpickling a result, ``result.study`` is ``None``.
+Pass the original Optuna study directly if you saved it separately.
+
+Only completed trials with finite objective values contribute to either
+plot. ``plot_hpo_history`` preserves gaps in the original trial numbers.
+The step line tracks the best finite value so far in the study's direction.
 
 ``plot_hpo_param_importances`` uses Optuna's fANOVA evaluator with a fixed
 random seed by default. The bars show relative importance for parameters
-shared across completed trials. The evaluator needs at least two distinct
+shared across those trials. The evaluator needs at least two distinct
 finite objective values. Run more trials across the search space before
 interpreting the ranking, especially if the first few trials cover only a
 small range of parameter values.

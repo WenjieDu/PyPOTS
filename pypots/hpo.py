@@ -6,7 +6,7 @@ import inspect
 import math
 import signal
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from os import PathLike, fspath
 from threading import current_thread, main_thread
 from time import monotonic
@@ -152,6 +152,9 @@ class HPOResult:
 
     Best fields are None when no trial completes. The summary fields describe
     the run at return time, even if the study is later extended.
+
+    The live Optuna study is available as ``result.study``. It is excluded
+    from ``dataclasses.asdict()`` and pickle. After unpickling, ``study`` is None.
     """
 
     best_trial_number: int | None
@@ -160,7 +163,12 @@ class HPOResult:
     trials: list[HPOTrial]
     model: Any | None
     timed_out: bool
-    study: Any | None = field(default=None, repr=False, compare=False)
+
+    # Keep the live study outside the dataclass fields.
+    study = None
+
+    def __getstate__(self):
+        return {key: value for key, value in vars(self).items() if key != "study"}
 
 
 class _BudgetExpired(BaseException):
@@ -399,12 +407,13 @@ def optimize(
         except _BudgetExpired:
             pass
 
-    return HPOResult(
+    result = HPOResult(
         best_trial_number=best.number if best is not None else None,
         best_params=best.params if best is not None else None,
         best_metric=best.value if best is not None else None,
         trials=trials,
         model=best_model,
         timed_out=deadline is not None and monotonic() >= deadline,
-        study=study,
     )
+    result.study = study
+    return result

@@ -174,6 +174,7 @@ class PlotArtistChecks:
         np.testing.assert_array_equal(ax.lines[0].get_xdata(), [0, 3, 5])
         np.testing.assert_array_equal(ax.lines[0].get_ydata(), best)
         assert ax.lines[0].get_drawstyle() == "steps-post"
+        assert ax.lines[0].get_label() == "Best finite value so far"
         assert plt.rcParams.copy() == before
 
     def test_param_importances(self):
@@ -189,6 +190,23 @@ class PlotArtistChecks:
         assert [label.get_text() for label in ax.get_yticklabels()] == list(reversed(expected))
         np.testing.assert_allclose([bar.get_width() for bar in ax.patches], list(reversed(expected.values())))
         assert plt.rcParams.copy() == before
+
+    def test_param_importances_ignore_infinite_trial(self):
+        import optuna
+        from optuna.distributions import IntDistribution
+        from optuna.trial import create_trial
+
+        study = optuna.create_study()
+        for width, value in ((1, 3.0), (2, 1.0)):
+            study.add_trial(
+                create_trial(params={"width": width}, distributions={"width": IntDistribution(1, 2)}, value=value)
+            )
+        study.add_trial(create_trial(value=np.inf))
+
+        ax = visual.plot_hpo_param_importances(study).axes[0]
+        assert [label.get_text() for label in ax.get_yticklabels()] == ["width"]
+        assert ax.patches[0].get_width() == pytest.approx(1.0)
+        assert len(study.trials) == 3
 
     def test_hpo_plot_validation(self):
         import optuna

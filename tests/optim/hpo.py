@@ -2,7 +2,10 @@
 
 # License: BSD-3-Clause
 
+import json
+import pickle
 import signal
+from dataclasses import asdict
 from time import monotonic, sleep
 
 import numpy as np
@@ -70,6 +73,34 @@ def test_optimize_saits(tuning_data, use_h5, tmp_path):
     assert best.number == result.best_trial_number
     assert best.params == result.best_params
     assert best.metric == result.best_metric
+
+
+def test_result_serialization_without_refit(tuning_data):
+    class Model:
+        def __init__(self, width):
+            self.width = width
+
+        def fit(self, train_set, val_set):
+            self.best_loss = float(self.width)
+
+    result = hpo.optimize(
+        Model,
+        task="imputation",
+        train_set=tuning_data[0],
+        val_set=tuning_data[1],
+        search_space={"width": {"type": "categorical", "choices": [2]}},
+        n_trials=1,
+        refit=False,
+    )
+    study = result.study
+    assert study is not None
+    exported = json.loads(json.dumps(asdict(result)))
+    assert "study" not in exported
+    assert exported["best_params"] == {"width": 2}
+    restored = pickle.loads(pickle.dumps(result))
+    assert restored == result
+    assert restored.study is None
+    assert result.study is study
 
 
 def test_unknown_constructor_parameter(tuning_data):

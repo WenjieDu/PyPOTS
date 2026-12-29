@@ -28,7 +28,7 @@ def _study_and_trials(result):
 
 
 def plot_hpo_history(result, *, ax: Axes | None = None, style: str | None = "pypots") -> plt.Figure:
-    """Show trial values and the best value so far in trial-number order.
+    """Show trial values and the best finite value so far in trial-number order.
 
     Parameters
     ----------
@@ -52,7 +52,7 @@ def plot_hpo_history(result, *, ax: Axes | None = None, style: str | None = "pyp
     with _plot_style(style):
         fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
         ax.scatter(numbers, values, color=SEMANTIC_COLORS["bar"], label="Trial value", zorder=3)
-        ax.step(numbers, best.accumulate(values), where="post", color=INK, label="Best so far")
+        ax.step(numbers, best.accumulate(values), where="post", color=INK, label="Best finite value so far")
         ax.set(xlabel="Trial number", ylabel="Objective value")
         ax.xaxis.set_major_locator(MaxNLocator(integer=True, min_n_ticks=1))
         _figure_legend(fig)
@@ -68,8 +68,9 @@ def plot_hpo_param_importances(
     ----------
     result :
         The result of ``pypots.hpo.optimize()`` or a single-objective Optuna
-        study. At least two distinct finite objective values are required.
-        At least one shared parameter must vary across trials.
+        study. Only completed trials with finite objective values are used.
+        They must have at least two distinct values and at least one shared
+        parameter that varies across trials.
     seed :
         Random seed for the evaluator's forest.
     ax :
@@ -89,9 +90,13 @@ def plot_hpo_param_importances(
     if not any(len({t.params[name] for t in trials}) > 1 for name in shared):
         raise ValueError("Parameter importance requires a shared parameter with multiple sampled values.")
 
+    from optuna import create_study
     from optuna.importance import FanovaImportanceEvaluator, get_param_importances
 
-    importances = get_param_importances(study, evaluator=FanovaImportanceEvaluator(seed=seed))
+    # Optuna infers shared parameters before filtering out infinite values.
+    finite_study = create_study(direction=study.direction)
+    finite_study.add_trials(trials)
+    importances = get_param_importances(finite_study, evaluator=FanovaImportanceEvaluator(seed=seed))
     if not importances:
         raise ValueError("No shared parameters to evaluate across completed trials.")
     with _plot_style(style):
