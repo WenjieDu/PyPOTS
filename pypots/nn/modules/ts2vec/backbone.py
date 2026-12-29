@@ -48,7 +48,8 @@ class TS2VecEncoder(nn.Module):
 
     def forward(self, x, mask=None):  # x: B x T x n_features
         nan_mask = ~x.isnan().any(axis=-1)
-        x[~nan_mask] = 0
+        # Overlapping windows can share storage, so keep missing steps intact for later windows.
+        x = x.masked_fill(~nan_mask.unsqueeze(-1), 0)
         x = self.input_fc(x)  # B x T x Ch
 
         # generate & apply mask
