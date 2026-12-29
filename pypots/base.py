@@ -36,7 +36,7 @@ from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
 from .utils.logging import logger, quiet_logging
 from .utils.refusals import classified, refusal
-from .utils.training_record import TrainingRecord, cpu_model_state, epoch_loss_values
+from .utils.training_record import TrainingRecord, cpu_model_state, epoch_loss_values, training_history
 
 # public entry points whose logging follows the model's own ``verbose`` setting
 _VERBOSITY_SCOPED = (
@@ -1054,6 +1054,19 @@ class BaseNNModel(BaseModel):
             A python dictionary contains the input data for model testing.
         """
         raise NotImplementedError
+
+    @property
+    def training_history(self) -> dict | None:
+        """Epoch values of the latest training of this instance.
+
+        The lists ``epoch``, ``training_loss`` and ``validation_metric`` have one item for each completed epoch.
+        ``training_loss_name`` and ``validation_metric_name`` name the values, and ``best_epoch`` is the epoch of the
+        selected model. An item is None if the value is not finite, or if there is no value for all ranks in
+        distributed training. The history is not saved with the model, so it is None before training and after
+        loading a model.
+        """
+        run = getattr(self, "_artifact_training", None)
+        return None if run is None else training_history(run)
 
     def _training_record(self, train_loader, val_loader, *, lower_better=None, monitor=None, early_stopping=True):
         if lower_better is None:

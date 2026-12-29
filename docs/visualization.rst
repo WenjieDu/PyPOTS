@@ -262,6 +262,32 @@ the bottom band, so both remain visible when their time spans coincide.
        predicted_anomalies=result,
    )
 
+Training curves
+---------------
+
+Neural-network models keep the values of each epoch of their latest training
+in ``training_history``. ``plot_training_curves`` accepts the model or this
+dictionary. The training loss and the validation metric share one panel if
+they have the same name, and get a panel each otherwise. The dashed line marks
+the epoch of the selected model.
+
+.. code-block:: python
+
+   import numpy as np
+   from pypots.imputation import SAITS
+   from pypots.utils.visual import plot_training_curves
+
+   X_ori = np.random.default_rng(0).normal(size=(32, 8, 2))
+   X = X_ori.copy()
+   X[:, 2:4, 0] = np.nan
+   saits = SAITS(n_steps=8, n_features=2, n_layers=1, d_model=8, n_heads=2,
+                 d_k=4, d_v=4, d_ffn=8, epochs=5)
+   saits.fit({"X": X[:24]}, {"X": X[24:], "X_ori": X_ori[24:]})
+   training_figure = plot_training_curves(saits)
+
+The history is not part of a saved model. Keep the dictionary if you want to
+plot the curves later.
+
 Hyperparameter optimization
 ---------------------------
 

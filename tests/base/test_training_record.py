@@ -189,3 +189,36 @@ def test_lifts_keeps_full_epochs_after_patience_would_expire(monkeypatch):
     assert model.best_loss == 1.0
     assert model._artifact_training["result"]["completed_epochs"] == 4
     assert model._artifact_training["result"]["stop_reason"] == "max_epochs"
+
+
+@pytest.mark.parametrize("cls", _MODELS)
+@pytest.mark.parametrize("validate", [False, True])
+def test_training_history(tmp_path, cls, validate):
+    model = _build(cls, epochs=3, patience=3)
+    assert model.training_history is None
+    model.fit(_data(), _data() if validate else None)
+    history = model.training_history
+    assert history["epoch"] == [1, 2, 3]
+    assert history["best_epoch"] == model.best_epoch
+    assert history["training_loss_name"] == model.training_loss_name
+    assert np.isfinite(history["training_loss"]).all()
+    if validate:
+        assert history["validation_metric_name"] == model.validation_metric_name
+        # LIFT-S selects its model on the training loss.
+        selected = "training_loss" if cls is LIFTS else "validation_metric"
+        assert history[selected][model.best_epoch - 1] == pytest.approx(model.best_loss)
+    else:
+        assert history["validation_metric_name"] is None
+        assert history["validation_metric"] == [None] * 3
+
+    # The caller gets a copy, a new training starts a new history, and a saved model does not contain it.
+    history["epoch"].clear()
+    assert model.training_history["epoch"] == [1, 2, 3]
+    model.epochs = 1
+    model.fit(_data(), _data() if validate else None)
+    assert model.training_history["epoch"] == [1]
+    path = tmp_path / "model.pypots"
+    model.save(path)
+    assert "history" not in pypots.inspect_model(path)["training"]
+    model.load(path)
+    assert model.training_history is None

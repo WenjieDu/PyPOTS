@@ -286,7 +286,8 @@ def optimize(
     direction : str, default="minimize"
         Optuna direction for the model's validation metric.
     seed : int, optional
-        Reset the model training seed for each fit.
+        Seed the sampler and reset the model training seed for each fit, so that a
+        repeated search samples the same hyperparameters if the metrics are the same.
     optimizer_config : dict, optional
         Optimizer settings, with an optional ``name`` (default Adam).
         A sampled ``lr`` uses the named optimizer with only that learning rate.
@@ -354,7 +355,7 @@ def optimize(
         set_random_seed(seed)
         logger.info(f"Random seed set to {seed}")
 
-    study_kwargs = {"direction": direction, "sampler": _create_sampler(sampler, search_space)}
+    study_kwargs = {"direction": direction, "sampler": _create_sampler(sampler, search_space, seed=seed)}
     if pruner is not None:
         study_kwargs["pruner"] = _create_pruner(pruner)
     study = optuna.create_study(**study_kwargs)
