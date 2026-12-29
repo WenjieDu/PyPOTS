@@ -81,7 +81,7 @@ class BackboneMixLinear(nn.Module):
         self.conv1d = nn.Conv1d(
             in_channels=1,
             out_channels=1,
-            kernel_size=period_len + 1,
+            kernel_size=1 + 2 * (period_len // 2),  # always odd, to keep n_steps
             stride=1,
             padding=period_len // 2,
             padding_mode="zeros",
