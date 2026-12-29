@@ -116,5 +116,21 @@ def test_sliding_encoding_excludes_padding(monkeypatch, sliding_length, dims):
     torch.testing.assert_close(pooled, x.amax(dim=1))
 
 
+@pytest.mark.parametrize("encoding_window", [3, 4, "multiscale"])
+@pytest.mark.parametrize(("sliding_length", "sliding_padding"), [(16, 0), (6, 2)])
+def test_sliding_local_pooling(monkeypatch, encoding_window, sliding_length, sliding_padding):
+    encoder = TS2VecEncoder(n_features=1, n_pred_features=1, d_hidden=4, n_layers=1)
+    monkeypatch.setattr(encoder, "forward", lambda x, mask: x.nan_to_num(nan=100.0))
+    # Peaks on either side of the window boundary must remain available as real context.
+    x = torch.tensor([-6.0, -5, -4, -3, -2, -1, -2, -3, -4, -5]).view(1, 10, 1).repeat(2, 1, 1)
+    x[1, 6] = torch.nan  # A missing observation is still a real time step.
+
+    expected = encoder.encode(x, encoding_window=encoding_window)
+    actual = encoder.encode(
+        x, encoding_window=encoding_window, sliding_length=sliding_length, sliding_padding=sliding_padding
+    )
+    torch.testing.assert_close(actual, expected)
+
+
 if __name__ == "__main__":
     unittest.main()
