@@ -62,6 +62,7 @@ The useful lesson is **what it preserves** while changing the orchestration:
 
 - Resets best-loss state at the start
 - Runs explicit train and validation phases
+- Moves the learning rate schedulers on once per epoch with ``Optimizer.finish_epoch()``
 - Tracks the metric used for best-model selection
 - Updates patience for early stopping
 - Saves better checkpoints when configured
@@ -143,6 +144,10 @@ Override ``_train_model()`` in your ``model.py``. Here is a skeleton based on ``
                    epoch_train_loss_collector.append(
                        results["G_loss"].item()
                    )
+
+               # --- Move the learning rate schedulers to the next epoch ---
+               self.D_optimizer.finish_epoch()
+               self.G_optimizer.finish_epoch()
 
                # --- Validation phase ---
                if val_dataloader is not None:

@@ -108,6 +108,8 @@ If you implement reusable NN components, put them here instead of inside a model
 
 Provides ``Optimizer`` base class and concrete implementations (e.g. ``Adam``, ``SGD``).
 All PyPOTS optimizers wrap PyTorch optimizers with a consistent interface.
+Training loops call ``step()`` after every batch and ``finish_epoch()`` after every epoch, which moves the learning rate
+scheduler on.
 
 
 Template Directories
