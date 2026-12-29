@@ -7,9 +7,10 @@ from collections.abc import Mapping
 import matplotlib.pyplot as plt
 import numpy as np
 from matplotlib.axes import Axes
+from matplotlib.markers import MarkerStyle
 
 from ._axes import _figure_legend, _panel_axes
-from ._style import CATEGORICAL, _plot_style
+from ._style import CATEGORICAL, SURFACE, _marker_ring, _plot_style
 
 
 def _project_representation(result):
@@ -51,9 +52,10 @@ def plot_representation(result, *, labels=None, ax: Axes | None = None, style: s
         components. This requires at least two distinct sample vectors.
     labels :
         Optional one-dimensional array of class labels, one per sample.
-        Labels determine the point colors and legend only.
+        Labels control the markers and legend without affecting the projection.
     ax :
-        Existing axes for the scatter plot. If omitted, create a figure.
+        Existing axes for the scatter plot. If omitted, create axes with equal
+        scaling along both dimensions.
     style :
         Use the "pypots" style or pass None to inherit the current Matplotlib settings.
 
@@ -71,24 +73,44 @@ def plot_representation(result, *, labels=None, ax: Axes | None = None, style: s
         classes = unique_labels(labels)
         labels = np.asarray(labels)
 
+    create_axes = ax is None
     with _plot_style(style):
         fig, (ax,) = _panel_axes(1, 1, ax, layout="constrained")
         ax.set(xlabel=xlabel, ylabel=ylabel)
+        if create_axes:
+            ax.set_aspect("equal", adjustable="datalim")
+        size = np.clip(600 / np.sqrt(len(points)), 5, 25)
+        scatter = {"s": size, "alpha": 0.8 if size >= 16 else 0.55}
         if style == "pypots":
             ax.margins(x=0.05)
+            ax.grid(True, axis="both")
+            if size >= 16:
+                scatter.update(edgecolors=SURFACE, linewidths=0.5)
         if labels is None:
-            ax.scatter(*points.T, color=CATEGORICAL[0] if style == "pypots" else None, alpha=0.8)
+            ax.scatter(*points.T, color=CATEGORICAL[0] if style == "pypots" else None, **scatter)
         else:
-            # Change the marker when the categorical palette repeats.
+            # Shuffle once across classes so no class is consistently drawn on top.
+            order = np.random.default_rng(0).permutation(len(points))
+            indices = np.searchsorted(classes, labels[order])
+            palette = plt.rcParams["axes.prop_cycle"].by_key().get("color", ["black"])
+            dots = ax.scatter(*points[order].T, color=[palette[i % len(palette)] for i in indices], **scatter)
+
+            # Keep classes distinguishable when the palette repeats.
             markers = ("o", "s", "^", "D", "v", "P", "X")
+            if len(classes) > len(palette):
+                styles = [MarkerStyle(marker) for marker in markers]
+                paths = [m.get_path().transformed(m.get_transform()) for m in styles]
+                dots.set_paths([paths[i // len(palette) % len(paths)] for i in indices])
             for index, label in enumerate(classes):
-                cycle, slot = divmod(index, len(CATEGORICAL))
-                ax.scatter(
-                    *points[labels == label].T,
-                    color=CATEGORICAL[slot] if style == "pypots" else None,
+                cycle, slot = divmod(index, len(palette))
+                ax.plot(
+                    [],
+                    [],
+                    linestyle="none",
+                    color=palette[slot],
                     marker=markers[cycle % len(markers)],
                     label=f"Class {label}",
-                    alpha=0.8,
+                    **_marker_ring(style),
                 )
             _figure_legend(fig)
         return fig

@@ -133,6 +133,11 @@ vectors. To compare groups in the same coordinate system, pass them together
 with their class labels or supply two-dimensional coordinates from a shared
 projection.
 
+New axes use the same scale in both directions to preserve distances. Pass
+an existing ``ax`` to keep its aspect ratio. The plot draws labeled points
+in a reproducibly shuffled order so no class always appears on top. Larger
+datasets use smaller, more transparent markers.
+
 Forecasting
 -----------
 
