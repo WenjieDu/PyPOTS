@@ -104,6 +104,19 @@ class TestTS2Vec(unittest.TestCase):
         )
 
 
+def test_overlapping_windows_preserve_missing_steps():
+    encoder = TS2VecEncoder(n_features=2, n_pred_features=4, d_hidden=4, n_layers=1).eval()
+    x = torch.arange(12, dtype=torch.float32).reshape(1, 6, 2)
+    x[0, 4, 0] = torch.nan  # Right context of the second window and first step of the third.
+    original = x.clone()
+    padded = torch.nn.functional.pad(x, (0, 0, 1, 1), value=torch.nan)
+    windows = [encoder.encode(padded[:, i : i + 4].clone())[:, 1:3] for i in (0, 2, 4)]
+
+    actual = encoder.encode(x, sliding_length=2, sliding_padding=1)
+    torch.testing.assert_close(actual, torch.cat(windows, dim=1))
+    torch.testing.assert_close(x, original, equal_nan=True)
+
+
 @pytest.mark.parametrize(("sliding_length", "dims"), [(3, 2), (5, 2), (7, 1)])
 def test_sliding_encoding_excludes_padding(monkeypatch, sliding_length, dims):
     encoder = TS2VecEncoder(n_features=dims, n_pred_features=dims, d_hidden=4, n_layers=1)
