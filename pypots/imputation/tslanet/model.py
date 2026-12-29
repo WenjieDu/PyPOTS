@@ -258,6 +258,7 @@ class TSLANet(BaseNNImputer):
                 results["loss"].sum().backward()
                 self.optimizer.step()
                 record.step(results)
+            self.optimizer.finish_epoch()
         record.phase("training")
 
     def fit(
