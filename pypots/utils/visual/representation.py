@@ -83,7 +83,8 @@ def plot_representation(result, *, labels=None, ax: Axes | None = None, style: s
         scatter = {"s": size, "alpha": 0.8 if size >= 16 else 0.55}
         if style == "pypots":
             ax.margins(x=0.05)
-            ax.grid(True, axis="both")
+            if create_axes:
+                ax.grid(True, axis="both")
             if size >= 16:
                 scatter.update(edgecolors=SURFACE, linewidths=0.5)
         if labels is None:

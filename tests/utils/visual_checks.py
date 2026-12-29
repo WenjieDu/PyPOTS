@@ -14,11 +14,15 @@ class PlotArtistChecks:
         monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
         points = [[4, 3], [1, 2], [5, -1]]
         fig, ax = plt.subplots()
+        ax.grid(False, axis="x")
+        ax.grid(True, axis="y")
         before = plt.rcParams.copy()
         assert visual.plot_representation(points, ax=ax) is fig
         np.testing.assert_array_equal(ax.collections[0].get_offsets(), points)
         assert (ax.get_xlabel(), ax.get_ylabel()) == ("Dimension 1", "Dimension 2")
         assert ax.get_aspect() == "auto"
+        assert not any(line.get_visible() for line in ax.get_xgridlines())
+        assert all(line.get_visible() for line in ax.get_ygridlines())
         assert not fig.legends
         assert plt.rcParams.copy() == before
 
