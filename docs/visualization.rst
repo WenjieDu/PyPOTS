@@ -109,6 +109,35 @@ The dashed lines show chance performance on the ROC plot and the fraction
 of positive samples on the precision-recall plot. Both titles report
 trapezoidal areas, matching ``calc_roc_auc`` and ``calc_pr_auc`` in PyPOTS.
 
+Learned representations
+-----------------------
+
+``plot_representation`` draws one point per time series. Pass a matrix with
+one row per sample or a prediction dictionary with a ``representation`` key.
+For a fitted TS2Vec model, request one vector per series with
+``encoding_window="full_series"``. The default output has a vector at each
+time step.
+
+.. code-block:: python
+
+   from pypots.utils.visual import plot_representation
+
+   result = model.predict(test_set, encoding_window="full_series")
+   fig = plot_representation(result, labels=test_set["y"])
+
+Omit ``labels`` to plot all points in one color. With two features, the
+coordinates are used directly. With more features, the function fits PCA
+once across all samples and labels each axis with its share of explained
+variance. The vectors must be finite, and PCA requires at least two distinct
+vectors. To compare groups in the same coordinate system, pass them together
+with their class labels or supply two-dimensional coordinates from a shared
+projection.
+
+New axes use the same scale in both directions to preserve distances. Pass
+an existing ``ax`` to keep its aspect ratio. The plot draws labeled points
+in a reproducibly shuffled order so no class always appears on top. Larger
+datasets use smaller, more transparent markers.
+
 Forecasting
 -----------
 

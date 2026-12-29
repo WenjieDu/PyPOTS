@@ -113,6 +113,8 @@ def realistic_plots():
     members = centers[labels_cluster] + 0.35 * rng.standard_normal((30, 48, 2))
     members[rng.random(members.shape) < 0.05] = np.nan
     grouped = visual.clustering.clusters_for_plotting(visual.clustering.get_cluster_members(members, labels_cluster))
+    # Represent each profile by six-step averages of its two variables.
+    vectors = np.nanmean(members.reshape(len(members), 8, 6, 2), axis=2).reshape(len(members), -1)
 
     # Classification: some daily profiles are assigned to a neighboring class.
     predicted = labels_cluster.copy()
@@ -122,6 +124,7 @@ def realistic_plots():
         (visual.plot_confusion_matrix, (labels_cluster, predicted), {"normalize": "true"}),
         (visual.plot_roc_curve, (labels, scores), {}),
         (visual.plot_precision_recall_curve, (labels, scores), {}),
+        (visual.plot_representation, (vectors,), {"labels": labels_cluster}),
         (visual.plot_forecast, (history, draws, future), {"sample_idx": 0}),
         (visual.plot_imputation_uncertainty, (observed, imputation_draws), {}),
         (visual.plot_imputer_comparison, (one, imputers), {"ground_truth": truth[0, :, 0]}),

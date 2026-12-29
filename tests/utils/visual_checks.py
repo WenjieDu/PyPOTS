@@ -10,6 +10,87 @@ from pypots.utils import visual
 
 
 class PlotArtistChecks:
+    def test_representation_keeps_two_coordinates(self, monkeypatch):
+        monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+        points = [[4, 3], [1, 2], [5, -1]]
+        fig, ax = plt.subplots()
+        ax.grid(False, axis="x")
+        ax.grid(True, axis="y")
+        before = plt.rcParams.copy()
+        assert visual.plot_representation(points, ax=ax) is fig
+        np.testing.assert_array_equal(ax.collections[0].get_offsets(), points)
+        assert (ax.get_xlabel(), ax.get_ylabel()) == ("Dimension 1", "Dimension 2")
+        assert ax.get_aspect() == "auto"
+        assert not any(line.get_visible() for line in ax.get_xgridlines())
+        assert all(line.get_visible() for line in ax.get_ygridlines())
+        assert not fig.legends
+        assert plt.rcParams.copy() == before
+
+    @pytest.mark.parametrize("scale", [1.0, 1e20])
+    def test_representation_projects_classes_together(self, scale):
+        from matplotlib.colors import to_rgb
+        from sklearn.decomposition import PCA
+
+        vectors = np.array([[1, 2, 4], [2, 0, 1], [4, 1, 3], [3, 6, 2]], dtype=np.float32) * scale
+        labels = np.array(["walk", "rest", "walk", "rest"])
+        pca = PCA(n_components=2, svd_solver="full")
+        expected = pca.fit_transform(vectors.astype(float))
+        fig = visual.plot_representation({"representation": vectors}, labels=labels)
+        ax = fig.axes[0]
+        (dots,) = ax.collections
+        offsets = dots.get_offsets()
+        for handle, label in zip(fig.legends[0].get_lines(), ["rest", "walk"]):
+            group = offsets[np.all(dots.get_facecolors()[:, :3] == to_rgb(handle.get_color()), axis=1)]
+            target = expected[labels == label]
+            np.testing.assert_allclose(group[group[:, 0].argsort()], target[target[:, 0].argsort()])
+        assert [t.get_text() for t in fig.legends[0].texts] == ["Class rest", "Class walk"]
+        assert ax.get_xlabel() == f"PC 1 ({pca.explained_variance_ratio_[0]:.1%})"
+        assert ax.get_ylabel() == f"PC 2 ({pca.explained_variance_ratio_[1]:.1%})"
+        assert ax.get_aspect() == 1 and ax.get_adjustable() == "datalim"
+        assert all(line.get_visible() for line in ax.get_xgridlines() + ax.get_ygridlines())
+        np.testing.assert_allclose(dots.get_edgecolors()[0, :3], 1)
+        assert dots.get_linewidths()[0] > 0
+
+    def test_representation_mixes_classes_reproducibly(self):
+        points = np.random.default_rng(7).normal(size=(10000, 2))
+        labels = 3 * np.arange(len(points)) // len(points)
+        small = visual.plot_representation(points[:120]).axes[0].collections[0]
+        first = visual.plot_representation(points, labels=labels).axes[0].collections[0]
+        second = visual.plot_representation(points, labels=labels).axes[0].collections[0]
+        np.testing.assert_array_equal(first.get_offsets(), second.get_offsets())
+        assert len(np.unique(first.get_facecolors()[:100], axis=0)) == 3
+        assert first.get_sizes()[0] < small.get_sizes()[0]
+        assert first.get_alpha() < small.get_alpha()
+
+    def test_representation_changes_marker_when_colors_repeat(self):
+        points = np.column_stack([np.arange(14), np.arange(14)])
+        fig = visual.plot_representation(points, labels=np.arange(14))
+        dots = fig.axes[0].collections[0]
+        order = dots.get_offsets()[:, 0].argsort()
+        np.testing.assert_array_equal(dots.get_facecolors()[order[0]], dots.get_facecolors()[order[8]])
+        assert dots.get_paths()[order[0]] != dots.get_paths()[order[8]]
+
+    def test_representation_rejects_mixed_label_types(self):
+        with pytest.raises(ValueError):
+            visual.plot_representation([[1, 2], [3, 4]], labels=[1, "1"])
+
+    @pytest.mark.parametrize(
+        ("result", "labels", "message"),
+        [
+            ({}, None, "representation"),
+            (np.zeros((2, 3, 4)), None, "full_series"),
+            (np.empty((0, 2)), None, "shape"),
+            ([[1], [2]], None, "shape"),
+            ([[1, np.nan]], None, "finite"),
+            ([[1, 2, 3]], None, "distinct"),
+            (np.ones((3, 4)), None, "distinct"),
+            ([[1, 2], [3, 4]], [0], "one class label"),
+        ],
+    )
+    def test_representation_validation(self, result, labels, message):
+        with pytest.raises(ValueError, match=message):
+            visual.plot_representation(result, labels=labels)
+
     def test_plot_confusion_matrix(self, monkeypatch):
         monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
         fig, ax = plt.subplots()

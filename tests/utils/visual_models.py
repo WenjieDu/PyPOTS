@@ -148,9 +148,25 @@ def crli_clusters():
     return {"plot_clusters__crli_predictions": traces, "plot_cluster_means__crli_predictions": summaries}
 
 
+def ts2vec_representations():
+    from pypots.representation import TS2Vec
+
+    series = _training_series()
+    series[0, 2, 0] = np.nan
+    model = TS2Vec(
+        n_steps=6, n_features=2, n_output_dims=2, d_hidden=4, n_layers=1, epochs=1, device="cpu", verbose=False
+    )
+    model.fit({"X": series})
+    result = model.predict({"X": series}, encoding_window="full_series")
+    fig = visual.plot_representation(result)
+    np.testing.assert_allclose(fig.axes[0].collections[0].get_offsets(), result["representation"])
+    return {"plot_representation__ts2vec": fig}
+
+
 MODEL_PLOTS = {
     "csdi_imputation": csdi_imputation,
     "csdi_forecast": csdi_forecast,
     "dlinear_anomalies": dlinear_anomalies,
     "crli_clusters": crli_clusters,
+    "ts2vec_representations": ts2vec_representations,
 }
