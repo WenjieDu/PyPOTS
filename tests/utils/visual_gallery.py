@@ -118,6 +118,8 @@ def realistic_plots():
 
     return [
         (visual.plot_confusion_matrix, (labels_cluster, predicted), {"normalize": "true"}),
+        (visual.plot_roc_curve, (labels, scores), {}),
+        (visual.plot_precision_recall_curve, (labels, scores), {}),
         (visual.plot_forecast, (history, draws, future), {"sample_idx": 0}),
         (visual.plot_imputation_uncertainty, (observed, imputation_draws), {}),
         (visual.plot_imputer_comparison, (one, imputers), {"ground_truth": truth[0, :, 0]}),

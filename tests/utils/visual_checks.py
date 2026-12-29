@@ -51,6 +51,56 @@ class PlotArtistChecks:
         with pytest.raises(ValueError, match="at least one"):
             visual.plot_confusion_matrix([], [])
 
+    @pytest.mark.parametrize("pos_label", [0, 1])
+    def test_binary_classification_curves(self, pos_label, monkeypatch):
+        from sklearn.metrics import auc, precision_recall_curve, roc_curve
+
+        monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
+        truth = np.array([1, 0, 1, 0, 0])
+        scores = np.array([0.9, 0.8, 0.4, 0.4, 0.1])
+        proba = np.column_stack([1 - scores, scores])
+        result = {"classification": proba.argmax(axis=1), "classification_proba": proba}
+        fig, (roc, pr) = plt.subplots(1, 2)
+        before = plt.rcParams.copy()
+        assert visual.plot_roc_curve(truth, result, pos_label=pos_label, ax=roc) is fig
+        assert visual.plot_precision_recall_curve(truth, result, pos_label=pos_label, ax=pr) is fig
+        assert plt.rcParams.copy() == before
+
+        fpr, tpr, _ = roc_curve(truth, proba[:, pos_label], pos_label=pos_label)
+        precision, recall, _ = precision_recall_curve(truth, proba[:, pos_label], pos_label=pos_label)
+        np.testing.assert_allclose(roc.lines[0].get_data(), [fpr, tpr])
+        np.testing.assert_allclose(pr.lines[0].get_data(), [recall, precision])
+        np.testing.assert_allclose(roc.lines[1].get_data(), [[0, 1], [0, 1]])
+        np.testing.assert_allclose(pr.lines[1].get_ydata(), np.mean(truth == pos_label))
+        assert (roc.get_xlabel(), roc.get_ylabel()) == ("False positive rate", "True positive rate")
+        assert (pr.get_xlabel(), pr.get_ylabel()) == ("Recall", "Precision")
+        assert f"AUC = {auc(fpr, tpr):.3f}" in roc.get_title(loc="left")
+        assert f"AUC = {auc(recall, precision):.3f}" in pr.get_title(loc="left")
+
+    @pytest.mark.parametrize("plot", [visual.plot_roc_curve, visual.plot_precision_recall_curve])
+    def test_binary_curve_scores(self, plot):
+        scores = np.array([0.1, 0.6, 0.4, 0.8])
+        truth = [0, 0, 1, 1]
+        vector = plot(truth, scores)
+        column = plot(truth, scores[:, None])
+        matrix = plot(truth, np.column_stack([1 - scores, scores]))
+        np.testing.assert_allclose(vector.axes[0].lines[0].get_data(), column.axes[0].lines[0].get_data())
+        np.testing.assert_allclose(vector.axes[0].lines[0].get_data(), matrix.axes[0].lines[0].get_data())
+        with pytest.raises(ValueError, match="classification_proba"):
+            plot(truth, {"classification": truth})
+        with pytest.raises(ValueError, match="two classes"):
+            plot([0] * 4, scores)
+        with pytest.raises(ValueError, match="two classes"):
+            plot([0, 1, 2, 2], scores)
+        with pytest.raises(ValueError, match="pos_label"):
+            plot(truth, scores, pos_label=2)
+        with pytest.raises(ValueError, match="two-column"):
+            plot(truth, np.ones((4, 3)))
+        with pytest.raises(ValueError, match="single vector"):
+            plot([-1, -1, 1, 1], np.column_stack([1 - scores, scores]))
+        with pytest.raises(ValueError, match="NaN"):
+            plot(truth, [0.2, 0.3, np.nan, 0.4])
+
     def test_plot_forecast_facets(self, monkeypatch):
         monkeypatch.setattr(plt, "show", lambda: pytest.fail("Unexpected plt.show()"))
         history = np.arange(12).reshape(2, 3, 2)

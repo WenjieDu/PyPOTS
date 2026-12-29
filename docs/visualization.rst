@@ -83,6 +83,32 @@ Here one of the three class 0 samples was predicted as class 1. Passing
 ``labels`` keeps the same class order across folds, even when a class
 such as 2 is absent from a fold.
 
+For binary classification, compare thresholds with a receiver operating
+characteristic (ROC) curve and a precision-recall curve. Pass a classifier's
+``predict()`` result, its two-column probability matrix or a vector of scores
+for the positive class. Both classes must occur in the true labels. The
+curves use ``classification_proba`` because predicted class labels alone lose
+the ranking of the samples.
+
+.. code-block:: python
+
+   import matplotlib.pyplot as plt
+   from pypots.utils.visual import plot_precision_recall_curve, plot_roc_curve
+
+   truth = [0, 0, 0, 1, 1]
+   result = {"classification_proba": [[0.9, 0.1], [0.7, 0.3], [0.4, 0.6],
+                                     [0.6, 0.4], [0.2, 0.8]]}
+   fig, (roc, pr) = plt.subplots(1, 2, figsize=(9, 4), layout="constrained")
+   plot_roc_curve(truth, result, ax=roc)
+   plot_precision_recall_curve(truth, result, ax=pr)
+
+With two probability columns, ``pos_label=1`` selects the second column.
+Set ``pos_label=0`` to evaluate the first class. With a single score vector,
+higher scores must indicate stronger evidence for the chosen positive class.
+The dashed lines show chance performance on the ROC plot and the fraction
+of positive samples on the precision-recall plot. Both titles report
+trapezoidal areas, matching ``calc_roc_auc`` and ``calc_pr_auc`` in PyPOTS.
+
 Forecasting
 -----------
 
