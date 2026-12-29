@@ -35,6 +35,7 @@ _STRING_OPTIONS = {
     "rnn_cell_type",
     "cell_type",
     "individual",
+    "kernel",
     "moving_avg",
     "mode_select",
     "version",
