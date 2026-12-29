@@ -358,6 +358,43 @@ class PlotArtistChecks:
         with pytest.raises(ValueError, match="shared parameter"):
             visual.plot_hpo_param_importances(study)
 
+    def test_training_curves_get_one_panel_for_each_name(self):
+        from tests.utils.visual_cases import example_history
+
+        history = example_history(training_loss=[1.0, None, 0.4, 0.3])
+        fig, axes = plt.subplots(2, 1)
+        before = plt.rcParams.copy()
+        assert visual.plot_training_curves(history, axes=axes) is fig
+        assert [ax.get_ylabel() for ax in axes] == ["MAE", "MSE"]
+        np.testing.assert_array_equal(axes[0].lines[0].get_xdata(), history["epoch"])
+        np.testing.assert_array_equal(axes[0].lines[0].get_ydata(), [1.0, np.nan, 0.4, 0.3])
+        np.testing.assert_array_equal(axes[1].lines[0].get_ydata(), history["validation_metric"])
+        assert [ax.lines[1].get_xdata()[0] for ax in axes] == [3, 3]
+        assert [t.get_text() for t in fig.legends[0].texts] == ["Training", "Best epoch", "Validation"]
+        assert plt.rcParams.copy() == before
+
+        fig = visual.plot_training_curves(example_history(validation_metric_name="MAE"))
+        (ax,) = fig.axes
+        assert [line.get_label() for line in ax.lines] == ["Training", "Validation", "Best epoch"]
+
+    def test_training_curves_without_validation(self):
+        from tests.utils.visual_cases import example_history
+
+        history = example_history(validation_metric_name=None, validation_metric=[None] * 4, best_epoch=None)
+        (ax,) = visual.plot_training_curves(history).axes
+        assert [line.get_label() for line in ax.lines] == ["Training"]
+        assert (ax.get_xlabel(), ax.get_ylabel()) == ("Epoch", "MAE")
+
+    def test_training_curves_validation(self):
+        from tests.utils.visual_cases import example_history
+
+        with pytest.raises(ValueError, match="trained in this session"):
+            visual.plot_training_curves(object())
+        with pytest.raises(ValueError, match="one 'training_loss' value"):
+            visual.plot_training_curves(example_history(training_loss=[1.0]))
+        with pytest.raises(ValueError, match="no finite values"):
+            visual.plot_training_curves(example_history(training_loss=[None] * 4, validation_metric=[None] * 4))
+
     def test_plots_from_hpo_result(self):
         from pypots import hpo
 

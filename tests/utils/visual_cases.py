@@ -21,6 +21,18 @@ def example_study(n_trials):
     return study
 
 
+def example_history(**changes):
+    return {
+        "training_loss_name": "MAE",
+        "validation_metric_name": "MSE",
+        "epoch": [1, 2, 3, 4],
+        "training_loss": [1.0, 0.6, 0.4, 0.3],
+        "validation_metric": [0.9, 0.7, 0.5, 0.6],
+        "best_epoch": 3,
+        **changes,
+    }
+
+
 def example_plots():
     study = example_study(8)
     observed = np.array([0.0, 1.0, np.nan, np.nan, 2.0, 3.0])
@@ -49,6 +61,7 @@ def example_plots():
         ),
         (visual.plot_missing_rate, (dataset,), {}),
         (visual.plot_missingness, (~np.isnan(dataset),), {}),
+        (visual.plot_training_curves, (example_history(),), {}),
         (visual.plot_hpo_history, (study,), {}),
         (visual.plot_hpo_param_importances, (study,), {}),
     ]

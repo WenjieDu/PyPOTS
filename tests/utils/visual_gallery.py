@@ -10,7 +10,7 @@ seasonality, contiguous outages and probabilistic outputs.
 import numpy as np
 
 from pypots.utils import visual
-from tests.utils.visual_cases import example_study
+from tests.utils.visual_cases import example_history, example_study
 
 HISTORY, HORIZON, PERIOD = 96, 24, 24
 
@@ -56,6 +56,16 @@ def _linear(series):
 def realistic_plots():
     rng = np.random.default_rng(7)
     study = example_study(100)
+
+    # Training: both errors decrease, and the validation error rises again after the best epoch.
+    epochs = np.arange(1, 41)
+    validation_metric = 0.25 + 0.7 * np.exp(-epochs / 7) + 0.004 * np.maximum(epochs - 22, 0)
+    training = example_history(
+        epoch=epochs,
+        training_loss=0.18 + 0.8 * np.exp(-epochs / 8),
+        validation_metric=validation_metric,
+        best_epoch=int(epochs[validation_metric.argmin()]),
+    )
 
     # Forecasting: two features, draws whose spread grows with the horizon.
     series = _seasonal(rng, 3, HISTORY + HORIZON, 2)
@@ -137,6 +147,7 @@ def realistic_plots():
         (visual.plot_attention, (steps, attention), {}),
         (visual.plot_clusters, ({cluster: grouped[cluster] for cluster in (0, 1)},), {}),
         (visual.plot_cluster_means, (visual.clustering.get_cluster_means(grouped),), {}),
+        (visual.plot_training_curves, (training,), {}),
         (visual.plot_hpo_history, (study,), {}),
         (visual.plot_hpo_param_importances, (study,), {}),
     ]
