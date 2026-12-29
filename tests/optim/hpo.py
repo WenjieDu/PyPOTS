@@ -76,6 +76,47 @@ def test_optimize_saits(tuning_data, use_h5, tmp_path):
     assert best.metric == result.best_metric
 
 
+@pytest.mark.parametrize("sampler", ["TPE", "Random", "CmaEs", "Grid"])
+def test_seed_makes_search_reproducible(tuning_data, sampler):
+    if sampler == "CmaEs":
+        pytest.importorskip("cmaes")
+
+    class Model:
+        def __init__(self, width, dropout):
+            self.best_loss = abs(width - 20) + dropout
+
+        def fit(self, train_set, val_set):
+            pass
+
+    if sampler == "Grid":
+        search_space = {
+            "width": {"type": "categorical", "choices": list(range(8, 40))},
+            "dropout": {"type": "categorical", "choices": [0.0, 0.1, 0.2]},
+        }
+    else:
+        search_space = {
+            "width": {"type": "int", "low": 1, "high": 1000},
+            "dropout": {"type": "float", "low": 0.0, "high": 0.5},
+        }
+
+    def sampled_params(seed):
+        result = hpo.optimize(
+            Model,
+            task="imputation",
+            train_set=tuning_data[0],
+            val_set=tuning_data[1],
+            search_space=search_space,
+            sampler=sampler,
+            n_trials=15,
+            seed=seed,
+        )
+        return [trial.params for trial in result.trials]
+
+    first = sampled_params(7)
+    assert sampled_params(7) == first
+    assert sampled_params(8) != first
+
+
 def test_result_serialization_without_refit(tuning_data):
     class Model:
         def __init__(self, width):
