@@ -92,6 +92,7 @@ class TestPyPOTSCLIHPO(unittest.TestCase):
         config["task"] = "classification"
         config["model"]["name"] = "Unused"
         config["tuner"]["sampler"] = "Grid"
+        config["tuner"]["pruner"] = {"name": "PercentilePruner", "percentile": 25.0}
         config["search_space"]["n_layers"] = {"type": "categorical", "choices": [1]}
         config["search_space"]["d_model"] = {"type": "categorical", "choices": [32]}
         config["seed"] = 2023
@@ -124,6 +125,7 @@ class TestPyPOTSCLIHPO(unittest.TestCase):
         assert re.sub(timestamp, "", alias_stderr) == re.sub(timestamp, "", run.stderr)
         output = run.stdout + run.stderr
         assert "Optuna Hyperparameter Optimization Complete" in output
+        assert "PercentilePruner" in output
         assert "Best trial number : 0" in output
         assert "All trials (1 total):" in output
         assert "Trial           Value  State       Params" in output
