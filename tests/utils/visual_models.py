@@ -163,7 +163,34 @@ def ts2vec_representations():
     return {"plot_representation__ts2vec": fig}
 
 
+def saits_training():
+    from pypots.imputation import SAITS
+
+    reference = _training_series()
+    observed = reference.copy()
+    observed[:, 2:4, 0] = np.nan
+    model = SAITS(
+        n_steps=6,
+        n_features=2,
+        n_layers=1,
+        d_model=8,
+        n_heads=2,
+        d_k=4,
+        d_v=4,
+        d_ffn=8,
+        epochs=4,
+        device="cpu",
+        verbose=False,
+    )
+    model.fit({"X": observed}, {"X": observed, "X_ori": reference})
+    fig = visual.plot_training_curves(model)
+    lines = [line for ax in fig.axes for line in ax.lines if line.get_label() == "Validation"]
+    assert min(lines[0].get_ydata()) == model.best_loss
+    return {"plot_training_curves__saits": fig}
+
+
 MODEL_PLOTS = {
+    "saits_training": saits_training,
     "csdi_imputation": csdi_imputation,
     "csdi_forecast": csdi_forecast,
     "dlinear_anomalies": dlinear_anomalies,
