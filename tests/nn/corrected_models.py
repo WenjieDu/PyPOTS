@@ -219,7 +219,12 @@ def test_koopa_uses_and_saves_its_spectrum(sets, tmp_path):
     assert time_invariant.abs().max() > 1e-3
     model.save(str(tmp_path / "koopa.pypots"))
     loaded.load(str(tmp_path / "koopa.pypots"))
-    np.testing.assert_array_equal(loaded.predict(sets)["imputation"], model.predict(sets)["imputation"])
+    spectra = [m.model.backbone.disentanglement.mask_spectrum for m in (loaded, model)]
+    assert torch.equal(*spectra)
+    # Koopa solves a least squares problem in each forward pass; its last digit depends on the memory layout.
+    np.testing.assert_allclose(
+        loaded.predict(sets)["imputation"], model.predict(sets)["imputation"], rtol=1e-5, atol=1e-6
+    )
 
 
 def test_csai_puts_the_backward_estimates_in_the_order_of_time():
