@@ -225,6 +225,11 @@ class BaseDataset(Dataset):
 
         return n_samples, n_steps, n_features, n_pred_steps, n_pred_features
 
+    def __getstate__(self) -> dict:
+        # An open HDF5 file cannot be pickled, but DataLoader pickles the dataset for its workers with the spawn and
+        # forkserver start methods. Leave the handle out, so that each worker opens the file for itself.
+        return {**self.__dict__, "file_handle": None}
+
     def __len__(self) -> int:
         return self.n_samples
 
