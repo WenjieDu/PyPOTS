@@ -40,7 +40,6 @@ def main():
         d_ffn=32,
         n_kernels=6,
         dropout=0.1,
-        apply_nonstationary_norm=False,
         epochs=2,
         device="cpu",
     )

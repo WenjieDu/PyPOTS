@@ -44,7 +44,6 @@ class TestSeFT(unittest.TestCase):
         n_heads=2,
         d_model=32,
         d_ffn=64,
-        n_seeds=2,
         dropout=0.1,
         epochs=EPOCHS,
         saving_path=saving_path,

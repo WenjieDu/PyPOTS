@@ -26,6 +26,8 @@ class NonstationaryTransformer(BaseNNDetector):
     series distributions. Series Stationarization standardizes each input series and restores the output statistics.
     De-stationary Attention uses learned factors to recover non-stationary information lost in standardization.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -51,9 +53,11 @@ class NonstationaryTransformer(BaseNNDetector):
 
     d_projector_hidden : list
         Dimensions of hidden layers in MLP projectors.
+        Suggested tuning range: 16 to 128 per layer (log). Match the list length to n_projector_hidden_layers.
 
     n_projector_hidden_layers : int
         Number of hidden layers in MLP projectors.
+        Suggested tuning range: 1 to 3 (linear). Supply that many widths in d_projector_hidden.
 
     dropout : float, optional
         Dropout rate for the model.

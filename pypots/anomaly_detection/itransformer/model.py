@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.itransformer.core import _iTransformer
 from ...imputation.saits.data import DatasetForSAITS
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -24,6 +25,8 @@ class iTransformer(BaseNNDetector):
     From the original paper: iTransformer embeds the history of each variate as a token rather than embedding time
     points as tokens. Attention models relations among variates, while feed-forward networks learn temporal
     representations within tokens. A projection maps each token to its forecast horizon.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -102,6 +105,23 @@ class iTransformer(BaseNNDetector):
 
     MIT_weight : float, optional
         The weight for the MIT loss.
+
+    apply_nonstationary_norm : bool, optional
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
+
+    Notes
+    -----
+    Validation needs X_ori. Prediction with return_scores=True includes anomaly_score, anomaly_valid_mask and
+    reconstruction; a threshold adds anomaly_detection, with -1 for unscorable positions.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
     """
 
     def __init__(
@@ -131,6 +151,7 @@ class iTransformer(BaseNNDetector):
         verbose: bool = True,
         ORT_weight: float = 1,
         MIT_weight: float = 1,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             anomaly_rate=anomaly_rate,
@@ -184,6 +205,9 @@ class iTransformer(BaseNNDetector):
             MIT_weight=self.MIT_weight,
         )
 
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

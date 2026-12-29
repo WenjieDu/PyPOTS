@@ -1,0 +1,115 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "predict",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "predictions": [
+      {
+        "key": "first_DMSA_attn_weights",
+        "shape": [
+          4,
+          1,
+          4,
+          4
+        ]
+      },
+      {
+        "key": "second_DMSA_attn_weights",
+        "shape": [
+          4,
+          1,
+          4,
+          4
+        ]
+      },
+      {
+        "key": "combining_weights",
+        "shape": [
+          4,
+          4,
+          2
+        ]
+      },
+      {
+        "key": "imputation",
+        "shape": [
+          4,
+          4,
+          2
+        ]
+      },
+      {
+        "key": "reconstruction",
+        "shape": [
+          4,
+          4,
+          2
+        ]
+      },
+      {
+        "key": "X_tilde_1",
+        "shape": [
+          4,
+          4,
+          2
+        ]
+      },
+      {
+        "key": "X_tilde_2",
+        "shape": [
+          4,
+          4,
+          2
+        ]
+      },
+      {
+        "key": "X_tilde_3",
+        "shape": [
+          4,
+          4,
+          2
+        ]
+      }
+    ],
+    "artifacts": [
+      {
+        "role": "model",
+        "access": "read",
+        "path": {
+          "path": "model.pypots",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "test.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false,
+        "sha256": "bc1c10c6994cea8dfff57c5366329be905468ee7abcc0705986d5e03a465d89e",
+        "bytes": 2304
+      },
+      {
+        "role": "predictions",
+        "access": "written",
+        "path": {
+          "path": "out.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

@@ -2,7 +2,10 @@
 
 # License: BSD-3-Clause
 
+from difflib import get_close_matches
 from importlib import import_module
+
+from .refusals import invalid_config, refusal
 
 SUPPORTED_TASKS = [
     "imputation",
@@ -33,6 +36,16 @@ OPTIMIZER_REGISTRY = {
 }
 
 
+def check_constructor(model_class, kwargs, field="model"):
+    """Report missing options before entering the constructor."""
+    from inspect import signature
+
+    try:
+        signature(model_class).bind(**kwargs)
+    except TypeError as error:
+        raise invalid_config(field, f"Check {field} for {model_class.__name__}: {error}.") from error
+
+
 def get_model_class(task: str, model_name: str):
     """Lazily resolve a model class from a task name and model name.
 
@@ -48,16 +61,24 @@ def get_model_class(task: str, model_name: str):
     model_class : type
         The resolved model class.
     """
-    assert task in SUPPORTED_TASKS, f"Unknown task '{task}'. Supported tasks: {SUPPORTED_TASKS}"
+    if task not in SUPPORTED_TASKS:
+        raise invalid_config("task", f"Unknown task '{task}'. Supported tasks: {SUPPORTED_TASKS}")
     module_path = TASK_MODULES[task]
     try:
         module = import_module(module_path)
     except ImportError as e:
         raise ImportError(f"Failed to import module '{module_path}'. Ensure PyPOTS is properly installed. Error: {e}")
 
-    if not hasattr(module, model_name):
-        available = list_available_models(task)
-        raise ValueError(f"Model '{model_name}' not found in task '{task}'. Available models: {available}")
+    available = list_available_models(task)
+    if model_name not in available[task]:  # an attribute can also be the module of a model, such as "saits"
+        names = {name.lower(): name for name in available[task]}
+        closest = [names[match] for match in get_close_matches(model_name.lower(), names)]
+        hint = f" Closest names: {', '.join(closest)}." if closest else ""
+        raise refusal(
+            ValueError(f"Model '{model_name}' not found in task '{task}'.{hint} Available models: {available}"),
+            "MODEL_NAME_UNKNOWN",
+            variant="correct",
+        )
     return getattr(module, model_name)
 
 
@@ -74,13 +95,25 @@ def get_optimizer_class(optimizer_name: str):
     optimizer_class : type
         The resolved optimizer class.
     """
-    assert optimizer_name in OPTIMIZER_REGISTRY, (
-        f"Unknown optimizer '{optimizer_name}'. Supported optimizers: {list(OPTIMIZER_REGISTRY.keys())}"
-    )
+    if optimizer_name not in OPTIMIZER_REGISTRY:
+        raise invalid_config(
+            "training.optimizer.name",
+            f"Unknown optimizer '{optimizer_name}'. Supported optimizers: {list(OPTIMIZER_REGISTRY)}",
+        )
     module_path = OPTIMIZER_REGISTRY[optimizer_name].rsplit(".", 1)[0]
     class_name = OPTIMIZER_REGISTRY[optimizer_name].rsplit(".", 1)[1]
     module = import_module(module_path)
     return getattr(module, class_name)
+
+
+def resolve_optimizer(config, field="training.optimizer"):
+    """Return the optimizer class and the options that a configuration names."""
+    if not isinstance(config, dict):
+        raise invalid_config(field, f"Set {field} to a mapping with a name and constructor parameters.")
+    options = {k: v for k, v in config.items() if k != "name"}
+    optimizer_class = get_optimizer_class(config.get("name", "Adam"))
+    check_constructor(optimizer_class, options, field)
+    return optimizer_class, options
 
 
 def list_available_models(task: str | None = None) -> dict:
@@ -99,7 +132,8 @@ def list_available_models(task: str | None = None) -> dict:
     tasks_to_list = [task] if task else SUPPORTED_TASKS
     result = {}
     for t in tasks_to_list:
-        assert t in SUPPORTED_TASKS, f"Unknown task '{t}'. Supported tasks: {SUPPORTED_TASKS}"
+        if t not in SUPPORTED_TASKS:
+            raise invalid_config("task", f"Unknown task '{t}'. Supported tasks: {SUPPORTED_TASKS}")
         module_path = TASK_MODULES[t]
         try:
             module = import_module(module_path)

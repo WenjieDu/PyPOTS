@@ -27,8 +27,8 @@ class BackboneKoopa(nn.Module):
         super().__init__()
         self.n_blocks = n_blocks
         self.alpha = alpha
-        self.mask_spectrum = None
-        self.disentanglement = FourierFilter(self.mask_spectrum)
+        # init_mask_spectrum() replaces the -1 by the frequencies of the time-invariant component
+        self.disentanglement = FourierFilter(torch.full((int((n_steps // 2 + 1) * alpha),), -1))
 
         # shared encoder/decoder to make koopman embedding consistent
         self.time_inv_encoder = MLP(
@@ -101,10 +101,11 @@ class BackboneKoopa(nn.Module):
         return mask_spectrum  # as the spectrums of time-invariant component
 
     def init_mask_spectrum(self, train_dataloader: DataLoader):
-        self.mask_spectrum = self._get_mask_spectrum(train_dataloader)
+        self.disentanglement.mask_spectrum.copy_(self._get_mask_spectrum(train_dataloader))
 
-    def forward(self, X):
-        assert self.mask_spectrum is not None, (
+    def forward(self, X, reconstruct: bool = False):
+        """Forecast the steps after X or, with ``reconstruct``, return the network's fit of X itself."""
+        assert (self.disentanglement.mask_spectrum >= 0).all(), (
             "Please initialize the mask spectrum first with init_mask_spectrum() method."
         )
 
@@ -114,6 +115,8 @@ class BackboneKoopa(nn.Module):
             time_inv_output = self.time_inv_kps[i](time_inv_input)
             time_var_backcast, time_var_output = self.time_var_kps[i](time_var_input)
             residual = residual - time_var_backcast
+            if reconstruct:
+                time_var_output = time_var_backcast
             if output is None:
                 output = time_inv_output + time_var_output
             else:

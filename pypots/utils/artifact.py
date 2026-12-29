@@ -1,7 +1,6 @@
 """Versioned JSON metadata for PyPOTS model artifacts (issues #959 and #934)."""
 
 # License: BSD-3-Clause
-
 import json
 import math
 import os
@@ -13,6 +12,8 @@ from pathlib import Path, PurePosixPath
 from re import fullmatch
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pypots.utils.refusals import refusal
 
 from ..version import __version__
 
@@ -32,6 +33,10 @@ class ArtifactFormatError(ValueError):
     """The file does not use a supported PyPOTS artifact format."""
 
 
+class ArtifactFormatUnsupported(ArtifactFormatError):
+    """The artifact uses a newer PyPOTS format than this installation supports."""
+
+
 def normalize_metadata(value):
     """Convert finite JSON data to built-in types, without invoking arbitrary object conversion."""
     if value is None or type(value) in (str, bool, int):
@@ -42,14 +47,17 @@ def normalize_metadata(value):
         return [normalize_metadata(item) for item in value]
     if type(value) in (dict, OrderedDict) and all(type(key) is str for key in value):
         return {key: normalize_metadata(item) for key, item in value.items()}
-    raise ValueError("Checkpoint metadata must contain only finite JSON values and string keys.")
+    raise refusal(
+        ValueError("Checkpoint metadata must contain only finite JSON values and string keys."),
+        "ARTIFACT_METADATA_INVALID",
+    )
 
 
 def _unique_object(pairs):
     result = {}
     for key, value in pairs:
         if key in result:
-            raise ValueError(f"Duplicate checkpoint metadata key: {key}.")
+            raise refusal(ValueError(f"Duplicate checkpoint metadata key: {key}."), "ARTIFACT_METADATA_INVALID")
         result[key] = value
     return result
 
@@ -155,7 +163,7 @@ def _validate_weight_sources(sources):
     if sources is None:
         return
     if not isinstance(sources, list):
-        raise TypeError("Invalid external weight requirements.")
+        raise refusal(TypeError("Invalid external weight requirements."), "ARTIFACT_METADATA_INVALID")
     for source in sources:
         if (
             not isinstance(source, dict)
@@ -163,19 +171,21 @@ def _validate_weight_sources(sources):
             or not isinstance(source.get("identifier"), str)
             or any(value is not None and not isinstance(value, str) for key, value in source.items() if key != "files")
         ):
-            raise ValueError("Invalid external weight source.")
+            raise refusal(ValueError("Invalid external weight source."), "ARTIFACT_METADATA_INVALID")
         if "files" not in source:
             continue
         revision = source.get("revision")
         if revision is not None and not fullmatch(r"[0-9a-f]{40}", revision):
-            raise ValueError("External weight revisions must be commit hashes.")
+            raise refusal(ValueError("External weight revisions must be commit hashes."), "ARTIFACT_METADATA_INVALID")
         files = source["files"]
         if not isinstance(files, list) or not files:
-            raise ValueError("External weight sources must list their weight files.")
+            raise refusal(
+                ValueError("External weight sources must list their weight files."), "ARTIFACT_METADATA_INVALID"
+            )
         filenames = set()
         for file in files:
             if not isinstance(file, dict) or set(file) != {"filename", "sha256"}:
-                raise ValueError("Invalid external weight file.")
+                raise refusal(ValueError("Invalid external weight file."), "ARTIFACT_METADATA_INVALID")
             name, digest = file["filename"], file["sha256"]
             if (
                 not isinstance(name, str)
@@ -188,7 +198,7 @@ def _validate_weight_sources(sources):
                 or not isinstance(digest, str)
                 or not fullmatch(r"[0-9a-f]{64}", digest)
             ):
-                raise ValueError("Invalid external weight filename or digest.")
+                raise refusal(ValueError("Invalid external weight filename or digest."), "ARTIFACT_METADATA_INVALID")
             filenames.add(name)
 
 
@@ -201,54 +211,63 @@ def validate_metadata(metadata):
         or set(metadata) != keys
         or not all(isinstance(v, dict) for v in metadata.values())
     ):
-        raise ValueError("Invalid model artifact metadata namespaces.")
+        raise refusal(ValueError("Invalid model artifact metadata namespaces."), "ARTIFACT_METADATA_INVALID")
     if metadata["format"] != FORMAT or type(metadata["format"].get("version")) is not int:
-        raise ArtifactFormatError("Unsupported PyPOTS artifact format version.")
+        version = metadata["format"].get("version")
+        if metadata["format"].get("name") == FORMAT["name"] and type(version) is int and version > FORMAT["version"]:
+            raise refusal(
+                ArtifactFormatUnsupported(
+                    f"The artifact uses PyPOTS format version {version}; this installation reads up to {FORMAT['version']}."
+                ),
+                "ARTIFACT_FORMAT_UNSUPPORTED",
+                variant="environment",
+            )
+        raise refusal(ArtifactFormatError("Unsupported PyPOTS artifact format version."), "ARTIFACT_METADATA_INVALID")
     identity = metadata["identity"]
     if set(identity) != {"artifact_id", "training_run_id", "parent_artifact_id"}:
-        raise ValueError("Invalid artifact identity.")
+        raise refusal(ValueError("Invalid artifact identity."), "ARTIFACT_METADATA_INVALID")
     for key, value in identity.items():
         if value is None and key != "artifact_id":
             continue
         if not isinstance(value, str):
-            raise TypeError("Invalid artifact ID.")
+            raise refusal(TypeError("Invalid artifact ID."), "ARTIFACT_METADATA_INVALID")
         UUID(value)
     model = metadata["model"]
     if not {"name", "task", "hyperparameters", "restoration"} <= model.keys():
-        raise ValueError("Missing required model metadata fields.")
+        raise refusal(ValueError("Missing required model metadata fields."), "ARTIFACT_METADATA_INVALID")
     for key in ("name", "task"):
         if model.get(key) is not None and not isinstance(model[key], str):
-            raise ValueError(f"Invalid model {key}.")
+            raise refusal(ValueError(f"Invalid model {key}."), "ARTIFACT_METADATA_INVALID")
     if model.get("task") is not None and model["task"] not in TASKS:
-        raise ValueError("Unknown model task.")
+        raise refusal(ValueError("Unknown model task."), "ARTIFACT_METADATA_INVALID")
     if model.get("hyperparameters") is not None and not isinstance(model["hyperparameters"], dict):
-        raise ValueError("Invalid constructor configuration.")
+        raise refusal(ValueError("Invalid constructor configuration."), "ARTIFACT_METADATA_INVALID")
     restoration = model.get("restoration")
     if not isinstance(restoration, dict) or type(restoration.get("supported")) is not bool:
-        raise ValueError("Invalid restoration declaration.")
+        raise refusal(ValueError("Invalid restoration declaration."), "ARTIFACT_METADATA_INVALID")
     if "unavailable_parameters" in restoration and (
         not isinstance(restoration["unavailable_parameters"], list)
         or not all(isinstance(name, str) for name in restoration["unavailable_parameters"])
     ):
-        raise ValueError("Invalid unavailable constructor parameters.")
+        raise refusal(ValueError("Invalid unavailable constructor parameters."), "ARTIFACT_METADATA_INVALID")
     state = metadata["state"]
     if "external_dependencies" not in state:
-        raise ValueError("Missing external weight requirements declaration.")
+        raise refusal(ValueError("Missing external weight requirements declaration."), "ARTIFACT_METADATA_INVALID")
     if state.get("type") not in ("full", "partial", "unknown"):
-        raise ValueError("Invalid model state type.")
+        raise refusal(ValueError("Invalid model state type."), "ARTIFACT_METADATA_INVALID")
     for key in ("tensor_count", "tensor_size_bytes"):
         if type(state.get(key)) is not int or state[key] < 0:
-            raise ValueError(f"Invalid state {key}.")
+            raise refusal(ValueError(f"Invalid state {key}."), "ARTIFACT_METADATA_INVALID")
     for key in ("complex_keys", "dtypes", "omitted_keys"):
         value = state.get(key)
         if key == "omitted_keys" and value is None:
             continue
         if not isinstance(value, list) or not all(isinstance(v, str) for v in value) or len(set(value)) != len(value):
-            raise ValueError(f"Invalid state {key}.")
+            raise refusal(ValueError(f"Invalid state {key}."), "ARTIFACT_METADATA_INVALID")
     if state["type"] == "full" and state["omitted_keys"] != []:
-        raise ValueError("Full state must declare no omitted keys.")
+        raise refusal(ValueError("Full state must declare no omitted keys."), "ARTIFACT_METADATA_INVALID")
     if state["type"] == "partial" and not state["omitted_keys"]:
-        raise ValueError("Partial state must declare omitted keys.")
+        raise refusal(ValueError("Partial state must declare omitted keys."), "ARTIFACT_METADATA_INVALID")
     _validate_weight_sources(state["external_dependencies"])
     _validate_weight_sources(metadata["provenance"].get("pretrained_backbones"))
     integrity = state.get("integrity")
@@ -261,29 +280,29 @@ def validate_metadata(metadata):
         or len(integrity["digest"]) != 64
         or any(c not in "0123456789abcdef" for c in integrity["digest"])
     ):
-        raise ValueError("Invalid artifact integrity declaration.")
+        raise refusal(ValueError("Invalid artifact integrity declaration."), "ARTIFACT_METADATA_INVALID")
     versions = state.get("module_versions")
     if not isinstance(versions, dict):
-        raise TypeError("Invalid state_dict version metadata.")
+        raise refusal(TypeError("Invalid state_dict version metadata."), "ARTIFACT_METADATA_INVALID")
     for entry in versions.values():
         if not isinstance(entry, dict) or set(entry) - {"version"}:
-            raise ValueError("Invalid state_dict version metadata.")
+            raise refusal(ValueError("Invalid state_dict version metadata."), "ARTIFACT_METADATA_INVALID")
         if "version" in entry and type(entry["version"]) is not int:
-            raise ValueError("Invalid state_dict module version.")
+            raise refusal(ValueError("Invalid state_dict module version."), "ARTIFACT_METADATA_INVALID")
     software = metadata["environment"].get("software")
     if not isinstance(software, dict) or not all(v is None or isinstance(v, str) for v in software.values()):
-        raise ValueError("Invalid environment software versions.")
+        raise refusal(ValueError("Invalid environment software versions."), "ARTIFACT_METADATA_INVALID")
     for key in ("save_timestamp", "timezone", "utc_offset_at_save"):
         value = metadata["provenance"].get(key)
         if value is not None and not isinstance(value, str):
-            raise ValueError(f"Invalid provenance {key}.")
+            raise refusal(ValueError(f"Invalid provenance {key}."), "ARTIFACT_METADATA_INVALID")
     if not metadata["provenance"].get("save_timestamp"):
-        raise ValueError("Missing save timestamp.")
+        raise refusal(ValueError("Missing save timestamp."), "ARTIFACT_METADATA_INVALID")
     for key in ("created_timestamp", "training_started_timestamp", "training_finished_timestamp", "save_timestamp"):
         stamp = metadata["provenance"].get(key)
         if stamp is not None:
             if not isinstance(stamp, str) or not stamp.endswith("Z"):
-                raise ValueError(f"Invalid UTC timestamp: {key}.")
+                raise refusal(ValueError(f"Invalid UTC timestamp: {key}."), "ARTIFACT_METADATA_INVALID")
             datetime.fromisoformat(stamp.replace("Z", "+00:00"))
     return metadata
 
@@ -291,11 +310,11 @@ def validate_metadata(metadata):
 def encode_metadata(metadata):
     encoded = json.dumps(validate_metadata(metadata), allow_nan=False, ensure_ascii=False)
     if len(encoded.encode("utf-8")) > MAX_METADATA_BYTES:
-        raise ValueError("Checkpoint metadata is too large.")
+        raise refusal(ValueError("Checkpoint metadata is too large."), "ARTIFACT_METADATA_INVALID")
     return encoded
 
 
 def decode_metadata(encoded):
     if not isinstance(encoded, str) or len(encoded.encode("utf-8")) > MAX_METADATA_BYTES:
-        raise ValueError("Checkpoint metadata is missing or too large.")
+        raise refusal(ValueError("Checkpoint metadata is missing or too large."), "ARTIFACT_METADATA_INVALID")
     return validate_metadata(json.loads(encoded, object_pairs_hook=_unique_object))

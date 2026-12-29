@@ -16,7 +16,7 @@ from ...nn.modules import ModelCore
 from ...nn.modules.crossformer import CrossformerEncoder, ScaleBlock
 from ...nn.modules.loss import Criterion
 from ...nn.modules.patchtst import PatchEmbedding, PredictionHead
-from ...nn.modules.saits import SaitsEmbedding, SaitsLoss
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding, SaitsLoss
 
 
 class _Crossformer(ModelCore):
@@ -39,8 +39,6 @@ class _Crossformer(ModelCore):
     ):
         super().__init__()
 
-        self.d_model = d_model
-
         # The padding operation to handle invisible sgemnet length
         pad_in_len = ceil(1.0 * n_steps / seg_len) * seg_len
         in_seg_num = pad_in_len // seg_len
@@ -54,7 +52,7 @@ class _Crossformer(ModelCore):
             pad_in_len - n_steps,
             0,
         )
-        self.enc_pos_embedding = nn.Parameter(torch.randn(1, d_model, in_seg_num, d_model))
+        self.enc_pos_embedding = nn.Parameter(torch.randn(1, n_features, in_seg_num, d_model))
         self.pre_norm = nn.LayerNorm(d_model)
 
         # Encoder
@@ -75,12 +73,7 @@ class _Crossformer(ModelCore):
         )
 
         self.head = PredictionHead(d_model, out_seg_num, n_steps, dropout)
-        self.saits_embedding = SaitsEmbedding(
-            n_features * 2,
-            d_model,
-            with_pos=False,
-        )
-        self.output_projection = nn.Linear(d_model, n_features)
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
 
         # apply SAITS loss function to Crossformer on the imputation task
         self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)
@@ -100,13 +93,12 @@ class _Crossformer(ModelCore):
 
         # WDU: the original Crossformer paper isn't proposed for imputation task. Hence the model doesn't take
         # the missing mask into account, which means, in the process, the model doesn't know which part of
-        # the input data is missing, and this may hurt the model's imputation performance. Therefore, I apply the
-        # SAITS embedding method to project the concatenation of features and masks into a hidden space, as well as
-        # the output layers to project back from the hidden space to the original space.
+        # the input data is missing, and this may hurt the model's imputation performance. Therefore, I join each
+        # variable with its own mask. The variables stay apart, because each segment belongs to one variable (Eq. 1).
         input_X = self.saits_embedding(X, missing_mask)
 
         x_enc = self.enc_value_embedding(input_X.permute(0, 2, 1))
-        x_enc = rearrange(x_enc, "(b d) seg_num d_model -> b d seg_num d_model", d=self.d_model)
+        x_enc = rearrange(x_enc, "(b d) seg_num d_model -> b d seg_num d_model", d=X.shape[-1])
         x_enc += self.enc_pos_embedding
 
         # Crossformer processing
@@ -114,8 +106,7 @@ class _Crossformer(ModelCore):
         enc_out, _attns = self.encoder(x_enc)
         # project back the original data space
         enc_out = enc_out.permute(0, 1, 3, 2)
-        dec_out = self.head(enc_out)
-        reconstruction = self.output_projection(dec_out)
+        reconstruction = self.head(enc_out)
 
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
         results = {

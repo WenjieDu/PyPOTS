@@ -10,6 +10,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -25,6 +26,8 @@ class TKAN(BaseNNImputer):
     layers maintain hidden states while gating mechanisms control information retention. The architecture is
     evaluated for multistep forecasting of market trading volume.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -38,6 +41,7 @@ class TKAN(BaseNNImputer):
 
     d_hidden :
         The dimensionality of the hidden state in the TKAN layers.
+        Suggested tuning range: 16 to 128 (log).
 
     sub_kan_configs :
         Configurations for the KAN sub-layers inside each TKAN cell. Each element can be:
@@ -49,12 +53,16 @@ class TKAN(BaseNNImputer):
 
         If ``None`` (the list itself, not a list element), defaults to ``[None]``
         (one sub-layer with the default config).
+        Decision parameter: choose spline orders and sub-layer types that specify the recurrent cell design. Fix this
+        setting before hyperparameter search.
 
     sub_kan_output_dim :
         Output dimension of each sub-KAN layer inside a cell. Defaults to ``d_hidden``.
+        Suggested tuning range: 4 to 64 (log).
 
     sub_kan_input_dim :
         Input dimension of each sub-KAN layer inside a cell. Defaults to ``d_hidden``.
+        Suggested tuning range: 4 to 64 (log).
 
     dropout :
         The dropout rate applied between stacked TKAN layers (not applied after the last layer).
@@ -118,6 +126,13 @@ class TKAN(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
     """
 
     def __init__(
@@ -144,6 +159,7 @@ class TKAN(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -186,6 +202,9 @@ class TKAN(BaseNNImputer):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

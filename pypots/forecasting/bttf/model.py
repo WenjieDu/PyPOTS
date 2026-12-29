@@ -24,6 +24,8 @@ class BTTF(BaseForecaster):
     autoregressive prior on the temporal factors. Gibbs sampling estimates posterior quantities and supports rolling
     predictions by updating temporal factors as new observations become available.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,21 +39,34 @@ class BTTF(BaseForecaster):
 
     rank :
         The rank of the low-rank tensor.
+        Suggested tuning range: 2 to 16 (log). Use rank at least 2 for the matrix-valued sampler.
 
     time_lags :
         The time lags.
+        Decision parameter: choose positive lags for recurring offsets in the series, at most half of
+        n_steps: the autoregression learns from the n_steps - max(time_lags) steps that have a complete history.
+        Fix this setting before hyperparameter search.
 
     burn_iter :
         The number of burn-in iterations.
+        Decision parameter: choose the burn-in needed for the Gibbs sampler to settle within the inference budget. Fix
+        this setting before hyperparameter search.
 
     gibbs_iter :
         The number of Gibbs iterations.
+        Decision parameter: choose the number of retained Gibbs draws for the posterior precision and prediction budget.
+        Fix this setting before hyperparameter search.
 
     gamma :
-        The parameter for the prior distribution in the paper.
+        The number of latest blocks of multi_step steps whose temporal factors are sampled again before each later
+        block of the forecast, gamma in the paper.
+        Decision parameter: choose how much of the recent history each later block updates; gamma times multi_step is
+        cut to the steps after max(time_lags). Fix this setting before hyperparameter search.
 
     multi_step :
         The number of time steps to forecast at each iteration.
+        Decision parameter: choose the rollout chunk, up to pred_step for a forecast in one block. Fix this setting
+        before hyperparameter search.
 
     device :
         Device setting inherited from the base model. BTTF itself performs forecasting using NumPy
@@ -59,9 +74,28 @@ class BTTF(BaseForecaster):
 
     Notes
     -----
-    1). ``n_steps`` must be larger than ``pred_step``;
+    ``n_steps`` must be larger than ``max(time_lags)``, and should be at least twice as large.
 
-    2). ``n_steps - pred_step`` must be larger than ``max(time_lags)``;
+    fit() is unnecessary; predict requires a NumPy array in a dictionary, not a file path. It returns the pred_step
+    steps after the input. Missing values are NaN; a zero is an observation.
+
+    Capabilities
+    ------------
+    training : fit_free
+        No separate fit is required; prediction applies the algorithm to the supplied data.
+
+    channel_mixing : supported
+        Joint low-rank tensor factors share temporal information across features and across sample rows.
+
+    covariate_use : unsupported
+        All channels are factorized jointly and returned; there is no separate target subset or future covariate
+        API.
+
+    input_missingness : unqualified
+        No validation-based point-forecast adapter for known future inputs.
+
+    target_subset : unsupported
+        All input features.
 
     """
 
@@ -84,7 +118,7 @@ class BTTF(BaseForecaster):
         self.pred_step = pred_step
         self.multi_step = multi_step
         self.rank = rank
-        self.time_lags = np.asarray(time_lags)
+        self.time_lags = np.unique(time_lags)  # a set: a repeated lag has no coefficients of its own
         self.burn_iter = burn_iter
         self.gibbs_iter = gibbs_iter
         self.gamma = gamma
@@ -115,12 +149,11 @@ class BTTF(BaseForecaster):
             "BTTF so far does not accept file input. It needs a specified Dataset class."
         )
 
-        X = test_set["X"]
+        X = np.asarray(test_set["X"])
         X = X.transpose((0, 2, 1))
 
         pred = BTTF_forecast(
             X,
-            X.copy(),
             self.pred_step,
             self.multi_step,
             self.rank,

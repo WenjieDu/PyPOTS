@@ -1,0 +1,42 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "benchmark",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "artifacts": [
+      {
+        "role": "failure",
+        "access": "left",
+        "path": {
+          "path": "run/failures.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "result",
+        "access": "left",
+        "path": {
+          "path": "run/results.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "No benchmark candidate completed. Inspect failures.json and the model configurations."
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

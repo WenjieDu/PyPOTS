@@ -142,3 +142,16 @@ def test_timemixerpp_backbone_forecast_and_anomaly_detection_with_use_norm(use_x
     assert dec_out.shape == (2, 8, 3)
     assert torch.isfinite(dec_out).all()
     assert anomaly_calls == ["norm", "denorm"]
+
+
+@pytest.mark.parametrize("steps", [8, 9])
+def test_dft_keeps_dominant_temporal_frequency_per_sample_and_channel(steps):
+    from pypots.nn.modules.timemixer.layers import DFT_series_decomp
+
+    phase = torch.arange(steps, dtype=torch.float64)[None, :, None] * (2 * torch.pi / steps)
+    amplitudes = torch.tensor([[[1, 20]], [[30, 2]]])
+    dominant = amplitudes * (phase * torch.tensor([1, 2])).cos()
+    residual = 50 + 0.5 * amplitudes * (3 * phase).sin()
+    season, trend = DFT_series_decomp(top_k=1)(dominant + residual)
+    torch.testing.assert_close(season, dominant)
+    torch.testing.assert_close(trend, residual)

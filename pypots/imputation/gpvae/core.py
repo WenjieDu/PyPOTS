@@ -104,11 +104,10 @@ class _GPVAE(ModelCore):
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric
                 results["metric"] = elbo_loss
         else:
-            imputed_data, imputation_latent = self.backbone.impute(X, missing_mask, n_sampling_times)
+            imputed_data, reconstruction = self.backbone.impute(X, missing_mask, n_sampling_times)
             results["imputation"] = imputed_data
 
-            # `imputation_latent` is not "reconstruction" seriously speaking,
-            # we just take it to get align with other models' output
-            results["reconstruction"] = imputation_latent
+            # the decoder's output at every step, on the scale of the data
+            results["reconstruction"] = reconstruction
 
         return results

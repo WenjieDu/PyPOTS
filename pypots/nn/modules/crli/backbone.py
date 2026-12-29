@@ -23,11 +23,11 @@ class BackboneCRLI(nn.Module):
         self.generator = CrliGenerator(n_generator_layers, n_features, rnn_hidden_size, rnn_cell_type)
         self.discriminator = CrliDiscriminator(rnn_cell_type, n_features)
         self.decoder = CrliDecoder(
-            n_steps, rnn_hidden_size * 2, n_features, decoder_fcn_output_dims
+            n_steps, rnn_hidden_size * 2 * n_generator_layers, n_features, decoder_fcn_output_dims
         )  # fully connected network is included in Decoder
 
     def forward(self, X, missing_mask) -> tuple[torch.Tensor, ...]:
-        imputation_latent, generator_fb_hidden_states = self.generator(X, missing_mask)
+        imputation_latent, generator_fb_hidden_states, start = self.generator(X, missing_mask)
         discrimination = self.discriminator(X, missing_mask, imputation_latent)
-        reconstruction, fcn_latent = self.decoder(generator_fb_hidden_states)
+        reconstruction, fcn_latent = self.decoder(generator_fb_hidden_states, start)
         return imputation_latent, discrimination, reconstruction, fcn_latent

@@ -31,6 +31,10 @@ class AutoCorrelation(AttentionOperator):
         self.factor = factor
         self.dropout = nn.Dropout(attention_dropout)
 
+    def _n_delays(self, length):
+        """Number of delays to aggregate, c * log(L), within 1 and L."""
+        return min(length, max(1, int(self.factor * math.log(length))))
+
     def time_delay_agg_training(self, values, corr):
         """
         SpeedUp version of Autocorrelation (a batch-normalization style design)
@@ -40,7 +44,7 @@ class AutoCorrelation(AttentionOperator):
         channel = values.shape[2]
         length = values.shape[3]
         # find top k
-        top_k = int(self.factor * math.log(length))
+        top_k = self._n_delays(length)
         mean_value = torch.mean(torch.mean(corr, dim=1), dim=1)
         index = torch.topk(torch.mean(mean_value, dim=0), top_k, dim=-1)[1]
         weights = torch.stack([mean_value[:, index[i]] for i in range(top_k)], dim=-1)
@@ -75,7 +79,7 @@ class AutoCorrelation(AttentionOperator):
             .to(values.device)
         )
         # find top k
-        top_k = int(self.factor * math.log(length))
+        top_k = self._n_delays(length)
         mean_value = torch.mean(torch.mean(corr, dim=1), dim=1)
         weights, delay = torch.topk(mean_value, top_k, dim=-1)
         # update corr
@@ -109,7 +113,7 @@ class AutoCorrelation(AttentionOperator):
             .to(values.device)
         )
         # find top k
-        top_k = int(self.factor * math.log(length))
+        top_k = self._n_delays(length)
         weights, delay = torch.topk(corr, top_k, dim=-1)
         # update corr
         tmp_corr = torch.softmax(weights, dim=-1)
@@ -147,7 +151,7 @@ class AutoCorrelation(AttentionOperator):
         q_fft = torch.fft.rfft(q.permute(0, 2, 3, 1).contiguous(), dim=-1)
         k_fft = torch.fft.rfft(k.permute(0, 2, 3, 1).contiguous(), dim=-1)
         res = q_fft * torch.conj(k_fft)
-        corr = torch.fft.irfft(res, dim=-1)
+        corr = torch.fft.irfft(res, n=L, dim=-1)  # without n an odd length would lose its last delay
 
         # time delay agg
         if self.training:
@@ -186,7 +190,7 @@ class MovingAvgBlock(nn.Module):
     def forward(self, x):
         # padding on the both ends of time series
         front = x[:, 0:1, :].repeat(1, (self.kernel_size - 1) // 2, 1)
-        end = x[:, -1:, :].repeat(1, (self.kernel_size - 1) // 2, 1)
+        end = x[:, -1:, :].repeat(1, self.kernel_size // 2, 1)
         x = torch.cat([front, x, end], dim=1)
         x = self.avg(x.permute(0, 2, 1))
         x = x.permute(0, 2, 1)
@@ -208,6 +212,14 @@ class SeriesDecompositionBlock(nn.Module):
         return res, moving_mean
 
 
+def _series_decomposition(window):
+    if isinstance(window, (list, tuple)):
+        from ..fedformer.layers import SeriesDecompositionMultiBlock
+
+        return SeriesDecompositionMultiBlock(window)
+    return SeriesDecompositionBlock(window)
+
+
 class AutoformerEncoderLayer(nn.Module):
     """Autoformer encoder layer with the progressive decomposition architecture."""
 
@@ -217,7 +229,7 @@ class AutoformerEncoderLayer(nn.Module):
         d_model: int,
         n_heads: int,
         d_ffn: int,
-        moving_avg: int = 25,
+        moving_avg: int | list[int] | tuple[int, ...] = 25,
         dropout: float = 0.1,
         activation="relu",
     ):
@@ -232,20 +244,20 @@ class AutoformerEncoderLayer(nn.Module):
         )
         self.conv1 = nn.Conv1d(in_channels=d_model, out_channels=d_ffn, kernel_size=1, bias=False)
         self.conv2 = nn.Conv1d(in_channels=d_ffn, out_channels=d_model, kernel_size=1, bias=False)
-        self.series_decomp1 = SeriesDecompositionBlock(moving_avg)
-        self.series_decomp2 = SeriesDecompositionBlock(moving_avg)
+        self.series_decomp1 = _series_decomposition(moving_avg)
+        self.series_decomp2 = _series_decomposition(moving_avg)
         self.dropout = nn.Dropout(dropout)
         self.activation = F.relu if activation == "relu" else F.gelu
 
     def forward(self, x, attn_mask=None):
         new_x, attn = self.attention(x, x, x, attn_mask=attn_mask)
         x = x + self.dropout(new_x)
-        x, _ = self.series_decomp1(x)
+        x, trend1 = self.series_decomp1(x)
         y = x
         y = self.dropout(self.activation(self.conv1(y.transpose(-1, 1))))
         y = self.dropout(self.conv2(y).transpose(-1, 1))
-        res, _ = self.series_decomp2(x + y)
-        return res, attn
+        res, trend2 = self.series_decomp2(x + y)
+        return res, trend1 + trend2, attn
 
 
 class AutoformerDecoderLayer(nn.Module):
@@ -283,9 +295,9 @@ class AutoformerDecoderLayer(nn.Module):
         )
         self.conv1 = nn.Conv1d(in_channels=d_model, out_channels=d_ff, kernel_size=1, bias=False)
         self.conv2 = nn.Conv1d(in_channels=d_ff, out_channels=d_model, kernel_size=1, bias=False)
-        self.series_decomp1 = SeriesDecompositionBlock(moving_avg)
-        self.series_decomp2 = SeriesDecompositionBlock(moving_avg)
-        self.series_decomp3 = SeriesDecompositionBlock(moving_avg)
+        self.series_decomp1 = _series_decomposition(moving_avg)
+        self.series_decomp2 = _series_decomposition(moving_avg)
+        self.series_decomp3 = _series_decomposition(moving_avg)
         self.dropout = nn.Dropout(dropout)
         self.projection = nn.Conv1d(
             in_channels=d_model,

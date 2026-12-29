@@ -1,0 +1,49 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest clustering show",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "stage": "selected",
+    "run_dir": {
+      "path": "trial",
+      "base": "cwd"
+    },
+    "test_accesses": 0,
+    "test_used": false,
+    "retry_allowed": false,
+    "artifacts": [
+      {
+        "role": "record",
+        "access": "read",
+        "path": {
+          "path": "trial/manifest.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      },
+      {
+        "role": "result",
+        "access": "read",
+        "path": {
+          "path": "trial/selection.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      }
+    ],
+    "section": "summary",
+    "selected_method": "TS2Vec-KMeans"
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

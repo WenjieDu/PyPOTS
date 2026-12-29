@@ -118,7 +118,7 @@ attributes when saving. Record actual completed epochs and steps and the
 selection metric, split and direction. In particular:
 
 * config: max_epochs, training_time_limit (seconds or null), batch_size,
-  random_seed, optimizer, lr_scheduler,
+  random_seed (last seed passed to ``set_random_seed`` before training, or null if never called), optimizer, lr_scheduler,
   initial_learning_rates (observed optimizer parameter-group learning rates),
   training_loss, validation_metric, early_stopping (enabled, original
   patience, min_delta if supported), amp_enabled, deterministic.
@@ -182,13 +182,105 @@ The Python API supports instance-level save and artifact-only inspection and loa
    )
    restored = pypots.load_model("model.pypots", device="cpu")
 
+For TRMF, use ``model.load(path)`` on an instance with matching settings.
+The checkpoint stores the fitted factors ``F`` and ``W`` and the ordered lags.
+Prediction estimates a new latent series for each input length. Keep variables
+in training order. If an older checkpoint lacks factors, fit again and save
+a new checkpoint. TRMF does not support ``pypots.load_model``.
+
+A TS2Vec classifier fits its classifier on the representations of the training
+samples, so its checkpoint stores them with the labels. If a checkpoint lacks
+them, fit again and save a new one.
+
 Basic inspection returns the metadata object. With compatibility or integrity
 checks enabled, it returns ``metadata`` and a ``compatibility`` object
 containing ``status``, ``checks``, and ``diagnostics``. For an invalid
 header, unsupported format, or legacy file, a compatibility report contains
-null metadata and a diagnostic code. Version changes are warnings. Missing,
+null metadata and one diagnostic. Version changes are warnings. Missing,
 renamed, or unknown constructor options are reported separately. Runtime
 tensor compatibility is validated by loading the artifact.
+
+Each diagnostic has ``severity`` (``error``, ``warning`` or ``info``),
+``origin``, ``category``, ``reason``, ``message`` and, where it has facts to
+give, ``details``. Branch on ``reason`` and ``details``, never on the message.
+The parameter checks compare the recorded constructor arguments with the
+installed model class. A failure shows that this installation cannot restore
+the artifact, not which side changed, so these reasons are ``ENVIRONMENT``.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Reason
+     - Check
+     - Severity
+     - Category
+   * - ``ARTIFACT_METADATA_INVALID``
+     - metadata
+     - error
+     - INPUT
+   * - ``ARTIFACT_PAYLOAD_INVALID``
+     - format
+     - error
+     - INPUT
+   * - ``ARTIFACT_FORMAT_UNSUPPORTED`` (a newer format)
+     - format
+     - error
+     - ENVIRONMENT
+   * - ``ARTIFACT_FORMAT_LEGACY``
+     - format
+     - error
+     - INPUT
+   * - ``MODEL_IDENTITY_MISSING``
+     - architecture
+     - error
+     - INPUT
+   * - ``MODEL_NOT_REGISTERED``
+     - architecture
+     - error
+     - ENVIRONMENT
+   * - ``MODEL_NAME_CHANGED``
+     - architecture
+     - warning
+     - ENVIRONMENT
+   * - ``MODEL_PARAMETER_MISSING``, ``MODEL_PARAMETER_UNKNOWN``,
+       ``MODEL_PARAMETER_INVALID``
+     - architecture; ``details`` give ``parameter``, ``check``,
+       ``recorded_version`` and ``installed_version``
+     - error
+     - ENVIRONMENT
+   * - ``MODEL_PARAMETER_UNSAFE``
+     - architecture
+     - error
+     - INPUT
+   * - ``MODEL_RESTORATION_UNSUPPORTED``
+     - architecture; ``details.limit`` explains why
+     - error
+     - INPUT
+   * - ``DEPENDENCY_VERSION_CHANGED``
+     - environment; ``details.dependency`` names the package
+     - warning
+     - ENVIRONMENT
+   * - ``DEPENDENCY_MISSING``
+     - environment
+     - warning
+     - ENVIRONMENT
+   * - ``EXTERNAL_WEIGHTS_REQUIRED``
+     - external_dependencies (inconclusive)
+     - warning
+     - ENVIRONMENT
+   * - ``ARTIFACT_DIGEST_MISMATCH``
+     - integrity
+     - error
+     - INPUT
+   * - ``ARTIFACT_DIGEST_MISSING``
+     - integrity, requested but not executed
+     - error
+     - INPUT
+
+``load_model`` and ``inspect_model`` raise their usual exception types. Each
+refusal also carries ``origin``, ``category``, ``reason`` and ``details``
+attributes with the values above; a file that exists but cannot be read is
+``FILE_INACCESSIBLE`` (``ENVIRONMENT``).
 
 ``load_model`` uses CPU by default. It restores registered models with full
 tensor state and supported constructor arguments. A registered model can
@@ -196,9 +288,9 @@ reconstruct known optimizer and criterion configuration with fresh runtime
 state. Create an instance explicitly when restoration needs a pretrained
 backbone, custom training components, partial state, or an unsupported
 constructor value. A partial artifact with a recorded revision requires the
-matching revision in that instance. Classification TS2Vec stores part of its
-classifier outside the tensor state and cannot be restored from its artifact
-alone.
+matching revision in that instance. ``load_model`` does not restore classification
+TS2Vec: create an instance and call ``load``, which also restores the training
+representations that its classifier needs.
 
 Trusted applications can call
 ``pypots.register_model_restorer(task, model_class, factory=..., aliases=...)``
@@ -218,9 +310,30 @@ CLI and legacy migration
    pypots-cli predict --model_path model.pypots --test_set test.h5 --device cpu
    pypots-cli predict --model_path model.pypots --test_set test.h5 --config model.yaml
 
+In generation 1 JSON, check the complete training outcome or verified detail.
+Training and prediction have no stage. Choose an existing, usable written
+``model`` in ``data.artifacts`` by its path and base. Training can skip saving or
+write several checkpoints. Preserve trusted spec or class arguments for reuse.
+Check ``data.predictions`` by key and shape and use the written ``predictions``
+artifact when an H5 was requested.
+
 The text inspection output includes tensor names and shapes from the header.
-The JSON flag emits metadata and any requested diagnostics as JSON. An invalid
-file or failed integrity check returns a nonzero status. Configuration-based
+In a marked ``--json`` response, inspect envelope ``status`` and
+``diagnostics``. Inspection has no lifecycle stage. Use a complete response
+or verify the detail with ``pypots.utils.tsa_cli_core.load_child``.
+The read model in ``data.artifacts`` identifies the inspected file.
+A validated v1 header supplies ``data.identity`` with lineage, model, task,
+format version, software rows by package, state type and declared restoration
+support. This can survive a failed integrity check. It does not prove that
+weights can be loaded. For full metadata use Python's ``inspect_model``.
+Trusted legacy descriptions may supply ``data.legacy`` only.
+
+Read ``data.checks`` as an ordered list on success and on checker failure.
+Each requested ``check`` has a ``state`` (passed, findings, not_executed or
+inconclusive), compatibility value and error and warning counts. A blocked
+check can name its prerequisite in ``blocked_by``. No checks requested
+gives an empty list on success. A refusal before the checker runs has no
+check rows. Error findings give exit code 1. Configuration-based
 prediction continues to use the supplied model constructor settings.
 
 For a legacy file whose provenance you have verified, construct the matching
@@ -232,9 +345,20 @@ model and migrate it to a new file.
    model.save("migrated.pypots")
    pypots.load_model("migrated.pypots")
 
+Many models were corrected after PyPOTS 2.1 and compute differently now. Loading a
+file from 2.1 or earlier into one of them is refused with
+``MODEL_COMPUTATION_CHANGED``: train the model again, or use the file with the
+version that saved it. The ``channel_independence`` of TimeMixer was ``False``
+by default and is ``True`` now. If such a file records another value than the
+instance has, the refusal names the value to pass. The same holds for
+``apply_nonstationary_norm``, there in files of every version.
+
 The trust flag can execute code and emits a warning. It supports the historical
 PyPOTS full-module and state-dictionary formats. The configured ``predict``
-command and descriptive legacy ``model inspect`` accept ``--trusted-legacy``.
+command and descriptive legacy ``model inspect`` accept ``--trusted-legacy``. A full-module legacy file that cannot be inspected as a state dictionary
+reports ``ARTIFACT_FORMAT_LEGACY`` (``INPUT``, exit 1); the flag never authorizes
+trusting an untrusted file. Static compatibility and integrity checks require
+new-format artifacts and cannot be combined with trusted legacy inspection.
 Use instance loading for legacy full-module files. Tools that call
 ``torch.load`` directly must switch to the PyPOTS APIs to read new files.
 
@@ -245,6 +369,10 @@ Published incompatible format changes require a new version and documented
 migration. A v1 file carries model state and provenance for inference or
 fresh training. Exact training resumption would also require optimizer and
 scheduler runtime state, RNG state, and the original data.
+
+A corrected architecture has other weights, so its earlier files are refused.
+This holds for MICN (imputation and forecasting), M-RNN and SeFT: files saved
+by PyPOTS 2.1 or earlier do not load, and the model has to be trained again.
 
 Automatic collection excludes credentials, raw data, environment variables,
 absolute paths and machine identifiers. User metadata is explicit and should

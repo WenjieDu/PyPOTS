@@ -5,6 +5,7 @@
 
 from torch import nn
 
+from ...nn.functional import nonstationary_denorm, nonstationary_norm
 from ...nn.modules.film import BackboneFiLM
 from ...nn.modules.loss import Criterion
 from ...nn.modules.saits import ChannelwiseSaitsEmbedding
@@ -22,12 +23,14 @@ class _FiLM(nn.Module):
         modes1,
         ratio,
         mode_type,
+        apply_nonstationary_norm: bool,
         training_loss: Criterion,
         validation_metric: Criterion,
     ):
         super().__init__()
 
         self.n_pred_features = n_pred_features
+        self.apply_nonstationary_norm = apply_nonstationary_norm
 
         self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
         self.backbone = BackboneFiLM(
@@ -56,10 +59,17 @@ class _FiLM(nn.Module):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
+        if self.apply_nonstationary_norm:
+            X, means, stdev = nonstationary_norm(X, missing_mask)
+
         X_embedding = self.saits_embedding(X, missing_mask)
 
         # FiLM processing
-        forecasting_result = self.backbone(X_embedding)[:, :, : self.n_pred_features]
+        forecasting_result = self.backbone(X_embedding)
+
+        if self.apply_nonstationary_norm:
+            forecasting_result = nonstationary_denorm(forecasting_result, means, stdev)
+        forecasting_result = forecasting_result[:, :, : self.n_pred_features]
 
         results = {
             "forecasting": forecasting_result,

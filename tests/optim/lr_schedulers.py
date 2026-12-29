@@ -12,7 +12,7 @@ import pytest
 import torch
 
 from pypots.clustering import CRLI, VaDER
-from pypots.imputation import LIFTS, SAITS, USGAN
+from pypots.imputation import LIFTS, SAITS, USGAN, TSLANet
 from pypots.nn.functional import calc_mae
 from pypots.optim import SGD, Adadelta, Adagrad, Adam, AdamW, RMSprop
 from pypots.optim.lr_scheduler import (
@@ -329,6 +329,11 @@ def make_lifts(new_adam):
     return LIFTS(**layers, optimizer=new_adam(), **SMALL)
 
 
+def make_tslanet(new_adam):
+    layers = {"n_layers": 1, "patch_size": 2, "d_embedding": 8, "pretrain_epochs": 2}
+    return TSLANet(**layers, optimizer=new_adam(), **SMALL)
+
+
 def make_usgan(new_adam):
     return USGAN(rnn_hidden_size=4, G_optimizer=new_adam(), D_optimizer=new_adam(), **SMALL)
 
@@ -350,7 +355,8 @@ def make_vader(new_adam):
         (make_lifts, N_EPOCHS),
         (make_usgan, N_EPOCHS),
         (make_crli, N_EPOCHS),
-        (make_vader, 2 + N_EPOCHS),  # the pretraining epochs count
+        (make_tslanet, 2 + N_EPOCHS),  # the pretraining epochs count
+        (make_vader, 2 + N_EPOCHS),
     ],
 )
 def test_models_keep_the_learning_rate_during_an_epoch(make_model, n_epochs):

@@ -22,6 +22,8 @@ class SAITS(BaseNNClassifier):
     combines representations from attention blocks using learned weights that depend on attention and missingness
     information. The training objective jointly optimizes observed-value reconstruction and masked-value imputation.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -65,6 +67,8 @@ class SAITS(BaseNNClassifier):
     diagonal_attention_mask :
         Whether to apply a diagonal attention mask to the self-attention mechanism.
         If so, the attention layers will use DMSA. Otherwise, the attention layers will use the original.
+        Decision parameter: choose True when the attention blocks should reconstruct a step without attending to that
+        same step. Fix this setting before hyperparameter search.
 
     batch_size :
         The batch size for training and evaluating the model.

@@ -6,11 +6,9 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
-from torch import nn
-
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
-from ...nn.modules.saits import SaitsEmbedding, SaitsLoss
+from ...nn.modules.saits import ChannelwiseSaitsEmbedding, SaitsLoss
 from ...nn.modules.stemgnn import BackboneStemGNN
 
 
@@ -33,11 +31,7 @@ class _StemGNN(ModelCore):
 
         self.n_steps = n_steps
 
-        self.saits_embedding = SaitsEmbedding(
-            n_features * 2,
-            d_model,
-            with_pos=False,
-        )
+        self.saits_embedding = ChannelwiseSaitsEmbedding(n_features)
         self.backbone = BackboneStemGNN(
             units=d_model,
             stack_cnt=n_stacks,
@@ -48,8 +42,6 @@ class _StemGNN(ModelCore):
             leaky_rate=leaky_rate,
         )
 
-        # for the imputation task, the output dim is the same as input dim
-        self.output_projection = nn.Linear(d_model, n_features)
         # apply SAITS loss function to StemGNN on the imputation task
         self.training_loss = SaitsLoss(ORT_weight, MIT_weight, training_loss)
         if validation_metric.__class__.__name__ == "Criterion":
@@ -66,17 +58,7 @@ class _StemGNN(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        # WDU: the original StemGNN paper isn't proposed for imputation task. Hence the model doesn't take
-        # the missing mask into account, which means, in the process, the model doesn't know which part of
-        # the input data is missing, and this may hurt the model's imputation performance. Therefore, I apply the
-        # SAITS embedding method to project the concatenation of features and masks into a hidden space, as well as
-        # the output layers to project back from the hidden space to the original space.
-        enc_out = self.saits_embedding(X, missing_mask)
-
-        # StemGNN encoder processing
-        enc_out, _ = self.backbone(enc_out)
-        # project back the original data space
-        reconstruction = self.output_projection(enc_out)
+        reconstruction, _ = self.backbone(self.saits_embedding(X, missing_mask))
 
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
         results = {

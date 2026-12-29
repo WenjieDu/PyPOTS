@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.etsformer.core import _ETSformer
 from ...imputation.saits.data import DatasetForSAITS
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -27,6 +28,8 @@ class ETSformer(BaseNNDetector):
 
     ETSformer is originally proposed by Woo et al. in :cite:`woo2023etsformer`.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -40,9 +43,11 @@ class ETSformer(BaseNNDetector):
 
     n_encoder_layers : int
         The number of layers in the ETSformer encoder.
+        Suggested tuning range: 1 to 4 (linear). Use the same depth as the decoder to use every layer.
 
     n_decoder_layers : int
-        The number of layers in the ETSformer decoder.
+        Unused, kept for compatibility. The decoder forecasts the steps after the window, and this model rebuilds the
+        window from the level, growth and season that the encoder extracts.
 
     d_model : int
         The dimension of the model.
@@ -55,6 +60,7 @@ class ETSformer(BaseNNDetector):
 
     top_k : int
         Top-K Fourier bases.
+        Suggested tuning range: 1 to 6 (linear). At most (n_steps - 1) // 2 after excluding DC and any Nyquist bin.
 
     dropout : float, optional
         The dropout rate for the model.
@@ -101,6 +107,12 @@ class ETSformer(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print training logs during execution.
+
+    apply_nonstationary_norm : bool, optional
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
     """
 
     def __init__(
@@ -129,6 +141,7 @@ class ETSformer(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             anomaly_rate=anomaly_rate,
@@ -163,7 +176,6 @@ class ETSformer(BaseNNDetector):
             n_steps=self.n_steps,
             n_features=self.n_features,
             n_encoder_layers=self.n_encoder_layers,
-            n_decoder_layers=self.n_decoder_layers,
             d_model=self.d_model,
             n_heads=self.n_heads,
             d_ffn=self.d_ffn,
@@ -175,6 +187,9 @@ class ETSformer(BaseNNDetector):
             validation_metric=self.validation_metric,
         )
 
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

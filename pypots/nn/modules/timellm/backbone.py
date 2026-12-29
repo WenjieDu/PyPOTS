@@ -7,14 +7,6 @@ import os
 
 import torch
 from torch import nn
-from transformers import (
-    BertModel,
-    BertTokenizer,
-    GPT2Model,
-    GPT2Tokenizer,
-    LlamaModel,
-    LlamaTokenizer,
-)
 
 from ....utils.hf_offline import load_pretrained_backbone, resolve_hf_repo_id
 from ..patchtst.layers import FlattenHead, PatchEmbedding
@@ -54,6 +46,16 @@ class BackboneTimeLLM(nn.Module):
         domain_prompt_content: str,
         task_name: str,
     ):
+        # Loaded only when the model is built: importing PyPOTS imports every model.
+        from transformers import (
+            BertModel,
+            BertTokenizer,
+            GPT2Model,
+            GPT2Tokenizer,
+            LlamaModel,
+            LlamaTokenizer,
+        )
+
         super().__init__()
         self.n_features = n_features
         self.n_pred_steps = n_pred_steps
@@ -132,9 +134,9 @@ class BackboneTimeLLM(nn.Module):
         q_fft = torch.fft.rfft(x_enc.permute(0, 2, 1).contiguous(), dim=-1)
         k_fft = torch.fft.rfft(x_enc.permute(0, 2, 1).contiguous(), dim=-1)
         res = q_fft * torch.conj(k_fft)
-        corr = torch.fft.irfft(res, dim=-1)
+        corr = torch.fft.irfft(res, n=x_enc.shape[1], dim=-1)
         mean_value = torch.mean(corr, dim=1)
-        _, lags = torch.topk(mean_value, self.top_k, dim=-1)
+        _, lags = torch.topk(mean_value, min(self.top_k, x_enc.shape[1]), dim=-1)
         return lags
 
     def forward(self, x_enc, missing_mask=None):
@@ -169,7 +171,7 @@ class BackboneTimeLLM(nn.Module):
                     f"max value {max_values_str}, "
                     f"median value {median_values_str}, "
                     f"the trend of input is {'upward' if trends[b] > 0 else 'downward'}, "
-                    f"top 5 lags are : {lags_values_str}<|<end_prompt>|>"
+                    f"top {lags.shape[1]} lags are : {lags_values_str}<|<end_prompt>|>"
                 )
             elif self.task_name == "imputation":
                 prompt_ = (
@@ -182,7 +184,7 @@ class BackboneTimeLLM(nn.Module):
                     f"max value {max_values_str}, "
                     f"median value {median_values_str}, "
                     f"the trend of input is {'upward' if trends[b] > 0 else 'downward'}, "
-                    f"top 5 lags are : {lags_values_str}<|<end_prompt>|>"
+                    f"top {lags.shape[1]} lags are : {lags_values_str}<|<end_prompt>|>"
                 )
             else:
                 raise NotImplementedError

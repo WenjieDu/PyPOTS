@@ -26,6 +26,8 @@ class TimeMixer(BaseNNImputer):
     at different resolutions and mixes seasonal and trend components in opposite directions across the scales.
     Predictors for the separate scales are combined to produce the final forecast.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -44,30 +46,44 @@ class TimeMixer(BaseNNImputer):
         The dimension of the feed-forward network.
 
     top_k :
-        The number of top-k amplitude values to be selected to  obtain the most significant frequencies.
+        For dft_decomp, keep the strongest nonzero temporal frequencies per sample and channel.
+        Suggested tuning range: 1 to 6 (linear). Each scale uses at most half its length, rounded down.
 
     dropout :
         The dropout rate for the model.
 
     channel_independence :
-        Whether to use channel independence in the model.
+        Whether to encode each channel alone, as the original implementation does by default.
+        Decision parameter: choose True when channels should be encoded separately based on their relationships. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     decomp_method :
         The decomposition method for the model. It has to be one of ['moving_avg', 'dft_decomp'].
+        Decision parameter: choose moving_avg for a smooth local trend or dft_decomp when frequency separation fits the
+        series and shape. Fix this setting before hyperparameter search.
 
     moving_avg :
         The window size for moving average decomposition.
+        Decision parameter: choose an odd window for the trend scale that should remain after smoothing. If the time
+        scale is unclear, compare a few candidates on validation data.
 
     downsampling_layers :
         The number of downsampling layers in the model.
+        Decision parameter: choose a scale depth that leaves enough time steps for the coarsest stage. Fix this setting
+        before hyperparameter search.
 
     downsampling_window :
         The window size for downsampling.
+        Decision parameter: choose the aggregation window for the desired scale spacing and check the resulting coarsest
+        length. If the time scale is unclear, compare a few candidates on validation data.
 
     apply_nonstationary_norm :
-        Whether to apply non-stationary normalization to the input data for TimeMixer.
-        Please refer to :cite:`liu2022nonstationary` for details about non-stationary normalization,
-        which is not the idea of the original TimeMixer paper. Hence, we make it optional and default not to use here.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The official code normalizes the window. Set it to True to follow the authors.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -133,7 +149,7 @@ class TimeMixer(BaseNNImputer):
         d_ffn: int,
         top_k: int,
         dropout: float = 0,
-        channel_independence: bool = False,
+        channel_independence: bool = True,
         decomp_method: str = "moving_avg",
         moving_avg: int = 5,
         downsampling_layers: int = 3,

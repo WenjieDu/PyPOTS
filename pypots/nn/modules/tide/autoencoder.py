@@ -20,13 +20,12 @@ class TiDE(nn.Module):
         d_feature_encode,
         d_temporal_decoder_hidden,
         dropout,
+        d_decoder_output=8,
     ):
         super().__init__()
         self.n_steps = n_steps
         self.n_features = n_features
-        n_output_steps = n_steps
-        n_output_features = n_features
-        d_flatten = n_steps * n_features + n_output_steps * d_feature_encode
+        d_flatten = n_steps * n_features + n_steps * d_feature_encode
 
         self.feature_encoder = ResBlock(
             n_features,
@@ -44,20 +43,18 @@ class TiDE(nn.Module):
         )
         self.decoder = TideDecoder(
             n_steps,
-            n_steps,
-            n_output_features,
+            d_decoder_output,
             n_layers,
             d_hidden,
-            d_feature_encode,
             dropout,
         )
         self.temporal_decoder = ResBlock(
-            n_output_features + d_feature_encode,
+            d_decoder_output + d_feature_encode,
             d_temporal_decoder_hidden,
-            n_output_features,
+            n_features,
             dropout,
         )
-        self.residual_proj = nn.Linear(n_features, n_output_features)
+        self.residual_proj = nn.Linear(n_steps, n_steps)
 
     def forward(self, X, dynamic):
         bz = X.shape[0]
@@ -65,11 +62,11 @@ class TiDE(nn.Module):
 
         enc_in = torch.cat([X.reshape(bz, -1), feature.reshape(bz, -1)], dim=-1)
         hidden = self.encoder(enc_in)
-        decoded = self.decoder(hidden).reshape(hidden.shape[0], self.n_steps, self.n_features)
+        decoded = self.decoder(hidden)
         temporal_decoder_input = torch.cat([feature, decoded], dim=-1)
         # Normalizing a single output would erase the decoder's input signal.
         prediction = self.temporal_decoder(temporal_decoder_input, normalize=self.n_features > 1)
-        prediction += self.residual_proj(X)
+        prediction += self.residual_proj(X.transpose(1, 2)).transpose(1, 2)
         return prediction
 
 
@@ -93,7 +90,7 @@ class TideEncoder(nn.Module):
 
         self.encoder_layers = nn.Sequential(
             ResBlock(d_flatten, self.res_hidden, self.d_hidden, dropout),
-            *([ResBlock(self.d_hidden, self.res_hidden, self.d_hidden, dropout)] * (self.n_layers - 1)),
+            *(ResBlock(self.d_hidden, self.res_hidden, self.d_hidden, dropout) for _ in range(self.n_layers - 1)),
         )
 
     def forward(self, X):
@@ -104,23 +101,20 @@ class TideEncoder(nn.Module):
 class TideDecoder(nn.Module):
     def __init__(
         self,
-        n_steps: int,
         n_pred_steps: int,
         n_pred_features: int,
         n_layers: int,
         d_hidden: int,
-        d_feature_encode,
         dropout: float,
     ):
         super().__init__()
-        self.n_steps = n_steps
         self.n_pred_steps = n_pred_steps
         self.n_pred_features = n_pred_features
         self.d_hidden = d_hidden
         res_hidden = d_hidden
 
         self.decoder_layers = nn.Sequential(
-            *([ResBlock(d_hidden, res_hidden, d_hidden, dropout)] * (n_layers - 1)),
+            *(ResBlock(d_hidden, res_hidden, d_hidden, dropout) for _ in range(n_layers - 1)),
             ResBlock(
                 d_hidden,
                 res_hidden,
@@ -128,13 +122,6 @@ class TideDecoder(nn.Module):
                 dropout,
             ),
         )
-        self.final_temporal_decoder = ResBlock(
-            n_pred_features + d_feature_encode,
-            d_hidden,
-            1,
-            dropout,
-        )
-        self.residual_proj = nn.Linear(self.n_steps, self.n_steps)
 
     def forward(
         self,

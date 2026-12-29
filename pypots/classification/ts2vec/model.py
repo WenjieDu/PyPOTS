@@ -51,6 +51,8 @@ class TS2Vec(BaseNNClassifier):
     contrastive objectives train a dilated convolutional encoder. Aggregation of timestamp representations supports
     downstream tasks at different semantic granularities.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -64,9 +66,11 @@ class TS2Vec(BaseNNClassifier):
 
     n_output_dims :
         The number of output dimensions for the vectorization of the time-series data sample.
+        Suggested tuning range: 16 to 256 (log).
 
     d_hidden :
         The number of hidden dimensions for the TS2VEC encoder.
+        Suggested tuning range: 16 to 128 (log).
 
     n_layers :
         The number of layers for the TS2VEC encoder.
@@ -74,6 +78,8 @@ class TS2Vec(BaseNNClassifier):
     mask_mode :
         The mode for generating the mask for the TS2VEC encoder.
         It has to be one of ['binomial', 'continuous', 'all_true', 'all_false', 'mask_last'].
+        Decision parameter: choose continuous for contiguous corruption or binomial when sampled time steps should be
+        masked independently. Fix this setting before hyperparameter search.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -307,7 +313,9 @@ class TS2Vec(BaseNNClassifier):
         # Step 2: train the model and freeze it
         self._train_model(train_dataloader, val_dataloader)
         self.model.load_state_dict(self.best_model_dict)
+        self.model.eval()  # training masks half of the time steps, and the classifier needs the complete representations
 
+        # Step 3: represent the training samples, for the classifier that predict() fits on them
         train_repr_collector = []
         train_label_collector = []
 
@@ -320,16 +328,35 @@ class TS2Vec(BaseNNClassifier):
         self.train_reprs = torch.cat(train_repr_collector, dim=0).cpu().numpy()
         self.train_labels = torch.cat(train_label_collector, dim=0).cpu().numpy()
 
-        # Step 3: save the model if necessary. This happens after collecting
-        # the training representations so that the auto-saved checkpoint also
-        # contains them and a fresh instance loaded from it can predict.
+        # Step 4: save the model if necessary, now that the checkpoint can hold the representations
         self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
+
+    def _validate_classifier_data(self, representations, labels):
+        if representations is None and labels is None:
+            return
+        if (
+            representations is None
+            or labels is None
+            or representations.ndim != 2
+            or representations.shape[1] != self.n_output_dims
+            or labels.shape != (representations.shape[0],)
+        ):
+            raise ValueError(
+                f"Expected train_reprs of shape [rows, {self.n_output_dims}] and train_labels of shape [rows]."
+            )
+
+    def _apply_checkpoint(self, loaded_file):
+        if isinstance(loaded_file, dict):
+            extra = loaded_file.get("extra_tensors") or {}
+            self._validate_classifier_data(extra.get("train_reprs"), extra.get("train_labels"))
+        super()._apply_checkpoint(loaded_file)
 
     def _extra_tensors_to_save(self) -> dict:
         # predict() fits the downstream classifier on the training
         # representations, so they are part of the fitted state and must be
         # checkpointed alongside the encoder weights.
-        if self.train_reprs is None or self.train_labels is None:
+        self._validate_classifier_data(self.train_reprs, self.train_labels)
+        if self.train_reprs is None:
             return {}
         return {
             "train_reprs": torch.as_tensor(self.train_reprs),
@@ -376,15 +403,16 @@ class TS2Vec(BaseNNClassifier):
         Returns
         -------
         result_dict :
-            The dictionary containing the classification results as key 'classification' and
-            latent variables if necessary.
+            The dictionary containing the predicted classes as key 'classification' and their scores as key
+            'classification_proba'. The scores are probabilities with 'lr' and 'knn'. With 'svm' they are the
+            decision values of the classifier, which can be negative; two classes give a 1D array whose sign
+            separates them.
 
         """
         classifier_type = _resolve_classifier_type(classifier_type)
         assert classifier_type in SUPPORTED_CLASSIFIERS, (
             f"classifier_type should be one of {SUPPORTED_CLASSIFIERS}, but got {classifier_type}"
         )
-
         if self.train_reprs is None or self.train_labels is None:
             raise RuntimeError(
                 "TS2Vec cannot predict without the training representations: "

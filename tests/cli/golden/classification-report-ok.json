@@ -1,0 +1,44 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "backtest classification report",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "stage": "selected",
+    "run_dir": {
+      "path": "trial",
+      "base": "cwd"
+    },
+    "artifacts": [
+      {
+        "role": "record",
+        "access": "read",
+        "path": {
+          "path": "trial/manifest.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      },
+      {
+        "role": "report",
+        "access": "written",
+        "path": {
+          "path": "report.md",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "bytes": "<identity>",
+        "sha256": "<identity>"
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

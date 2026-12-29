@@ -23,6 +23,8 @@ class TimeLLM(BaseNNForecaster):
     supplies task and statistical context. The transformed patch representations are projected into numerical
     forecasts.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -48,9 +50,13 @@ class TimeLLM(BaseNNForecaster):
 
     patch_size :
         The length of the patch for the TimeLLM model.
+        Decision parameter: choose the span of each token for the intended time scale, strictly below n_steps. If the
+        time scale is unclear, compare a few candidates on validation data.
 
     patch_stride :
         The stride for the patching process in the TimeLLM model.
+        Decision parameter: choose a positive spacing between patch starts that preserves the required history coverage.
+        If the time scale is unclear, compare a few candidates on validation data.
 
     d_llm :
         The dimension of the LLM model.
@@ -124,6 +130,26 @@ class TimeLLM(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    training : pretrained_finetune
+        Loads a pretrained language model and trains task-specific layers with a frozen language-model backbone.
+
+    channel_mixing : unknown
+        Channels are folded into separate rows, but shared prompt padding can affect sequence positions. Strict
+        cross-channel invariance is not established.
+
+    covariate_use : unsupported
+        Channels are folded into separate rows and the leading n_pred_features are returned, so other histories have
+        no explicit path to the target forecasts. Future covariates are not used.
+
+    input_missingness : unqualified
+        The forecast prompt has no verified observation-mask contract.
+
+    target_subset : supported
+        Forecasts every input channel and returns the leading n_pred_features.
+
     """
 
     def __init__(

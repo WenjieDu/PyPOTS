@@ -1,0 +1,74 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "compose validate",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "spec_version": 1,
+    "task": "forecasting",
+    "dims": {
+      "n_steps": 5,
+      "n_features": 2,
+      "n_pred_steps": 2,
+      "n_pred_features": 2
+    },
+    "stages": [
+      {
+        "index": 0,
+        "id": "stage0",
+        "block": "time_linear",
+        "resolved_params": [
+          {
+            "parameter": "out_len",
+            "value_text": "2"
+          },
+          {
+            "parameter": "in_len",
+            "value_text": "5"
+          }
+        ],
+        "inputs": [
+          {
+            "source": "X",
+            "shape": {
+              "batch": "B",
+              "extents": [
+                5,
+                2
+              ]
+            }
+          }
+        ],
+        "outputs": [
+          {
+            "shape": {
+              "batch": "B",
+              "extents": [
+                2,
+                2
+              ]
+            }
+          }
+        ]
+      }
+    ],
+    "output": "stage0",
+    "artifacts": [
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "./spec.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

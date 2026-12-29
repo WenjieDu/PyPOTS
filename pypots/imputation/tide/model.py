@@ -12,6 +12,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -27,6 +28,8 @@ class TiDE(BaseNNImputer):
     From the original paper: TiDE uses dense residual multilayer perceptrons for long-horizon forecasting.
     Covariates are projected and combined with past observations in an encoder. A decoder, temporal decoder and
     linear residual connection produce predictions conditioned on future covariates.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -44,12 +47,15 @@ class TiDE(BaseNNImputer):
 
     d_hidden :
         The dimension of the hidden layer in the model.
+        Suggested tuning range: 16 to 128 (log).
 
     d_feature_encode :
         The dimension of the feature encoder.
+        Suggested tuning range: 2 to 16 (log).
 
     d_temporal_decoder_hidden :
         The dimension of the hidden layer in the temporal decoder.
+        Suggested tuning range: 8 to 64 (log).
 
     dropout :
         The dropout rate for the model.
@@ -113,6 +119,17 @@ class TiDE(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    d_decoder_output :
+        The size of the vector that the dense decoder gives to the temporal decoder for each time step.
+        Suggested tuning range: 4 to 32 (log).
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
     """
 
     def __init__(
@@ -139,6 +156,8 @@ class TiDE(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        d_decoder_output: int = 8,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -165,6 +184,7 @@ class TiDE(BaseNNImputer):
         self.d_feature_encode = d_feature_encode
         self.d_temporal_decoder_hidden = d_temporal_decoder_hidden
         self.dropout = dropout
+        self.d_decoder_output = d_decoder_output
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
 
@@ -177,11 +197,15 @@ class TiDE(BaseNNImputer):
             d_feature_encode=self.d_feature_encode,
             d_temporal_decoder_hidden=self.d_temporal_decoder_hidden,
             dropout=self.dropout,
+            d_decoder_output=self.d_decoder_output,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

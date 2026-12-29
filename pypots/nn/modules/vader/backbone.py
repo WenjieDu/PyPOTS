@@ -54,7 +54,7 @@ class BackboneVaDER(nn.Module):
         self.alpha = alpha
 
         # building model components
-        self.implicit_imputation_layer = ImplicitImputation(d_input)
+        self.implicit_imputation_layer = ImplicitImputation(n_steps, d_input)
         self.encoder = PeepholeLSTMCell(d_input, d_rnn_hidden)
         self.decoder = PeepholeLSTMCell(d_input, d_rnn_hidden)
         self.ae_encode_layers = nn.Sequential(nn.Linear(d_rnn_hidden, d_rnn_hidden), nn.Softplus())

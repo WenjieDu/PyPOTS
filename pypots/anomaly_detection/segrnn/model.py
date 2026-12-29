@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.saits.data import DatasetForSAITS
 from ...imputation.segrnn.core import _SegRNN
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -27,6 +28,8 @@ class SegRNN(BaseNNDetector):
     model reconstructs the forecast sequence from these segments and uses a channel-independent strategy with
     optional channel identifiers.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -40,6 +43,8 @@ class SegRNN(BaseNNDetector):
 
     seg_len :
         The segment length for input of RNN.
+        Decision parameter: choose a positive segment length for the time scale of interest that divides n_steps. If the
+        time scale is unclear, compare a few candidates on validation data.
 
     d_model:
         The dimension of RNN cell.
@@ -107,6 +112,23 @@ class SegRNN(BaseNNDetector):
     verbose :
         Whether to print out the training logs during the training process.
 
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns the model parameters from training data.
+
+    channel_mixing : unsupported
+        Each output channel depends on its own input history and observation mask.
+
+    covariate_use : unsupported
+        The model reconstructs every input channel and has no separate covariate input.
+
     """
 
     def __init__(
@@ -131,6 +153,7 @@ class SegRNN(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             anomaly_rate=anomaly_rate,
@@ -167,6 +190,9 @@ class SegRNN(BaseNNDetector):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

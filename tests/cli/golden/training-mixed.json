@@ -1,0 +1,112 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "benchmark",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "task": "imputation",
+    "seed": 2024,
+    "candidates": [
+      {
+        "model": "SAITS",
+        "status": "failed"
+      },
+      {
+        "model": "Mean",
+        "status": "completed",
+        "metrics": {
+          "scores": [
+            {
+              "metric": "mse",
+              "value": 81.77777947319919,
+              "unit": "unknown"
+            },
+            {
+              "metric": "mae",
+              "value": 8.0,
+              "unit": "unknown"
+            }
+          ]
+        }
+      }
+    ],
+    "artifacts": [
+      {
+        "role": "config",
+        "access": "read",
+        "path": {
+          "path": "config.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "config",
+        "access": "written",
+        "path": {
+          "path": "run/Mean/config.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "model": "Mean"
+      },
+      {
+        "role": "predictions",
+        "access": "written",
+        "path": {
+          "path": "run/Mean/predictions.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "model": "Mean"
+      },
+      {
+        "role": "metrics",
+        "access": "written",
+        "path": {
+          "path": "run/Mean/metrics.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true,
+        "model": "Mean"
+      },
+      {
+        "role": "failure",
+        "access": "written",
+        "path": {
+          "path": "run/failures.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "result",
+        "access": "written",
+        "path": {
+          "path": "run/results.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Candidate SAITS failed. Inspect its configuration and failures.json before retrying.",
+      "target": "SAITS"
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

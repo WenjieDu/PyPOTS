@@ -34,6 +34,10 @@ class _SAITS(ModelCore):
         validation_metric: Criterion,
     ):
         super().__init__()
+        if diagonal_attention_mask and n_steps < 2:
+            raise ValueError(
+                "With diagonal_attention_mask each step attends to the other steps: n_steps must be at least 2."
+            )
         self.n_layers = n_layers
         self.n_steps = n_steps
         self.diagonal_attention_mask = diagonal_attention_mask
@@ -64,12 +68,18 @@ class _SAITS(ModelCore):
         self,
         inputs: dict,
         calc_criterion: bool = False,
-        diagonal_attention_mask: bool = True,
+        diagonal_attention_mask: bool | None = None,
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        # determine the attention mask
-        if (self.training and self.diagonal_attention_mask) or ((not self.training) and diagonal_attention_mask):
+        # determine the attention mask; the argument can change it for inference only
+        if self.training or diagonal_attention_mask is None:
+            diagonal_attention_mask = self.diagonal_attention_mask
+        if diagonal_attention_mask:
+            if self.n_steps < 2:
+                raise ValueError(
+                    "With diagonal_attention_mask each step attends to the other steps: n_steps must be at least 2."
+                )
             diagonal_attention_mask = (1 - torch.eye(self.n_steps)).to(X.device)
             # then broadcast on the batch axis
             diagonal_attention_mask = diagonal_attention_mask.unsqueeze(0)

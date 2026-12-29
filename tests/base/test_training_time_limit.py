@@ -7,7 +7,7 @@ Test cases for the training_time_limit option of neural-network models.
 
 import importlib
 import inspect
-import pkgutil
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -19,15 +19,18 @@ from pypots.forecasting import DLinear
 
 def _nn_model_classes():
     classes = {}
-    for module in pkgutil.walk_packages(pypots.__path__, "pypots."):
-        if not module.name.endswith(".model") or ".template." in module.name:
+    root = Path(pypots.__file__).parent
+    for path in sorted(root.rglob("model.py")):
+        parts = path.relative_to(root).parts
+        if "template" in parts or any(part.endswith("_indev") for part in parts):  # skip templates and WIP modules
             continue
+        name = ".".join(("pypots", *parts[:-1], "model"))
         try:
-            imported = importlib.import_module(module.name)
+            imported = importlib.import_module(name)
         except ImportError:  # optional dependencies
             continue
         for _, cls in inspect.getmembers(imported, inspect.isclass):
-            if issubclass(cls, BaseNNModel) and not inspect.isabstract(cls) and cls.__module__ == module.name:
+            if issubclass(cls, BaseNNModel) and not inspect.isabstract(cls) and cls.__module__ == name:
                 classes[f"{cls.__module__}.{cls.__name__}"] = cls
     return classes
 
@@ -85,6 +88,17 @@ def test_no_limit_by_default():
     model = _model()
     model.fit(_data(), _data(1))
     assert model.training_time_limit is None and not model.training_time_exceeded
+
+
+def test_expired_backtest_budget_does_not_start_an_epoch():
+    model = _model(training_time_limit=1)
+    epochs = []
+    model._backtest_budget_remaining = lambda: 0.0
+    model._epoch_callback = epochs.append
+    with pytest.raises(ValueError):
+        model.fit(_data(), _data(1))
+    assert epochs == []
+    assert model.training_time_exceeded
 
 
 @pytest.mark.parametrize("value", [0, -5, 1.5, True, "10"])

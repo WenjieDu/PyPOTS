@@ -22,6 +22,8 @@ class ModernTCN(BaseNNForecaster):
     kernel depthwise convolutions model temporal dependence. Separate grouped convolutional feed-forward components
     learn within-variable and cross-variable representations, which are used by task-specific heads.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -41,47 +43,71 @@ class ModernTCN(BaseNNForecaster):
 
     patch_size :
         The size of the patch for the patching mechanism.
+        Decision parameter: choose a patch width for the target resolution that is at least the stride. If the time
+        scale is unclear, compare a few candidates on validation data.
 
     patch_stride :
         The stride for the patching mechanism.
+        Decision parameter: choose the patch spacing for the target resolution, at most both patch_size and n_steps. If
+        the time scale is unclear, compare a few candidates on validation data.
 
     downsampling_ratio :
         The downsampling ratio for the downsampling mechanism.
         Must be int, because it is also used as kernel size and stride of convolution modules in ModernTCN.
+        Decision parameter: choose a stage stride that produces the desired temporal resolution and leaves enough
+        patches per stage. Fix this setting before hyperparameter search.
 
     ffn_ratio :
         The ratio for the feed-forward neural network in the model.
         Must be int.
+        Suggested tuning range: 2 to 8 (linear).
 
     num_blocks :
         The number of blocks for the model. It should be a list of integers.
+        Suggested tuning range: 1 to 3 per stage (linear). Supply one value per stage.
 
     large_size :
         The size of the large kernel. It should be a list of odd integers.
+        Suggested tuning range: 7 to 31 per stage (linear). Use odd sizes at least as large as the paired small kernels.
 
     small_size :
         The size of the small kernel. It should be a list of odd integers.
+        Suggested tuning range: 3 to 9 per stage (linear). Use odd sizes no larger than the corresponding large kernel.
 
     dims :
         The dimensions for the model. It should be a list of integers.
+        Suggested tuning range: 16 to 128 per stage (log). Supply one positive width per stage.
 
     small_kernel_merged :
         Whether the small kernel is merged.
+        Decision parameter: choose True when the model should start with the single merged kernel, such as for a fused
+        checkpoint. Fix this setting before hyperparameter search.
 
     backbone_dropout :
         The dropout rate for the backbone of the model.
+        Suggested tuning range: 0.0 to 0.3 (linear).
 
     head_dropout :
         The dropout rate for the head of the model.
+        Suggested tuning range: 0.0 to 0.3 (linear).
 
     use_multi_scale :
         Whether to use multi-scale fusing.
+        Decision parameter: choose False when later stages downsample the patches so the head width matches the final
+        stage. Fix this setting before hyperparameter search.
 
     individual :
         Whether to make a linear layer for each variate/channel/feature individually.
+        Decision parameter: choose True when features need separate weights and False when they can share the same
+        transformation. If uncertain, compare fixed alternatives on validation data before searching other settings.
 
     apply_nonstationary_norm :
-        Whether to apply non-stationary normalization.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The paper normalizes the window (Appendix B.2). Set it to True to follow the authors.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -136,6 +162,24 @@ class ModernTCN(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
+    channel_mixing : supported
+        Block reshapes to [B, D*M, N] before grouped FFN2, which mixes variates within each hidden dimension.
+
+    covariate_use : supported
+        Historical non-target channels can influence leading target channels via FFN2; no future covariate input.
+
+    input_missingness : configurable
+        The input mask affects normalization only with apply_nonstationary_norm=True; otherwise it is ignored.
+
+    target_subset : supported
+        Forecasts every input channel and returns the leading n_pred_features. Put targets first.
+
     """
 
     def __init__(

@@ -61,14 +61,15 @@ class _TOTEM(ModelCore):
 
         if calc_criterion:
             X_ori = inputs["X_ori"]
+            known = missing_mask + inputs["indicating_mask"]  # never-observed points have no truth to learn from
             if self.training:  # if in the training mode (the training stage), return loss result from training_loss
                 # `loss` is always the item for backward propagating to update the model
-                recon_loss = calc_mse(reconstruction, X_ori)
+                recon_loss = calc_mse(reconstruction, X_ori, known)
                 results["vq_loss"] = vq_loss
                 results["recon_loss"] = recon_loss
                 # `loss` is always the item for backward propagating to update the model
                 results["loss"] = recon_loss + vq_loss
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric
-                results["metric"] = calc_mse(reconstruction, X_ori) + vq_loss
+                results["metric"] = calc_mse(reconstruction, X_ori, known) + vq_loss
 
         return results

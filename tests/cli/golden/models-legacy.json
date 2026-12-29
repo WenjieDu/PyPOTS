@@ -1,0 +1,30 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "model inspect",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "legacy": {
+      "model": "DLinear",
+      "package_version": "2.0"
+    },
+    "artifacts": [
+      {
+        "role": "model",
+        "access": "read",
+        "path": {
+          "path": "old.pypots",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ],
+    "checks": []
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

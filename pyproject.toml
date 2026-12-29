@@ -61,6 +61,7 @@ Documentation = "https://docs.pypots.com"
 Download = "https://github.com/WenjieDu/PyPOTS/archive/main.zip"
 
 [tool.setuptools.packages.find]
+include = ["pypots*"]
 exclude = [
     "*template",
     "*README.md",
@@ -68,6 +69,9 @@ exclude = [
     "test*",
     "requirements*",
 ]
+
+[tool.setuptools.package-data]
+"pypots.utils" = ["reasons.json", "reasons.lock.json", "payloads.json", "payloads.lock.json"]
 
 [tool.setuptools.dynamic]
 version = { attr = "pypots.version.__version__" }
@@ -78,6 +82,7 @@ optional-dependencies.dev = { file = "requirements/requirements_dev.txt" }
 [tool.pytest.ini_options]
 markers = [
     "npu: tests that need a real Ascend NPU (skipped elsewhere)",
+    "slow: forecasting recommendation cases with longer CPU sequences",
 ]
 
 [tool.ruff]

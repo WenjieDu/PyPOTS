@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from pypots.forecasting import DLinear
-from pypots.utils.logging import logger, quiet_logging
+from pypots.utils.logging import logger, quiet_logging, silent_logging
 
 
 class _Records(logging.Handler):
@@ -82,3 +82,12 @@ def test_innermost_quiet_context_wins(records):
             logger.info("shown")
     logger.info("after")
     assert records.messages() == ["shown", "after"]
+
+
+def test_models_that_are_only_checked_say_nothing(records):
+    with silent_logging():
+        _model(verbose=True)  # its own scope must not turn the messages on again
+        logger.error("still shown")
+    logger.info("after")
+    assert records.messages() == ["after"]
+    assert records.messages(logging.WARNING) == [] and records.messages(logging.ERROR) == ["still shown"]

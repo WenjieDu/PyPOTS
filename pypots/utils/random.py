@@ -14,6 +14,7 @@ from .logging import logger
 
 # Take the birth year of PyPOTS as the default random seed
 RANDOM_SEED: int = 2022
+_last_seed: int | None = None
 
 
 def set_random_seed(random_seed: int = RANDOM_SEED) -> None:
@@ -25,7 +26,7 @@ def set_random_seed(random_seed: int = RANDOM_SEED) -> None:
         The seed to be set for generating random numbers in PyPOTS.
 
     """
-    globals()["RANDOM_SEED"] = random_seed
+    global RANDOM_SEED, _last_seed
     random.seed(random_seed)
     np.random.seed(random_seed)
     torch.manual_seed(random_seed)
@@ -38,6 +39,7 @@ def set_random_seed(random_seed: int = RANDOM_SEED) -> None:
             torch_npu.npu.manual_seed_all(random_seed)
     except ImportError:
         pass
+    RANDOM_SEED = _last_seed = random_seed
     # torch.backends.cudnn.deterministic = True  # This will slow down the training process.
     logger.info(f"Have set the random seed as {random_seed} for numpy and pytorch.")
 

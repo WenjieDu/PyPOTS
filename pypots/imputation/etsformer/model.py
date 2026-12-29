@@ -10,6 +10,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -26,6 +27,8 @@ class ETSformer(BaseNNImputer):
     The encoder extracts level, growth and seasonal components with exponential smoothing attention and frequency
     attention. The decoder extrapolates the components and combines them to form the forecast.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -36,9 +39,11 @@ class ETSformer(BaseNNImputer):
 
     n_encoder_layers :
         The number of layers in the ETSformer encoder.
+        Suggested tuning range: 1 to 4 (linear). Use the same depth as the decoder to use every layer.
 
     n_decoder_layers :
-        The number of layers in the ETSformer decoder.
+        Unused, kept for compatibility. The decoder forecasts the steps after the window, and this model rebuilds the
+        window from the level, growth and season that the encoder extracts.
 
     d_model :
         The dimension of the model.
@@ -51,6 +56,7 @@ class ETSformer(BaseNNImputer):
 
     top_k :
         Top-K Fourier bases.
+        Suggested tuning range: 1 to 6 (linear). At most (n_steps - 1) // 2 after excluding DC and any Nyquist bin.
 
     dropout :
         The dropout rate for the model.
@@ -114,6 +120,13 @@ class ETSformer(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
     """
 
     def __init__(
@@ -141,6 +154,7 @@ class ETSformer(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -173,7 +187,6 @@ class ETSformer(BaseNNImputer):
             n_steps=self.n_steps,
             n_features=self.n_features,
             n_encoder_layers=self.n_encoder_layers,
-            n_decoder_layers=self.n_decoder_layers,
             d_model=self.d_model,
             n_heads=self.n_heads,
             d_ffn=self.d_ffn,
@@ -184,6 +197,9 @@ class ETSformer(BaseNNImputer):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

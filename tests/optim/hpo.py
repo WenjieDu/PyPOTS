@@ -76,6 +76,35 @@ def test_optimize_saits(tuning_data, use_h5, tmp_path):
     assert best.metric == result.best_metric
 
 
+def test_decision_parameters_can_be_searched(tuning_data):
+    """Decision labels in docstrings are guidance; any constructor parameter may be searched on request."""
+    train_set, val_set = tuning_data
+    result = hpo.optimize(
+        SAITS,
+        task="imputation",
+        train_set=train_set,
+        val_set=val_set,
+        search_space={"diagonal_attention_mask": {"type": "categorical", "choices": [False, True]}},
+        fixed_params={
+            "n_steps": 4,
+            "n_features": 2,
+            "n_layers": 1,
+            "n_heads": 1,
+            "d_k": 4,
+            "d_v": 4,
+            "d_model": 4,
+            "d_ffn": 8,
+            "epochs": 1,
+        },
+        sampler="Grid",
+        n_trials=2,
+        seed=7,
+    )
+    assert "Decision parameter:" in SAITS.__doc__
+    assert {trial.params["diagonal_attention_mask"] for trial in result.trials} == {False, True}
+    assert all(trial.status == "COMPLETE" for trial in result.trials)
+
+
 @pytest.mark.parametrize("sampler", ["TPE", "Random", "CmaEs", "Grid"])
 def test_seed_makes_search_reproducible(tuning_data, sampler):
     if sampler == "CmaEs":
@@ -230,7 +259,8 @@ def test_model_training_time_limit(tuning_data, timeout):
     if timeout is None:
         assert limits == [300, 300]
     else:
-        assert all(0 < limit < timeout for limit in limits)
+        # The clock of Windows may not have moved yet.
+        assert all(0 < limit <= timeout for limit in limits)
 
 
 @pytest.mark.skipif(not hasattr(signal, "setitimer"), reason="requires a POSIX interval timer")
@@ -267,3 +297,10 @@ def test_timeout_interrupts_current_fit(tuning_data, n_trials, expected_states):
     assert [trial.status for trial in result.trials] == expected_states
     assert result.best_metric == result.trials[0].metric
     assert result.model is None
+
+
+@pytest.mark.parametrize("space_option", [{}, {"search_space": {}}, {"search_space": None}])
+def test_optimize_requires_a_nonempty_search_space(tuning_data, space_option):
+    train_set, val_set = tuning_data
+    with pytest.raises(AssertionError, match=r"non-empty 'search_space'.*hyperparameter_tuning\.html"):
+        hpo.optimize("SAITS", task="imputation", train_set=train_set, val_set=val_set, **space_option)

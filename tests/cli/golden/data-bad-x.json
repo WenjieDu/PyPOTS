@@ -1,0 +1,27 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "data split",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {},
+  "diagnostics": [
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Invalid dataset field: X (rank).",
+      "reason": "DATASET_INVALID",
+      "protects": "The command uses valid arrays, split roles, dimensions, target mappings and input bindings.",
+      "fix": "Pass the intended readable dataset to the original input option with the required contract; do not edit a recorded dataset.",
+      "requires_approval": false,
+      "details": {
+        "field": "X",
+        "check": "rank"
+      }
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

@@ -28,6 +28,8 @@ class Koopa(BaseNNImputer):
     separates time-variant and time-invariant components. Stacked predictors encode temporal segments and advance
     them through learned or locally estimated linear operators before decoding the forecasts.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -38,24 +40,33 @@ class Koopa(BaseNNImputer):
 
     n_seg_steps :
         Segment length of time series.
+        Decision parameter: choose the snapshot length for the dynamics time scale, leaving at least two snapshots
+        within the input. If the time scale is unclear, compare a few candidates on validation data.
 
     d_dynamic :
         Latent dimension of koopman embedding.
+        Suggested tuning range: 4 to 32 (log).
 
     d_hidden :
         The dimension of the hidden layers in the model.
+        Suggested tuning range: 16 to 128 (log).
 
     n_hidden_layers :
         The number of hidden layers in the model.
+        Suggested tuning range: 1 to 4 (linear).
 
     n_blocks :
         The number of blocks in the model.
+        Suggested tuning range: 1 to 4 (linear).
 
     multistep :
         Whether to use the multistep approximation for multistep K in the model.
+        Decision parameter: choose True when forecasts should use matrix-power transitions or False for repeated one-
+        step transitions. Fix this setting before hyperparameter search.
 
     alpha :
         spectrum filter ratio
+        Suggested tuning range: 0.05 to 0.5 (linear). Keep enough FFT bins for at least one selected frequency.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -77,6 +88,13 @@ class Koopa(BaseNNImputer):
     training_time_limit :
         The wall-clock training limit in seconds, checked at the end of every epoch. Once reached, training stops
         and the best model so far is kept, like early stopping. Leaving it default as None disables the limit.
+
+    training_loss :
+        Criterion for the observed reconstruction and masked imputation terms of the training objective.
+        Defaults to MAE.
+
+    validation_metric :
+        Criterion applied to the reconstruction at artificially masked validation entries. Defaults to MSE.
 
     optimizer :
         The optimizer for model training.
@@ -108,6 +126,14 @@ class Koopa(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The paper normalizes the window (Appendix B). Set it to True to follow the authors.
     """
 
     def __init__(
@@ -135,6 +161,7 @@ class Koopa(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -165,6 +192,7 @@ class Koopa(BaseNNImputer):
 
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
+        self.apply_nonstationary_norm = apply_nonstationary_norm
 
         # set up the model
         self.model = _Koopa(
@@ -179,6 +207,7 @@ class Koopa(BaseNNImputer):
             alpha=self.alpha,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
+            apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

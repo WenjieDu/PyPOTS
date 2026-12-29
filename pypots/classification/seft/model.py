@@ -23,6 +23,8 @@ class SeFT(BaseNNClassifier):
     contributions to the prediction. The model supports classification of asynchronous measurements and online
     prediction.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -35,30 +37,27 @@ class SeFT(BaseNNClassifier):
         The number of classes in the classification task.
 
     n_layers :
-        The number of Set Attention Block (SAB) layers in the SeFT encoder.
+        The number of hidden layers in the network that encodes each observation, and in the one that classifies.
+        Suggested tuning range: 1 to 5 (linear).
 
     n_heads :
-        The number of attention heads in each SAB and in the PMA pooling layer.
+        The number of attention heads. Each gives its own weighted sum of the encoded observations.
 
     d_model :
-        The dimensionality of the set-function encoder. Must be divisible by
-        ``n_heads`` for the multi-head attention to work correctly.
+        The size of an encoded observation, and of the sum of each head.
+        Suggested tuning range: 32 to 2048 (log).
 
     d_ffn :
-        The hidden dimensionality of the point-wise feed-forward networks
-        inside each SAB and in the PMA layer.
-
-    n_seeds :
-        The number of seed vectors used by the PMA (Pooling by Multi-head
-        Attention) aggregation layer. More seeds capture richer summary
-        statistics at the cost of extra parameters.
+        The size of the hidden layers in both networks.
+        Suggested tuning range: 16 to 512 (log).
 
     dropout :
-        The dropout probability applied inside SAB and PMA layers.
+        The dropout probability in both networks.
 
     max_timescale :
-        The maximum timescale for the sinusoidal time encoding. Larger values
-        allow the model to distinguish time differences over a wider range.
+        The longest scale of the sinusoidal time encoding, in time steps.
+        Decision parameter: choose it to cover the length of the samples.
+        Fix this setting before hyperparameter search.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -113,6 +112,19 @@ class SeFT(BaseNNClassifier):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    attn_dropout :
+        The probability of leaving an observation out of an attention head during training.
+
+    d_time :
+        The size of the time encoding, an even number.
+        Suggested tuning range: 4 to 16 (log).
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
     """
 
     def __init__(
@@ -124,7 +136,6 @@ class SeFT(BaseNNClassifier):
         n_heads: int,
         d_model: int,
         d_ffn: int,
-        n_seeds: int = 4,
         dropout: float = 0.0,
         max_timescale: float = 100.0,
         batch_size: int = 32,
@@ -139,6 +150,8 @@ class SeFT(BaseNNClassifier):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        attn_dropout: float = 0.1,
+        d_time: int = 4,
     ):
         super().__init__(
             n_classes=n_classes,
@@ -161,8 +174,9 @@ class SeFT(BaseNNClassifier):
         self.n_heads = n_heads
         self.d_model = d_model
         self.d_ffn = d_ffn
-        self.n_seeds = n_seeds
         self.dropout = dropout
+        self.attn_dropout = attn_dropout
+        self.d_time = d_time
         self.max_timescale = max_timescale
 
         # set up the model
@@ -174,8 +188,9 @@ class SeFT(BaseNNClassifier):
             n_heads=self.n_heads,
             d_model=self.d_model,
             d_ffn=self.d_ffn,
-            n_seeds=self.n_seeds,
             dropout=self.dropout,
+            attn_dropout=self.attn_dropout,
+            d_time=self.d_time,
             max_timescale=self.max_timescale,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,

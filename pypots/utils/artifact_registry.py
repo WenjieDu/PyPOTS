@@ -43,7 +43,9 @@ def register_model_restorer(task, model_class, *, factory=None, aliases=()):
     if task not in TASKS or not isinstance(model_class, type) or not issubclass(model_class, BaseModel):
         raise ValueError("A supported task and a BaseModel subclass are required.")
     if factory is not None and not callable(factory):
-        raise TypeError("A model factory must be callable.")
+        from .refusals import classified
+
+        raise classified(TypeError("A model factory must be callable."), "INPUT")
     name = model_class.__name__
     aliases = tuple(aliases)
     if (task, name) in _RESTORERS or (task, name) in _ALIASES or _builtin(task, name) is not None:
@@ -154,15 +156,15 @@ def constructor_plan(model_class, config, *, registered=False, construct=False):
         for name, parameter in accepted.items()
         if parameter.default is Parameter.empty and name not in config and name not in _RUNTIME_ARGUMENTS
     ]
-    issues = [("REQUIRED_PARAMETER_MISSING", name, f"The current constructor requires '{name}'.") for name in missing]
+    issues = [("MODEL_PARAMETER_MISSING", name, f"The current constructor requires '{name}'.") for name in missing]
     kwargs = {}
     for name, value in config.items():
         if name in RUNTIME_PARAMETERS:
             issues.append(
-                ("UNSAFE_MODEL_PARAMETER", name, f"Set '{name}' through the local runtime, not the artifact.")
+                ("MODEL_PARAMETER_UNSAFE", name, f"Set '{name}' through the local runtime, not the artifact.")
             )
         elif name not in accepted:
-            issues.append(("UNKNOWN_MODEL_PARAMETER", name, f"The current constructor does not accept '{name}'."))
+            issues.append(("MODEL_PARAMETER_UNKNOWN", name, f"The current constructor does not accept '{name}'."))
         else:
             try:
                 if name in COMPONENT_PARAMETERS:
@@ -170,5 +172,5 @@ def constructor_plan(model_class, config, *, registered=False, construct=False):
                 else:
                     kwargs[name] = normalize_metadata(value) if registered else constructor_value(name, value)
             except (TypeError, ValueError) as error:
-                issues.append(("INVALID_MODEL_PARAMETER", name, str(error)))
+                issues.append(("MODEL_PARAMETER_INVALID", name, str(error)))
     return kwargs, issues

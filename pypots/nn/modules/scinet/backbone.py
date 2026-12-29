@@ -46,9 +46,10 @@ class BackboneSCINet(nn.Module):
         self.pos_enc = pos_enc
         self.single_step_output_One = single_step_output_One
         self.n_decoder_layers = n_decoder_layers
-        assert (
-            self.n_in_steps % (np.power(2, self.n_levels)) == 0
-        )  # evenly divided the input length into two parts. (e.g., 32 -> 16 -> 8 -> 4 for 3 levels)
+        # evenly divided the input length into two parts. (e.g., 32 -> 16 -> 8 -> 4 for 3 levels)
+        assert self.n_in_steps % (np.power(2, self.n_levels)) == 0, (
+            f"Sequence length ({self.n_in_steps}) needs to be divisible by 2 ** n_levels ({2**self.n_levels})"
+        )
 
         self.blocks1 = EncoderTree(
             in_planes=self.n_in_features,

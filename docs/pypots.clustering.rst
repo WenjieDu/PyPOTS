@@ -1,20 +1,33 @@
-pypots.clustering
+pypots.clustering package
 =========================
 
-pypots.clustering.crli
+Subpackages
+-----------
+
+.. toctree::
+   :maxdepth: 4
+
+   pypots.clustering.crli
+   pypots.clustering.template
+   pypots.clustering.vader
+
+Submodules
+----------
+
+pypots.clustering.base module
 -----------------------------
 
-.. automodule:: pypots.clustering.crli
-   :members:
-   :undoc-members:
-   :show-inheritance:
+.. automodule:: pypots.clustering.base
    :inherited-members:
-
-pypots.clustering.vader
-------------------------------
-
-.. automodule:: pypots.clustering.vader
    :members:
-   :undoc-members:
    :show-inheritance:
+   :undoc-members:
+
+Module contents
+---------------
+
+.. automodule:: pypots.clustering
    :inherited-members:
+   :members:
+   :show-inheritance:
+   :undoc-members:

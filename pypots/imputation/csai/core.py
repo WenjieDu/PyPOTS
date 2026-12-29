@@ -124,15 +124,11 @@ class _BCSAI(ModelCore):
         if calc_criterion:
             if self.training:  # if in the training mode (the training stage), return loss result from training_loss
                 # `loss` is always the item for backward propagating to update the model
-                loss = consistency_loss + reconstruction_loss
+                loss = self.consistency_weight * consistency_loss + self.imputation_weight * reconstruction_loss
                 results["loss"] = loss
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric
                 X_ori, indicating_mask = inputs["X_ori"], inputs["indicating_mask"]
                 reconstruction = (results["f_reconstruction"] + results["b_reconstruction"]) / 2
                 results["metric"] = self.validation_metric(reconstruction, X_ori, indicating_mask)
-
-        if not self.training:
-            results["x_ori"] = inputs["X_ori"]
-            results["indicating_mask"] = inputs["indicating_mask"]
 
         return results
