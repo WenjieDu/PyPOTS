@@ -95,5 +95,18 @@ def test_tensor_median_matches_numpy_for_an_even_count():
     np.testing.assert_array_equal(from_tensor.numpy(), from_numpy)
 
 
+@pytest.mark.parametrize("array", [np.asarray, torch.as_tensor])
+def test_half_precision_median(array):
+    # The first feature has two observations and the second has three.
+    X = np.array([[[np.nan, np.nan], [40000, -40000], [48000, -48000], [np.nan, -56000]]], dtype=np.float16)
+    expected = X.copy()
+    expected[0, 0] = [44000, -48000]
+    expected[0, 3, 0] = 44000
+    X = array(X)
+    actual = Median().predict({"X": X})["imputation"]
+    assert actual.dtype == X.dtype
+    np.testing.assert_array_equal(actual, expected)
+
+
 if __name__ == "__main__":
     unittest.main()

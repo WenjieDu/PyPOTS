@@ -66,7 +66,9 @@ class Mean(BaseImputer):
 
         if isinstance(X, np.ndarray):
             X_imputed_reshaped = np.copy(X).reshape(-1, n_features)
-            mean_values = np.nanmean(X_imputed_reshaped, axis=0)
+            # The sum can overflow float16 even when the mean is representable.
+            dtype = np.float32 if X.dtype == np.float16 else None
+            mean_values = np.nanmean(X_imputed_reshaped, axis=0, dtype=dtype)
             # Use 0.0 as fallback for features where all values are NaN
             mean_values = np.nan_to_num(mean_values, nan=0.0)
             for i, v in enumerate(mean_values):
@@ -74,7 +76,8 @@ class Mean(BaseImputer):
             imputed_data = X_imputed_reshaped.reshape(n_samples, n_steps, n_features)
         elif isinstance(X, torch.Tensor):
             X_imputed_reshaped = torch.clone(X).reshape(-1, n_features)
-            mean_values = torch.nanmean(X_imputed_reshaped, dim=0)
+            dtype = torch.float32 if X.dtype == torch.float16 else None
+            mean_values = torch.nanmean(X_imputed_reshaped, dim=0, dtype=dtype).to(X.dtype)
             # Use 0.0 as fallback for features where all values are NaN
             mean_values = torch.nan_to_num(mean_values, nan=0.0)
             nan_mask = torch.isnan(X_imputed_reshaped)
