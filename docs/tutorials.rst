@@ -96,6 +96,18 @@ Elsewhere the deadline is checked at fit boundaries, with model training
 time limits applied where supported. Model imports and native operations can
 delay deadline checks.
 
+To use Optuna's percentile pruning rule, pass
+``pruner={"name": "PercentilePruner", "percentile": 25.0}`` to
+``hpo.optimize()``. The percentile is required and ranges from 0 to 100
+inclusive. The equivalent YAML configuration for ``pypots-cli hpo`` is
+
+.. code-block:: yaml
+
+   tuner:
+     pruner:
+       name: PercentilePruner
+       percentile: 25.0
+
 The former ``pypots-cli tune`` command remains available as a deprecated alias.
 
 Probe fixed TS2Vec representations

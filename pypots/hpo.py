@@ -7,6 +7,7 @@ import math
 import signal
 from contextlib import contextmanager
 from dataclasses import dataclass
+from numbers import Real
 from os import PathLike, fspath
 from threading import current_thread, main_thread
 from time import monotonic
@@ -113,26 +114,22 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None):
     return sampler_cls()
 
 
-def _create_pruner(pruner_name: str):
-    """Create an Optuna pruner instance from its config name.
-
-    Parameters
-    ----------
-    pruner_name : str
-        Pruner name as specified in the config file (e.g. "MedianPruner").
-
-    Returns
-    -------
-    pruner :
-        An Optuna pruner instance.
-    """
+def _create_pruner(pruner: str | dict):
+    """Create a supported Optuna pruner from its name or a configuration dictionary."""
     import optuna
 
-    assert pruner_name in _PRUNER_MAPPING, (
-        f"Unknown pruner '{pruner_name}'. Supported pruners: {list(_PRUNER_MAPPING.keys())}"
-    )
-    cls_name = _PRUNER_MAPPING[pruner_name]
-    return getattr(optuna.pruners, cls_name)()
+    kwargs = dict(pruner) if isinstance(pruner, dict) else {"name": pruner}
+    name = kwargs.pop("name", None)
+    if not isinstance(name, str) or name not in _PRUNER_MAPPING:
+        raise ValueError(f"Unknown pruner '{name}'. Supported pruners: {list(_PRUNER_MAPPING)}")
+    if name == "PercentilePruner":
+        percentile = kwargs.get("percentile")
+        if isinstance(percentile, bool) or not isinstance(percentile, Real) or not 0 <= percentile <= 100:
+            raise ValueError(
+                "PercentilePruner requires a numeric percentile from 0 to 100, "
+                'e.g. {"name": "PercentilePruner", "percentile": 25.0}.'
+            )
+    return getattr(optuna.pruners, _PRUNER_MAPPING[name])(**kwargs)
 
 
 @dataclass
@@ -227,7 +224,7 @@ def optimize(
     n_trials: int = 50,
     timeout: float | None = None,
     sampler: str = "TPE",
-    pruner: str | None = None,
+    pruner: str | dict | None = None,
     fixed_params: dict | None = None,
     device: str | None = "cpu",
     max_epochs: int | None = None,
@@ -260,9 +257,11 @@ def optimize(
         time limit. Model imports and native calls can delay deadline checks.
     sampler : str, default="TPE"
         TPE, Random, CmaEs, or Grid. Grid requires categorical distributions.
-    pruner : str, optional
-        MedianPruner, PercentilePruner, HyperbandPruner, or NopPruner.
-        None uses Optuna's default.
+    pruner : str or dict, optional
+        A supported pruner name (MedianPruner, HyperbandPruner or NopPruner)
+        or a dictionary with ``name`` and Optuna constructor arguments.
+        PercentilePruner requires an explicit percentile in [0, 100], e.g.
+        ``{"name": "PercentilePruner", "percentile": 25.0}``. None uses Optuna's default.
     fixed_params : dict, optional
         Model constructor parameters. Sampled parameters override these.
         Set the model's ``training_time_limit`` to cap each fit in seconds.
@@ -330,7 +329,7 @@ def optimize(
         logger.info(f"Random seed set to {seed}")
 
     study_kwargs = {"direction": direction, "sampler": _create_sampler(sampler, search_space)}
-    if pruner:
+    if pruner is not None:
         study_kwargs["pruner"] = _create_pruner(pruner)
     study = optuna.create_study(**study_kwargs)
     logger.info(
