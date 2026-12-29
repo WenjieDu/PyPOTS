@@ -1614,5 +1614,8 @@
     ["_project_representation", "ValueError", "none", 5],
     ["plot_representation", "ValueError", "none", 1]
   ],
+  "utils/visual/training.py": [
+    ["_training_curves", "ValueError", "none", 3]
+  ],
   "version.py": []
 }
