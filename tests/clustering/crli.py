@@ -178,6 +178,25 @@ class TestCRLI(unittest.TestCase):
             self.assertAlmostEqual(crli.best_loss, epoch_losses.min(), places=5)
             self.assertEqual(crli.best_epoch, epoch_losses.argmin() + 1)
 
+    @pytest.mark.xdist_group(name="clustering-crli")
+    def test_6_univariate_data(self):
+        # the latent matrix of one feature is close to rank-deficient, the gradients must stay finite
+        train_set = {"X": TRAIN_SET["X"][:, :, :1]}
+        for rnn_cell_type in ["GRU", "LSTM"]:
+            crli = CRLI(
+                n_steps=DATA["n_steps"],
+                n_features=1,
+                n_clusters=DATA["n_classes"],
+                n_generator_layers=2,
+                rnn_hidden_size=32,
+                rnn_cell_type=rnn_cell_type,
+                batch_size=len(train_set["X"]) // 2,
+                epochs=1,
+                device=DEVICE,
+            )
+            crli.fit(train_set)
+            self.assertTrue(all(np.isfinite(weight.cpu().numpy()).all() for weight in crli.best_model_dict.values()))
+
 
 if __name__ == "__main__":
     unittest.main()
