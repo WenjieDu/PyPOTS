@@ -173,10 +173,11 @@ class TS2VecEncoder(nn.Module):
                     right=right - n_steps if right > n_steps else 0,
                     dim=1,
                 )
+                valid_length = min(sliding_length, n_steps - i)
                 out = self._eval_with_pooling(
                     x_sliding,
                     mask,
-                    slicing=slice(sliding_padding, sliding_padding + sliding_length),
+                    slicing=slice(sliding_padding, sliding_padding + valid_length),
                     encoding_window=encoding_window,
                 )
                 reprs.append(out)
@@ -186,7 +187,7 @@ class TS2VecEncoder(nn.Module):
                 reprs = F.max_pool1d(
                     reprs.transpose(1, 2).contiguous(),
                     kernel_size=reprs.size(1),
-                ).squeeze(1)
+                ).squeeze(-1)
         else:
             reprs = self._eval_with_pooling(x, mask, encoding_window=encoding_window)
             if encoding_window == "full_series":
