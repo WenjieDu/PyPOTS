@@ -1,4 +1,912 @@
 {
-  "released": null,
-  "reasons": {}
+  "reasons": {
+    "ARTIFACT_DIGEST_MISMATCH": {
+      "category": "INPUT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "ARTIFACT_DIGEST_MISSING": {
+      "category": "INPUT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "ARTIFACT_FORMAT_LEGACY": {
+      "category": "INPUT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "ARTIFACT_FORMAT_UNSUPPORTED": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "ARTIFACT_METADATA_INVALID": {
+      "category": "INPUT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "ARTIFACT_PAYLOAD_INVALID": {
+      "category": "INPUT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "BACKTEST_RECORD_INVALID": {
+      "category": "STATE",
+      "details": {
+        "properties": {
+          "check": {
+            "enum": [
+              "manifest",
+              "run_identity",
+              "sample_plan",
+              "progress",
+              "selection",
+              "test_ledger",
+              "test_receipt",
+              "estimate",
+              "binding"
+            ],
+            "type": "string"
+          },
+          "record": {
+            "enum": [
+              "manifest.json",
+              "run.json",
+              "plan.json",
+              "progress.jsonl",
+              "selection.json",
+              "test.json",
+              "estimate.json"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "record",
+          "check"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "BOOTSTRAP_DECLARATION_INVALID": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "actual": {
+            "type": "integer"
+          },
+          "check": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "check"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "CANDIDATE_OVERRIDE_INVALID": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "candidate": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "field": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "CANDIDATE_UNSUPPORTED": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "model": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "model"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "CONFIGURATION_INVALID": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "check": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "field": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "check"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "DATASET_INVALID": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "actual": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "check": {
+            "known": [
+              "format",
+              "split_role",
+              "rank",
+              "dtype",
+              "window_count",
+              "mask",
+              "feature_width",
+              "horizon",
+              "binding",
+              "sample_steps"
+            ],
+            "maxLength": 80,
+            "type": "string"
+          },
+          "expected": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "field": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "required": [
+          "check"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "DATA_STATISTIC_INVALID": {
+      "category": "INPUT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "DEPENDENCY_MISSING": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "dependency": {
+            "type": "string"
+          },
+          "saved_version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "DEPENDENCY_VERSION_CHANGED": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "current_version": {
+            "type": "string"
+          },
+          "dependency": {
+            "type": "string"
+          },
+          "saved_version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "EVALUATION_TRUTH_MISSING": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "task"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "EXTERNAL_WEIGHTS_REQUIRED": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "sources": {
+            "type": "array"
+          },
+          "sources_total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "FILE_INACCESSIBLE": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "HOLDOUT_DECLARATION_INVALID": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "allowed": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_COMPUTATION_CHANGED": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "parameter": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_IDENTITY_MISSING": {
+      "category": "INPUT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_NAME_CHANGED": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "recorded": {
+            "type": "string"
+          },
+          "registered": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_NAME_UNKNOWN": {
+      "category": "INPUT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_NOT_REGISTERED": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "task": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_PARAMETER_INVALID": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "check": {
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ],
+            "type": "string"
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_PARAMETER_MISSING": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "check": {
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ],
+            "type": "string"
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_PARAMETER_UNKNOWN": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "check": {
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ],
+            "type": "string"
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_PARAMETER_UNSAFE": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "check": {
+            "enum": [
+              "required",
+              "accepted",
+              "value",
+              "runtime_only"
+            ],
+            "type": "string"
+          },
+          "installed_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "parameter": {
+            "type": "string"
+          },
+          "recorded_version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "MODEL_RESTORATION_UNSUPPORTED": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "limit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unavailable_parameters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "unavailable_parameters_total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "OUTPUT_OCCUPIED": {
+      "category": "STATE",
+      "details": {
+        "properties": {
+          "path": {
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "OUTPUT_PATH_UNSAFE": {
+      "category": "STATE",
+      "details": {
+        "properties": {
+          "path": {
+            "maxLength": 512,
+            "type": "string"
+          },
+          "protected_path": {
+            "maxLength": 512,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "PLAN_INPUT_MISMATCH": {
+      "category": "USAGE",
+      "details": {
+        "properties": {
+          "options": {
+            "items": {
+              "maxLength": 40,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "options_total": {
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "PLAN_OVERRIDE_MISMATCH": {
+      "category": "STATE",
+      "details": {
+        "properties": {
+          "check": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "field": {
+            "maxLength": 128,
+            "type": "string"
+          },
+          "option": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "PREDICTION_BINDING_MISMATCH": {
+      "category": "STATE",
+      "details": {
+        "properties": {
+          "field": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "PREDICTION_OPTIONS_INVALID": {
+      "category": "USAGE",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "REPORT_MISMATCH": {
+      "category": "STATE",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "RUN_RESUME_MISMATCH": {
+      "category": "STATE",
+      "details": {
+        "properties": {
+          "field": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "SPLIT_OPTIONS_INVALID": {
+      "category": "USAGE",
+      "details": {
+        "properties": {
+          "allowed": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "maximum": {
+            "type": "number"
+          },
+          "minimum": {
+            "type": "number"
+          },
+          "option": {
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "required": [
+          "option"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "SPLIT_POLICY_UNSUPPORTED": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "boundary": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "operation": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "policy": {
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "SPLIT_SUPPORT_TOO_SHORT": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "unit": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "TEST_ALREADY_USED": {
+      "category": "STATE",
+      "details": {
+        "properties": {
+          "path": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "test_access": {
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "test_access"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "TEST_ATTEMPT_OPTIONS_INVALID": {
+      "category": "USAGE",
+      "details": {
+        "properties": {
+          "options": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "type": "array"
+          },
+          "options_total": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "options",
+          "options_total"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "TEST_LABELS_MISSING": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "mode": {
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "TEST_RUNTIME_MISMATCH": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "dependency": {
+            "maxLength": 80,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "TEST_SETTINGS_MISMATCH": {
+      "category": "STATE",
+      "details": {
+        "properties": {
+          "actual": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "expected": {
+            "maxLength": 256,
+            "type": "string"
+          },
+          "field": {
+            "maxLength": 256,
+            "type": "string"
+          }
+        },
+        "required": [
+          "field"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "TRAINING_DECLARATION_INVALID": {
+      "category": "INPUT",
+      "details": {
+        "properties": {
+          "actual_number": {
+            "type": "number"
+          },
+          "check": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "minimum": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "field",
+          "check"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "TRAINING_DEVICE_MISSING": {
+      "category": "ENVIRONMENT",
+      "details": {
+        "properties": {
+          "device": {
+            "maxLength": 64,
+            "type": "string"
+          }
+        },
+        "required": [
+          "device"
+        ],
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "VALIDATION_PREDICTIONS_MISSING": {
+      "category": "INPUT",
+      "details": {
+        "properties": {},
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    },
+    "WORKFLOW_OCCUPIED": {
+      "category": "STATE",
+      "details": {
+        "properties": {
+          "workflow": {
+            "maxLength": 128,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "form": "diagnostic",
+      "retired": false
+    }
+  },
+  "released": "2.2"
 }

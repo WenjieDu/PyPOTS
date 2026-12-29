@@ -10,7 +10,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -28,7 +28,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -46,7 +46,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -70,7 +70,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -98,7 +98,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/released_models.py",
       "origin": "pypots-cli",
       "groups": [
@@ -127,7 +127,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -152,7 +152,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -183,7 +183,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -226,7 +226,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -275,7 +275,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -324,7 +324,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -373,7 +373,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -407,7 +407,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -441,7 +441,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -472,7 +472,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -503,7 +503,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -527,7 +527,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -545,7 +545,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -567,7 +567,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/model_artifact.py",
       "origin": "pypots-cli",
       "groups": [
@@ -605,7 +605,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/workflows/data_operations/benchmarks.py",
       "fix_variants": {
@@ -638,7 +638,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/data/saving/h5.py",
       "fix_variants": {
@@ -671,7 +671,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/sample_backtest/candidates.py",
       "fix_variants": {
@@ -708,7 +708,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/data/prepare.py",
       "fix_variants": {
@@ -737,7 +737,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/data/saving/h5.py",
       "fix_variants": {
@@ -771,7 +771,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/anomaly_detection/backtest/run.py",
       "fix_variants": {
@@ -800,7 +800,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/backtest/anomaly.py",
       "fix_variants": {
@@ -830,7 +830,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/sample_backtest/heldout.py",
       "fix_variants": {
@@ -854,7 +854,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/workflows/prediction.py",
       "fix_variants": {
@@ -905,7 +905,7 @@
           "option"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/data/prepare.py",
       "fix_variants": {
@@ -940,7 +940,7 @@
           "task"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/workflows/evaluation/classification.py",
       "fix_variants": {
@@ -974,7 +974,7 @@
           "field"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/imputation/backtest/holdout.py",
       "fix_variants": {
@@ -1020,7 +1020,7 @@
           "check"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/forecasting/backtest/heldout.py",
       "fix_variants": {
@@ -1058,7 +1058,7 @@
           "check"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/forecasting/backtest/selection.py",
       "origin": "pypots-cli",
       "groups": [
@@ -1104,7 +1104,7 @@
           "test_access"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/forecasting/backtest/attempts.py",
       "fix_variants": {
         "choice": {
@@ -1143,7 +1143,7 @@
           "options_total"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/cli/backtest/options.py",
       "fix_variants": {
         "recover": {
@@ -1175,7 +1175,7 @@
           "mode"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/anomaly_detection/backtest/heldout.py",
       "fix_variants": {
         "choice": {
@@ -1215,7 +1215,7 @@
           "field"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/imputation/backtest/heldout.py",
       "fix_variants": {
         "recover": {
@@ -1243,7 +1243,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/forecasting/backtest/artifacts.py",
       "fix_variants": {
@@ -1299,7 +1299,7 @@
           "check"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/workflows/recommendation.py",
       "fix_variants": {
@@ -1346,7 +1346,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/data/prepare.py",
       "fix_variants": {
@@ -1383,7 +1383,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/workflows/data_operations/partitioning.py",
       "fix_variants": {
@@ -1420,7 +1420,7 @@
           "check"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/workflows/configuration.py",
       "fix_variants": {
@@ -1470,7 +1470,7 @@
           }
         }
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/forecasting/backtest/baselines.py",
       "retired": false,
       "fix_variants": {
@@ -1524,7 +1524,7 @@
           "check"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/backtest/payloads.py",
       "fix_variants": {
@@ -1553,7 +1553,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "retired": false,
       "module": "pypots/cli/workflows/data_operations/description.py",
       "fix_variants": {}
@@ -1575,7 +1575,7 @@
           "model"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/refusals.py",
       "origin": "pypots-cli",
       "groups": [
@@ -1599,7 +1599,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/utils/_model_registry.py",
       "retired": false,
       "fix_variants": {
@@ -1623,7 +1623,7 @@
         "type": "object",
         "properties": {}
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/sample_backtest/run.py",
       "retired": false,
       "fix_variants": {
@@ -1655,7 +1655,7 @@
           "device"
         ]
       },
-      "since": "unreleased",
+      "since": "2.2",
       "module": "pypots/forecasting/backtest/candidates.py",
       "origin": "pypots-cli",
       "groups": [
