@@ -16,6 +16,7 @@ class PlotArtistChecks:
         fig, ax = plt.subplots()
         ax.grid(False, axis="x")
         ax.grid(True, axis="y")
+        ax.margins(x=0.2)
         before = plt.rcParams.copy()
         assert visual.plot_representation(points, ax=ax) is fig
         np.testing.assert_array_equal(ax.collections[0].get_offsets(), points)
@@ -23,6 +24,7 @@ class PlotArtistChecks:
         assert ax.get_aspect() == "auto"
         assert not any(line.get_visible() for line in ax.get_xgridlines())
         assert all(line.get_visible() for line in ax.get_ygridlines())
+        assert ax.margins()[0] == 0.2
         assert not fig.legends
         assert plt.rcParams.copy() == before
 
@@ -316,8 +318,10 @@ class PlotArtistChecks:
         study = example_study(24)
         expected = get_param_importances(study, evaluator=FanovaImportanceEvaluator(seed=7))
         fig, ax = plt.subplots()
+        ax.grid(False)
         before = plt.rcParams.copy()
         assert visual.plot_hpo_param_importances(study, seed=7, ax=ax) is fig
+        assert not any(line.get_visible() for line in ax.get_xgridlines() + ax.get_ygridlines())
         assert [label.get_text() for label in ax.get_yticklabels()] == list(reversed(expected))
         np.testing.assert_allclose([bar.get_width() for bar in ax.patches], list(reversed(expected.values())))
         assert plt.rcParams.copy() == before
@@ -335,6 +339,7 @@ class PlotArtistChecks:
         study.add_trial(create_trial(value=np.inf))
 
         ax = visual.plot_hpo_param_importances(study).axes[0]
+        assert all(line.get_visible() for line in ax.get_xgridlines())
         assert [label.get_text() for label in ax.get_yticklabels()] == ["width"]
         assert ax.patches[0].get_width() == pytest.approx(1.0)
         assert len(study.trials) == 3
