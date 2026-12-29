@@ -103,6 +103,11 @@ class Optimizer(ABC):
         """
         self.torch_optimizer.step(closure)
 
+    def finish_epoch(self) -> None:
+        """Moves the learning rate scheduler, if there is one, to the next epoch.
+
+        The schedules are defined in epochs, so training loops call this method once after the batches of each epoch.
+        """
         if self.lr_scheduler is not None:
             self.lr_scheduler.step()
 

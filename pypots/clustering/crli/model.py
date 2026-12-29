@@ -289,6 +289,8 @@ class CRLI(BaseNNClusterer):
                             epoch_batches_G.append(torch.stack(step_train_loss_G_collector))
                             epoch_batches_D.append(torch.stack(step_train_loss_D_collector))
                             record.step({})
+                    self.G_optimizer.finish_epoch()
+                    self.D_optimizer.finish_epoch()
 
                     epoch_val_loss_G_collector = []
                     if val_dataloader is not None:
