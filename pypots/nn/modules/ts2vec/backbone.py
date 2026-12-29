@@ -80,8 +80,16 @@ class TS2VecEncoder(nn.Module):
 
         return x
 
-    def _eval_with_pooling(self, x, mask=None, slicing=None, encoding_window=None):
+    def _eval_with_pooling(self, x, mask=None, slicing=None, encoding_window=None, padding=(0, 0)):
         out = self.forward(x, mask)
+        if isinstance(encoding_window, int) or encoding_window == "multiscale":
+            # Exclude synthetic padding from local maxima while keeping real context and the same number of scales.
+            pad_left, pad_right = padding
+            if pad_left:
+                out[:, :pad_left] = -torch.inf
+            if pad_right:
+                out[:, -pad_right:] = -torch.inf
+
         if encoding_window == "full_series":
             if slicing is not None:
                 out = out[:, slicing]
@@ -167,10 +175,12 @@ class TS2VecEncoder(nn.Module):
             for i in range(0, n_steps, sliding_length):
                 left = i - sliding_padding
                 right = i + sliding_length + (sliding_padding if not causal else 0)
+                pad_left = max(-left, 0)
+                pad_right = max(right - n_steps, 0)
                 x_sliding = torch_pad_nan(
                     x[:, max(left, 0) : min(right, n_steps)],
-                    left=-left if left < 0 else 0,
-                    right=right - n_steps if right > n_steps else 0,
+                    left=pad_left,
+                    right=pad_right,
                     dim=1,
                 )
                 valid_length = min(sliding_length, n_steps - i)
@@ -179,6 +189,7 @@ class TS2VecEncoder(nn.Module):
                     mask,
                     slicing=slice(sliding_padding, sliding_padding + valid_length),
                     encoding_window=encoding_window,
+                    padding=(pad_left, pad_right),
                 )
                 reprs.append(out)
 
