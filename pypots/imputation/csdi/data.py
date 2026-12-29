@@ -179,7 +179,7 @@ class DatasetForCSDI(BaseDataset):
             if self.target_strategy == "random":
                 cond_mask = self.get_rand_mask(observed_mask)
             else:
-                if "for_pattern_mask" in self.data:
+                if "for_pattern_mask" in self.file_handle:
                     for_pattern_mask = torch.from_numpy(self.file_handle["for_pattern_mask"][idx]).to(torch.float32)
                 else:
                     previous_sample = torch.from_numpy(self.file_handle["X"][idx - 1]).to(torch.float32)
