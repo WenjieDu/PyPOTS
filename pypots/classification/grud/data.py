@@ -130,7 +130,7 @@ class DatasetForGRUD(BaseDataset):
 
         X = torch.from_numpy(self.file_handle["X"][idx]).to(torch.float32)
         missing_mask = (~torch.isnan(X)).to(torch.float32)
-        X_filledLOCF = locf_torch(X.unsqueeze(dim=0)).squeeze()
+        X_filledLOCF = locf_torch(X.unsqueeze(dim=0)).squeeze(dim=0)
         X = torch.nan_to_num(X)
         deltas = _parse_delta_torch(missing_mask)
         empirical_mean = torch.sum(missing_mask * X, dim=[0]) / torch.sum(missing_mask, dim=[0])
