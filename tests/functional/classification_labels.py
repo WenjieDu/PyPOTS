@@ -52,6 +52,30 @@ def test_default_positive_label_preserves_binary_scores(shape: tuple) -> None:
     assert result["accuracy"] == 0.75
 
 
+@pytest.mark.parametrize("shape", [(5,), (5, 1)])
+@pytest.mark.parametrize("pos_label", [0, 1])
+def test_single_column_probabilities_match_two_columns(shape: tuple, pos_label: int) -> None:
+    targets = np.array([0, 1, 1, 0, 1])
+    probabilities = np.array([0.1, 0.9, 0.2, 0.3, 0.6])
+    two_columns = np.column_stack([1 - probabilities, probabilities])
+
+    result = calc_binary_classification_metrics(probabilities.reshape(shape), targets, pos_label)
+    expected = calc_binary_classification_metrics(two_columns, targets, pos_label)
+
+    assert result.keys() == expected.keys()
+    for key in expected:
+        np.testing.assert_allclose(result[key], expected[key], err_msg=key)
+
+
+def test_single_column_probabilities_near_zero_keep_their_order_for_class_zero() -> None:
+    targets = np.array([0, 1])
+    probabilities = np.array([1e-10, 1e-9], dtype=np.float32)
+
+    result = calc_binary_classification_metrics(probabilities, targets, pos_label=0)
+
+    assert result["roc_auc"] == 1.0
+
+
 @pytest.mark.parametrize("pos_label", [-1, 2, 7])
 def test_precision_recall_f1_selects_a_label_not_an_array_position(pos_label: int) -> None:
     targets = np.array([pos_label, pos_label, 0, 0])
