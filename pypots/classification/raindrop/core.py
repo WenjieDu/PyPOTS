@@ -63,6 +63,8 @@ class _Raindrop(ModelCore):
 
         if static:
             d_final = d_model + n_features
+        elif sensor_wise_mask:
+            d_final = d_model + n_features * d_pe  # each sensor has its own copy of the time encoding
         else:
             d_final = d_model + d_pe
 
@@ -85,7 +87,6 @@ class _Raindrop(ModelCore):
             inputs["lengths"],
         )
         device = X.device
-        batch_size = X.shape[1]
 
         representation, mask = self.backbone(
             X,
@@ -96,15 +97,11 @@ class _Raindrop(ModelCore):
         lengths2 = lengths.unsqueeze(1).to(device)
         mask2 = mask.permute(1, 0).unsqueeze(2).long()
         if self.sensor_wise_mask:
-            output = torch.zeros([batch_size, self.n_features, self.d_ob + 16], device=device)
-            extended_missing_mask = missing_mask.view(-1, batch_size, self.n_features)
-            for se in range(self.n_features):
-                representation = representation.view(-1, batch_size, self.n_features, (self.d_ob + 16))
-                out = representation[:, :, se, :]
-                l_ = torch.sum(extended_missing_mask[:, :, se], dim=0).unsqueeze(1)  # length
-                out_sensor = torch.sum(out * (1 - extended_missing_mask[:, :, se].unsqueeze(-1)), dim=0) / (l_ + 1)
-                output[:, se, :] = out_sensor
-            output = output.view([-1, self.n_features * (self.d_ob + 16)])
+            # average each sensor over the steps at which it is observed
+            representation = representation.reshape(*representation.shape[:-1], missing_mask.shape[-1], -1)
+            observed = missing_mask.permute(1, 0, 2).unsqueeze(-1)
+            output = (representation * observed).sum(dim=0) / (observed.sum(dim=0) + 1)
+            output = output.flatten(start_dim=1)
         elif self.aggregation == "mean":
             output = torch.sum(representation * (1 - mask2), dim=0) / (lengths2 + 1)
         else:

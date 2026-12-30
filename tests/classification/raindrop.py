@@ -8,7 +8,9 @@ Test cases for Raindrop classification model.
 import os
 import unittest
 
+import numpy as np
 import pytest
+import torch
 
 from pypots.classification import Raindrop
 from pypots.nn.functional import calc_binary_classification_metrics
@@ -112,6 +114,52 @@ class TestRaindrop(unittest.TestCase):
             f"Recall: {metrics['recall']}"
         )
         assert metrics["roc_auc"] >= 0.5, "ROC-AUC < 0.5"
+
+    @pytest.mark.xdist_group(name="classification-raindrop")
+    def test_5_sensor_wise_mask(self):
+        raindrop = Raindrop(
+            DATA["n_steps"],
+            DATA["n_features"],
+            DATA["n_classes"],
+            n_layers=1,
+            d_model=DATA["n_features"] * 4,
+            n_heads=2,
+            d_ffn=32,
+            dropout=0,
+            sensor_wise_mask=True,
+            epochs=1,
+            device=DEVICE,
+        )
+        raindrop.fit(TRAIN_SET, VAL_SET)
+        proba = raindrop.predict(TEST_SET)["classification_proba"]
+        assert proba.shape == (len(DATA["test_y"]), DATA["n_classes"])
+        assert np.isfinite(proba).all()
+
+
+def test_sensor_wise_mask_averages_the_observed_steps():
+    n_samples, n_steps, n_features, d_ob, d_pe = 2, 4, 3, 2, 16
+    model = Raindrop(
+        n_steps, n_features, 2, 1, n_features * d_ob, 2, 8, 0, sensor_wise_mask=True, device="cpu"
+    ).model.eval()
+    representation = torch.randn(n_steps, n_samples, n_features * (d_ob + d_pe))
+    model.backbone.forward = lambda *args: (representation, torch.zeros(n_samples, n_steps, dtype=torch.bool))
+    model.mlp_static = torch.nn.Identity()
+    mask = torch.randint(0, 2, (n_samples, n_steps, n_features)).float()
+    mask[0, :, 0] = 0  # a sensor without any observation
+    mask[1, :, 1] = 1  # a sensor without any missing value
+    inputs = {
+        "X": torch.zeros(n_samples, n_steps, n_features),
+        "missing_mask": mask,
+        "static": None,
+        "timestamps": None,
+        "lengths": torch.full((n_samples,), float(n_steps)),
+    }
+    pooled = model(inputs)["logits"].view(n_samples, n_features, d_ob + d_pe)
+    for sample in range(n_samples):
+        for sensor in range(n_features):
+            steps = mask[sample, :, sensor].bool()
+            values = representation[steps, sample].view(-1, n_features, d_ob + d_pe)[:, sensor]
+            torch.testing.assert_close(pooled[sample, sensor], values.sum(0) / (steps.sum() + 1))
 
 
 if __name__ == "__main__":
