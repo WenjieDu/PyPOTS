@@ -13,11 +13,14 @@ import numpy as np
 import torch
 
 from ..base import BaseImputer
-from .core import nanmedian_torch
+from .core import nanmedian_numpy, nanmedian_torch
 
 
 class Median(BaseImputer):
-    """Median value imputation method."""
+    """Median value imputation method.
+
+    See :ref:`hyperparameter-tuning` for common settings.
+    """
 
     def __init__(
         self,
@@ -64,7 +67,7 @@ class Median(BaseImputer):
 
         if isinstance(X, np.ndarray):
             X_imputed_reshaped = np.copy(X).reshape(-1, n_features)
-            median_values = np.nanmedian(X_imputed_reshaped, axis=0)
+            median_values = nanmedian_numpy(X_imputed_reshaped)
             # Use 0.0 as fallback for features where all values are NaN
             median_values = np.nan_to_num(median_values, nan=0.0)
             for i, v in enumerate(median_values):

@@ -13,11 +13,11 @@ from pypots.nn.functional import calc_mse
 def main():
     n_steps = 48
     n_pred_steps = 12
-    n_features = 35
+    n_features = 5
 
     # 1. Generate a random walk time-series dataset
     dataset = preprocess_random_walk(
-        n_steps=n_steps + n_pred_steps, n_features=n_features, n_classes=5, n_samples_each_class=40, missing_rate=0.1
+        n_steps=n_steps + n_pred_steps, n_features=n_features, n_classes=5, n_samples_each_class=20, missing_rate=0.1
     )
 
     # 2. Extract training and test sets

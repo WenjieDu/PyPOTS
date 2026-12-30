@@ -6,6 +6,7 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+from ...nn.functional import nonstationary_denorm, nonstationary_norm
 from ...nn.modules import ModelCore
 from ...nn.modules.loss import Criterion
 from ...nn.modules.patchtst import PatchEmbedding, PatchtstEncoder, PredictionHead
@@ -29,10 +30,13 @@ class _PatchTST(ModelCore):
         attn_dropout: float,
         ORT_weight: float,
         MIT_weight: float,
+        apply_nonstationary_norm: bool,
         training_loss: Criterion,
         validation_metric: Criterion,
     ):
         super().__init__()
+
+        self.apply_nonstationary_norm = apply_nonstationary_norm
 
         n_patches = int((n_steps - patch_size) / patch_stride + 2)  # number of patches
         padding = patch_stride
@@ -66,7 +70,11 @@ class _PatchTST(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        input_X = self.saits_embedding(X, missing_mask)
+        input_X = X
+        if self.apply_nonstationary_norm:
+            input_X, means, stdev = nonstationary_norm(X, missing_mask)
+
+        input_X = self.saits_embedding(input_X, missing_mask)
 
         # do patch  embedding
         enc_out = self.patch_embedding(input_X.permute(0, 2, 1))  # [bz * n_features, n_patches, d_model]
@@ -76,6 +84,9 @@ class _PatchTST(ModelCore):
 
         # project back the original data space
         reconstruction = self.head(enc_out)  # [bz, n_steps, n_features]
+
+        if self.apply_nonstationary_norm:
+            reconstruction = nonstationary_denorm(reconstruction, means, stdev)
 
         imputed_data = missing_mask * X + (1 - missing_mask) * reconstruction
         results = {

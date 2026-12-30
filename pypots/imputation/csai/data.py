@@ -45,7 +45,7 @@ def compute_intervals(data):
                 all_intervals.extend(intervals)
 
         # Compute the median interval for the current variable
-        intervals_list[v] = np.median(all_intervals) if all_intervals else np.nan
+        intervals_list[v] = np.median(all_intervals) if all_intervals else 0.0
 
     return intervals_list
 
@@ -90,7 +90,7 @@ def non_uniform_sample(data, removal_percent, pre_replacement_probabilities=None
         and D is the number of features. Missing values should be indicated with NaNs.
 
     removal_percent : float
-        The percentage of observed values to be removed randomly from the dataset.
+        The fraction of observed values to be removed randomly from the dataset. With 0, all of them are kept.
 
     pre_replacement_probabilities : np.ndarray, optional
         Pre-defined replacement probabilities for each feature. If provided, this will be used to determine
@@ -113,9 +113,11 @@ def non_uniform_sample(data, removal_percent, pre_replacement_probabilities=None
     values = copy.deepcopy(data)
 
     # Generate missing values based on replacement probabilities
-    values, replacement_probabilities = mnar_nonuniform(
-        values, removal_percent, pre_replacement_probabilities, increase_factor
-    )
+    replacement_probabilities = pre_replacement_probabilities
+    if removal_percent:
+        values, replacement_probabilities = mnar_nonuniform(
+            values, removal_percent, pre_replacement_probabilities, increase_factor
+        )
 
     # Generate records and features for each sample
     for i in range(data.shape[0]):
@@ -175,7 +177,8 @@ class DatasetForCSAI(BaseDataset):
 
     return_X_ori :
         Whether to return the original time-series data (`X_ori`) when fetching data samples,
-        useful for evaluation purposes.
+        useful for evaluation purposes. The values missing in `X` but not in `X_ori` are then evaluated,
+        and `removal_percent` is not applied.
 
     return_y :
         Whether to return classification labels in the `__getitem__()` method if they exist in the dataset.
@@ -221,7 +224,8 @@ class DatasetForCSAI(BaseDataset):
             data=data, return_X_ori=return_X_ori, return_X_pred=False, return_y=return_y, file_type=file_type
         )
 
-        self.removal_percent = removal_percent
+        # With X_ori, the values to score are those that the caller held out, and no more are removed.
+        self.removal_percent = 0 if return_X_ori else removal_percent
         self.increase_factor = increase_factor
 
         if not isinstance(self.data, str):
@@ -246,9 +250,6 @@ class DatasetForCSAI(BaseDataset):
             self.forward_missing_mask = self.processed_data["masks"]
             self.backward_X = torch.flip(self.forward_X, dims=[1])
             self.backward_missing_mask = torch.flip(self.forward_missing_mask, dims=[1])
-
-            self.X_ori = self.processed_data["evals"]
-            self.indicating_mask = self.processed_data["eval_masks"]
 
     def _fetch_data_from_array(self, idx: int) -> Iterable:
         """Fetch data from self.X if it is given.
@@ -309,11 +310,7 @@ class DatasetForCSAI(BaseDataset):
         if self.return_y:
             sample.append(self.y[idx].to(torch.long))
 
-        return {
-            "sample": sample,
-            "replacement_probabilities": self.replacement_probabilities,
-            "intervals": self.intervals,
-        }
+        return {"sample": sample}
 
     def _fetch_data_from_file(self, idx: int) -> Iterable:
         raise NotImplementedError(

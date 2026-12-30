@@ -9,7 +9,7 @@ The implementation of GRU-D for the partially-observed time-series imputation ta
 import torch
 from torch.utils.data import DataLoader
 
-from ...nn.functional import gather_listed_dicts
+from ...nn.functional import gather_listed_dicts, normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -25,6 +25,8 @@ class GRUD(BaseNNImputer):
     observed values while elapsed times drive learned decay mechanisms for inputs and hidden states. The recurrent
     representation is used for classification of partially observed multivariate time series.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -35,6 +37,7 @@ class GRUD(BaseNNImputer):
 
     rnn_hidden_size :
         The size of the RNN hidden state.
+        Suggested tuning range: 16 to 128 (log).
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -89,6 +92,13 @@ class GRUD(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
     """
 
     def __init__(
@@ -108,6 +118,7 @@ class GRUD(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -135,6 +146,9 @@ class GRUD(BaseNNImputer):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 
@@ -205,6 +219,8 @@ class GRUD(BaseNNImputer):
     ) -> None:
         # Step 1: wrap the input data with classes Dataset and DataLoader
         train_dataset = DatasetForGRUD(train_set, return_X_ori=False, file_type=file_type)
+        network = self.model.module if isinstance(self.device, list) else self.model
+        network.empirical_mean.copy_(train_dataset.empirical_mean)
         train_dataloader = DataLoader(
             train_dataset,
             batch_size=self.batch_size,
@@ -213,7 +229,9 @@ class GRUD(BaseNNImputer):
         )
         val_dataloader = None
         if val_set is not None:
-            val_dataset = DatasetForGRUD(val_set, return_X_ori=True, file_type=file_type)
+            val_dataset = DatasetForGRUD(
+                val_set, return_X_ori=True, file_type=file_type, empirical_mean=network.empirical_mean
+            )
             val_dataloader = DataLoader(
                 val_dataset,
                 batch_size=self.batch_size,
@@ -235,10 +253,12 @@ class GRUD(BaseNNImputer):
         file_type: str = "hdf5",
     ) -> dict:
         self.model.eval()  # set the model to evaluation mode
+        network = self.model.module if isinstance(self.device, list) else self.model
         test_dataset = DatasetForGRUD(
             test_set,
             return_X_ori=False,
             file_type=file_type,
+            empirical_mean=network.empirical_mean,
         )
         test_dataloader = DataLoader(
             test_dataset,

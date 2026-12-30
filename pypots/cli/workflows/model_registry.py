@@ -1,0 +1,193 @@
+"""Resolve and inspect model and optimizer classes."""
+
+# Created by Wenjie Du <wenjay.du@gmail.com>
+# License: BSD-3-Clause
+
+import inspect
+import os
+import sys
+from importlib import import_module, util
+from types import ModuleType
+
+from pypots.utils.refusals import invalid_overrides, missing_options
+
+# One registry: the library module owns these definitions and the CLI re-exports them.
+from ...utils._model_registry import (  # noqa: F401
+    OPTIMIZER_REGISTRY,
+    SUPPORTED_TASKS,
+    TASK_MODULES,
+    get_model_class,
+    get_optimizer_class,
+    list_available_models,
+    resolve_optimizer,
+)
+
+
+def get_logger():
+    """Lazy-load the PyPOTS logger to avoid triggering heavy imports at module level."""
+    from ...utils.logging import logger
+
+    return logger
+
+
+def resolve_criterion_params(params):
+    """Resolve portable MAE/MSE criterion names without changing object callers."""
+    result = dict(params)
+    for key in ("training_loss", "validation_metric"):
+        if isinstance(result.get(key), str):
+            from ...nn.modules.loss import MAE, MSE
+
+            if result[key] not in ("MAE", "MSE"):
+                raise ValueError(f"Unsupported portable criterion: {result[key]}. Set {key} to MAE or MSE.")
+            result[key] = {"MAE": MAE, "MSE": MSE}[result[key]]
+    return result
+
+
+def filter_model_kwargs(model_class, kwargs, *, strict=False):
+    """Apply the constructor signature used by the CLI training workflows."""
+    signature = inspect.signature(model_class.__init__)
+    if any(parameter.kind == inspect.Parameter.VAR_KEYWORD for parameter in signature.parameters.values()):
+        return kwargs
+    filtered = {key: value for key, value in kwargs.items() if key != "self" and key in signature.parameters}
+    skipped = set(kwargs) - set(filtered)
+    if skipped:
+        if strict:
+            raise invalid_overrides(
+                f"Unknown {model_class.__name__} constructor options: {', '.join(sorted(skipped))}. "
+                "Remove these keys from the model or training configuration.",
+                constructor=True,
+            )
+        get_logger().warning(f"Skipping parameters not accepted by {model_class.__name__}: {skipped}")
+    missing = [
+        key
+        for key, parameter in signature.parameters.items()
+        if key != "self"
+        and key not in filtered
+        and parameter.default is parameter.empty
+        and parameter.kind in (parameter.POSITIONAL_OR_KEYWORD, parameter.KEYWORD_ONLY)
+    ]
+    if strict and missing:
+        raise missing_options(ValueError, model_class.__name__, missing)
+    return filtered
+
+
+def instantiate_candidate(model_class, kwargs):
+    """Construct a candidate with the portable criterion names used by the CLI."""
+    return model_class(**resolve_criterion_params(kwargs))
+
+
+def load_package_from_path(pkg_path: str) -> ModuleType:
+    """Load a package from a given path. Please refer to https://stackoverflow.com/a/50395128"""
+    init_path = os.path.join(pkg_path, "__init__.py")
+    assert os.path.exists(init_path)
+
+    name = os.path.basename(pkg_path)
+    spec = util.spec_from_file_location(name, init_path)
+    module = util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+# ---------------------------------------------------------------------------
+# Supported tasks and their corresponding module paths
+# ---------------------------------------------------------------------------
+
+
+# Optimizer name -> module path mapping
+
+
+TASK_BASES = {  # BaseNN* classes do not inherit the plain task bases, so accept either
+    "imputation": ("pypots.imputation.base", ("BaseImputer", "BaseNNImputer")),
+    "classification": ("pypots.classification.base", ("BaseClassifier", "BaseNNClassifier")),
+    "forecasting": ("pypots.forecasting.base", ("BaseForecaster", "BaseNNForecaster")),
+    "anomaly_detection": ("pypots.anomaly_detection.base", ("BaseDetector", "BaseNNDetector")),
+    "clustering": ("pypots.clustering.base", ("BaseClusterer", "BaseNNClusterer")),
+    "representation": ("pypots.representation.base", ("BaseRepresentor", "BaseNNRepresentor")),
+}
+
+
+def load_user_model_class(reference: str, task: str | None, *, configured_task=False):
+    """Import a user-written model class named ``path/to/file.py:Class`` or ``package.module:Class``.
+
+    This imports and runs the user's code, so the CLI calls it only for an explicit ``--model-class``. The class must
+    subclass the task's PyPOTS base class, so it trains, predicts and saves through the standard machinery.
+    """
+    import hashlib
+    from pathlib import Path
+
+    import click
+
+    if task not in SUPPORTED_TASKS:
+        error = click.UsageError("--model-class requires --task or a task in --config")
+        if configured_task:
+            from pypots.utils.refusals import refusal
+
+            raise refusal(
+                error, "CONFIGURATION_INVALID", variant="correct", details={"field": "task", "check": "supported"}
+            )
+        raise error
+    source, separator, name = reference.rpartition(":")
+    if not separator or not source or not name.isidentifier():
+        raise click.BadParameter("expected FILE.py:Class or package.module:Class", param_hint="--model-class")
+    try:
+        if source.endswith(".py"):
+            path = Path(source).expanduser().resolve()
+            module_name = "pypots_user_model_" + hashlib.sha256(str(path).encode()).hexdigest()[:12]
+            spec = util.spec_from_file_location(module_name, path)
+            if spec is None or spec.loader is None or not path.is_file():
+                raise ImportError(f"no Python file at {path}")
+            module = util.module_from_spec(spec)
+            sys.modules[module_name] = module
+            spec.loader.exec_module(module)
+        else:
+            module = import_module(source)
+    except (ImportError, OSError, SyntaxError) as error:
+        raise click.ClickException(
+            f"could not import {source!r} for --model-class: {error}. Check the source path, imports and syntax."
+        ) from error
+    model_class = getattr(module, name, None)
+    base_module, base_names = TASK_BASES[task]
+    bases = tuple(getattr(import_module(base_module), base_name) for base_name in base_names)
+    if not (inspect.isclass(model_class) and issubclass(model_class, bases)):
+        raise click.ClickException(
+            f"{reference} is not a class derived from {' or '.join(base_names)} for task {task!r}. "
+            f"Set --model-class to an existing subclass for --task {task}."
+        )
+    get_logger().warning(f"‼️ --model-class imports and runs user code from {source}")
+    return model_class
+
+
+def get_model_init_params(task: str, model_name: str) -> dict:
+    """Inspect a model class and return its __init__ parameters with defaults.
+
+    Parameters
+    ----------
+    task : str
+        The task type.
+    model_name : str
+        The model class name.
+
+    Returns
+    -------
+    params : dict
+        A dict mapping parameter names to their info (annotation, default).
+    """
+    model_class = get_model_class(task, model_name)
+    sig = inspect.signature(model_class)
+    params = {}
+    for name, param in sig.parameters.items():
+        if name == "self":
+            continue
+        info = {}
+        if param.annotation != inspect.Parameter.empty:
+            info["type"] = str(param.annotation)
+        if param.default != inspect.Parameter.empty:
+            default = param.default
+            # Convert non-serializable defaults to strings
+            if default is None or isinstance(default, (int, float, str, bool, list, dict)):
+                info["default"] = default
+            else:
+                info["default"] = str(default)
+        params[name] = info
+    return params

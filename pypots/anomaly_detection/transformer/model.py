@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.saits.data import DatasetForSAITS
 from ...imputation.transformer.core import _Transformer
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -29,6 +30,8 @@ class Transformer(BaseNNDetector):
     Transformer is originally proposed by Vaswani et al. in :cite:`vaswani2017Transformer`,
     and gets re-implemented for partially-observed time-series modeling by Du et al. in :cite:`du2023SAITS`.
     Here we adapt it specifically for anomaly detection tasks.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -115,6 +118,12 @@ class Transformer(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print detailed training logs during model training. Default is True.
+
+    apply_nonstationary_norm : bool, optional
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
     """
 
     def __init__(
@@ -144,6 +153,7 @@ class Transformer(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         """
         Initialize the Transformer anomaly detector.
@@ -205,6 +215,9 @@ class Transformer(BaseNNDetector):
         )
 
         # Move model to devices (CPU/GPU)
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         # Print model size
         self._print_model_size()

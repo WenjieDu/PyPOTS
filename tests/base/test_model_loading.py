@@ -2,6 +2,8 @@
 
 # License: BSD-3-Clause
 
+import errno
+import os
 from unittest.mock import patch
 
 import pytest
@@ -27,6 +29,18 @@ class DummyModel(BaseModel):
 
     def predict(self, test_set, file_type: str = "hdf5"):
         raise NotImplementedError
+
+
+def test_reserved_weight_prefix(tmp_path):
+    path = tmp_path / "weights.pypots"
+    extra = {"w": torch.zeros(1)}
+    with pytest.raises(ValueError):
+        save_checkpoint(path, {"model_state_dict": {"__extra__/w": torch.ones(1)}, "extra_tensors": extra})
+    assert not path.exists()
+    save_checkpoint(path, {"model_state_dict": {"w": torch.ones(1)}, "extra_tensors": extra})
+    loaded = load_checkpoint(path)
+    torch.testing.assert_close(loaded["extra_tensors"], extra)
+    torch.testing.assert_close(loaded["model_state_dict"]["w"], torch.ones(1))
 
 
 def test_safe_roundtrip_no_pickle(tmp_path):
@@ -182,6 +196,17 @@ def test_existing_checkpoint_not_overwritten(tmp_path):
     assert path.read_bytes() == original
     model.save(str(path), overwrite=True)
     assert path.read_bytes() != original
+
+
+@pytest.mark.parametrize("links", [True, False])
+def test_a_saved_model_has_the_usual_permissions(tmp_path, links):
+    usual = tmp_path / "usual"
+    usual.touch()
+    path = tmp_path / "shared.pypots"
+    with patch("os.link", wraps=os.link, side_effect=None if links else OSError(errno.EPERM, "no links")):
+        DummyModel().save(str(path))
+    assert path.stat().st_mode == usual.stat().st_mode  # Colleagues can load it, as before 2.2.
+    assert sorted(file.name for file in tmp_path.iterdir()) == ["shared.pypots", "usual"]
 
 
 def test_trusted_cli_legacy_inspection(tmp_path):

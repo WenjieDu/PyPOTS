@@ -75,7 +75,8 @@ class _CRLI(nn.Module):
 
             if self.counter_for_updating_F == 0 or self.counter_for_updating_F % 10 == 0:
                 U, _s, _V = torch.linalg.svd(fcn_latent)
-                self.term_F = U[:, : self.n_clusters]
+                # F is a constant in the loss, as in the official implementation: the SVD gradient can be NaN
+                self.term_F = U[:, : self.n_clusters].detach()
 
             FTHTHF = torch.matmul(torch.matmul(self.term_F.permute(1, 0), HTH), self.term_F)
             l_kmeans = torch.trace(HTH) - torch.trace(FTHTHF)  # k-means loss

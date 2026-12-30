@@ -6,6 +6,7 @@ Data saving utilities with pickle.
 # License: BSD-3-Clause
 
 import pickle
+from contextlib import nullcontext
 
 import pandas as pd
 
@@ -30,10 +31,7 @@ def pickle_dump(data: object, path: str) -> None:
 
     """
     try:
-        # help create the parent dir if not exist
-        create_dir_if_not_exist(extract_parent_dir(path))
-        with open(path, "wb") as f:
-            pickle.dump(data, f, protocol=pickle.HIGHEST_PROTOCOL)
+        _dump(data, path)
         logger.info(f"Successfully saved to {path}")
     except Exception as e:  # noqa: BLE001 - preserve the existing cache I/O failure contract
         logger.error(f"❌ Pickling failed. No cache data saved. Investigate the error below:\n{e}")
@@ -54,13 +52,20 @@ def pickle_load(path: str) -> object:
 
     """
     try:
-        with open(path, "rb") as f:
-            if pd.__version__ >= "2.0.0":
-                data = pd.read_pickle(f)
-            else:
-                data = pickle.load(f)
+        data = _load(path)
     except Exception as e:  # noqa: BLE001 - preserve the existing cache I/O failure contract
         logger.error(f"❌ Loading data failed. Operation aborted. Investigate the error below:\n{e}")
         return None
 
     return data
+
+
+def _dump(data, path, track=None):
+    create_dir_if_not_exist(extract_parent_dir(path))
+    with open(path, "wb") as stream, track(stream, path) if track else nullcontext():
+        pickle.dump(data, stream, protocol=pickle.HIGHEST_PROTOCOL)
+
+
+def _load(path):
+    with open(path, "rb") as stream:
+        return pd.read_pickle(stream) if pd.__version__ >= "2.0.0" else pickle.load(stream)

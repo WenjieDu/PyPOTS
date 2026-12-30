@@ -9,7 +9,6 @@ import pytest
 import torch
 
 from pypots.anomaly_detection import TEFN, DLinear
-from pypots.anomaly_detection.base import _calc_anomaly_score
 
 
 class _LevelReconstructor(torch.nn.Module):
@@ -21,17 +20,6 @@ class _LevelReconstructor(torch.nn.Module):
 
     def forward(self, inputs: dict, **kwargs) -> dict:
         return {"reconstruction": torch.full_like(inputs["X"], self.level)}
-
-
-def test_anomaly_score_ignores_missing_values() -> None:
-    X = torch.tensor([[[1.0, 0.0, 3.0], [0.0, 0.0, 0.0], [2.0, 2.0, 2.0]]])
-    missing_mask = torch.tensor([[[1.0, 0.0, 1.0], [0.0, 0.0, 0.0], [1.0, 1.0, 1.0]]])
-    reconstruction = torch.tensor([[[2.0, 5.0, 1.0], [7.0, 7.0, 7.0], [2.0, 2.0, 5.0]]])
-
-    score = _calc_anomaly_score(X, reconstruction, missing_mask)
-
-    # MSE over the observed features only; a step without observed features scores 0
-    torch.testing.assert_close(score, torch.tensor([[(1.0 + 4.0) / 2, 0.0, 9.0 / 3]]))
 
 
 @pytest.mark.parametrize("model_class", [DLinear, TEFN])

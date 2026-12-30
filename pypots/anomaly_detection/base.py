@@ -18,21 +18,6 @@ from ..nn.modules.loss import Criterion
 from ..utils.logging import logger
 
 
-def _calc_anomaly_score(
-    X: torch.Tensor,
-    reconstruction: torch.Tensor,
-    missing_mask: torch.Tensor,
-) -> torch.Tensor:
-    """Calculate the per-step anomaly score as the reconstruction MSE over the observed features.
-
-    Missing values are filled with zeros in ``X``, so they are left out of the error,
-    as they are in the masked training loss. A step with no observed feature gets a score of 0.
-    """
-    squared_error = torch.square(X - reconstruction) * missing_mask
-    n_observed = torch.clamp(torch.sum(missing_mask, dim=-1), min=1)
-    return torch.sum(squared_error, dim=-1) / n_observed
-
-
 class BaseDetector(BaseModel):
     """Abstract class for all anomaly detection models.
 
@@ -330,6 +315,8 @@ class BaseNNDetector(BaseNNModel):
         self,
         test_set: dict | str,
         file_type: str = "hdf5",
+        return_scores: bool = False,
+        threshold: float | None = None,
         **kwargs,
     ) -> dict:
         """Make predictions for the input data with the trained model.
@@ -347,6 +334,17 @@ class BaseNNDetector(BaseNNModel):
         file_type :
             The type of the given file if test_set is a path string.
 
+        return_scores :
+            Return [sample, time] mean squared reconstruction error over observed,
+            valid features. Unscorable points have NaN scores. This path does not
+            read train_set or calibrate a threshold.
+
+        threshold :
+            Optional finite, nonnegative saved threshold. Return fixed binary
+            decisions, with -1 for unscorable points. Without either option, flag the
+            test scores above the 1 - ``anomaly_rate`` quantile of the training and test
+            scores together; scores equal to it and unscorable points are not flagged.
+
         Returns
         -------
         result_dict :
@@ -354,74 +352,57 @@ class BaseNNDetector(BaseNNModel):
             and latent variables if necessary.
 
         """
-        self.model.eval()  # set the model to evaluation mode
+        if return_scores or threshold is not None:
+            return self._predict_observed_scores(test_set, file_type, threshold, **kwargs)
+        if self.train_set is None:
+            raise ValueError(
+                "The default threshold needs the scores of the training set, which a saved detector does not contain. "
+                "Set the detector's train_set, or call predict with threshold or return_scores=True."
+            )
 
-        # Step 1: wrap the input data with classes Dataset and DataLoader
-        train_dataset = BaseDataset(
-            self.train_set,
-            return_X_ori=False,
-            return_X_pred=False,
-            return_y=False,
-            file_type=file_type,
+        train_scores, test_scores = (
+            self._predict_observed_scores(dataset, file_type, None, **kwargs)["anomaly_score"].reshape(-1)
+            for dataset in (self.train_set, test_set)
         )
-        train_dataloader = DataLoader(
-            train_dataset,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=self.num_workers,
-        )
-        test_dataset = BaseDataset(
-            test_set,
-            return_X_ori=False,
-            return_X_pred=False,
-            return_y=False,
-            file_type=file_type,
-        )
-        test_dataloader = DataLoader(
-            test_dataset,
-            batch_size=self.batch_size,
-            shuffle=False,
-            num_workers=self.num_workers,
-        )
-
-        # Step 2: process the data with the model
-        score_collector = []
-        for idx, data in enumerate(train_dataloader):
-            inputs = self._assemble_input_for_testing(data)
-            with autocast(self._autocast_device_type, enabled=self.amp_enabled):
-                results = self.model(inputs, **kwargs)
-            outputs = results["reconstruction"]
-            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
-            score = score.detach().cpu().numpy()
-            score_collector.append(score)
-
-        attens_energy = np.concatenate(score_collector, axis=0).reshape(-1)
-        train_energy = np.array(attens_energy)
-
-        # find the threshold
-        score_collector = []
-        for idx, data in enumerate(test_dataloader):
-            inputs = self._assemble_input_for_testing(data)
-            with autocast(self._autocast_device_type, enabled=self.amp_enabled):
-                results = self.model(inputs, **kwargs)
-            outputs = results["reconstruction"]
-            # criterion
-            score = _calc_anomaly_score(inputs["X"], outputs, inputs["missing_mask"])
-            score = score.detach().cpu().numpy()
-            score_collector.append(score)
-
-        attens_energy = np.concatenate(score_collector, axis=0).reshape(-1)
-        test_energy = np.array(attens_energy)
-        combined_energy = np.concatenate([train_energy, test_energy], axis=0)
-        threshold = np.percentile(combined_energy, 100 - self.anomaly_rate * 100)
+        threshold = np.nanpercentile(np.concatenate([train_scores, test_scores]), 100 - self.anomaly_rate * 100)
         logger.info(f"Threshold {threshold}")
+        return {"anomaly_detection": (test_scores > threshold).astype(int)}
 
-        anomaly_pred = (test_energy > threshold).astype(int)
+    def _predict_observed_scores(self, test_set, file_type, threshold, **kwargs):
+        """Score observed, valid features without reading training data or calibrating."""
+        from ..data.saving.h5 import load_dict_from_h5
 
-        result_dict = {
-            "anomaly_detection": anomaly_pred,
-        }
-        return result_dict
+        if threshold is not None and (isinstance(threshold, bool) or not np.isfinite(threshold) or threshold < 0):
+            raise ValueError("Fixed anomaly threshold must be finite and nonnegative")
+        source = load_dict_from_h5(test_set) if isinstance(test_set, str) else test_set
+        raw = np.asarray(source["X"], dtype=float)
+        valid = np.asarray(source.get("valid_mask", np.ones_like(raw, dtype=bool)), dtype=bool)
+        if raw.ndim != 3 or valid.shape != raw.shape or not len(raw):
+            raise ValueError("Anomaly input/validity must have matching nonempty [sample,time,feature] shapes")
+        observed = np.isfinite(raw) & valid
+        dataset = BaseDataset(test_set, return_X_ori=False, return_X_pred=False, return_y=False, file_type=file_type)
+        dataloader = DataLoader(dataset, batch_size=self.batch_size, shuffle=False, num_workers=self.num_workers)
+        self.model.eval()
+        outputs = []
+        for data in dataloader:
+            inputs = self._assemble_input_for_testing(data)
+            with autocast(self._autocast_device_type, enabled=self.amp_enabled):
+                result = self.model(inputs, **kwargs)
+            outputs.append(result["reconstruction"].detach().cpu().numpy())
+        reconstruction = np.concatenate(outputs)
+        if reconstruction.shape != raw.shape or not np.isfinite(reconstruction[observed]).all():
+            raise ValueError("Anomaly reconstruction is invalid at observed positions")
+        counts = observed.sum(axis=-1)
+        errors = np.square(np.where(observed, raw - reconstruction, 0)).sum(axis=-1)
+        scores = np.divide(errors, counts, out=np.full(counts.shape, np.nan), where=counts > 0)
+        if not np.isfinite(scores[counts > 0]).all():
+            raise ValueError("Non-finite observed anomaly errors")
+        result = {"anomaly_score": scores, "anomaly_valid_mask": counts > 0, "reconstruction": reconstruction}
+        if threshold is not None:
+            result.update(
+                threshold=float(threshold), anomaly_detection=np.where(counts > 0, scores > threshold, -1).astype(int)
+            )
+        return result
 
     def detect(
         self,

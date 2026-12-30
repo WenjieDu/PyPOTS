@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from pypots.cli.base import safe_print
-from pypots.cli.model import _save_yaml
+from pypots.cli.model import save_yaml
 from pypots.cli.utils import load_config
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
@@ -46,18 +46,21 @@ def _run_cli(*args, encoding):
 
 @pytest.mark.parametrize("encoding", ["cp1252", "gbk", "ascii"])
 def test_data_describe_survives_limited_console_encoding(tmp_path, encoding):
+    # CSV description moved to ai4ts-cli; describe an H5 file at a Unicode path instead.
+    import numpy as np
+
+    from pypots.data.saving.h5 import save_dict_into_h5
+
     unicode_dir = tmp_path / "数据-🚀"
     unicode_dir.mkdir()
-    csv_path = unicode_dir / "样本-✅.csv"
-    csv_path.write_text("a,b,c\n1,2,3\n4,,6\n7,8,9\n", encoding="utf-8")
+    save_dict_into_h5({"X": np.array([[[1.0, 2.0], [np.nan, 4.0]]])}, str(unicode_dir), "样本-✅.h5")
 
-    result = _run_cli("data", "describe", "--input", str(csv_path), encoding=encoding)
+    result = _run_cli("data", "describe", "--input", str(unicode_dir / "样本-✅.h5"), encoding=encoding)
 
     assert result.returncode == 0, result.stderr.decode(encoding, errors="replace")
     output = result.stdout.decode(encoding)
-    assert "Per-feature missing rates:" in output
-    if encoding in {"cp1252", "ascii"}:
-        assert "\\u2588" in output or "\\u2591" in output
+    assert "Number of keys:" in output
+    assert "\\U0001f680" in output
 
 
 def test_recommend_writes_utf8_to_unicode_path_under_cp1252(tmp_path):
@@ -96,5 +99,5 @@ def test_load_config_accepts_utf8_bom_and_unicode(tmp_path):
 def test_model_yaml_writer_uses_utf8(tmp_path):
     pytest.importorskip("yaml")
     path = tmp_path / "模型-✅.yaml"
-    _save_yaml({"name": "完成 🚀"}, str(path))
+    save_yaml({"name": "完成 🚀"}, str(path))
     assert "完成 🚀" in path.read_text(encoding="utf-8")

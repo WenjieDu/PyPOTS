@@ -1,0 +1,76 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "data describe",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "format": "h5",
+    "keys": [
+      {
+        "key": "01",
+        "dtype": "int64",
+        "shape": [
+          2
+        ],
+        "missing_rate": 0.0,
+        "min": 1.0,
+        "max": 2.0,
+        "mean": 1.5,
+        "std": 0.5
+      },
+      {
+        "key": "001",
+        "dtype": "int64",
+        "shape": [
+          2
+        ],
+        "missing_rate": 0.0,
+        "min": 3.0,
+        "max": 4.0,
+        "mean": 3.5,
+        "std": 0.5
+      },
+      {
+        "key": "X",
+        "dtype": "float64",
+        "shape": [
+          2,
+          2
+        ],
+        "missing_rate": 0.25,
+        "min": 1.0,
+        "max": 3.0,
+        "mean": 2.0,
+        "std": 0.816496580927726
+      },
+      {
+        "key": "metadata",
+        "type": "int64"
+      },
+      {
+        "key": "nested",
+        "type": "dict"
+      }
+    ],
+    "n_samples": 2,
+    "n_steps": null,
+    "n_features": 2,
+    "artifacts": [
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "x.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

@@ -43,6 +43,22 @@ def _data():
     return {"X": x}
 
 
+@pytest.mark.parametrize("seed", [None, 0])
+def test_saved_random_seed(tmp_path, monkeypatch, seed):
+    from pypots.utils import random
+
+    monkeypatch.setattr(random, "_last_seed", None)
+    monkeypatch.setattr(random, "RANDOM_SEED", random.RANDOM_SEED)
+    if seed is not None:
+        random.set_random_seed(17)
+        random.set_random_seed(seed)
+    model = _model(epochs=1, patience=None)
+    model.fit(_data())
+    path = tmp_path / "model.pypots"
+    model.save(str(path))
+    assert pypots.inspect_model(path)["training"]["config"]["random_seed"] == seed
+
+
 def test_constructor_captured_before_mutation(tmp_path):
     model = _model(
         d_model=12,

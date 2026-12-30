@@ -1,0 +1,19 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "env",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {},
+  "diagnostics": [
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "ENVIRONMENT",
+      "message": "Current directory <cwd> is missing PyPOTS checkout files. Change to the PyPOTS root containing pyproject.toml, pypots/, docs/ and .github/, then retry."
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

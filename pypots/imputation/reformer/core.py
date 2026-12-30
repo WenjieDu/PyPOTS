@@ -39,7 +39,8 @@ class _Reformer(ModelCore):
         self.saits_embedding = SaitsEmbedding(
             n_features * 2,
             d_model,
-            with_pos=False,
+            with_pos=True,
+            n_max_steps=n_steps,
             dropout=dropout,
         )
         self.encoder = ReformerEncoder(

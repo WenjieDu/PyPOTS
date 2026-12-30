@@ -10,6 +10,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -26,6 +27,8 @@ class FreTS(BaseNNImputer):
     domain. Fourier transformations convert the channel and temporal dimensions into complex-valued spectra.
     Separate spectral learners and an inverse transformation produce representations for forecasting.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,13 +40,17 @@ class FreTS(BaseNNImputer):
     embed_size :
         The width of the shared value embedding and frequency learners.
         The default value is 128, the same as the fixed one in the original implementation.
+        Suggested tuning range: 16 to 128 (log).
 
     hidden_size :
         The size of the hidden layer in the FreTS model.
         The default value is 256, the same as the fixed one in the original implementation
+        Suggested tuning range: 32 to 256 (log).
 
     channel_independence :
         If True, use only the temporal frequency learner. If False, also use the channel frequency learner.
+        Decision parameter: choose True when channels should be encoded separately based on their relationships. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -104,6 +111,13 @@ class FreTS(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
     """
 
     def __init__(
@@ -127,6 +141,7 @@ class FreTS(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=training_loss,
@@ -162,6 +177,9 @@ class FreTS(BaseNNImputer):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

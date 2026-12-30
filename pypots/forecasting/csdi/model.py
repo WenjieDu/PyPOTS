@@ -12,7 +12,7 @@ from torch.utils.data import DataLoader
 from pypots.nn.modules.loss import Criterion
 
 from ...data.checking import key_in_data_set
-from ...nn.functional import gather_listed_dicts
+from ...nn.functional import gather_listed_dicts, normalize_windows
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
 from ..base import BaseNNForecaster
@@ -27,6 +27,8 @@ class CSDI(BaseNNForecaster):
     multivariate time series. It conditions a learned denoising process on observed values and uses masks to
     distinguish the conditioning observations from imputation targets. Temporal and feature attention capture
     dependencies, and generated samples can be used for probabilistic or deterministic predictions.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -50,33 +52,45 @@ class CSDI(BaseNNForecaster):
 
     n_channels :
         The number of residual channels.
+        Suggested tuning range: 16 to 128 (log). Use a multiple of n_heads.
 
     d_time_embedding :
         The dimension number of the time (temporal) embedding.
+        Suggested tuning range: 16 to 128 (log). Use even widths.
 
     d_feature_embedding :
         The dimension number of the feature embedding.
+        Suggested tuning range: 4 to 32 (log).
 
     d_diffusion_embedding :
         The dimension number of the diffusion embedding.
+        Suggested tuning range: 16 to 128 (log). Use even widths.
 
     is_unconditional :
         Whether the model is unconditional or conditional.
+        Decision parameter: choose False when the denoiser should condition directly on observed values. Fix this
+        setting before hyperparameter search.
 
     target_strategy :
         The strategy for selecting the target for the diffusion process. It has to be one of ["mix", "random"].
 
     n_diffusion_steps :
         The number of the diffusion step T in the original paper.
+        Decision parameter: choose the step count for the desired denoising resolution and sampling latency. Fix this
+        setting before hyperparameter search.
 
     schedule:
         The schedule for other noise levels. It has to be one of ["quad", "linear"].
+        Decision parameter: choose linear for uniform beta increments or quad for quadratic spacing in the noise
+        schedule. Fix this setting before hyperparameter search.
 
     beta_start:
         The minimum noise level.
+        Suggested tuning range: 1e-5 to 1e-3 (log). Keep below beta_end.
 
     beta_end:
         The maximum noise level.
+        Suggested tuning range: 0.01 to 0.5 (log). Keep above beta_start and below 1.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -123,6 +137,38 @@ class CSDI(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+
+    Notes
+    -----
+    Prediction needs only X: it appends zero placeholders for the steps to forecast and never reads X_pred.
+    Historical masking uses for_pattern_mask or a previous sample pattern.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
+    channel_mixing : supported
+        Residual blocks apply feature attention over K channels at each record position; the diffusion forecast
+        couples them.
+
+    covariate_use : unsupported
+        All input features must be forecast targets; no distinct non-target subset or future covariate interface is
+        provided.
+
+    input_missingness : unqualified
+        No validation-based point-forecast adapter for known future inputs.
+
+    target_subset : unsupported
+        All input features. n_pred_features must equal n_features; forecasting includes a sampling axis.
+
     """
 
     def __init__(
@@ -153,6 +199,7 @@ class CSDI(BaseNNForecaster):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=Criterion,
@@ -195,6 +242,9 @@ class CSDI(BaseNNForecaster):
             beta_start=beta_start,
             beta_end=beta_end,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._print_model_size()
         self._send_model_to_given_device()
 

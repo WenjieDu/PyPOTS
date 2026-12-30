@@ -146,7 +146,8 @@ class ICLearning(nn.Module):
         """
 
         train_size = y_train.shape[1]
-        R[:, :train_size] = R[:, :train_size] + self.y_encoder(y_train.float())
+        context = R[:, :train_size] + self.y_encoder(y_train.float())
+        R = torch.cat([context, R[:, train_size:]], dim=1)
         src = self.tf_icl(R, attn_mask=train_size)
         if self.norm_first:
             src = self.ln(src)
@@ -408,8 +409,7 @@ class ICLearningCrossAttn(nn.Module):
         x_te = rearrange(x_te, "(b T) 1 d -> b T d", b=bs)
 
         # update feature tensor:
-        R[:, :train_size] = R[:, :train_size] + x_tr
-        R[:, train_size:] = R[:, train_size:] + x_te
+        R = torch.cat([R[:, :train_size] + x_tr, R[:, train_size:] + x_te], dim=1)
 
         # to tf icl:
         src = self.tf_icl(R, attn_mask=train_size)

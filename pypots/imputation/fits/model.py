@@ -27,6 +27,8 @@ class FITS(BaseNNImputer):
     frequency components, and learns an interpolation through a complex-valued linear layer. The interpolated
     representation is transformed back to the time domain for forecasting or reconstruction-based anomaly detection.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,9 +39,13 @@ class FITS(BaseNNImputer):
 
     cut_freq :
         The cut-off frequency for the Fourier transformation.
+        Decision parameter: choose the cutoff for the retained signal band, within the input and upsampled FFT limits.
+        Fix this setting before hyperparameter search.
 
     individual :
         Whether to use individual Fourier transformation for each feature.
+        Decision parameter: choose True when features need separate weights and False when they can share the same
+        transformation. If uncertain, compare fixed alternatives on validation data before searching other settings.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.
@@ -48,7 +54,12 @@ class FITS(BaseNNImputer):
         The weight for the MIT loss, the same as SAITS.
 
     apply_nonstationary_norm :
-        Whether to apply the non-stationary normalization to the input data.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The paper normalizes the window (§3.2). Set it to True to follow the authors.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -103,6 +114,17 @@ class FITS(BaseNNImputer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns the model parameters from training data.
+
+    channel_mixing : unsupported
+        Each channel is reconstructed from its own history and observation mask in both individual modes.
+
+    covariate_use : unsupported
+        Other input channels cannot affect a channel's reconstruction.
 
     """
 

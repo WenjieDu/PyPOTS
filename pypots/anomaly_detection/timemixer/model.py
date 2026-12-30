@@ -25,6 +25,8 @@ class TimeMixer(BaseNNDetector):
     at different resolutions and mixes seasonal and trend components in opposite directions across the scales.
     Predictors for the separate scales are combined to produce the final forecast.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -46,28 +48,43 @@ class TimeMixer(BaseNNDetector):
         The dimension of the feed-forward network.
 
     top_k : int
-        The number of top-k frequency amplitudes selected in frequency domain operations.
+        For dft_decomp, keep the strongest nonzero temporal frequencies per sample and channel.
+        Suggested tuning range: 1 to 6 (linear). Each scale uses at most half its length, rounded down.
 
     dropout : float, optional
         The dropout rate for the model. Default is 0.
 
     channel_independence : bool, optional
-        Whether to use channel independence in the model.
+        Whether to encode each channel alone, as the original implementation does by default.
+        Decision parameter: choose True when channels should be encoded separately based on their relationships. If
+        uncertain, compare fixed alternatives on validation data before searching other settings.
 
     decomp_method : str, optional
         The decomposition method for the model. Must be one of ['moving_avg', 'dft_decomp'].
+        Decision parameter: choose moving_avg for a smooth local trend or dft_decomp when frequency separation fits the
+        series and shape. Fix this setting before hyperparameter search.
 
     moving_avg : int, optional
         The window size for moving average decomposition.
+        Decision parameter: choose an odd window for the trend scale that should remain after smoothing. If the time
+        scale is unclear, compare a few candidates on validation data.
 
     downsampling_layers : int, optional
         The number of downsampling layers in the model.
+        Decision parameter: choose a scale depth that leaves enough time steps for the coarsest stage. Fix this setting
+        before hyperparameter search.
 
     downsampling_window : int, optional
         The window size for downsampling.
+        Decision parameter: choose the aggregation window for the desired scale spacing and check the resulting coarsest
+        length. If the time scale is unclear, compare a few candidates on validation data.
 
     apply_nonstationary_norm : bool, optional
-        Whether to apply non-stationary normalization as described in :cite:`liu2022nonstationary`.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
+        The official code normalizes the window. Set it to True to follow the authors.
 
     batch_size : int, optional
         The number of samples per batch during training and evaluation.
@@ -105,6 +122,17 @@ class TimeMixer(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print training logs during execution.
+
+    Notes
+    -----
+    Validation needs X_ori. Prediction with return_scores=True includes anomaly_score, anomaly_valid_mask and
+    reconstruction; a threshold adds anomaly_detection, with -1 for unscorable positions.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
     """
 
     def __init__(
@@ -117,7 +145,7 @@ class TimeMixer(BaseNNDetector):
         d_ffn: int,
         top_k: int,
         dropout: float = 0,
-        channel_independence: bool = False,
+        channel_independence: bool = True,
         decomp_method: str = "moving_avg",
         moving_avg: int = 5,
         downsampling_layers: int = 3,
@@ -187,6 +215,7 @@ class TimeMixer(BaseNNDetector):
             apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
+            task_name="anomaly_detection",
         )
 
         self._send_model_to_given_device()

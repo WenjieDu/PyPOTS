@@ -35,7 +35,7 @@ jobs:
     test:
         name: ${{ inputs.suite }} / ${{ inputs.os }} / Python ${{ inputs.python }}
         runs-on: ${{ inputs.os }}
-        timeout-minutes: ${{ inputs.suite == 'offline' && 120 || 60 }}
+        timeout-minutes: ${{ (inputs.suite == 'offline' || inputs.suite == 'full') && 120 || 60 }}
         defaults:
             run:
                 shell: bash
@@ -50,6 +50,10 @@ jobs:
             PIP_INDEX_URL: https://pypi.org/simple
 
         steps:
+            - name: Check out files byte for byte
+              if: runner.os == 'Windows'
+              run: git config --global core.autocrlf false
+
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
                   ref: ${{ inputs.checkout-ref }}
@@ -86,20 +90,53 @@ jobs:
               if: inputs.suite == 'package'
               run: python scripts/ci_pipeline.py package --output "$RUNNER_TEMP/pypots-ci"
 
+            - name: Check the built wheel and sdist contents
+              if: inputs.suite == 'package'
+              run: python scripts/check_package_contents.py --dist "$RUNNER_TEMP/pypots-ci/dist"
+
             - name: Full source regression
               if: inputs.suite == 'full'
+              env:
+                TSA_CONFORMANCE_STRICT: "1"
               run: |
+                  lscpu | grep -E '^(CPU\(s\)|Model name)'; free -h; df -h "$RUNNER_TEMP"
                   python tests/global_test_config.py
-                  python -m pytest -rA -s tests/*/*.py tests/*/llms/*.py -n 1 --dist=loadgroup --cov=pypots \
-                      --cov-config=.coveragerc --cov-report=term --cov-report=lcov:"$RUNNER_TEMP/pypots-ci/coverage.lcov" \
+                  while sleep 10; do free -m | awk 'NR == 2 {print "Available memory (MB):", $7}'; done &
+                  monitor=$!
+                  trap 'kill "$monitor"' EXIT
+                  # The machines for public repositories have four cores; one is left for the main process.
+                  python -m pytest -v -rA -s tests/*/*.py tests/*/llms/*.py -m "not slow" -n 3 --dist=loadgroup \
+                      --cov=pypots --cov-config=.coveragerc --junitxml="$RUNNER_TEMP/pypots-ci/pytest.xml"
+
+            # Training on long windows needs up to 7 GB for one model, so these tests run one after the other.
+            - name: Full source regression, long windows
+              if: inputs.suite == 'full' && !cancelled()
+              env:
+                TSA_CONFORMANCE_STRICT: "1"
+              run: |
+                  python -m pytest -v -rA -s tests/*/*.py tests/*/llms/*.py -m slow -n 1 --dist=loadgroup \
+                      --cov=pypots --cov-append --cov-config=.coveragerc --cov-report=term \
+                      --cov-report=lcov:"$RUNNER_TEMP/pypots-ci/coverage.lcov" \
                       --cov-report=xml:"$RUNNER_TEMP/pypots-ci/coverage.xml" \
-                      --junitxml="$RUNNER_TEMP/pypots-ci/pytest.xml"
+                      --junitxml="$RUNNER_TEMP/pypots-ci/pytest-long-windows.xml"
 
             - name: Run installed-package examples
               if: inputs.suite == 'smoke' || inputs.suite == 'offline' || inputs.suite == 'network'
               env:
                   SUITE: ${{ inputs.suite }}
               run: python scripts/ci_pipeline.py examples --scope "$SUITE" --output "$RUNNER_TEMP/pypots-ci"
+
+            - name: Test the commands on Windows
+              if: inputs.suite == 'smoke' && runner.os == 'Windows'
+              env:
+                TSA_CONFORMANCE_STRICT: "1"
+                # Windows keeps its own default encodings, as users have them.
+                PYTHONUTF8: '0'
+                PYTHONIOENCODING: ''
+              run: |
+                  PYTHONUTF8=1 python tests/global_test_config.py
+                  python -m pytest -q -rfE --tb=short tests/cli/*.py tests/base/*.py tests/data/*.py tests/utils/*.py \
+                      --junitxml="$RUNNER_TEMP/pypots-ci/pytest.xml"
 
             - name: Submit coverage to Coveralls
               if: inputs.coverage && success()

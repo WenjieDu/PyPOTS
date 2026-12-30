@@ -1,0 +1,28 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "model config",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "task": "forecasting",
+    "model": "DLinear",
+    "artifacts": [
+      {
+        "role": "config",
+        "model": "DLinear",
+        "access": "written",
+        "path": {
+          "path": "template.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

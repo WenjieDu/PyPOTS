@@ -7,12 +7,14 @@ import math
 import signal
 from contextlib import contextmanager
 from dataclasses import dataclass
+from numbers import Real
 from os import PathLike, fspath
 from threading import current_thread, main_thread
 from time import monotonic
 from typing import Any
 
-from pypots.utils._model_registry import get_model_class, get_optimizer_class
+from pypots.utils._model_registry import check_constructor, get_model_class, resolve_optimizer
+from pypots.utils.refusals import invalid_config, refusal
 
 # Mapping from config sampler names to Optuna sampler classes
 _SAMPLER_MAPPING = {
@@ -75,7 +77,7 @@ def _suggest_param(trial, name: str, param_cfg: dict):
         )
 
 
-def _create_sampler(sampler_name: str, search_space: dict | None = None):
+def _create_sampler(sampler_name: str, search_space: dict | None = None, **sampler_options):
     """Create an Optuna sampler instance from its config name.
 
     Parameters
@@ -84,6 +86,8 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None):
         Sampler name as specified in the config file (e.g. "TPE", "Random").
     search_space : dict, optional
         Required for GridSampler — maps parameter names to lists of candidate values.
+    **sampler_options : dict
+        Optional sampler constructor parameters, for example ``seed``.
 
     Returns
     -------
@@ -92,9 +96,10 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None):
     """
     import optuna
 
-    assert sampler_name in _SAMPLER_MAPPING, (
-        f"Unknown sampler '{sampler_name}'. Supported samplers: {list(_SAMPLER_MAPPING.keys())}"
-    )
+    if sampler_name not in _SAMPLER_MAPPING:
+        raise invalid_config(
+            "tuner.sampler", f"Unknown sampler '{sampler_name}'. Supported samplers: {list(_SAMPLER_MAPPING)}"
+        )
     cls_name = _SAMPLER_MAPPING[sampler_name]
     sampler_cls = getattr(optuna.samplers, cls_name)
     if sampler_name == "Grid":
@@ -107,32 +112,33 @@ def _create_sampler(sampler_name: str, search_space: dict | None = None):
             else:
                 raise ValueError(
                     f"GridSampler only supports categorical search spaces, "
-                    f"but parameter '{pname}' has type '{pcfg['type']}'"
+                    f"but parameter '{pname}' has type '{pcfg['type']}'. "
+                    f"Set search_space.{pname}.type to categorical with choices, or set tuner.sampler to TPE."
                 )
-        return sampler_cls(grid)
-    return sampler_cls()
+        return sampler_cls(grid, **sampler_options)
+    return sampler_cls(**sampler_options)
 
 
-def _create_pruner(pruner_name: str):
-    """Create an Optuna pruner instance from its config name.
-
-    Parameters
-    ----------
-    pruner_name : str
-        Pruner name as specified in the config file (e.g. "MedianPruner").
-
-    Returns
-    -------
-    pruner :
-        An Optuna pruner instance.
-    """
+def _create_pruner(pruner: str | dict):
+    """Create a supported Optuna pruner from its name or a configuration dictionary."""
     import optuna
 
-    assert pruner_name in _PRUNER_MAPPING, (
-        f"Unknown pruner '{pruner_name}'. Supported pruners: {list(_PRUNER_MAPPING.keys())}"
-    )
-    cls_name = _PRUNER_MAPPING[pruner_name]
-    return getattr(optuna.pruners, cls_name)()
+    kwargs = dict(pruner) if isinstance(pruner, dict) else {"name": pruner}
+    name = kwargs.pop("name", None)
+    if not isinstance(name, str) or name not in _PRUNER_MAPPING:
+        raise invalid_config("tuner.pruner", f"Unknown pruner '{name}'. Supported pruners: {list(_PRUNER_MAPPING)}")
+    if name == "PercentilePruner":
+        percentile = kwargs.get("percentile")
+        if isinstance(percentile, bool) or not isinstance(percentile, Real) or not 0 <= percentile <= 100:
+            raise invalid_config(
+                "tuner.pruner",
+                "PercentilePruner requires a numeric percentile from 0 to 100, "
+                'e.g. {"name": "PercentilePruner", "percentile": 25.0}.',
+            )
+    try:
+        return getattr(optuna.pruners, _PRUNER_MAPPING[name])(**kwargs)
+    except (TypeError, ValueError) as error:
+        raise invalid_config("tuner.pruner", f"{name}: {error}") from error
 
 
 @dataclass
@@ -148,7 +154,14 @@ class HPOTrial:
 
 @dataclass
 class HPOResult:
-    """Hyperparameter optimization outcome. Best fields are None when no trial completes."""
+    """Hyperparameter optimization outcome and its Optuna study.
+
+    Best fields are None when no trial completes. The summary fields describe
+    the run at return time, even if the study is later extended.
+
+    The live Optuna study is available as ``result.study``. It is excluded
+    from ``dataclasses.asdict()`` and pickle. After unpickling, ``study`` is None.
+    """
 
     best_trial_number: int | None
     best_params: dict[str, Any] | None
@@ -156,6 +169,12 @@ class HPOResult:
     trials: list[HPOTrial]
     model: Any | None
     timed_out: bool
+
+    # Keep the live study outside the dataclass fields.
+    study = None
+
+    def __getstate__(self):
+        return {key: value for key, value in vars(self).items() if key != "study"}
 
 
 class _BudgetExpired(BaseException):
@@ -210,11 +229,11 @@ def optimize(
     task: str,
     train_set: dict | str | PathLike,
     val_set: dict | str | PathLike,
-    search_space: dict,
+    search_space: dict | None = None,
     n_trials: int = 50,
     timeout: float | None = None,
     sampler: str = "TPE",
-    pruner: str | None = None,
+    pruner: str | dict | None = None,
     fixed_params: dict | None = None,
     device: str | None = "cpu",
     max_epochs: int | None = None,
@@ -235,8 +254,9 @@ def optimize(
     train_set, val_set : dict or path-like
         Training and validation inputs in the formats accepted by the model's ``fit`` method.
     search_space : dict
-        Constructor parameters (or optimizer ``lr``) mapped to YAML-style
-        ``int``, ``float``, or ``categorical`` distributions.
+        Required non-empty mapping of constructor parameters (or optimizer
+        ``lr``) to ``int``, ``float``, or ``categorical`` distributions.
+        See :ref:`hyperparameter-tuning` for examples.
     n_trials : int, default=50
         Maximum number of trials.
     timeout : float, optional
@@ -247,9 +267,11 @@ def optimize(
         time limit. Model imports and native calls can delay deadline checks.
     sampler : str, default="TPE"
         TPE, Random, CmaEs, or Grid. Grid requires categorical distributions.
-    pruner : str, optional
-        MedianPruner, PercentilePruner, HyperbandPruner, or NopPruner.
-        None uses Optuna's default.
+    pruner : str or dict, optional
+        A supported pruner name (MedianPruner, HyperbandPruner or NopPruner)
+        or a dictionary with ``name`` and Optuna constructor arguments.
+        PercentilePruner requires an explicit percentile in [0, 100], e.g.
+        ``{"name": "PercentilePruner", "percentile": 25.0}``. None uses Optuna's default.
     fixed_params : dict, optional
         Model constructor parameters. Sampled parameters override these.
         Set the model's ``training_time_limit`` to cap each fit in seconds.
@@ -264,7 +286,8 @@ def optimize(
     direction : str, default="minimize"
         Optuna direction for the model's validation metric.
     seed : int, optional
-        Reset the model training seed for each fit.
+        Seed the sampler and reset the model training seed for each fit, so that a
+        repeated search samples the same hyperparameters if the metrics are the same.
     optimizer_config : dict, optional
         Optimizer settings, with an optional ``name`` (default Adam).
         A sampled ``lr`` uses the named optimizer with only that learning rate.
@@ -273,11 +296,22 @@ def optimize(
     -------
     HPOResult
         Best sampled parameters and validation metric, trial table, optional
-        refitted model, and whether the time budget was reached.
+        refitted model, whether the time budget was reached, and the Optuna
+        study with the original search distributions.
     """
     started = monotonic()
     if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
         raise ValueError("timeout must be a finite, non-negative number of seconds")
+    if not search_space:
+        raise refusal(
+            AssertionError(
+                "A non-empty 'search_space' is required. "
+                "See https://docs.pypots.com/en/latest/hyperparameter_tuning.html for ranges and examples."
+            ),
+            "CONFIGURATION_INVALID",
+            variant="correct",
+            details={"field": "search_space", "check": "required"},
+        )
     deadline = None if timeout is None else started + timeout
     optuna = _load_optuna()
 
@@ -287,25 +321,31 @@ def optimize(
     model_name = model if isinstance(model, str) else model.__name__
     logger.info(f"Validating model: task='{task}', model='{model_name}'")
     model_class = get_model_class(task, model_name) if isinstance(model, str) else model
-    assert search_space, "The config file must contain a non-empty 'search_space' section."
     constructor_params = inspect.signature(model_class).parameters
     invalid_params = search_space.keys() - {"lr"} - constructor_params.keys()
     if invalid_params:
         raise ValueError(
             f"Search space contains parameters not accepted by {model_name}.__init__(): "
             f"{sorted(invalid_params)}. "
-            f"Valid parameters: {sorted(constructor_params)}"
+            f"Remove those keys from search_space or use supported parameters: {sorted(constructor_params)}"
         )
     logger.info(f"Search space parameters validated: {sorted(search_space)}")
 
-    assert train_set is not None, "data.train_set must be specified in the config file"
-    assert val_set is not None, "data.val_set must be specified in the config file"
+    if train_set is None:
+        raise invalid_config("data.train_set", "Specify data.train_set in the config file.")
+    if val_set is None:
+        raise invalid_config("data.val_set", "Specify data.val_set in the config file.")
     train_set = fspath(train_set) if isinstance(train_set, PathLike) else train_set
     val_set = fspath(val_set) if isinstance(val_set, PathLike) else val_set
 
     if max_epochs is not None:
         if type(max_epochs) is not int or max_epochs < 1:
-            raise ValueError("max_epochs must be a positive integer")
+            raise refusal(
+                ValueError("max_epochs must be a positive integer"),
+                "TRAINING_DECLARATION_INVALID",
+                variant="correct",
+                details={"field": "max_epochs", "check": "positive_integer", "minimum": 1},
+            )
         if "epochs" not in constructor_params:
             raise ValueError(f"{model_name} does not expose an epochs parameter")
 
@@ -315,8 +355,8 @@ def optimize(
         set_random_seed(seed)
         logger.info(f"Random seed set to {seed}")
 
-    study_kwargs = {"direction": direction, "sampler": _create_sampler(sampler, search_space)}
-    if pruner:
+    study_kwargs = {"direction": direction, "sampler": _create_sampler(sampler, search_space, seed=seed)}
+    if pruner is not None:
         study_kwargs["pruner"] = _create_pruner(pruner)
     study = optuna.create_study(**study_kwargs)
     logger.info(
@@ -343,8 +383,7 @@ def optimize(
             kwargs = {**fixed, **{name: value for name, value in params.items() if name != "lr"}}
             sampled_lr = params.get("lr")
             if sampled_lr is not None or optimizer_config is not None:
-                opt_kwargs = dict(optimizer_config or {})
-                opt_class = get_optimizer_class(opt_kwargs.pop("name", "Adam"))
+                opt_class, opt_kwargs = resolve_optimizer({} if optimizer_config is None else optimizer_config)
                 if sampled_lr is not None:
                     opt_kwargs = {"lr": sampled_lr}
                 kwargs.update({name: opt_class(**opt_kwargs) for name in optimizer_names})
@@ -363,6 +402,8 @@ def optimize(
                     logger.debug(f"Trial {trial.number}: skipping params not accepted by {model_name}: {skipped}")
                 kwargs = {k: v for k, v in kwargs.items() if k in accepted_params}
 
+            if isinstance(model, str):
+                check_constructor(model_class, kwargs)
             instance = model_class(**kwargs)
             if trial is not None and neural_model:
                 instance.optuna_trial = trial
@@ -393,7 +434,7 @@ def optimize(
         except _BudgetExpired:
             pass
 
-    return HPOResult(
+    result = HPOResult(
         best_trial_number=best.number if best is not None else None,
         best_params=best.params if best is not None else None,
         best_metric=best.value if best is not None else None,
@@ -401,3 +442,5 @@ def optimize(
         model=best_model,
         timed_out=deadline is not None and monotonic() >= deadline,
     )
+    result.study = study
+    return result

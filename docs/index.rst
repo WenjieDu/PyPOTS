@@ -363,6 +363,7 @@ We welcome feedback and ideas from everyone working on real-world time series.
 
    install
    tutorials
+   hyperparameter_tuning
 
 .. toctree::
    :maxdepth: 4
@@ -372,8 +373,10 @@ We welcome feedback and ideas from everyone working on real-world time series.
    model_api
    model_artifact
    visualization
+   public_api
    npu
    distributed
+   pypots_cli
    pypots
    tsdb
    pygrinder

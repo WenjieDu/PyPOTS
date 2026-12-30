@@ -1,0 +1,156 @@
+{
+  "SPLIT_OPTIONS_INVALID": {
+    "option": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "EVALUATION_TRUTH_MISSING": {
+    "field": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    },
+    "task": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "HOLDOUT_DECLARATION_INVALID": {
+    "field": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "BOOTSTRAP_DECLARATION_INVALID": {
+    "field": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    },
+    "check": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "TRAINING_DECLARATION_INVALID": {
+    "field": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    },
+    "check": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "TEST_ALREADY_USED": {
+    "path": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    },
+    "test_access": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "TEST_ATTEMPT_OPTIONS_INVALID": {
+    "options": {
+      "source": "fixed --retry / --exploratory / --reason options",
+      "max_value_bytes": 40,
+      "kind": "bounded_list",
+      "schema_type": "array"
+    },
+    "options_total": {
+      "source": "tool-computed count/limit or fixed number",
+      "max_value_bytes": 64,
+      "kind": "number",
+      "schema_type": "integer"
+    }
+  },
+  "TEST_LABELS_MISSING": {
+    "mode": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "TEST_SETTINGS_MISMATCH": {
+    "field": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "DATASET_INVALID": {
+    "check": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "CONFIGURATION_INVALID": {
+    "field": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    },
+    "check": {
+      "source": "tool-defined constant/closed vocabulary at producer call sites",
+      "max_value_bytes": 82,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "BACKTEST_RECORD_INVALID": {
+    "record": {
+      "source": "Closed backtest record and verification check names in the CLI evidence reader",
+      "max_value_bytes": 16,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    },
+    "check": {
+      "source": "Closed backtest record and verification check names in the CLI evidence reader",
+      "max_value_bytes": 14,
+      "kind": "tool_enum",
+      "schema_type": "string"
+    }
+  },
+  "CANDIDATE_UNSUPPORTED": {
+    "model": {
+      "source": "name of a model in the PyPOTS registry, ASCII",
+      "max_value_bytes": 130,
+      "kind": "bounded_string",
+      "schema_type": "string"
+    }
+  },
+  "TRAINING_DEVICE_MISSING": {
+    "device": {
+      "source": "device string accepted by parse_device_string, cut to 64 ASCII characters",
+      "max_value_bytes": 66,
+      "kind": "bounded_string",
+      "schema_type": "string"
+    }
+  }
+}

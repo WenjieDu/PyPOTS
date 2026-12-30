@@ -60,7 +60,7 @@ class NonstationaryTransformerEncoder(nn.Module):
         self.enc_layer_stack = nn.ModuleList(
             [
                 TransformerEncoderLayer(
-                    DeStationaryAttention(d_k**0.5, attn_dropout),
+                    DeStationaryAttention(attn_dropout=attn_dropout),
                     d_model,
                     n_heads,
                     d_k,
@@ -99,12 +99,6 @@ class NonstationaryTransformerEncoder(nn.Module):
         """
         attn_weights_collector = []
         enc_output = x
-
-        if src_mask is None:
-            # triangular causal mask
-            bz, n_steps, _ = x.shape
-            mask_shape = [bz, n_steps, n_steps]
-            src_mask = torch.triu(torch.ones(mask_shape, dtype=torch.bool), diagonal=1).to(x.device)
 
         for layer in self.enc_layer_stack:
             enc_output, attn_weights = layer(enc_output, src_mask, **kwargs)

@@ -23,6 +23,8 @@ class MOMENT(BaseNNForecaster):
     Task-specific heads, linear probing, or zero-shot reconstruction support downstream analysis under limited
     supervision.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -43,9 +45,13 @@ class MOMENT(BaseNNForecaster):
 
     patch_size :
         The patch length for patch embedding.
+        Decision parameter: choose a divisor of the input length on the configurable path or use the checkpoint-defined
+        width. Fix this setting before hyperparameter search.
 
     patch_stride :
         The stride for patch embedding.
+        Decision parameter: choose a stride equal to patch_size on the configurable path or use the checkpoint-defined
+        stride. Fix this setting before hyperparameter search.
 
     transformer_backbone :
         "AutonLab/MOMENT-1-small", "AutonLab/MOMENT-1-base" or "AutonLab/MOMENT-1-large" loads that pretrained
@@ -74,21 +80,31 @@ class MOMENT(BaseNNForecaster):
 
     head_dropout :
         The dropout rate for the head of the model.
+        Suggested tuning range: 0.0 to 0.3 (linear).
 
     finetuning_mode :
         Use "linear-probing" or "end-to-end" with the time-series checkpoint. The legacy path also accepts "zero-shot".
+        Decision parameter: choose linear-probing to adapt the head only or end-to-end when the encoder needs updating.
+        Fix this setting before hyperparameter search.
 
     revin_affine :
         Whether to use affine transformation in the RevIn module.
+        Decision parameter: choose True when the configurable backbone needs learned scale and bias in its
+        normalization. If the need for affine adjustment is uncertain, compare fixed alternatives before searching.
 
     add_positional_embedding :
         Whether to add positional embedding in the model.
+        Decision parameter: choose True when the configurable backbone should encode absolute patch positions. Fix this
+        setting before hyperparameter search.
 
     value_embedding_bias :
         Whether to add bias in the value embedding.
+        Decision parameter: choose True when the configurable backbone should use an affine patch value projection. Fix
+        this setting before hyperparameter search.
 
     orth_gain :
         The gain for the orthogonal initialization.
+        Suggested tuning range: 0.5 to 2 (log). Applies to the configurable backbone.
 
     mask_ratio :
         The ratio of the mask for the model.
@@ -146,6 +162,28 @@ class MOMENT(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    training : pretrained_finetune
+        Uses a pretrained MOMENT checkpoint or legacy T5 encoder; fit trains task layers and may update encoder
+        weights according to finetuning_mode.
+
+    channel_mixing : unsupported
+        Both paths patch each input channel separately through a shared encoder: the legacy T5 path uses
+        :class:`~pypots.nn.modules.saits.ChannelwiseSaitsEmbedding`, and MOMENT checkpoints process channels
+        independently.
+
+    covariate_use : unsupported
+        Other historical channels cannot affect the target forecasts on either path.
+
+    input_missingness : configurable
+        Legacy encoding pairs values and masks per channel; the checkpoint path slices away non-targets.
+
+    target_subset : supported
+        Checkpoint path selects the leading n_pred_features input channels. Legacy path selects leading forecast
+        representation channels.
+
     """
 
     def __init__(

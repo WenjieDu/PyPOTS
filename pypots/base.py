@@ -35,7 +35,8 @@ from .utils.devices import (
 from .utils.distributed import all_reduce_mean, ddp_is_initialized, ddp_rank
 from .utils.file import create_dir_if_not_exist
 from .utils.logging import logger, quiet_logging
-from .utils.training_record import TrainingRecord, cpu_model_state, epoch_loss_values
+from .utils.refusals import classified, refusal
+from .utils.training_record import TrainingRecord, cpu_model_state, epoch_loss_values, training_history
 
 # public entry points whose logging follows the model's own ``verbose`` setting
 _VERBOSITY_SCOPED = (
@@ -198,9 +199,12 @@ class BaseModel(ABC):
                     elif isinstance(d, torch.device):
                         device_list.append(d)
                     else:
-                        raise TypeError(
-                            f"Devices in the list should be str or torch.device, "
-                            f"but the device with index {idx} is {type(d)}."
+                        raise classified(
+                            TypeError(
+                                f"Devices in the list should be str or torch.device, "
+                                f"but the device with index {idx} is {type(d)}."
+                            ),
+                            "INPUT",
                         )
                 # all devices in the list must be of the same type
                 device_types = {d.type for d in device_list}
@@ -218,8 +222,11 @@ class BaseModel(ABC):
                 else:
                     self.device = device_list[0]
             else:
-                raise TypeError(
-                    f"device should be str/torch.device/a list containing str or torch.device, but got {type(device)}"
+                raise classified(
+                    TypeError(
+                        f"device should be str/torch.device/a list containing str or torch.device, but got {type(device)}"
+                    ),
+                    "INPUT",
                 )
 
             logger.info(f"Using the given device: {self.device}")
@@ -276,12 +283,29 @@ class BaseModel(ABC):
 
     def _training_time_is_up(self, started: float) -> bool:
         """Whether training_time_limit has been reached; under DDP, every rank stops if any rank has."""
-        if self.training_time_limit is None:
+        remaining = getattr(self, "_backtest_budget_remaining", None)
+        if self.training_time_limit is None and remaining is None:
             return False
-        reached = float(time.monotonic() - started >= self.training_time_limit)
+        reached = float(
+            (remaining is not None and remaining() <= 0)
+            or (self.training_time_limit is not None and time.monotonic() - started >= self.training_time_limit)
+        )
         if ddp_is_initialized():
             reached = all_reduce_mean(reached)
         return reached > 0
+
+    def _stop_before_backtest_epoch(self, record) -> bool:
+        remaining = getattr(self, "_backtest_budget_remaining", None)
+        if remaining is None:
+            return False
+        reached = float(remaining() <= 0)
+        if ddp_is_initialized():
+            reached = all_reduce_mean(reached)
+        if reached <= 0:
+            return False
+        self.training_time_exceeded = True
+        record.stop("time_limit")
+        return True
 
     def _sync_epoch_loss_if_ddp(self, mean_loss: float) -> float:
         """Average the per-epoch training/validation metric across DDP ranks.
@@ -591,12 +615,23 @@ class BaseModel(ABC):
             else self.model
         )
 
+        if not isinstance(loaded_file, dict) or loaded_file.get("metadata") is None:
+            from .utils.released_models import check_released_file
+
+            check_released_file(self, loaded_file)
+        else:
+            from .utils.released_models import check_window_normalization
+
+            check_window_normalization(self, loaded_file["metadata"]["model"]["hyperparameters"])
+
         if isinstance(loaded_file, torch.nn.Module):  # trusted models saved by PyPOTS <0.13
             model.load_state_dict(loaded_file.state_dict())
             logger.warning("Legacy full-module checkpoint loaded. Re-save it in the new PyPOTS format.")
         else:
             if not isinstance(loaded_file, dict) or not isinstance(loaded_file.get("model_state_dict"), dict):
-                raise TypeError("Invalid PyPOTS checkpoint: expected model_state_dict.")
+                raise refusal(
+                    TypeError("Invalid PyPOTS checkpoint: expected model_state_dict."), "ARTIFACT_PAYLOAD_INVALID"
+                )
             loaded_model_dict = loaded_file["model_state_dict"]
             current_model_dict = model.state_dict()
             metadata = loaded_file.get("metadata")
@@ -604,11 +639,19 @@ class BaseModel(ABC):
                 missing = set(current_model_dict) - set(loaded_model_dict)
                 declared = metadata["state"]
                 if declared["type"] == "full" and missing:
-                    raise ValueError("Full checkpoint is missing model state keys.")
+                    raise refusal(
+                        ValueError("Full checkpoint is missing model state keys."), "ARTIFACT_PAYLOAD_INVALID"
+                    )
                 if declared["type"] == "partial" and missing != set(declared["omitted_keys"]):
-                    raise ValueError("Partial checkpoint omissions do not match the model state.")
+                    raise refusal(
+                        ValueError("Partial checkpoint omissions do not match the model state."),
+                        "ARTIFACT_PAYLOAD_INVALID",
+                    )
                 if declared["type"] == "unknown" and missing:
-                    raise ValueError("Checkpoint with unknown state completeness is missing model state keys.")
+                    raise refusal(
+                        ValueError("Checkpoint with unknown state completeness is missing model state keys."),
+                        "ARTIFACT_PAYLOAD_INVALID",
+                    )
                 if missing:
                     from .utils.artifact_registry import pretrained_sources
 
@@ -618,15 +661,40 @@ class BaseModel(ABC):
                             all(source.get(key) == value for key, value in required.items() if value is not None)
                             for source in current_sources
                         ):
-                            raise ValueError(f"Partial checkpoint requires external weights from {required}.")
+                            raise refusal(
+                                ValueError(f"Partial checkpoint requires external weights from {required}."),
+                                "EXTERNAL_WEIGHTS_REQUIRED",
+                                variant="environment",
+                            )
                     logger.warning("Partial checkpoint: omitted weights remain in the supplied model instance.")
             # Keep support for intentionally partial LLM checkpoints, but validate all supplied
             # keys and shapes before modifying model parameters.
+            hint = (
+                ""
+                if metadata is not None
+                else f" The file is from PyPOTS 2.1 or earlier. If the settings agree and the file is complete, "
+                f"{type(self).__name__} has changed since then and has to be trained again."
+            )
+            # Before metadata existed, only the pretrained backbones of GPT4TS and TimeLLM were left out on purpose.
+            absent = [
+                key
+                for key in current_model_dict
+                if metadata is None and key not in loaded_model_dict and "gpt2" not in key and "llm_model" not in key
+            ]
+            if absent:
+                raise refusal(
+                    ValueError(
+                        f"The checkpoint lacks {len(absent)} of the model's weights, such as {absent[0]}.{hint}"
+                    ),
+                    "ARTIFACT_PAYLOAD_INVALID",
+                )
             for key, tensor in loaded_model_dict.items():
                 if key not in current_model_dict or not isinstance(tensor, torch.Tensor):
-                    raise ValueError(f"Invalid checkpoint state entry: {key}.")
+                    raise refusal(
+                        ValueError(f"Invalid checkpoint state entry: {key}.{hint}"), "ARTIFACT_PAYLOAD_INVALID"
+                    )
                 if tensor.shape != current_model_dict[key].shape:
-                    raise ValueError(f"Checkpoint shape mismatch for {key}.")
+                    raise refusal(ValueError(f"Checkpoint shape mismatch for {key}.{hint}"), "ARTIFACT_PAYLOAD_INVALID")
             current_model_dict.update(loaded_model_dict)
             if hasattr(loaded_model_dict, "_metadata"):
                 current_model_dict._metadata.update(loaded_model_dict._metadata)
@@ -653,8 +721,9 @@ class BaseModel(ABC):
                     f"‼️ Model file was saved as '{saved_class}', but you are loading it as '{self.__class__.__name__}'."
                 )
 
-        if isinstance(loaded_file, dict):
-            self._restore_extra_tensors(loaded_file.get("extra_tensors") or {})
+        # A legacy whole module holds no fitted tensors either, so those of an earlier fit must go.
+        extra = loaded_file.get("extra_tensors") if isinstance(loaded_file, dict) else None
+        self._restore_extra_tensors(extra or {})
 
         self._artifact_training = None
         self._artifact_parent_id = (
@@ -902,8 +971,13 @@ class BaseNNModel(BaseModel):
         self.validation_metric_name = validation_metric_name
         self.original_patience = patience
         if training_time_limit is not None and (type(training_time_limit) is not int or training_time_limit <= 0):
-            raise ValueError(
-                f"training_time_limit must be a positive int (seconds) or None, got {training_time_limit!r}"
+            raise refusal(
+                ValueError(
+                    f"training_time_limit must be a positive int (seconds) or None, got {training_time_limit!r}"
+                ),
+                "TRAINING_DECLARATION_INVALID",
+                variant="correct",
+                details={"field": "training_time_limit", "check": "positive_integer", "minimum": 1},
             )
         self.training_time_limit = training_time_limit
         self.training_time_exceeded = False
@@ -981,9 +1055,24 @@ class BaseNNModel(BaseModel):
         """
         raise NotImplementedError
 
+    @property
+    def training_history(self) -> dict | None:
+        """Epoch values of the latest training of this instance.
+
+        The lists ``epoch``, ``training_loss`` and ``validation_metric`` have one item for each completed epoch.
+        ``training_loss_name`` and ``validation_metric_name`` name the values, and ``best_epoch`` is the epoch of the
+        selected model. An item is None if the value is not finite, or if there is no value for all ranks in
+        distributed training. The history is not saved with the model, so it is None before training and after
+        loading a model.
+        """
+        run = getattr(self, "_artifact_training", None)
+        return None if run is None else training_history(run)
+
     def _training_record(self, train_loader, val_loader, *, lower_better=None, monitor=None, early_stopping=True):
         if lower_better is None:
             lower_better = self.validation_metric.lower_better if val_loader is not None else True
+        # Backtests read this counter after fit; every loop opens a record, so it resets here for all of them.
+        self._epochs_completed = 0
         return TrainingRecord(
             self, train_loader, val_loader, lower_better=lower_better, monitor=monitor, early_stopping=early_stopping
         )
@@ -1047,6 +1136,7 @@ class BaseNNModel(BaseModel):
         )
         if not prune_before_save:
             self._report_training_epoch(metric, epoch)
+        self._epochs_completed = epoch
 
         if record.early_stopping and self.patience == 0:
             logger.info("Exceeded the training patience. Terminating the training procedure...")
@@ -1062,6 +1152,9 @@ class BaseNNModel(BaseModel):
             return True
         return False
 
+    def _pretrain(self, train_dataloader: DataLoader, record) -> None:
+        """Run a stage before the training epochs, for the models that have one."""
+
     def _train_model(
         self,
         train_dataloader: DataLoader,
@@ -1076,10 +1169,17 @@ class BaseNNModel(BaseModel):
         self.best_loss = float("inf") if lower_better else float("-inf")
         record = self._training_record(train_dataloader, val_dataloader, lower_better=lower_better)
 
+        # Backtests set these hooks to report progress per epoch and to fail fast instead of recovering.
+        epoch_callback = getattr(self, "_epoch_callback", None)
         try:
             with record:
+                self._pretrain(train_dataloader, record)
                 for epoch in range(1, self.epochs + 1):
+                    if self._stop_before_backtest_epoch(record):
+                        break
                     record.start_epoch()
+                    if epoch_callback is not None:
+                        epoch_callback(epoch)
                     mean_val_metric = None
                     self.model.train()
                     epoch_train_loss_collector = []
@@ -1096,6 +1196,7 @@ class BaseNNModel(BaseModel):
                         epoch_train_loss_collector.append(loss.detach())
 
                         record.step(results)
+                    self.optimizer.finish_epoch()
                     if val_dataloader is not None:
                         self.model.eval()
                         with torch.inference_mode():
@@ -1136,10 +1237,12 @@ class BaseNNModel(BaseModel):
                     ):
                         break
 
-        except KeyboardInterrupt:  # if keyboard interrupt, only warning
+        except KeyboardInterrupt:  # preserve legacy recovery for interactive callers
+            if getattr(self, "_raise_on_training_error", False):
+                raise
             logger.warning("‼️ Training got interrupted by the user. Exist now ...")
         except Exception as e:
-            if record.status == "pruned":
+            if record.status == "pruned" or getattr(self, "_raise_on_training_error", False):
                 raise
             logger.error(f"❌ Exception: {e}")
             if self.best_model_dict is None:  # if no best model, raise error

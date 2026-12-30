@@ -1,0 +1,59 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "predict",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "predictions": [
+      {
+        "key": "anomaly_score",
+        "shape": [
+          2,
+          4
+        ]
+      },
+      {
+        "key": "anomaly_valid_mask",
+        "shape": [
+          2,
+          4
+        ]
+      },
+      {
+        "key": "reconstruction",
+        "shape": [
+          2,
+          4,
+          2
+        ]
+      }
+    ],
+    "artifacts": [
+      {
+        "role": "model",
+        "access": "read",
+        "path": {
+          "path": "model.pypots",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "test.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

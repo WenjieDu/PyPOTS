@@ -52,7 +52,8 @@ Hyperparameter optimization from Python
 as the model's ``fit()`` method. Use the ``pypots-cli hpo`` command's
 ``search_space`` schema to define integer, float, and categorical parameters.
 The ``HPOResult`` includes the best validation metric, sampled parameters, and
-each trial's status and duration. See
+each trial's status and duration. See :ref:`hyperparameter-tuning` for
+suggested ranges, model constraints, and a YAML example. See
 `issue #1004 <https://github.com/WenjieDu/PyPOTS/issues/1004>`__.
 
 .. code-block:: python
@@ -96,7 +97,23 @@ Elsewhere the deadline is checked at fit boundaries, with model training
 time limits applied where supported. Model imports and native operations can
 delay deadline checks.
 
+To use Optuna's percentile pruning rule, pass
+``pruner={"name": "PercentilePruner", "percentile": 25.0}`` to
+``hpo.optimize()``. The percentile is required and ranges from 0 to 100
+inclusive. The equivalent YAML configuration for ``pypots-cli hpo`` is
+
+.. code-block:: yaml
+
+   tuner:
+     pruner:
+       name: PercentilePruner
+       percentile: 25.0
+
 The former ``pypots-cli tune`` command remains available as a deprecated alias.
+In generation 1 JSON check the full envelope outcome or verified detail.
+There is no training stage. Match ``data.best_trial_number`` to the completed
+trial by number, combine its parameters with the fixed config and train again.
+Look for usable written model artifacts before predicting.
 
 Probe fixed TS2Vec representations
 ----------------------------------

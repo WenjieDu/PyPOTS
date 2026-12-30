@@ -23,6 +23,8 @@ class TEFN(BaseNNForecaster):
     time and channel dimensions. The resulting evidence is combined through expectation-based fusion to produce a
     forecast in the original scale.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -42,9 +44,15 @@ class TEFN(BaseNNForecaster):
 
     n_fod :
         The number of FOD (frame of discernment) in the TEFN model.
+        Suggested tuning range: 1 to 4 (linear).
 
     apply_nonstationary_norm :
-        Whether to apply the non-stationary normalization to the input data.
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+        The paper normalizes the window (§3.1). Set it to True to follow the authors.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -99,6 +107,26 @@ class TEFN(BaseNNForecaster):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
+    channel_mixing : unsupported
+        The embedding acts on each channel's time axis; both evidence kernels retain the channel index and sum only
+        over FOD.
+
+    covariate_use : unsupported
+        Forecasts retain the leading target channels; other historical channels cannot influence them at inference
+        with fixed weights.
+
+    input_missingness : joint
+        The input embedding combines values and observation masks within each channel, not across them.
+
+    target_subset : supported
+        Forecasts every input channel and returns the leading n_pred_features. Put targets first.
+
     """
 
     def __init__(

@@ -26,40 +26,55 @@ class CSAI(BaseNNClassifier):
     recurrent hidden states and domain-informed decay represents clinical recording patterns. Non-uniform masking
     simulates missingness during training and the model supports downstream mortality prediction.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
+    ----------
 
     n_steps :
-    The number of time steps in the time-series data sample.
+        The number of time steps in the time-series data sample.
 
     n_features :
-    The number of features in the time-series data sample.
+        The number of features in the time-series data sample.
 
     rnn_hidden_size :
-    The size of the RNN hidden state.
+        The size of the RNN hidden state.
+        Suggested tuning range: 16 to 128 (log).
 
     imputation_weight :
-    The loss weight for the imputation task.
+        The loss weight for the imputation task.
+        Suggested tuning range: 0.1 to 2 (log).
 
     consistency_weight :
-    The loss weight for the consistency task.
+        The loss weight for the consistency task.
+        Suggested tuning range: 0.1 to 2 (log).
 
     classification_weight :
-    The loss weight for the classification task.
+        The loss weight for the classification task.
+        Suggested tuning range: 0.1 to 2 (log).
 
     n_classes :
-    The number of classes in the classification task.
+        The number of classes in the classification task.
 
     removal_percent :
-    The percentage of data to be removed during training for simulating missingness.
+        The percentage of data to be removed during training for simulating missingness.
+        Decision parameter: choose the fraction of observed values to hide according to the missingness scenario being
+        evaluated. Fix this setting before hyperparameter search.
 
     increase_factor :
-    The factor to increase the frequency of missing value occurrences.
+        The factor to increase the frequency of missing value occurrences.
+        Decision parameter: choose the missingness skew across features according to their observed counts and the
+        intended scenario. Fix this setting before hyperparameter search.
 
     step_channels :
-    The number of step channels for the model.
+        The number of step channels for the model.
+        Suggested tuning range: 16 to 128 (log). Use multiples of 8 for the internal attention.
+
+    dropout :
+        Dropout probability applied to the forward and backward hidden states before classification.
 
     batch_size :
-    The batch size for training and evaluating the model.
+        The batch size for training and evaluating the model.
 
     epochs :
         The number of epochs for training the model.
@@ -123,7 +138,7 @@ class CSAI(BaseNNClassifier):
         consistency_weight: float,
         classification_weight: float,
         n_classes: int,
-        removal_percent: int,
+        removal_percent: float,
         increase_factor: float,
         step_channels: int,
         dropout: float = 0.5,
@@ -214,7 +229,6 @@ class CSAI(BaseNNClassifier):
                 "deltas": back_deltas,
                 "last_obs": back_last_obs,
             },
-            "intervals": self.intervals,
         }
         return inputs
 
@@ -251,7 +265,6 @@ class CSAI(BaseNNClassifier):
                 "deltas": back_deltas,
                 "last_obs": back_last_obs,
             },
-            "intervals": self.intervals,
         }
 
         return inputs
@@ -278,7 +291,8 @@ class CSAI(BaseNNClassifier):
             increase_factor=self.increase_factor,
         )
 
-        self.intervals = train_dataset.intervals
+        intervals = torch.tensor(list(train_dataset.intervals.values()))
+        (self.model.module if isinstance(self.device, list) else self.model).model.intervals.copy_(intervals)
         self.replacement_probabilities = train_dataset.replacement_probabilities
 
         train_loader = DataLoader(
@@ -339,9 +353,7 @@ class CSAI(BaseNNClassifier):
             file_type=file_type,
             return_X_ori=False,
             return_y=False,
-            removal_percent=self.removal_percent,
-            increase_factor=self.increase_factor,
-            replacement_probabilities=self.replacement_probabilities,
+            removal_percent=0,  # keep every observed value
         )
         test_dataloader = DataLoader(
             test_dataset,

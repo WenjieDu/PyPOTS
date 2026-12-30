@@ -24,9 +24,7 @@ def rbf_kernel(T, length_scale):
 def diffusion_kernel(T, length_scale):
     assert length_scale < 0.5, "length_scale has to be smaller than 0.5 for the kernel matrix to be diagonally dominant"
     sigmas = torch.ones(T, T) * length_scale
-    sigmas_tridiag = torch.diagonal(sigmas, offset=0, dim1=-2, dim2=-1)
-    sigmas_tridiag += torch.diagonal(sigmas, offset=1, dim1=-2, dim2=-1)
-    sigmas_tridiag += torch.diagonal(sigmas, offset=-1, dim1=-2, dim2=-1)
+    sigmas_tridiag = torch.tril(torch.triu(sigmas, -1), 1)
     kernel_matrix = sigmas_tridiag + torch.eye(T) * (1.0 - length_scale)
     return kernel_matrix
 

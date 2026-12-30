@@ -1,6 +1,6 @@
 <img src="https://pypots.com/figs/icons/translate.svg" width="18"> [English](../README.md) | [简体中文](README_zh.md) | [日本語](README_ja.md) | 한국어 | [Deutsch](README_de.md) | [Français](README_fr.md) | [Español](README_es.md) | [Português (Brasil)](README_pt-BR.md) | [Русский](README_ru.md) | [Bahasa Indonesia](README_id.md)
 
-#  PyPOTS <a href="https://github.com/WenjieDu/PyPOTS"><img src="https://pypots.com/figs/pypots_logos/PyPOTS/logo_FFBG.svg" width="200" align='right'></a>
+<p align="center"><a href="https://github.com/WenjieDu/PyPOTS"><img alt="PyPOTS. A Python toolbox for unified analysis of real-world time series. Six channels of small dots with gaps run into the pins of the chip in the PyPOTS logo and leave it complete." src="https://time-series.ai/assets/banners/pypots.png"></a></p>
 
 <!-- Translation source: English README at c69b7742. -->
 

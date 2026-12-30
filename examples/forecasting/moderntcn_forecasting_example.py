@@ -47,7 +47,6 @@ def main():
         head_dropout=0.1,
         use_multi_scale=False,
         individual=False,
-        apply_nonstationary_norm=False,
         epochs=2,
         device="cpu",
     )

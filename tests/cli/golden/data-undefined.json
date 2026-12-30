@@ -1,0 +1,170 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "data describe",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "format": "h5",
+    "keys": [
+      {
+        "key": "X",
+        "dtype": "float64",
+        "shape": [
+          1
+        ],
+        "missing_rate": 1.0
+      },
+      {
+        "key": "empty",
+        "dtype": "float64",
+        "shape": [
+          0
+        ],
+        "missing_rate": 0.0
+      },
+      {
+        "key": "inf",
+        "dtype": "float64",
+        "shape": [
+          2
+        ],
+        "missing_rate": 0.0,
+        "min": 1.0
+      },
+      {
+        "key": "complex",
+        "dtype": "complex128",
+        "shape": [
+          1
+        ],
+        "missing_rate": 0.0
+      }
+    ],
+    "n_samples": 1,
+    "n_steps": null,
+    "n_features": null,
+    "artifacts": [
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "x.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted min for 'X': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted max for 'X': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted mean for 'X': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted std for 'X': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted min for 'empty': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted max for 'empty': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted mean for 'empty': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted std for 'empty': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted max for 'inf': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted mean for 'inf': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted std for 'inf': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted min for 'complex': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted max for 'complex': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted mean for 'complex': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    },
+    {
+      "severity": "warning",
+      "origin": "pypots-cli",
+      "category": "INPUT",
+      "message": "Omitted std for 'complex': no finite real statistic.",
+      "reason": "DATA_STATISTIC_INVALID"
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

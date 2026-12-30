@@ -8,7 +8,7 @@ The core wrapper assembles the submodules of LOCF imputation model.
 import numpy as np
 import torch
 
-from ..median.core import nanmedian_torch
+from ..median.core import nanmedian_numpy, nanmedian_torch
 
 
 def locf_numpy(
@@ -78,7 +78,7 @@ def locf_numpy(
         elif first_step_imputation == "median":
             _bz, n_steps, n_features = X_imputed.shape
             X_imputed_reshaped = np.copy(X_imputed).reshape(-1, n_features)
-            median_values = np.nanmedian(X_imputed_reshaped, axis=0)
+            median_values = nanmedian_numpy(X_imputed_reshaped)
             for i, v in enumerate(median_values):
                 X_imputed[:, :, i] = np.nan_to_num(X_imputed[:, :, i], nan=v)
             if np.isnan(X_imputed).any():

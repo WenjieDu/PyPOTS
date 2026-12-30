@@ -21,6 +21,9 @@ class Lerp(BaseImputer):
     If there are missing values at the beginning or end of the series, they will be back-filled or
     forward-filled with the nearest non-missing value, respectively.
     If an entire series is empty, all 'nan' values will be filled with zeros.
+
+    See :ref:`hyperparameter-tuning` for common settings.
+
     """
 
     def __init__(

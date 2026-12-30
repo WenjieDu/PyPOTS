@@ -4,7 +4,6 @@
 # License: BSD-3-Clause
 
 import torch
-import torch.nn.functional as F
 from torch import nn
 
 from ..rnn_fallback import gru as device_adaptive_gru
@@ -26,17 +25,13 @@ class BackboneStemGNN(nn.Module):
 
         self.unit = units
         self.stack_cnt = stack_cnt
-        self.unit = units
-        self.alpha = leaky_rate
         self.time_step = time_step
         self.horizon = horizon
-        self.weight_key = nn.Parameter(torch.zeros(size=(self.unit, 1)))
-        nn.init.xavier_uniform_(self.weight_key.data, gain=1.414)
-        self.weight_query = nn.Parameter(torch.zeros(size=(self.unit, 1)))
-        nn.init.xavier_uniform_(self.weight_query.data, gain=1.414)
-        # fused nn.GRU on CUDA/CPU; unfused GRUCell step-loop on Ascend NPU (fp32-safe there)
-        # this module is seq-first (batch_first=False), the adaptive gru handles both layouts
-        self.GRU = device_adaptive_gru(self.time_step, self.unit, batch_first=False)
+        self.weight_key = nn.Parameter(torch.empty(units, units))
+        self.weight_query = nn.Parameter(torch.empty(units, units))
+        nn.init.xavier_uniform_(self.weight_key)
+        nn.init.xavier_uniform_(self.weight_query)
+        self.GRU = device_adaptive_gru(1, units, batch_first=True)
         self.multi_layer = multi_layer
         self.stock_block = nn.ModuleList()
         self.stock_block.extend(
@@ -47,19 +42,20 @@ class BackboneStemGNN(nn.Module):
             nn.LeakyReLU(),
             nn.Linear(int(self.time_step), self.horizon),
         )
-        self.leakyrelu = nn.LeakyReLU(self.alpha)
         self.dropout = nn.Dropout(p=dropout_rate)
 
     @staticmethod
     def get_laplacian(graph, normalize):
         """
         return the laplacian of the graph.
-        :param graph: the graph structure without self loop, [N, N].
+        :param graph: the adjacency matrix, [N, N].
         :param normalize: whether to used the normalized laplacian.
         :return: graph laplacian.
         """
         if normalize:
-            D = torch.diag(torch.sum(graph, dim=-1) ** (-1 / 2))
+            # An isolated node has no normalized neighbors, so its Laplacian row is the identity.
+            degree = graph.sum(dim=-1)
+            D = torch.diag(degree.masked_fill(degree == 0, 1).rsqrt())
             L = torch.eye(graph.size(0), device=graph.device, dtype=graph.dtype) - torch.mm(torch.mm(D, graph), D)
         else:
             D = torch.diag(torch.sum(graph, dim=-1))
@@ -83,31 +79,22 @@ class BackboneStemGNN(nn.Module):
         return multi_order_laplacian
 
     def latent_correlation_layer(self, x):
-        input, _ = self.GRU(x.permute(2, 0, 1).contiguous())
-        input = input.permute(1, 0, 2).contiguous()
-        attention = self.self_graph_attention(input)
-        attention = torch.mean(attention, dim=0)
-        degree = torch.sum(attention, dim=1)
-        # laplacian is sym or not
+        batch, steps, nodes = x.shape
+        _, hidden = self.GRU(x.transpose(1, 2).reshape(batch * nodes, steps, 1))
+        states = hidden[-1].reshape(batch, nodes, self.unit)
+        attention = self.self_graph_attention(states).mean(dim=0)
         attention = 0.5 * (attention + attention.T)
-        degree_l = torch.diag(degree)
-        diagonal_degree_hat = torch.diag(1 / (torch.sqrt(degree) + 1e-7))
-        laplacian = torch.matmul(diagonal_degree_hat, torch.matmul(degree_l - attention, diagonal_degree_hat))
-        mul_L = self.cheb_polynomial(laplacian)
-        return mul_L, attention
+        laplacian = self.get_laplacian(attention, normalize=True)
+        return self.cheb_polynomial(laplacian), attention
 
     def self_graph_attention(self, input):
-        input = input.permute(0, 2, 1).contiguous()
-        bat, N, _fea = input.size()
-        key = torch.matmul(input, self.weight_key)
-        query = torch.matmul(input, self.weight_query)
-        data = key.repeat(1, 1, N).view(bat, N * N, 1) + query.repeat(1, N, 1)
-        data = data.squeeze(2)
-        data = data.view(bat, N, -1)
-        data = self.leakyrelu(data)
-        attention = F.softmax(data, dim=2)
-        attention = self.dropout(attention)
-        return attention
+        """Project the final state of each variable as in StemGNN Eq. 3."""
+        query = input @ self.weight_query
+        key = input @ self.weight_key
+        scores = (query @ key.transpose(1, 2)) / self.unit**0.5
+        if scores.size(1) == 1:
+            return scores * 0
+        return self.dropout(scores.softmax(dim=-1))
 
     @staticmethod
     def graph_fft(input, eigenvectors):

@@ -10,6 +10,7 @@ from uuid import uuid4
 
 import torch
 
+from . import random
 from .artifact import utc_timestamp
 from .artifact_capture import component_description
 from .distributed import ddp_world_size
@@ -33,7 +34,7 @@ def _start_training(model, train_loader, val_loader, *, lower_better, monitor, e
             "max_epochs": model.epochs,
             "training_time_limit": model.training_time_limit,
             "batch_size": train_loader.batch_size,
-            "random_seed": None,
+            "random_seed": random._last_seed,
             "optimizer": component_description(model.optimizer),
             "training_loss": component_description(model.training_loss),
             "validation_metric": component_description(model.validation_metric),
@@ -67,6 +68,13 @@ def _start_training(model, train_loader, val_loader, *, lower_better, monitor, e
             },
             "best_epoch": None,
             "best_metric_value": None,
+        },
+        "history": {
+            "training_loss_name": model.training_loss_name,
+            "validation_metric_name": model.validation_metric_name if val_loader is not None else None,
+            "epoch": [],
+            "training_loss": [],
+            "validation_metric": [],
         },
         "snapshot": None,
         "best_snapshot": None,
@@ -107,6 +115,9 @@ def _epoch_snapshot(model, run, epoch, train_loss, val_metric, selection_value, 
             "selection_metric": _finite(selection_value),
         },
     }
+    run["history"]["epoch"].append(epoch)
+    for key in ("training_loss", "validation_metric"):
+        run["history"][key].append(snapshot["metrics"][key])
     run["snapshot"] = snapshot
     if improved:
         _select_snapshot(run, snapshot)
@@ -118,6 +129,11 @@ def _select_snapshot(run, snapshot):
     run["model_selection"].update(
         best_epoch=snapshot["saved_epoch"], best_metric_value=snapshot["metrics"]["selection_metric"]
     )
+
+
+def training_history(run):
+    """Copy the epoch values of a recorded run."""
+    return {**deepcopy(run["history"]), "best_epoch": run["model_selection"]["best_epoch"]}
 
 
 class TrainingRecord:

@@ -81,14 +81,14 @@ class _ModernTCN(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        X_in = X  # the model input; X stays on the original scale for the imputed data and the loss
+        # keep X as given, for the returned observed values and the loss
+        input_X = X
         if self.apply_nonstationary_norm:
             # Normalization from Non-stationary Transformer
-            X_in, means, stdev = nonstationary_norm(X, missing_mask)
+            input_X, means, stdev = nonstationary_norm(X, missing_mask)
 
-        in_X = X_in.permute(0, 2, 1)
-        in_X = self.backbone(in_X)
-        reconstruction = self.projection(in_X)
+        input_X = self.backbone(input_X.permute(0, 2, 1))
+        reconstruction = self.projection(input_X)
         reconstruction = reconstruction.permute(0, 2, 1)
 
         if self.apply_nonstationary_norm:
@@ -104,7 +104,8 @@ class _ModernTCN(ModelCore):
         if calc_criterion:
             if self.training:  # if in the training mode (the training stage), return loss result from training_loss
                 # `loss` is always the item for backward propagating to update the model
-                loss = self.training_loss(reconstruction, X, missing_mask)
+                # the values hidden from the network are the target, as in the paper and the official code
+                loss = self.training_loss(reconstruction, inputs["X_ori"], inputs["indicating_mask"])
                 results["loss"] = loss
             else:  # if in the eval mode (the validation stage), return metric result from validation_metric
                 X_ori, indicating_mask = inputs["X_ori"], inputs["indicating_mask"]

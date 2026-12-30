@@ -23,11 +23,15 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     backward smoothing mechanism generates conditional multiple imputations, with training based on a masked energy
     score and self-masking.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
-    n_steps, n_features : int
-        Input sequence length and feature count. Inputs use
+    n_steps : int
+        Number of time steps in each input sequence. Inputs use
         [n_samples, n_steps, n_features] with NaN for missing entries.
+    n_features : int
+        Number of feature channels per input time step.
     n_pred_steps : int
         Number of future steps. Forecasts have the same features as the input.
         X_pred is checked for API compatibility; the original training objective
@@ -35,17 +39,28 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     d_latent : int, optional
         Latent dimension. Defaults to n_features for n_features <= 50,
         otherwise max(50, n_features // 2), rounding the half down.
+        Suggested tuning range: 4 to 32 (log). Choose a positive integer.
     d_model, n_heads, d_ffn : int
         Hidden width, attention heads, and feed-forward width. Each head's
         width (d_model / n_heads) must be even for rotary embeddings.
-    n_layers, n_inner_layers : int
-        Number of filter blocks and shared-weight applications per block.
+    n_layers : int
+        Number of filter blocks.
+    n_inner_layers : int
+        Number of shared-weight applications per block.
+        Suggested tuning range: 1 to 4 (linear).
     self_mask_rate : float
         Probability of hiding an observed entry for the auxiliary objective.
-    self_mask_weight, mask_weight : float
-        Weights for self-masked imputation and observation-mask prediction.
+        Suggested tuning range: 0.1 to 0.4 (linear). Keep strictly between 0 and 1.
+    self_mask_weight : float
+        Weight for self-masked imputation.
+        Suggested tuning range: 0.5 to 8 (log). Keep positive and finite.
+    mask_weight : float
+        Weight for observation-mask prediction.
+        Suggested tuning range: 0.1 to 2 (log). Keep nonnegative and finite.
     n_sampling_times_train : int
         Monte Carlo repetitions for the forecast training objective (default 1).
+        Decision parameter: choose the repetition count for the precision and training cost of the energy estimate. Fix
+        this setting before hyperparameter search.
     lambda_enc : float
         Encoder calibration weight; this faithful default path supports 0 only.
     batch_size, epochs, patience : int
@@ -76,6 +91,28 @@ class LIFTS(ReferenceTrainingMixin, LIFTSInitializationMixin, BaseNNForecaster):
     schedule, a single Adam optimizer, and training-loss checkpoint selection.
     Optional research variants and encoder calibration are not included. Standardize inputs using training-only statistics before
     fitting, as with other PyPOTS models. The estimator does not normalize data.
+
+    X_pred is checked for API compatibility during fit, but the original training objective uses X only. Standardize
+    using training-only statistics; checkpoint selection follows training loss.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
+    channel_mixing : supported
+        SSM_Filter densely embeds concatenated values and masks into a shared latent state; emissions decode all
+        channels.
+
+    covariate_use : unsupported
+        All features are jointly forecast; no separate target subset or future covariate input is available.
+
+    input_missingness : unqualified
+        No validation-based point-forecast adapter for known future inputs.
+
+    target_subset : unsupported
+        All input features. Forecasting is the sample mean and forecasting_samples contains Monte Carlo samples.
+
     """
 
     _lifts_core = _LIFTS

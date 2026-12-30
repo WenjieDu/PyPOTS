@@ -57,6 +57,7 @@ extensions = [
 autodoc_member_order = "bysource"
 
 napoleon_use_param = True  # enables parsing parameters in docstrings
+napoleon_custom_sections = [("Capabilities", "params_style")]
 
 # configs for sphinx.ext.intersphinx
 intersphinx_mapping = {
@@ -100,6 +101,8 @@ latex_engine = "xelatex"
 
 # The theme to use for HTML and HTML Help pages.  See the documentation for a list of builtin themes.
 html_theme = "furo"
+# Files copied to the site root as-is, e.g. /llms.txt for agents.
+html_extra_path = ["_extra"]
 
 html_context = {
     "last_updated": f"{date_now.year}/{date_now.month}/{date_now.day}",

@@ -1,0 +1,33 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "data split",
+  "status": "error",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "artifacts": [
+      {
+        "role": "data",
+        "access": "left",
+        "path": {
+          "path": "out/train.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false,
+        "split_role": "train"
+      }
+    ]
+  },
+  "diagnostics": [
+    {
+      "severity": "error",
+      "origin": "pypots-cli",
+      "category": "ENVIRONMENT",
+      "message": "<val.h5 write error>"
+    }
+  ],
+  "questions": [],
+  "next_steps": []
+}

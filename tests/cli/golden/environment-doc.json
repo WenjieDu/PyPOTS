@@ -1,0 +1,12 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "doc",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {},
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

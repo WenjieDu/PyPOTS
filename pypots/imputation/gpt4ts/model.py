@@ -27,6 +27,8 @@ class GPT4TS(BaseNNImputer):
     and channel-independent processing reduce the input burden, and different output heads support several analysis
     tasks.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -46,6 +48,8 @@ class GPT4TS(BaseNNImputer):
 
     train_gpt_mlp :
         Whether to train the MLP in GPT2 during tuning.
+        Decision parameter: choose True when adapting GPT-2 feed-forward weights is part of the fine-tuning plan. Fix
+        this setting before hyperparameter search.
 
     d_ffn :
         The hidden size of the feed-forward network .

@@ -6,6 +6,7 @@ and takes over the forward progress of the algorithm.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import torch
 from torch import nn
 
 from ...nn.modules import ModelCore
@@ -33,6 +34,9 @@ class _GRUD(ModelCore):
             self.validation_metric = self.training_loss
         else:
             self.validation_metric = validation_metric
+
+        # the mean of the training data (Eq. 11), set by fit() and saved with the weights
+        self.register_buffer("empirical_mean", torch.zeros(n_features))
 
         # create models
         self.backbone = BackboneGRUD(

@@ -29,8 +29,8 @@ class _TEFN(ModelCore):
         self.apply_nonstationary_norm = apply_nonstationary_norm
 
         self.saits_embedding = SaitsEmbedding(
-            n_features * 2,
-            n_features,
+            n_steps * 2,
+            n_steps,
             with_pos=False,
         )
         self.model = BackboneTEFN(
@@ -56,17 +56,19 @@ class _TEFN(ModelCore):
     ) -> dict:
         X, missing_mask = inputs["X"], inputs["missing_mask"]
 
-        X_in = X  # the model input; X stays on the original scale for the imputed data and the loss
+        # keep X as given, for the returned observed values and the loss
+        input_X = X
         if self.apply_nonstationary_norm:
             # Normalization from Non-stationary Transformer
-            X_in, means, stdev = nonstationary_norm(X, missing_mask)
+            input_X, means, stdev = nonstationary_norm(X, missing_mask)
 
         # WDU: the original TEFN paper isn't proposed for imputation task. Hence the model doesn't take
         # the missing mask into account, which means, in the process, the model doesn't know which part of
         # the input data is missing, and this may hurt the model's imputation performance. Therefore, I apply the
         # SAITS embedding method to project the concatenation of features and masks into a hidden space, as well as
         # the output layers to project back from the hidden space to the original space.
-        enc_out = self.saits_embedding(X_in, missing_mask)
+        # along time, as the projection of Equation 9: nothing else in TEFN relates one step to another
+        enc_out = self.saits_embedding(input_X.permute(0, 2, 1), missing_mask.permute(0, 2, 1)).permute(0, 2, 1)
 
         # TEFN processing
         reconstruction = self.model(enc_out)

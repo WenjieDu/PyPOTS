@@ -11,6 +11,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.crossformer.core import _Crossformer
 from ...imputation.saits.data import DatasetForSAITS
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -23,6 +24,11 @@ class Crossformer(BaseNNDetector):
     From the original paper: Crossformer models dependencies across time and variables in multivariate forecasting.
     Dimension-segment-wise embedding preserves the temporal and variable axes of the input. A two-stage attention
     layer processes those axes, and a hierarchical encoder-decoder combines information at different scales.
+
+    The paper's hierarchical decoder produces forecasts. PyPOTS reconstructs the input window from the
+    last encoder scale.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -49,12 +55,17 @@ class Crossformer(BaseNNDetector):
 
     factor : int
         Factor used in Cross-Dimension stage (number of routers in TSA block).
+        Suggested tuning range: 2 to 8 (linear). Use a positive router count.
 
     seg_len : int
         The length of the input segments.
+        Decision parameter: choose a segment length for the temporal patterns to aggregate, no larger than the input
+        window. If the time scale is unclear, compare a few candidates on validation data.
 
     win_size : int
         Window size for merging segment outputs.
+        Decision parameter: choose the number of adjacent segments to merge for the desired hierarchy of time scales.
+        Fix this setting before hyperparameter search.
 
     dropout : float, optional
         Dropout rate used throughout the model. Default is 0.
@@ -101,6 +112,12 @@ class Crossformer(BaseNNDetector):
 
     verbose : bool, optional
         Whether to print training logs during execution.
+
+    apply_nonstationary_norm : bool, optional
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
     """
 
     def __init__(
@@ -130,6 +147,7 @@ class Crossformer(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         # Call parent class constructor
         super().__init__(
@@ -180,6 +198,9 @@ class Crossformer(BaseNNDetector):
         )
 
         # Move model to appropriate device(s)
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

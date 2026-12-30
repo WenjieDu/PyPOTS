@@ -14,6 +14,7 @@ from torch.utils.data import DataLoader
 from ...data.checking import key_in_data_set
 from ...imputation.dlinear.core import _DLinear
 from ...imputation.saits.data import DatasetForSAITS
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import MAE, MSE, Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -26,6 +27,8 @@ class DLinear(BaseNNDetector):
     From the original paper: DLinear is a direct multi-step forecasting method built on temporal linear regression.
     It separates an input sequence into trend and remainder components using a moving average. Each component is
     mapped into the future independently along the temporal axis, and the resulting predictions are added together.
+
+    See :ref:`hyperparameter-tuning` for common settings.
 
     Parameters
     ----------
@@ -40,9 +43,13 @@ class DLinear(BaseNNDetector):
 
     moving_avg_window_size :
         The window size of moving average.
+        Decision parameter: choose an odd window on the time scale that separates the trend from shorter fluctuations.
+        If the time scale is unclear, compare a few candidates on validation data.
 
     individual :
         Whether to make a linear layer for each variate/channel/feature individually.
+        Decision parameter: choose True when features need separate weights and False when they can share the same
+        transformation. If uncertain, compare fixed alternatives on validation data before searching other settings.
 
     d_model:
         Deprecated and unused.
@@ -107,6 +114,23 @@ class DLinear(BaseNNDetector):
     verbose :
         Whether to print out the training logs during the training process.
 
+    apply_nonstationary_norm :
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns the model parameters from training data.
+
+    channel_mixing : unsupported
+        Reconstruction is channel-independent in both individual modes. The anomaly score aggregates errors across channels.
+
+    covariate_use : unsupported
+        Other input channels cannot affect a channel's reconstruction.
+
     """
 
     def __init__(
@@ -131,6 +155,7 @@ class DLinear(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             anomaly_rate=anomaly_rate,
@@ -168,6 +193,9 @@ class DLinear(BaseNNDetector):
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

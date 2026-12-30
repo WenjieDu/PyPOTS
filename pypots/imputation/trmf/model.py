@@ -11,9 +11,10 @@ import numpy as np
 import torch
 from pygrinder import fill_and_get_mask_numpy
 
-from ...data import inverse_sliding_window, sliding_window
+from ...data import inverse_sliding_window
 from ...data.dataset.base import BaseDataset
 from ...utils.logging import logger
+from ...utils.refusals import refusal
 from ..base import BaseImputer
 from .core import _TRMF
 from .data import DatasetForTRMF
@@ -26,42 +27,61 @@ class TRMF(BaseImputer):
     dependencies for high-dimensional time series. An autoregressive regularizer captures dependencies among latent
     temporal factors. The learned factors support both future prediction and reconstruction of missing observations.
 
+    After fitting, save the variable factors and autoregressive weights with their ordered lags.
+    Call ``load`` on a TRMF instance with matching settings. Each prediction estimates the latent
+    series for its own input length. Keep the same variables in the same order.
+
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
 
     lags : array-like, shape (n_lags,)
         Set of lag indices to use in model.
+        Decision parameter: choose positive lags tied to recurring offsets in the unfolded training series and shorter
+        than that series. Fix this setting before hyperparameter search.
 
     K : int
         Length of latent embedding dimension
+        Suggested tuning range: 2 to 16 (log).
 
     lambda_f : float
         Regularization parameter used for matrix F.
+        Suggested tuning range: 0.01 to 10 (log).
 
     lambda_x : float
         Regularization parameter used for matrix X.
+        Suggested tuning range: 0.01 to 10 (log).
 
     lambda_w : float
         Regularization parameter used for matrix W.
+        Suggested tuning range: 0.01 to 10 (log).
 
     alpha : float
         Regularization parameter used for make the sum of lag coefficient close to 1.
         That helps to avoid big deviations when forecasting.
+        Suggested tuning range: 0.01 to 10 (log).
 
     eta : float
         Regularization parameter used for X when undercovering autoregressive dependencies.
+        Suggested tuning range: 0.01 to 10 (log).
 
     max_iter : int
         Number of iterations of updating matrices F, X and W.
+        Decision parameter: choose an iteration limit that allows the alternating solver to converge within the
+        prediction budget. Fix this setting before hyperparameter search.
 
     F_step : float
-        Step of gradient descent when updating matrix F.
+        Step of gradient descent when updating matrix F, at most. It is shortened where the data would make it diverge.
+        Suggested tuning range: 1e-4 to 1e-2 (log).
 
     X_step : float
-        Step of gradient descent when updating matrix X.
+        Step of gradient descent when updating matrix X, at most. It is shortened where the data would make it diverge.
+        Suggested tuning range: 1e-4 to 1e-2 (log).
 
     W_step : float
-        Step of gradient descent when updating matrix W.
+        Step of gradient descent when updating matrix W, at most. It is shortened where the data would make it diverge.
+        Suggested tuning range: 1e-4 to 1e-2 (log).
 
     saving_path :
         The path for automatically saving model checkpoints and tensorboard files (i.e. loss values recorded during
@@ -78,6 +98,10 @@ class TRMF(BaseImputer):
     verbose :
         Whether to print out the training logs during the training process.
 
+    Notes
+    -----
+    Prediction joins all given samples into one series and estimates its latent factors together, so an imputation can
+    change with the other samples of the test set.
     """
 
     def __init__(
@@ -89,10 +113,10 @@ class TRMF(BaseImputer):
         lambda_w,
         alpha,
         eta,
-        max_iter=1000,
-        F_step=0.0001,
-        X_step=0.0001,
-        W_step=0.0001,
+        max_iter=3000,
+        F_step=0.001,
+        X_step=0.001,
+        W_step=0.001,
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
@@ -103,6 +127,7 @@ class TRMF(BaseImputer):
             verbose=verbose,
         )
 
+        self._fitted = False
         self.model = _TRMF(
             lags,
             K,
@@ -124,6 +149,49 @@ class TRMF(BaseImputer):
             "feature dim) and it assumes your samples window_len == sliding_len. If you generate samples "
             "using sliding_window func with window_len != sliding_len, it may produce non-ideal results."
         )
+
+    def _organize_content_to_save(self):
+        if not self._fitted:
+            raise ValueError("TRMF has no fitted factors. Run fit again before saving.")
+        backbone = self.model.backbone
+        return {
+            "model_state_dict": {
+                "F": torch.as_tensor(backbone.F, dtype=torch.float64),
+                "W": torch.as_tensor(backbone.W, dtype=torch.float64),
+                "lags": torch.as_tensor(backbone.lags, dtype=torch.int64),
+            }
+        }
+
+    def _apply_checkpoint(self, loaded_file):
+        state = loaded_file.get("model_state_dict") if isinstance(loaded_file, dict) else None
+        if not isinstance(state, dict) or set(state) != {"F", "W", "lags"}:
+            raise refusal(
+                ValueError("TRMF requires F, W and ordered lags. Run fit again and save a new checkpoint."),
+                "ARTIFACT_PAYLOAD_INVALID",
+            )
+        backbone = self.model.backbone
+        F, W, lags = state["F"], state["W"], state["lags"]
+        if (
+            not all(isinstance(t, torch.Tensor) for t in (F, W, lags))
+            or F.dtype != torch.float64
+            or W.dtype != torch.float64
+            or F.ndim != 2
+            or F.shape[0] == 0
+            or F.shape[1] != backbone.K
+            or W.shape != (backbone.K, backbone.L)
+            or lags.dtype != torch.int64
+            or not torch.equal(lags, torch.as_tensor(backbone.lags))
+            or not torch.isfinite(F).all()
+            or not torch.isfinite(W).all()
+        ):
+            raise refusal(ValueError("Invalid TRMF factors or mismatched ordered lags."), "ARTIFACT_PAYLOAD_INVALID")
+
+        factors, weights = F.numpy().copy(), W.numpy().copy()
+        # The NumPy factors are handled here. The base restores metadata and evaluation mode.
+        super()._apply_checkpoint({**loaded_file, "model_state_dict": {}})
+        backbone.F, backbone.W, backbone.N = factors, weights, factors.shape[0]
+        backbone.X = backbone.Y = backbone.mask = backbone.T = None
+        self._fitted = True
 
     def fit(
         self,
@@ -150,7 +218,9 @@ class TRMF(BaseImputer):
             "missing_mask": missing_mask,
         }
 
+        self._fitted = False
         self.model(inputs)
+        self._fitted = True
 
         # Step 3: save the model if necessary
         self._auto_save_model_if_necessary(confirm_saving=self.model_saving_strategy == "best")
@@ -174,6 +244,7 @@ class TRMF(BaseImputer):
         X = test_dataset.fetch_entire_dataset()["X"]
         if isinstance(X, list):
             X = np.asarray(X)
+        X_shape = tuple(X.shape)
         X = inverse_sliding_window(X, test_dataset.n_steps)
         if isinstance(X, torch.Tensor):
             X = X.numpy()
@@ -183,9 +254,12 @@ class TRMF(BaseImputer):
             "missing_mask": missing_mask,
         }
 
+        if self._fitted and X.shape[1] != self.model.backbone.N:
+            raise ValueError("TRMF requires the same variables in the same order as during fit.")
+
         # Step 3: output collection and return
-        results = self.model(inputs)
-        imputation = sliding_window(results["imputed_data"], test_dataset.n_steps)
+        results = self.model(inputs, fit=False)
+        imputation = results["imputed_data"].reshape(X_shape)  # the samples follow one another without overlap
         result_dict = {
             "imputation": imputation,
         }

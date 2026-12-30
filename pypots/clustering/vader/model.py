@@ -8,7 +8,7 @@ The implementation of VaDER for the partially-observed time-series clustering ta
 
 import numpy as np
 import torch
-from scipy.stats import multivariate_normal
+from scipy.stats import norm
 from sklearn.mixture import GaussianMixture
 from torch.utils.data import DataLoader
 
@@ -29,6 +29,8 @@ class VaDER(BaseNNClusterer):
     series with missing values. Its recurrent variational autoencoder uses a Gaussian mixture prior and peephole
     LSTM networks. An implicit imputation scheme is integrated into training to avoid separate preprocessing.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -42,15 +44,18 @@ class VaDER(BaseNNClusterer):
 
     rnn_hidden_size :
         The size of the RNN hidden state, also the number of hidden units in the RNN cell.
+        Suggested tuning range: 16 to 128 (log).
 
     d_mu_stddev :
         The dimension of the mean and standard deviation of the Gaussian distribution.
+        Suggested tuning range: 2 to 16 (log).
 
     batch_size :
         The batch size for training and evaluating the model.
 
     pretrain_epochs :
         The number of epochs for pretraining the model.
+        Suggested tuning range: 2 to 20 (linear).
 
     epochs :
         The number of epochs for training the model.
@@ -91,6 +96,16 @@ class VaDER(BaseNNClusterer):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Notes
+    -----
+    Prediction supports return_latent_vars=True, which also returns latent_vars.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
     """
 
     def __init__(
@@ -193,6 +208,8 @@ class VaDER(BaseNNClusterer):
                 record.phase("training")
                 main_training = True
                 for epoch in range(1, self.epochs + 1):
+                    if self._stop_before_backtest_epoch(record):
+                        break
                     record.start_epoch()
                     validation_metric = None
                     self.model.train()
@@ -208,6 +225,7 @@ class VaDER(BaseNNClusterer):
                         epoch_train_loss_collector.append(loss.detach())
 
                         record.step(results)
+                    self.optimizer.finish_epoch()
 
                     if val_dataloader is not None:
                         self.model.eval()
@@ -271,8 +289,20 @@ class VaDER(BaseNNClusterer):
         logger.info(f"Finished training. The best model is from epoch#{self.best_epoch}.")
 
     def _pretrain_for_gmm(self, train_dataloader, record):
+        # start the values that stand in for the gaps from the means of the training set
+        total, count = 0, 0
+        for data in train_dataloader:
+            inputs = self._assemble_input_for_training(data)
+            total = total + (inputs["X"] * inputs["missing_mask"]).sum(dim=0)
+            count = count + inputs["missing_mask"].sum(dim=0)
+        model = self.model.module if isinstance(self.device, list) else self.model
+        with torch.no_grad():
+            model.backbone.implicit_imputation_layer.expected_values.copy_(total / count.clamp(min=1))
+
         # pretrain to initialize parameters of GMM layer
         for epoch in range(self.pretrain_epochs):
+            if self._stop_before_backtest_epoch(record):
+                raise ValueError("The backtest budget expired during VaDER pretraining.")
             self.model.train()
             for idx, data in enumerate(train_dataloader):
                 inputs = self._assemble_input_for_training(data)
@@ -283,6 +313,7 @@ class VaDER(BaseNNClusterer):
                 self.optimizer.step()
 
                 record.step(results)
+            self.optimizer.finish_epoch()
 
         with torch.no_grad():
             sample_collector = []
@@ -429,15 +460,6 @@ class VaDER(BaseNNClusterer):
         imputation_latent_collector = []
         clustering_results_collector = []
 
-        def func_to_apply(
-            mu_t_: np.ndarray,
-            mu_: np.ndarray,
-            stddev_: np.ndarray,
-            phi_: np.ndarray,
-        ) -> np.ndarray:
-            # the covariance matrix is diagonal, so we can just take the product
-            return np.log(1e-9 + phi_) + np.log(1e-9 + multivariate_normal.pdf(mu_t_, mean=mu_, cov=np.diag(stddev_)))
-
         for idx, data in enumerate(test_dataloader):
             inputs = self._assemble_input_for_testing(data)
             results = self.model(inputs)
@@ -451,7 +473,10 @@ class VaDER(BaseNNClusterer):
             phi = results["phi"].cpu().numpy()
             phi_collector.append(phi)
 
-            p = np.array([func_to_apply(mu_tilde, mu[i], var[i], phi[i]) for i in np.arange(mu.shape[0])])
+            # The log density of each sample in each cluster, whose dimensions are independent. As densities they would
+            # underflow for a sample far from every cluster, and scipy refuses variances of very different sizes.
+            log_pdf = norm.logpdf(mu_tilde, mu[:, None], np.sqrt(var + 1e-9)[:, None]).sum(axis=-1)
+            p = np.log(1e-9 + phi)[:, None] + log_pdf
             clustering_results = np.argmax(p, axis=0)
             clustering_results_collector.append(np.atleast_1d(clustering_results))
 

@@ -26,6 +26,8 @@ class TS2Vec(BaseNNRepresentor):
     contrastive objectives train a dilated convolutional encoder. Aggregation of timestamp representations supports
     downstream tasks at different semantic granularities.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -36,9 +38,12 @@ class TS2Vec(BaseNNRepresentor):
 
     n_output_dims :
         The number of output dimensions for the representation of the time-series data sample.
+        Decision parameter: choose the representation width required by the downstream consumer. Fix this setting before
+        hyperparameter search.
 
     d_hidden :
         The number of hidden dimensions for the TS2VEC encoder.
+        Suggested tuning range: 16 to 128 (log).
 
     n_layers :
         The number of layers for the TS2VEC encoder.
@@ -46,6 +51,8 @@ class TS2Vec(BaseNNRepresentor):
     mask_mode :
         The mode for generating the mask for the TS2VEC encoder.
         It has to be one of ['binomial', 'continuous', 'all_true', 'all_false', 'mask_last'].
+        Decision parameter: choose continuous for contiguous corruption or binomial when sampled time steps should be
+        masked independently. Fix this setting before hyperparameter search.
 
     batch_size :
         The batch size for training and evaluating the model.
@@ -92,6 +99,16 @@ class TS2Vec(BaseNNRepresentor):
 
     verbose :
         Whether to print out the training logs during the training process.
+
+    Notes
+    -----
+    Representation is returned per step by default; pooling options change the shape.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns model parameters from the supplied training data.
+
     """
 
     def __init__(

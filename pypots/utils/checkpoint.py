@@ -2,7 +2,6 @@
 
 # License: BSD-3-Clause
 
-import errno
 import hashlib
 import inspect
 import json
@@ -10,16 +9,24 @@ import os
 import pickle
 import secrets
 import shutil
-import tempfile
 from collections import OrderedDict
+from contextvars import ContextVar
 from pathlib import Path
 
 import torch
 from safetensors import safe_open
 from safetensors.torch import save_file
 
-from .artifact import FORMAT_ID, ArtifactFormatError, decode_metadata, encode_metadata, new_metadata
+from .artifact import (
+    FORMAT_ID,
+    ArtifactFormatError,
+    ArtifactFormatUnsupported,
+    decode_metadata,
+    encode_metadata,
+    new_metadata,
+)
 from .logging import logger
+from .refusals import refusal
 
 _TORCH_LOAD_SUPPORTS_WEIGHTS_ONLY = "weights_only" in inspect.signature(torch.load).parameters
 # Match torch.save's legacy binary format by its serialized constant, not by
@@ -104,6 +111,8 @@ def verify_checkpoint_integrity(path, metadata):
     return "compatible"
 
 
+_saved = ContextVar("checkpoint_saved", default=None)
+_WINDOWS = os.name == "nt"
 _EXTRA_TENSOR_PREFIX = "__extra__/"
 
 
@@ -130,7 +139,12 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
     tensors = {}
     complex_keys = []
     for key, value in state.items():
-        if not isinstance(key, str) or key == "__metadata__" or not isinstance(value, torch.Tensor):
+        if (
+            not isinstance(key, str)
+            or key == "__metadata__"
+            or key.startswith(_EXTRA_TENSOR_PREFIX)
+            or not isinstance(value, torch.Tensor)
+        ):
             raise ValueError("Checkpoint state_dict must contain named tensors only.")
         if value.layout != torch.strided or value.is_quantized:
             raise ValueError(f"Unsupported checkpoint tensor layout: {key}.")
@@ -164,11 +178,21 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
     encoded = encode_metadata(metadata)
 
     path = Path(path)
-    fd, temp_path = tempfile.mkstemp(prefix=".pypots-", dir=path.parent)
-    os.close(fd)
+    temp_path = path.parent / f".pypots-{secrets.token_hex(8)}"
+    with open(temp_path, "xb") as file:
+        usual = os.fstat(file.fileno()).st_mode
+    observer = _saved.get()
+    handle = None
+    published = False
     try:
         save_file(tensors, temp_path, metadata={"format": FORMAT_ID, "metadata": encoded})
+        os.chmod(temp_path, usual)  # safetensors can leave a file that only its owner may read.
         _seal_payload(temp_path, marker, metadata["state"]["tensor_size_bytes"])
+        if observer:
+            record = observer(path)
+            if not _WINDOWS:  # It neither replaces nor removes an open file.
+                # Keep the published inode through unlink, which changes its ctime.
+                handle = os.open(temp_path, os.O_RDONLY)
         if overwrite:
             os.replace(temp_path, path)
         else:
@@ -176,19 +200,35 @@ def save_checkpoint(path, checkpoint, *, overwrite=False):
             # are atomic; filesystems without them use an exclusive copy.
             try:
                 os.link(temp_path, path)
-            except OSError as error:
-                if error.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS, errno.EXDEV):
-                    raise
-                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            except FileExistsError:
+                raise
+            except OSError:  # The code of the error differs between systems.
+                fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o666)
                 try:
                     with os.fdopen(fd, "wb") as output, open(temp_path, "rb") as source:
                         shutil.copyfileobj(source, output)
+                        if handle is not None:
+                            output.flush()
+                            duplicate = os.dup(output.fileno())
+                            os.close(handle)
+                            handle = duplicate
                 except BaseException:
                     os.unlink(path)
                     raise
+        published = True
     finally:
-        if os.path.exists(temp_path):
-            os.unlink(temp_path)
+        try:
+            if os.path.exists(temp_path):
+                os.unlink(temp_path)
+        finally:
+            if handle is not None:
+                try:
+                    if published:
+                        record(os.fstat(handle))
+                finally:
+                    os.close(handle)
+            elif published and observer:
+                record(os.stat(path))
 
 
 def load_checkpoint(path, *, trusted_legacy=False):
@@ -204,7 +244,7 @@ def load_checkpoint(path, *, trusted_legacy=False):
         prefix = source.read(64)
         if prefix.startswith((b"PK\x03\x04", *_LEGACY_MAGIC)):
             if trusted_legacy is not True:
-                raise LegacyCheckpointError(_LEGACY_REFUSAL)
+                raise refusal(LegacyCheckpointError(_LEGACY_REFUSAL), "ARTIFACT_FORMAT_LEGACY", variant="recover")
             logger.warning("Loading a trusted legacy PyTorch checkpoint can execute code. Verify its provenance.")
             source.seek(0)
             kwargs = {"map_location": "cpu"}
@@ -243,13 +283,19 @@ def load_checkpoint(path, *, trusted_legacy=False):
 def _read_metadata(checkpoint):
     header = checkpoint.metadata() or {}
     if header.get("format") != FORMAT_ID or set(header) != {"format", "metadata"}:
+        stem, _, version = str(header.get("format", "")).rpartition("-v")
+        current = FORMAT_ID.rpartition("-v")
+        if stem == current[0] and version.isdigit() and int(version) > int(current[2]):
+            raise ArtifactFormatUnsupported(f"The artifact uses the newer format {header['format']}.")
         raise ArtifactFormatError("Unsupported PyPOTS checkpoint format.")
     try:
         metadata = decode_metadata(header["metadata"])
     except ArtifactFormatError:
         raise
     except (ValueError, TypeError, KeyError, RecursionError) as error:
-        raise CheckpointMetadataError(f"Invalid PyPOTS checkpoint metadata: {error}") from error
+        raise refusal(
+            CheckpointMetadataError(f"Invalid PyPOTS checkpoint metadata: {error}"), "ARTIFACT_METADATA_INVALID"
+        ) from error
     keys = set(checkpoint.keys())
     state = metadata["state"]
     if len(keys) != state["tensor_count"]:
@@ -267,15 +313,17 @@ def inspect_checkpoint(path):
         raise FileNotFoundError(f"Checkpoint is not a regular file: {path}")
     with open(path, "rb") as source:
         if source.read(64).startswith((b"PK\x03\x04", *_LEGACY_MAGIC)):
-            raise LegacyCheckpointError(_LEGACY_REFUSAL)
+            raise refusal(LegacyCheckpointError(_LEGACY_REFUSAL), "ARTIFACT_FORMAT_LEGACY", variant="recover")
     with safe_open(str(path), framework="pt", device="cpu") as checkpoint:
         return _read_metadata(checkpoint)
 
 
 def checkpoint_tensor_shapes(path):
-    """Return logical tensor shapes from the header without reading the weights."""
+    """Return logical shapes of the model weights from the header without reading them."""
     with safe_open(str(path), framework="pt", device="cpu") as checkpoint:
         complex_keys = set(_read_metadata(checkpoint)["state"]["complex_keys"])
         keys = checkpoint.keys()
-        shapes = {name: checkpoint.get_slice(name).get_shape() for name in keys}
+        shapes = {
+            name: checkpoint.get_slice(name).get_shape() for name in keys if not name.startswith(_EXTRA_TENSOR_PREFIX)
+        }
     return {name: shape[:-1] if name in complex_keys else shape for name, shape in shapes.items()}

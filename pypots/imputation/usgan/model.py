@@ -11,7 +11,7 @@ import torch
 from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
-from ...nn.functional import calc_mse, gather_listed_dicts
+from ...nn.functional import calc_mse, gather_listed_dicts, normalize_windows
 from ...nn.modules.loss import Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -30,6 +30,8 @@ class USGAN(BaseNNImputer):
     distinguish observed and imputed values. The full SSGAN paper additionally uses a classifier to guide the
     generator with label information.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -40,21 +42,28 @@ class USGAN(BaseNNImputer):
 
     rnn_hidden_size : int
         The hidden size of the RNN cell
+        Suggested tuning range: 16 to 128 (log).
 
     lambda_mse : float
         The weight of the reconstruction loss
+        Suggested tuning range: 0.1 to 2 (log).
 
     hint_rate : float
         The hint rate for the discriminator
+        Suggested tuning range: 0.3 to 0.9 (linear). Use a probability between 0 and 1.
 
     dropout : float
         The dropout rate for the last layer in Discriminator
 
     G_steps : int
         The number of steps to train the generator in each iteration.
+        Suggested tuning range: 1 to 3 (linear).
 
     D_steps : int
         The number of steps to train the discriminator in each iteration.
+        The paper trains the discriminator five times for each step of the generator: set ``D_steps=5`` to follow it.
+        Training then takes longer.
+        Suggested tuning range: 1 to 5 (linear).
 
     batch_size : int
         The batch size for training and evaluating the model.
@@ -102,6 +111,16 @@ class USGAN(BaseNNImputer):
         The "better" strategy will automatically save the model during training whenever the model performs
         better than in previous epochs.
 
+    verbose : bool
+        Whether to emit informational PyPOTS logs. False sets the library logger to warning level.
+
+    apply_nonstationary_norm : bool
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+
     """
 
     def __init__(
@@ -125,6 +144,7 @@ class USGAN(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=Criterion,
@@ -155,6 +175,9 @@ class USGAN(BaseNNImputer):
             hint_rate,
             dropout,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 
@@ -267,6 +290,8 @@ class USGAN(BaseNNImputer):
         try:
             with record:
                 for epoch in range(1, self.epochs + 1):
+                    if self._stop_before_backtest_epoch(record):
+                        break
                     record.start_epoch()
                     validation_metric = None
                     self.model.train()
@@ -276,7 +301,7 @@ class USGAN(BaseNNImputer):
                     for idx, data in enumerate(train_dataloader):
                         inputs = self._assemble_input_for_training(data)
 
-                        if idx % self.G_steps == 0:
+                        for _ in range(self.G_steps):
                             self.G_optimizer.zero_grad()
                             results = self.model(inputs, training_object="generator")
                             loss = results["loss"].sum()
@@ -284,7 +309,7 @@ class USGAN(BaseNNImputer):
                             self.G_optimizer.step()
                             step_train_loss_G_collector.append(loss.item() if log_steps else loss.detach())
 
-                        if idx % self.D_steps == 0:
+                        for _ in range(self.D_steps):
                             self.D_optimizer.zero_grad()
                             results = self.model(inputs, training_object="discriminator")
                             loss = results["loss"].sum()
@@ -300,6 +325,8 @@ class USGAN(BaseNNImputer):
                             if log_steps
                             else {}
                         )
+                    self.G_optimizer.finish_epoch()
+                    self.D_optimizer.finish_epoch()
 
                     imputation_loss_collector = []
                     if val_dataloader is not None:

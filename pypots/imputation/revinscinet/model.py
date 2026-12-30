@@ -26,6 +26,8 @@ class RevIN_SCINet(BaseNNImputer):
     forecasting model and restores them to its prediction. It includes a learnable affine transformation. The
     original paper evaluates the normalization method with SCINet and other forecast backbones.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -36,30 +38,43 @@ class RevIN_SCINet(BaseNNImputer):
 
     n_stacks :
         The number of stacks in the model.
+        Decision parameter: choose one stack for a single pass or two when the architecture calls for a refinement pass.
+        Fix this setting before hyperparameter search.
 
     n_levels :
         The number of levels in the model.
+        Decision parameter: choose the dyadic depth for the input length, which must be divisible by 2 raised to
+        n_levels. Fix this setting before hyperparameter search.
 
     n_groups :
         The number of groups in the model.
+        Decision parameter: choose groups for the intended channel connectivity that divide both input and hidden
+        channel counts. Fix this setting before hyperparameter search.
 
     n_decoder_layers :
         The number of decoder layers in the model.
+        Suggested tuning range: 1 to 3 (linear).
 
     d_hidden :
         The hidden dimension for the model.
+        Suggested tuning range: 1 to 4 (linear). This scales the feature width.
 
     kernel_size :
         The kernel size for the model.
+        Suggested tuning range: 3 to 7 (linear).
 
     dropout :
         The dropout rate for the model.
 
     concat_len :
         The length for concatenation.
+        Decision parameter: choose 0 for the full input or a positive tail length within it when the second stack needs
+        less history. Fix this setting before hyperparameter search.
 
     pos_enc :
         Whether to use positional encoding in the model.
+        Decision parameter: choose True when the model should distinguish locations within each input window. Fix this
+        setting before hyperparameter search.
 
     ORT_weight :
         The weight for the ORT loss, the same as SAITS.

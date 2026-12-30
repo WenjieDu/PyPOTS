@@ -112,6 +112,7 @@ class ReferenceTrainingMixin:
                     forecasts.append(results["forecast_loss"].detach())
                     imputations.append(results["self_mask_loss"].detach())
                     record.step(results)
+                self.optimizer.finish_epoch()
                 totals, forecasts, imputations = epoch_loss_values(totals, forecasts, imputations)
                 mean_loss = float(np.mean(totals))
                 # The reference makes zero-based epoch total_loops // 4 eligible.

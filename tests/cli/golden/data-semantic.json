@@ -1,0 +1,59 @@
+{
+  "schema": "tsa-cli/1",
+  "tool": "pypots-cli",
+  "command": "data reconstruct",
+  "status": "ok",
+  "complete": true,
+  "payloads": 1,
+  "data": {
+    "mode": "source_csv",
+    "key": "imputation",
+    "artifacts": [
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "pred.h5",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "registry",
+        "access": "read",
+        "path": {
+          "path": "reg.json",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false
+      },
+      {
+        "role": "input",
+        "access": "read",
+        "path": {
+          "path": "values.csv",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": false,
+        "sha256": "87ff47e10ee22abb715fc73d820357c21c8f3b1e7139de7e2e65a5960c7f94b8",
+        "bytes": 359
+      },
+      {
+        "role": "data",
+        "access": "written",
+        "path": {
+          "path": "result.csv",
+          "base": "cwd"
+        },
+        "exists": true,
+        "usable": true
+      }
+    ]
+  },
+  "diagnostics": [],
+  "questions": [],
+  "next_steps": []
+}

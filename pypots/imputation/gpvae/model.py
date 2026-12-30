@@ -12,6 +12,7 @@ from torch.utils.data import DataLoader
 
 from ...data.checking import key_in_data_set
 from ...data.dataset.base import BaseDataset
+from ...nn.functional import normalize_windows
 from ...nn.modules.loss import Criterion
 from ...optim.adam import Adam
 from ...optim.base import Optimizer
@@ -27,6 +28,8 @@ class GPVAE(BaseNNImputer):
     the observed variables. Missing observations are handled in the variational objective, and posterior samples
     provide uncertainty estimates for imputations.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps :
@@ -37,36 +40,52 @@ class GPVAE(BaseNNImputer):
 
     latent_size : int,
         The feature dimension of the latent embedding
+        Suggested tuning range: 4 to 32 (log). Choose together with kernel_scales.
 
     encoder_sizes : tuple,
         The tuple of the network size in encoder
+        Suggested tuning range: 16 to 128 per layer (log). Use a nonempty list of positive widths.
 
     decoder_sizes : tuple,
         The tuple of the network size in decoder
+        Suggested tuning range: 16 to 128 per layer (log). Use a nonempty list of positive widths.
 
     beta : float,
         The weight of KL divergence in ELBO.
+        Suggested tuning range: 0.01 to 1 (log).
 
     M : int,
         The number of Monte Carlo samples for ELBO estimation during training.
+        Decision parameter: choose the repetition count for the desired Monte Carlo precision and training budget. Fix
+        this setting before hyperparameter search.
 
     K : int,
         The number of importance weights for IWAE model training loss.
+        Decision parameter: choose 1 for the KL-weighted objective or a larger draw count for the importance-weighted
+        objective. Fix this setting before hyperparameter search.
 
     kernel: str
         The type of kernel function chosen in the Gaussain Process Proir. ["cauchy", "diffusion", "rbf", "matern"]
+        Decision parameter: choose the covariance family for the expected temporal dependence, such as rbf for smooth
+        paths. Fix this setting before hyperparameter search.
 
     sigma : float,
         The scale parameter for a kernel function
+        Suggested tuning range: 0.1 to 2 (log). Applies to the Cauchy kernel.
 
     length_scale : float,
         The length scale parameter for a kernel function
+        Decision parameter: choose the prior scale for the expected persistence, with length_scale below 0.5 for the
+        diffusion kernel. Fix this setting before hyperparameter search.
 
     kernel_scales : int,
         The number of different length scales over latent space dimensions
+        Decision parameter: choose the number of prior scales for the intended hierarchy and a compatible partition of
+        latent_size. Fix this setting before hyperparameter search.
 
     window_size : int,
         Window size for the inference CNN.
+        Suggested tuning range: 3 to 9 (linear). Start with odd integer windows.
 
     batch_size : int
         The batch size for training and evaluating the model.
@@ -110,6 +129,16 @@ class GPVAE(BaseNNImputer):
         The "better" strategy will automatically save the model during training whenever the model performs
         better than in previous epochs.
 
+    verbose : bool
+        Whether to emit informational PyPOTS logs. False sets the library logger to warning level.
+
+    apply_nonstationary_norm : bool
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose True when the windows have different levels or scales, and False when a level or
+        scale tells the model something it needs. If uncertain, compare both on validation data before searching
+        other settings.
+
     """
 
     def __init__(
@@ -137,6 +166,7 @@ class GPVAE(BaseNNImputer):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             training_loss=Criterion,
@@ -183,6 +213,9 @@ class GPVAE(BaseNNImputer):
             kernel_scales=self.kernel_scales,
             window_size=window_size,
         )
+        self.apply_nonstationary_norm = apply_nonstationary_norm
+        if apply_nonstationary_norm:
+            normalize_windows(self.model)
         self._send_model_to_given_device()
         self._print_model_size()
 

@@ -61,6 +61,10 @@ def _parse_delta_torch(missing_mask: torch.Tensor) -> torch.Tensor:
         d = torch.concat(d, dim=0)
         return d
 
+    # PyTorch does not support subtracting a boolean mask from 1.
+    if missing_mask.dtype == torch.bool:
+        missing_mask = missing_mask.to(torch.get_default_dtype())
+
     device = missing_mask.device
     if len(missing_mask.shape) == 2:
         n_steps, n_features = missing_mask.shape

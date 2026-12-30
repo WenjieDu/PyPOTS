@@ -124,9 +124,9 @@ class LRScheduler(ABC):
             logger.info(f"Adjusting learning rate of group {group} to {lr:.4e}.")
 
     def step(self):
-        """Step could be called after every batch update.
-        This should be called in :class:`pypots.optim.base.Optimizer.step()` after
-        :class:`pypots.optim.base.Optimizer.torch_optimizer.step()`.
+        """Move the schedule to the next epoch and set its learning rate.
+
+        This is called by :meth:`pypots.optim.base.Optimizer.finish_epoch` after the last optimization step of an epoch.
         """
         # Raise a warning if old pattern is detected
         # https://github.com/pytorch/pytorch/issues/20124

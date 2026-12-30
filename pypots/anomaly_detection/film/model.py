@@ -28,6 +28,8 @@ class FiLM(BaseNNDetector):
     approximation to reduce computation. Multiscale experts combine forecasts derived from different historical
     windows.
 
+    See :ref:`hyperparameter-tuning` for common settings.
+
     Parameters
     ----------
     n_steps : int
@@ -41,18 +43,25 @@ class FiLM(BaseNNDetector):
 
     window_size : list
         A list including the window sizes for the HiPPO projection layers.
+        Suggested tuning range: 2 to 16 per entry (linear). Use a nonempty list of positive integer orders.
 
     multiscale : list
         A list including the multiscale factors for the HiPPO projection layers.
+        Decision parameter: choose positive multiples of the output length that cover the intended historical time
+        scales. Fix this setting before hyperparameter search.
 
     modes1 : int, optional
         The number of Fourier modes used. Default is 32.
+        Decision parameter: choose the bin count for the selected spectral policy, using above 1000 when forward should
+        follow the bin indices. Fix this setting before hyperparameter search.
 
     dropout : float, optional
         The dropout ratio for the HiPPO projection layers. Default is 0.5.
 
     mode_type : int, optional
         The mode type of the SpectralConv1d layers. Must be one of {0, 1, 2}.
+        Decision parameter: choose 0 for fixed low bins, 1 to size the low band, or 2 with modes1 above 1000 to use
+        shuffled bin indices. Fix this setting before hyperparameter search.
 
     d_model : int, optional
         Deprecated and unused.
@@ -100,6 +109,24 @@ class FiLM(BaseNNDetector):
     verbose : bool, optional
         Whether to print training logs during execution.
 
+    apply_nonstationary_norm : bool, optional
+        Whether to remove the mean and standard deviation of each input window before the network and to restore
+        them in its output. See :ref:`window-normalization`, and use one value for all models of a comparison.
+        Decision parameter: choose False when an anomaly can shift the level or scale of a whole window, which
+        this hides. If uncertain, compare both before searching other settings.
+        The paper normalizes the window (§3.3). Set it to True to follow the authors.
+
+    Capabilities
+    ------------
+    training : from_scratch
+        Fit learns the model parameters from training data.
+
+    channel_mixing : unsupported
+        Reconstruction is channel-independent. The anomaly score aggregates reconstruction errors across channels.
+
+    covariate_use : unsupported
+        Other input channels cannot affect a channel's reconstruction.
+
     """
 
     def __init__(
@@ -127,6 +154,7 @@ class FiLM(BaseNNDetector):
         saving_path: str | None = None,
         model_saving_strategy: str | None = "best",
         verbose: bool = True,
+        apply_nonstationary_norm: bool = False,
     ):
         super().__init__(
             anomaly_rate=anomaly_rate,
@@ -156,6 +184,7 @@ class FiLM(BaseNNDetector):
         self.d_model = d_model
         self.ORT_weight = ORT_weight
         self.MIT_weight = MIT_weight
+        self.apply_nonstationary_norm = apply_nonstationary_norm
 
         # Set up the model
         self.model = _FiLM(
@@ -168,6 +197,7 @@ class FiLM(BaseNNDetector):
             mode_type=self.mode_type,
             ORT_weight=self.ORT_weight,
             MIT_weight=self.MIT_weight,
+            apply_nonstationary_norm=self.apply_nonstationary_norm,
             training_loss=self.training_loss,
             validation_metric=self.validation_metric,
         )

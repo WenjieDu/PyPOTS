@@ -5,6 +5,8 @@ CLI tools to help initialize environments for running and developing PyPOTS.
 # Created by Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import shutil
+
 import click
 
 from .base import check_if_under_root_dir, execute_command
@@ -38,8 +40,8 @@ def env(install, tool):
     logger.info(f"Installing the dependencies in scope `{install}` for you...")
 
     if tool == "conda":
-        assert execute_command("which conda").returncode == 0, (
-            "Conda not installed, cannot set --tool=conda, please check your conda."
+        assert shutil.which("conda") is not None, (
+            "Conda was not found on PATH. Re-run with --tool pip or activate an environment with Conda."
         )
 
         execute_command("conda install pyg pytorch-scatter pytorch-sparse -c pyg")
@@ -54,9 +56,9 @@ def env(install, tool):
             torch_version = torch_version + "+cpu"
 
         execute_command(
-            f"python -m pip install -e '.[optional]' -f https://data.pyg.org/whl/torch-{torch_version}.html"
+            f'python -m pip install -e ".[optional]" -f https://data.pyg.org/whl/torch-{torch_version}.html'
         )
 
         if install != "optional":
-            execute_command(f"pip install -e '.[{install}]'")
+            execute_command(f'pip install -e ".[{install}]"')
     logger.info("Installation finished. Enjoy your play with PyPOTS! Bye ;-)")

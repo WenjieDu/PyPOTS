@@ -1,110 +1,43 @@
-pypots.classification
+pypots.classification package
 =============================
 
-pypots.classification.saits
-----------------------------------
+Subpackages
+-----------
 
-.. automodule:: pypots.classification.saits
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
+.. toctree::
+   :maxdepth: 4
 
-pypots.classification.tefn
-----------------------------------
+   pypots.classification.autoformer
+   pypots.classification.brits
+   pypots.classification.csai
+   pypots.classification.grud
+   pypots.classification.itransformer
+   pypots.classification.patchtst
+   pypots.classification.raindrop
+   pypots.classification.saits
+   pypots.classification.seft
+   pypots.classification.tefn
+   pypots.classification.template
+   pypots.classification.timesnet
+   pypots.classification.ts2vec
 
-.. automodule:: pypots.classification.tefn
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
+Submodules
+----------
 
-pypots.classification.brits
-----------------------------------
-
-.. automodule:: pypots.classification.brits
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
-
-pypots.classification.itransformer
-----------------------------------
-
-.. automodule:: pypots.classification.itransformer
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
-
-pypots.classification.patchtst
-----------------------------------
-
-.. automodule:: pypots.classification.patchtst
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
-
-pypots.classification.csai
-----------------------------------
-
-.. automodule:: pypots.classification.csai
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
-
-pypots.classification.timesnet
-----------------------------------
-
-.. automodule:: pypots.classification.timesnet
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
-
-pypots.classification.autoformer
-----------------------------------
-
-.. automodule:: pypots.classification.autoformer
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
-
-pypots.classification.ts2vec
-----------------------------------
-
-.. automodule:: pypots.classification.ts2vec
-   :members:
-   :undoc-members:
-   :show-inheritance:
-   :inherited-members:
-
-pypots.classification.grud
+pypots.classification.base module
 ---------------------------------
 
-.. automodule:: pypots.classification.grud
-   :members:
-   :undoc-members:
-   :show-inheritance:
+.. automodule:: pypots.classification.base
    :inherited-members:
-
-pypots.classification.raindrop
--------------------------------------
-
-.. automodule:: pypots.classification.raindrop
    :members:
-   :undoc-members:
    :show-inheritance:
+   :undoc-members:
+
+Module contents
+---------------
+
+.. automodule:: pypots.classification
    :inherited-members:
-
-pypots.classification.seft
--------------------------------------
-
-.. automodule:: pypots.classification.seft
    :members:
-   :undoc-members:
    :show-inheritance:
-   :inherited-members:
+   :undoc-members:

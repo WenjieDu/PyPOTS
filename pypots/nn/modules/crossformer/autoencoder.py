@@ -6,11 +6,25 @@
 from einops import rearrange
 from torch import nn
 
+from .layers import ScaleBlock
+
 
 class CrossformerEncoder(nn.Module):
     def __init__(self, attn_layers):
         super().__init__()
         self.encode_blocks = nn.ModuleList(attn_layers)
+
+    @classmethod
+    def with_two_scales(cls, seg_num, win_size, d_model, n_heads, d_ff, depth, dropout, factor):
+        """Build a fine scale and a second scale with merged segments."""
+        return cls(
+            [
+                ScaleBlock(1, d_model, n_heads, d_ff, depth, dropout, seg_num, factor),
+                ScaleBlock(
+                    win_size, d_model, n_heads, d_ff, depth, dropout, (seg_num + win_size - 1) // win_size, factor
+                ),
+            ]
+        )
 
     def forward(self, x, src_mask=None):
         attn_weights_collector = []
