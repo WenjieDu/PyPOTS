@@ -22,6 +22,7 @@ def calc_binary_classification_metrics(
     ----------
     prob_predictions :
         Estimated probability predictions returned by a decision function.
+        If there is only one value per sample, it is the probability of class 1.
 
     targets :
         Ground truth (correct) classification results.
@@ -68,8 +69,10 @@ def calc_binary_classification_metrics(
 
     if len(prob_predictions.shape) == 1 or (len(prob_predictions.shape) == 2 and prob_predictions.shape[1] == 1):
         prob_predictions = np.asarray(prob_predictions).flatten()  # turn the array shape into [n_samples]
-        binary_predictions = prob_predictions
         prediction_categories = (prob_predictions >= 0.5).astype(int)
+        # A single column holds the probabilities of class 1, so reverse the ranking when class 0 is positive.
+        # Negating is exact, while 1 - p can round small probabilities to ties.
+        binary_predictions = -prob_predictions.astype(float) if pos_label == 0 else prob_predictions
     elif len(prob_predictions.shape) == 2 and prob_predictions.shape[1] > 1:
         prediction_categories = np.argmax(prob_predictions, axis=1)
         binary_predictions = prob_predictions[:, pos_label]
