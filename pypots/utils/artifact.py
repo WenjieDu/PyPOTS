@@ -13,6 +13,8 @@ from re import fullmatch
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+import numpy as np
+
 from pypots.utils.refusals import refusal
 
 from ..version import __version__
@@ -27,6 +29,7 @@ FORMAT = {
 }
 MAX_METADATA_BYTES = 1024 * 1024
 TASKS = ("imputation", "classification", "forecasting", "anomaly_detection", "clustering", "representation")
+_NUMPY_SCALARS = frozenset(np.sctypeDict.values())
 
 
 class ArtifactFormatError(ValueError):
@@ -39,6 +42,8 @@ class ArtifactFormatUnsupported(ArtifactFormatError):
 
 def normalize_metadata(value):
     """Convert finite JSON data to built-in types, without invoking arbitrary object conversion."""
+    if type(value) in _NUMPY_SCALARS and value.dtype.kind in "biuf":  # NumPy's own types, no subclasses
+        value = value.item()
     if value is None or type(value) in (str, bool, int):
         return value
     if type(value) is float and math.isfinite(value):
