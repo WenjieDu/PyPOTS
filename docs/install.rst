@@ -19,6 +19,14 @@ Option 1: pip (recommended)
    pip install pypots
    # To upgrade: pip install pypots --upgrade
 
+On Linux, pip installs PyTorch with its CUDA packages by default, more than 2 GB, even on a computer without an NVIDIA GPU.
+If you only need the CPU, install the CPU version of PyTorch first. It is about ten times smaller, and PyPOTS then uses it:
+
+.. code-block:: bash
+
+   pip install torch --index-url https://download.pytorch.org/whl/cpu
+   pip install pypots
+
 Option 2: Conda
 ***************
 

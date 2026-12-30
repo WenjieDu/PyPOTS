@@ -83,7 +83,7 @@ class _ComposedCore(ModelCore):
         if calc_criterion:
             criterion = self.training_loss if self.training else self.validation_metric
             result["loss" if self.training else "metric"] = criterion(
-                inputs["X_pred"], forecasting, inputs["X_pred_missing_mask"]
+                forecasting, inputs["X_pred"], inputs["X_pred_missing_mask"]
             )
         return result
 

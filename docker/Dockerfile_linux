@@ -14,6 +14,9 @@ ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     PIP_INDEX_URL=https://pypi.org/simple
 
+# The pip of Ubuntu 22.04 (22.0.2) builds PyPOTS as an empty package with the name UNKNOWN.
+RUN python3 -m pip install --only-binary=:all: --upgrade pip==26.3.1
+
 # AMD64 uses the official CUDA 12.1 wheel; ARM64 deliberately uses CPU PyTorch.
 # Download the special-index wheel alone, then resolve dependencies on PyPI.
 RUN set -eu; \

@@ -1,4 +1,4 @@
-<img src="https://pypots.com/figs/icons/translate.svg" width="18"> [English](../README.md) | [简体中文](README_zh.md) | [日本語](README_ja.md) | 한국어 | [Deutsch](README_de.md) | [Français](README_fr.md) | [Español](README_es.md) | [Português (Brasil)](README_pt-BR.md) | [Русский](README_ru.md) | [Bahasa Indonesia](README_id.md)
+<img src="https://pypots.com/figs/icons/translate.svg" width="18"> [English](../README.md) | [简体中文](README_zh.md) | [日本語](README_ja.md) | 한국어 | [Deutsch](README_de.md) | [Français](README_fr.md) | [Español](README_es.md) | [Português](README_pt-BR.md) | [Русский](README_ru.md) | [Bahasa Indonesia](README_id.md)
 
 <p align="center"><a href="https://github.com/WenjieDu/PyPOTS"><img alt="PyPOTS. A Python toolbox for unified analysis of real-world time series. Six channels of small dots with gaps run into the pins of the chip in the PyPOTS logo and leave it complete." src="https://time-series.ai/assets/banners/pypots.png"></a></p>
 
@@ -43,8 +43,8 @@
     <a href="https://github.com/WenjieDu/PyPOTS/actions/workflows/testing_ci.yml">
         <img alt="GitHub Testing" src="https://img.shields.io/github/actions/workflow/status/wenjiedu/pypots/testing_ci.yml?logo=circleci&color=C8D8E1&label=CI">
     </a>
-    <a href="https://coveralls.io/github/WenjieDu/PyPOTS?branch=full_test">
-        <img alt="Coveralls coverage" src="https://img.shields.io/coverallsCoverage/github/WenjieDu/PyPOTS?branch=full_test&logo=coveralls&color=75C1C4&label=Coverage">
+    <a href="https://coveralls.io/github/WenjieDu/PyPOTS?branch=main">
+        <img alt="Coveralls coverage" src="https://img.shields.io/coverallsCoverage/github/WenjieDu/PyPOTS?branch=main&logo=coveralls&label=Coverage">
     </a>
     <a href="https://sonarcloud.io/component_measures?id=WenjieDu_PyPOTS&metric=sqale_rating&view=list">
         <img alt="maintainability" src="https://sonarcloud.io/api/project_badges/measure?project=WenjieDu_PyPOTS&metric=sqale_rating">
@@ -99,6 +99,8 @@ PyPOTS는 Python 3.10 이상이 필요하며 [PyPI](https://pypi.org/project/pyp
 ```bash
 pip install pypots
 # 업그레이드하려면: pip install pypots --upgrade
+# NVIDIA GPU가 없는 Linux: 용량이 훨씬 작은 CPU용 PyTorch를 먼저 설치하세요:
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
 **방법 2: Conda**

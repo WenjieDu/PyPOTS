@@ -7,7 +7,7 @@
 Welcome to PyPOTS docs!
 ===============================
 
-|translate| English | `简体中文 <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_zh.md>`__ | `日本語 <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_ja.md>`__ | `한국어 <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_ko.md>`__ | `Deutsch <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_de.md>`__ | `Français <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_fr.md>`__ | `Español <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_es.md>`__ | `Português (Brasil) <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_pt-BR.md>`__ | `Русский <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_ru.md>`__ | `Bahasa Indonesia <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_id.md>`__
+|translate| English | `简体中文 <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_zh.md>`__ | `日本語 <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_ja.md>`__ | `한국어 <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_ko.md>`__ | `Deutsch <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_de.md>`__ | `Français <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_fr.md>`__ | `Español <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_es.md>`__ | `Português <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_pt-BR.md>`__ | `Русский <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_ru.md>`__ | `Bahasa Indonesia <https://github.com/WenjieDu/PyPOTS/blob/main/i18n/README_id.md>`__
 
 .. image:: https://pypots.com/figs/pypots_logos/PyPOTS/logo_FFBG.svg?sanitize=true
    :height: 156
@@ -65,9 +65,9 @@ Welcome to PyPOTS docs!
    :alt: GitHub Testing
    :target: https://github.com/WenjieDu/PyPOTS/actions/workflows/testing_ci.yml
 
-.. image:: https://img.shields.io/coverallsCoverage/github/WenjieDu/PyPOTS?branch=full_test&logo=coveralls&color=75C1C4&label=Coverage
+.. image:: https://img.shields.io/coverallsCoverage/github/WenjieDu/PyPOTS?branch=main&logo=coveralls&label=Coverage
    :alt: Coveralls coverage
-   :target: https://coveralls.io/github/WenjieDu/PyPOTS?branch=full_test
+   :target: https://coveralls.io/github/WenjieDu/PyPOTS?branch=main
 
 .. image:: https://sonarcloud.io/api/project_badges/measure?project=WenjieDu_PyPOTS&metric=sqale_rating
    :alt: maintainability
