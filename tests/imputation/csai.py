@@ -10,11 +10,13 @@ import unittest
 
 import numpy as np
 import pytest
+import torch
 
 from pypots.imputation import CSAI
 from pypots.nn.functional import calc_mse
 from pypots.optim import Adam
 from pypots.utils.logging import logger
+from pypots.utils.random import set_random_seed
 from tests.global_test_config import (
     DATA,
     DEVICE,
@@ -22,6 +24,7 @@ from tests.global_test_config import (
     GENERAL_H5_TEST_SET_PATH,
     GENERAL_H5_TRAIN_SET_PATH,
     GENERAL_H5_VAL_SET_PATH,
+    RANDOM_SEED,
     RESULT_SAVING_DIR_FOR_IMPUTATION,
     TEST_SET,
     TRAIN_SET,
@@ -118,6 +121,32 @@ class TestCSAI(unittest.TestCase):
             DATA["test_X_indicating_mask"],
         )
         logger.info(f"Lazy-loading CSAI test_MSE: {test_MSE}")
+
+
+@pytest.mark.xdist_group(name="imputation-csai")
+@pytest.mark.parametrize("convert", [torch.from_numpy, np.ndarray.tolist], ids=["tensor", "list"])
+def test_tensor_and_list_input(convert):
+    """Tensors and lists give the same results as NumPy arrays."""
+
+    def fit_and_impute(convert):
+        set_random_seed(RANDOM_SEED)
+        csai = CSAI(
+            n_steps=DATA["n_steps"],
+            n_features=DATA["n_features"],
+            rnn_hidden_size=8,
+            imputation_weight=0.7,
+            consistency_weight=0.3,
+            removal_percent=0.1,
+            increase_factor=0.1,
+            step_channels=16,
+            epochs=1,
+            device="cpu",
+        )
+        val_set = {key: convert(VAL_SET[key]) for key in ("X", "X_ori")}
+        csai.fit({"X": convert(TRAIN_SET["X"])}, val_set)
+        return csai.impute({"X": convert(TEST_SET["X"])})
+
+    np.testing.assert_allclose(fit_and_impute(convert), fit_and_impute(np.asarray), rtol=1e-6)
 
 
 if __name__ == "__main__":

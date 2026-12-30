@@ -11,7 +11,7 @@ import torch
 from pygrinder import mnar_nonuniform
 
 from ...data.dataset.base import BaseDataset
-from ...data.utils import parse_delta
+from ...data.utils import parse_delta, turn_data_into_specified_dtype
 
 
 def compute_intervals(data):
@@ -229,18 +229,19 @@ class DatasetForCSAI(BaseDataset):
         self.increase_factor = increase_factor
 
         if not isinstance(self.data, str):
-            self.intervals = compute_intervals(self.data["X"])
+            X = turn_data_into_specified_dtype(self.data["X"], "ndarray")
+            self.intervals = compute_intervals(X)
 
             if replacement_probabilities is None:
                 self.processed_data, self.replacement_probabilities = non_uniform_sample(
-                    data=self.data["X"],
+                    data=X,
                     removal_percent=self.removal_percent,
                     increase_factor=self.increase_factor,
                 )
             else:
                 self.replacement_probabilities = replacement_probabilities
                 self.processed_data, _ = non_uniform_sample(
-                    data=self.data["X"],
+                    data=X,
                     removal_percent=self.removal_percent,
                     pre_replacement_probabilities=self.replacement_probabilities,
                     increase_factor=self.increase_factor,
