@@ -79,7 +79,7 @@ class Lerp(BaseImputer):
             trans_X = X.transpose((0, 2, 1))
             n_samples, n_features, n_steps = trans_X.shape
             reshaped_X = np.reshape(trans_X, (-1, n_steps))
-            imputed_X = np.ones(reshaped_X.shape)
+            imputed_X = np.ones_like(reshaped_X)
 
             for i, univariate_series in enumerate(reshaped_X):
                 t = np.copy(univariate_series)
