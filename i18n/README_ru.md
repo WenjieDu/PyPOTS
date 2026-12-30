@@ -99,6 +99,8 @@ PyPOTS (произносится «Pie Pots») — инструментарий 
 ```bash
 pip install pypots
 # Для обновления: pip install pypots --upgrade
+# Linux без GPU NVIDIA: сначала установите гораздо меньшую версию PyTorch для CPU:
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
 **Вариант 2: Conda**

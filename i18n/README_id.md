@@ -99,6 +99,8 @@ Pilih **satu** metode instalasi berikut sesuai lingkungan Anda. Perintah pemutak
 ```bash
 pip install pypots
 # Untuk memperbarui: pip install pypots --upgrade
+# Linux tanpa GPU NVIDIA: pasang dahulu PyTorch versi CPU yang jauh lebih kecil:
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
 **Opsi 2: Conda**

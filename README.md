@@ -105,6 +105,8 @@ Upgrade commands are only needed if you already have PyPOTS installed.
 ```bash
 pip install pypots
 # To upgrade: pip install pypots --upgrade
+# Linux without an NVIDIA GPU: first install the much smaller CPU version of PyTorch:
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
 **Option 2: Conda**

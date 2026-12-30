@@ -99,6 +99,8 @@ PyPOTS 需要 Python 3.10 或更高版本，可通过 [PyPI](https://pypi.org/pr
 ```bash
 pip install pypots
 # 如需升级: pip install pypots --upgrade
+# Linux 上没有 NVIDIA GPU: 请先安装体积小得多的 CPU 版 PyTorch:
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
 **方式 2：Conda**

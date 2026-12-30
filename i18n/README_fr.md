@@ -99,6 +99,8 @@ Choisissez **une seule** des méthodes d’installation suivantes selon votre en
 ```bash
 pip install pypots
 # Pour mettre à jour: pip install pypots --upgrade
+# Linux sans GPU NVIDIA : installez d’abord la version CPU de PyTorch, bien plus légère :
+# pip install torch --index-url https://download.pytorch.org/whl/cpu
 ```
 
 **Option 2 : Conda**
