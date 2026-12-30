@@ -22,6 +22,7 @@ from torch.utils.tensorboard import SummaryWriter
 
 from .nn.functional import autocast
 from .nn.modules.loss import Criterion
+from .nn.modules.metric import PR_AUC, ROC_AUC
 from .utils.artifact import new_metadata, utc_timestamp
 from .utils.artifact_capture import attach_training, capture_constructor
 from .utils.checkpoint import load_checkpoint, save_checkpoint
@@ -1184,6 +1185,7 @@ class BaseNNModel(BaseModel):
                     self.model.train()
                     epoch_train_loss_collector = []
                     epoch_val_loss_collector = []
+                    epoch_auc_batches = []
                     for idx, data in enumerate(train_dataloader):
                         inputs = self._assemble_input_for_training(data)
 
@@ -1208,6 +1210,8 @@ class BaseNNModel(BaseModel):
 
                                 val_metric = results["metric"].sum()
                                 epoch_val_loss_collector.append(val_metric.detach())
+                                if isinstance(self.validation_metric, (PR_AUC, ROC_AUC)):
+                                    epoch_auc_batches.append((results["classification_proba"], inputs["y"]))
 
                     training_losses, validation_losses = epoch_loss_values(
                         epoch_train_loss_collector, epoch_val_loss_collector
@@ -1215,6 +1219,12 @@ class BaseNNModel(BaseModel):
                     mean_train_loss = np.mean(training_losses)
                     if val_dataloader is not None:
                         mean_val_metric = np.mean(validation_losses)
+                        # a batch with one class has no ROC or precision-recall curve: score the whole set instead
+                        if any(
+                            (y == self.validation_metric.pos_label).unique().numel() == 1 for _, y in epoch_auc_batches
+                        ):
+                            proba, y = (torch.cat(values) for values in zip(*epoch_auc_batches))
+                            mean_val_metric = self.validation_metric(proba.log(), y).item()  # softmax(log p) is p
 
                         logger.info(
                             f"Epoch {epoch:03d} - "
