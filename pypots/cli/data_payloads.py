@@ -128,7 +128,7 @@ def h5_writer(file, mode="a", **fields):
 def save_h5(data, file, **fields):
     from ..data.saving.h5 import _save_dict_into_h5
 
-    _save_dict_into_h5(data, file, None, partial(h5_writer, **fields))
+    _save_dict_into_h5(data, file, partial(h5_writer, **fields))
 
 
 def save_state(value, file, role, **fields):
