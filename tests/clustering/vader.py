@@ -166,6 +166,10 @@ def test_vader_predict_singleton_batches(n_samples, batch_size, return_latent_va
     if return_latent_vars:
         for key in ("mu_tilde", "stddev_tilde", "z", "imputation_latent"):
             assert result["latent_vars"][key].shape[0] == n_samples
+        # the GMM parameters belong to the model, so they do not grow with the number of batches
+        np.testing.assert_array_equal(result["latent_vars"]["mu"], [[-1.0, 0.0], [1.0, 0.0]])
+        np.testing.assert_array_equal(result["latent_vars"]["var"], [[1.0, 1.0], [1.0, 1.0]])
+        np.testing.assert_array_equal(result["latent_vars"]["phi"], [0.5, 0.5])
     else:
         assert set(result) == {"clustering"}
         np.testing.assert_array_equal(model.cluster({"X": X}), expected)

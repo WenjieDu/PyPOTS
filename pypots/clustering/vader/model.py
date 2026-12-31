@@ -433,6 +433,8 @@ class VaDER(BaseNNClusterer):
 
         return_latent_vars : bool
             Whether to return the latent variables in VaDER, e.g. mu and phi, etc.
+            ``mu`` and ``var`` have shape [n_clusters, d_mu_stddev] and ``phi`` has shape [n_clusters].
+            The other latent variables have one entry per sample.
 
         Returns
         -------
@@ -453,9 +455,6 @@ class VaDER(BaseNNClusterer):
         )
         mu_tilde_collector = []
         stddev_tilde_collector = []
-        mu_collector = []
-        var_collector = []
-        phi_collector = []
         z_collector = []
         imputation_latent_collector = []
         clustering_results_collector = []
@@ -467,11 +466,8 @@ class VaDER(BaseNNClusterer):
             mu_tilde = results["mu_tilde"].cpu().numpy()
             mu_tilde_collector.append(mu_tilde)
             mu = results["mu"].cpu().numpy()
-            mu_collector.append(mu)
             var = results["var"].cpu().numpy()
-            var_collector.append(var)
             phi = results["phi"].cpu().numpy()
-            phi_collector.append(phi)
 
             # The log density of each sample in each cluster, whose dimensions are independent. As densities they would
             # underflow for a sample far from every cluster, and scipy refuses variances of very different sizes.
@@ -497,9 +493,10 @@ class VaDER(BaseNNClusterer):
             latent_var_collector = {
                 "mu_tilde": np.concatenate(mu_tilde_collector),
                 "stddev_tilde": np.concatenate(stddev_tilde_collector),
-                "mu": np.concatenate(mu_collector),
-                "var": np.concatenate(var_collector),
-                "phi": np.concatenate(phi_collector),
+                # the GMM belongs to the model, not to a sample: one copy, however many batches or devices there were
+                "mu": mu[: self.n_clusters],
+                "var": var[: self.n_clusters],
+                "phi": phi[: self.n_clusters],
                 "z": np.concatenate(z_collector),
                 "imputation_latent": np.concatenate(imputation_latent_collector),
             }
