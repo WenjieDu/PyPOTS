@@ -330,6 +330,14 @@ def test_gpvae_draws_from_its_posterior(kernel):
     assert torch.isfinite(network(inputs, calc_criterion=True)["loss"])
 
 
+@pytest.mark.parametrize("kernel", ["cauchy", "rbf", "matern"])
+def test_gpvae_trains_with_the_default_length_scale(kernel):
+    network = GPVAE(N_STEPS, N_FEATURES, 4, kernel=kernel, **QUIET).model
+    X = torch.randn(2, N_STEPS, N_FEATURES)
+    inputs = {"X": X, "missing_mask": torch.ones_like(X)}
+    assert torch.isfinite(network(inputs, calc_criterion=True)["loss"])
+
+
 class ReturnValues(AttentionOperator):
     def forward(self, q, k, v, attn_mask=None, **kwargs):
         return v, None

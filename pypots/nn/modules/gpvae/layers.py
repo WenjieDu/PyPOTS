@@ -18,7 +18,10 @@ def rbf_kernel(T, length_scale):
     distance_matrix = (xs_in - xs_out) ** 2
     distance_matrix_scaled = distance_matrix / length_scale**2
     kernel_matrix = torch.exp(-distance_matrix_scaled)
-    return kernel_matrix
+
+    # a small diagonal keeps the matrix positive definite in float32 when length_scale is large
+    alpha = 0.001
+    return kernel_matrix + alpha * torch.eye(T)
 
 
 def diffusion_kernel(T, length_scale):
