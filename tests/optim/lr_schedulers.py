@@ -293,6 +293,13 @@ def test_lr_schedule_matches_torch(name):
     np.testing.assert_allclose(pypots_lrs, torch_lrs, rtol=1e-10, atol=0)
 
 
+@pytest.mark.parametrize("start_factor", [0, -0.1, 1.1])
+def test_linear_lr_refuses_invalid_start_factor(start_factor):
+    """The schedule multiplies the last learning rate, so it cannot leave a learning rate of 0."""
+    with pytest.raises(ValueError, match="Starting multiplicative factor"):
+        LinearLR(start_factor=start_factor)
+
+
 def test_lr_scheduler_restarts_with_a_new_optimizer():
     """Initializing a scheduler again, e.g. for another model, starts its schedule over."""
     scheduler = LinearLR(start_factor=0.5, total_iters=4)

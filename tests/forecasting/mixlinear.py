@@ -118,6 +118,23 @@ class TestMixLinear(unittest.TestCase):
         )
         logger.info(f"Lazy-loading MixLinear test_MSE: {test_MSE}")
 
+    @pytest.mark.xdist_group(name="forecasting-mixlinear")
+    def test_5_odd_period_len(self):
+        mixlinear = MixLinear(
+            n_steps=DATA["n_steps"] - N_PRED_STEPS,
+            n_features=DATA["n_features"],
+            n_pred_steps=N_PRED_STEPS,
+            n_pred_features=DATA["n_features"],
+            period_len=3,
+            lpf=1,
+            epochs=1,
+            device=DEVICE,
+        )
+        mixlinear.fit(FORECASTING_TRAIN_SET)
+        forecasting_X = mixlinear.predict(FORECASTING_TEST_SET)["forecasting"]
+        assert forecasting_X.shape == FORECASTING_TEST_SET["X_pred"].shape
+        assert not np.isnan(forecasting_X).any()
+
 
 if __name__ == "__main__":
     unittest.main()

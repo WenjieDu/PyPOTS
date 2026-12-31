@@ -17,7 +17,7 @@ class LinearLR(LRScheduler):
     ----------
     start_factor: float, default=1.0 / 3,
         The number we multiply learning rate in the first epoch. The multiplication factor changes towards
-        end_factor in the following epochs.
+        end_factor in the following epochs. It has to be greater than 0.
 
     end_factor: float, default=1.0,
         The number we multiply learning rate at the end of linear changing process.
@@ -60,8 +60,8 @@ class LinearLR(LRScheduler):
         verbose=False,
     ):
         super().__init__(last_epoch, verbose)
-        if start_factor > 1.0 or start_factor < 0:
-            raise ValueError("Starting multiplicative factor expected to be between 0 and 1.")
+        if start_factor > 1.0 or start_factor <= 0:
+            raise ValueError("Starting multiplicative factor expected to be greater than 0 and less or equal to 1.")
 
         if end_factor > 1.0 or end_factor < 0:
             raise ValueError("Ending multiplicative factor expected to be between 0 and 1.")

@@ -7,6 +7,7 @@ import time
 from copy import deepcopy
 from functools import wraps
 
+import numpy as np
 import torch
 
 from .artifact import TASKS, normalize_metadata
@@ -57,7 +58,8 @@ COMPONENT_PARAMETERS = ("optimizer", "training_loss", "validation_metric", "G_op
 
 
 def constructor_value(name, value):
-    if value is None or type(value) in (bool, int, float):
+    # NumPy numbers come from expressions like y.max() + 1, np.mean(labels) or a value of np.logspace()
+    if value is None or type(value) in (bool, int, float) or isinstance(value, np.number):
         return normalize_metadata(value)
     if type(value) in (list, tuple):
         return [constructor_value(name, item) for item in value]

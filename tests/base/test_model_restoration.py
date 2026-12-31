@@ -5,12 +5,14 @@
 import json
 from unittest.mock import patch
 
+import numpy as np
 import pytest
 import torch
 from click.testing import CliRunner
 
 import pypots
 from pypots.cli.model import model_inspect
+from pypots.optim import Adam
 from pypots.utils._model_registry import get_model_class
 from pypots.utils.checkpoint import load_checkpoint, save_checkpoint
 from tests.base.test_model_loading import DummyModel
@@ -56,6 +58,57 @@ def test_gpvae_roundtrip_keeps_the_kernel(tmp_path, kernel):
     assert restored.kernel == kernel
     for key, tensor in source.model.state_dict().items():
         assert torch.equal(restored.model.state_dict()[key], tensor)
+
+
+@pytest.mark.parametrize(
+    "task, name, config, parameter, value",
+    [
+        ("classification", "SAITS", dict(_SAITS, n_classes=2), "n_classes", np.int64(2)),
+        ("anomaly_detection", "SAITS", dict(_SAITS, anomaly_rate=0.1), "anomaly_rate", np.float64(0.1)),
+        ("imputation", "SAITS", _SAITS, "n_features", np.int32(2)),
+        ("imputation", "SAITS", _SAITS, "dropout", np.float32(0.5)),
+    ],
+)
+def test_roundtrip_with_numpy_numbers(tmp_path, task, name, config, parameter, value):
+    model_type = get_model_class(task, name)
+    source = model_type(**{**config, "n_steps": 4, "n_features": 2, "device": "cpu", parameter: value})
+    path = tmp_path / "model.pypots"
+    source.save(path)
+    restored = pypots.load_model(path, device="cpu")
+    saved = pypots.inspect_model(path)["model"]["hyperparameters"][parameter]
+    assert type(saved) is type(value.item()) and saved == value
+    for key, tensor in source.model.state_dict().items():
+        assert torch.equal(restored.model.state_dict()[key], tensor)
+
+
+def test_numpy_numbers_in_training_optimizer_and_user_metadata(tmp_path):
+    model_type = get_model_class("imputation", "SAITS")
+    learning_rate = np.logspace(-3, -2, 2)[0]
+    model = model_type(
+        n_steps=4,
+        n_features=2,
+        device="cpu",
+        epochs=np.int64(2),
+        patience=np.int64(1),
+        optimizer=Adam(lr=learning_rate),
+        **_SAITS,
+    )
+    model.fit({"X": np.random.default_rng(0).normal(size=(4, 4, 2))})
+    path = tmp_path / "model.pypots"
+    model.save(path, metadata={"mae": np.float32(0.5), "folds": [np.int64(1)], "best": np.bool_(True)})
+    metadata = pypots.inspect_model(path)
+    assert metadata["user_metadata"] == {"mae": 0.5, "folds": [1], "best": True}
+    assert metadata["training"]["config"]["max_epochs"] == 2
+    assert pypots.load_model(path).optimizer.lr == learning_rate
+
+
+@pytest.mark.parametrize("value", [np.float64("nan"), np.complex128(1), np.timedelta64(1, "ns"), np.arange(2)])
+def test_numpy_values_without_a_json_number_are_refused(tmp_path, value):
+    model = DummyModel()
+    path = tmp_path / "model.pypots"
+    with pytest.raises(RuntimeError, match="finite JSON"):
+        model.save(str(path), metadata={"bad": value})
+    assert not path.exists()
 
 
 def test_static_diagnostics_report_unknown_model_and_parameter(tmp_path):

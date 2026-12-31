@@ -93,6 +93,7 @@ def test_single_observed_value(position, dtype, backend):
         actual = Lerp().predict({"X": X})["imputation"]
         np.testing.assert_array_equal(actual, expected)
         np.testing.assert_array_equal(X, original)
+        assert actual.dtype == dtype
     else:
         X = torch.from_numpy(X).to(backend)
         original = X.clone()
