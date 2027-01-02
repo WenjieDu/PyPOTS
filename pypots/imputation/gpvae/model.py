@@ -183,6 +183,11 @@ class GPVAE(BaseNNImputer):
         )
         available_kernel_type = ["cauchy", "diffusion", "rbf", "matern"]
         assert kernel in available_kernel_type, f"kernel should be one of {available_kernel_type}, but got {kernel}"
+        if latent_size < kernel_scales:
+            raise ValueError(
+                f"latent_size must be at least kernel_scales, but got latent_size={latent_size} "
+                f"and kernel_scales={kernel_scales}"
+            )
 
         self.n_steps = n_steps
         self.n_features = n_features

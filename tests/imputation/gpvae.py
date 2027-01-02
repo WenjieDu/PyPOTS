@@ -10,9 +10,12 @@ import unittest
 
 import numpy as np
 import pytest
+import torch
 
 from pypots.imputation import GPVAE
 from pypots.nn.functional import calc_mse
+from pypots.nn.modules.gpvae import BackboneGPVAE
+from pypots.nn.modules.gpvae.layers import cauchy_kernel
 from pypots.optim import Adam
 from pypots.utils.logging import logger
 from tests.global_test_config import (
@@ -102,6 +105,26 @@ class TestGPVAE(unittest.TestCase):
             DATA["test_X_indicating_mask"],
         )
         logger.info(f"Lazy-loading GP-VAE test_MSE: {test_MSE}")
+
+
+class TestGPVAEKernelScales(unittest.TestCase):
+    @staticmethod
+    def _split_of_prior(latent_size, kernel_scales, time_length=8):
+        backbone = BackboneGPVAE(3, time_length, latent_size, kernel_scales=kernel_scales)
+        covariances = backbone._init_prior().covariance_matrix
+        kernels = [cauchy_kernel(time_length, 1.0, 7.0 / 2**i) for i in range(kernel_scales)]
+        return [sum(torch.allclose(cov, kernel, atol=1e-5) for cov in covariances) for kernel in kernels]
+
+    def test_keeps_present_split(self):
+        assert self._split_of_prior(10, 4) == [3, 3, 3, 1]
+
+    def test_splits_evenly_when_a_scale_would_be_empty(self):
+        assert self._split_of_prior(5, 4) == [2, 1, 1, 1]
+        assert self._split_of_prior(4, 3) == [2, 1, 1]
+
+    def test_latent_size_smaller_than_kernel_scales(self):
+        with self.assertRaisesRegex(ValueError, "latent_size must be at least kernel_scales"):
+            GPVAE(DATA["n_steps"], DATA["n_features"], 2, kernel_scales=4, device=DEVICE)
 
 
 if __name__ == "__main__":
