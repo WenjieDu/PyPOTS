@@ -357,7 +357,8 @@ def recommend_hyperparams(
         elif model_name_upper == "TIMEMIXER" and horizon:
             model_config["term"] = term
         elif model_name_upper == "FITS":
-            model_config["cut_freq"] = min(16, n_steps // 2 + 1)
+            # n_steps // 2 stays within the upsampled FFT limit for any horizon
+            model_config["cut_freq"] = min(16, max(1, n_steps // 2))
         elif model_name_upper == "SEGRNN" and horizon:
             model_config["seg_len"] = 2 if n_steps % 2 == n_pred_steps % 2 == 0 else 1
         elif model_name_upper == "FILM":
