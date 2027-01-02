@@ -35,6 +35,15 @@
      -
      -
      - ``2026 - ICML``
+   * - Statistical
+     - PMSI :cite:`ling2026pmsi`
+     - ✅
+     -
+     -
+     -
+     -
+     -
+     - ``2026 - Sci. Rep.``
    * - Neural Net
      - MixLinear🧑‍🔧 :cite:`ma2026mixlinear`
      -

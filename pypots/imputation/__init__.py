@@ -37,6 +37,7 @@ from .moment import MOMENT
 from .mrnn import MRNN
 from .nonstationary_transformer import NonstationaryTransformer
 from .patchtst import PatchTST
+from .pmsi import PMSI
 from .pyraformer import Pyraformer
 from .reformer import Reformer
 from .revinscinet import RevIN_SCINet
@@ -75,6 +76,7 @@ __all__ = [
     "MOMENT",
     "MRNN",
     # neural network imputation methods
+    "PMSI",
     "SAITS",
     "TCN",
     "TEFN",

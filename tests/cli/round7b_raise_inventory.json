@@ -954,6 +954,16 @@
   "imputation/patchtst/model.py": [
     ["PatchTST.fit", "ValueError", "none", 1]
   ],
+  "imputation/pmsi/__init__.py": [],
+  "imputation/pmsi/core.py": [
+    ["_PMSI.forward", "RuntimeError", "none", 1],
+    ["_PMSI.forward", "ValueError", "none", 1]
+  ],
+  "imputation/pmsi/model.py": [
+    ["_load_input_set", "TypeError", "none", 1],
+    ["_load_input_set", "ValueError", "none", 1],
+    ["_to_numpy_3d", "ValueError", "none", 1]
+  ],
   "imputation/pyraformer/__init__.py": [],
   "imputation/pyraformer/core.py": [],
   "imputation/pyraformer/model.py": [

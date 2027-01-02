@@ -30,6 +30,7 @@ INELIGIBLE = {
     "LIFTS": "uses its own sampling and reference-training contract",
     "TSICL": "zero-shot pretrained model with no validation-training checkpoint",
     "TRMF": "matrix factorization without the neural validation-checkpoint contract",
+    "PMSI": "statistical method without the neural validation-checkpoint contract",
     "TOTEM": "selects its vector-quantized autoencoder on full reconstruction and quantization loss",
     "CSAI": "re-masks validation inputs and selects on its own resampled holdouts",
 }
