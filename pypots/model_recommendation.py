@@ -274,8 +274,6 @@ def recommend_hyperparams(
                 "dropout": dropout,
             }
         )
-        if task == "classification" and n_classes is not None:
-            model_config["n_classes"] = n_classes
 
     elif model_name_upper == "TEFN":
         model_config.update(
@@ -330,8 +328,9 @@ def recommend_hyperparams(
                 "dropout": dropout,
             }
         )
-        if n_classes is not None:
-            model_config["n_classes"] = n_classes
+
+    if n_classes is not None:  # it comes with the data: every model that takes it gets it, the template drops the rest
+        model_config.update(n_classes=n_classes, n_clusters=n_classes)
 
     if model_name_upper in ("DLINEAR", "FILM"):
         model_config.pop("d_model", None)  # deprecated and unused since the channel-wise embedding

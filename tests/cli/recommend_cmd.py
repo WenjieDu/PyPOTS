@@ -250,6 +250,22 @@ def test_model_list_reports_capabilities():
     assert records["BRITS"]["capabilities"] == []
 
 
+@pytest.mark.parametrize(
+    "task,model,parameter",
+    [
+        ("classification", "SAITS", "n_classes"),
+        ("classification", "TEFN", "n_classes"),
+        ("clustering", "VaDER", "n_clusters"),
+    ],
+)
+def test_recommendation_passes_the_number_of_classes_to_the_model(task, model, parameter):
+    arguments = ["--task", task, "--model", model, "--n_steps", "24", "--n_features", "3", "--n_classes", "5"]
+    result = CliRunner().invoke(cli, ["recommend", *arguments, "--json"])
+    assert result.exit_code == 0, (result.output, result.exception)
+    row = load_child(result.stdout)["data"]["models"][0]
+    assert {"section": "model", "parameter": parameter, "value_text": "5"} in row["settings"]
+
+
 def test_tide_recommendation_disables_the_deprecated_width():
 
     result = CliRunner().invoke(
