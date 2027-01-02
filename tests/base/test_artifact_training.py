@@ -277,3 +277,13 @@ def test_native_numpy_metric_serializes_without_mocking(tmp_path):
     assert training["snapshot"]["is_best"] is True
     assert training["result"]["completed_epochs"] == 1
     assert type(training["snapshot"]["metrics"]["selection_metric"]) is float
+
+
+def test_path_object_as_saving_path(tmp_path):
+    model = _model(saving_path=tmp_path / "run", epochs=1, patience=None)
+    model.fit(_data())
+    files = list((tmp_path / "run").rglob("SAITS.pypots"))
+    assert len(files) == 1
+    assert list((tmp_path / "run").rglob("events.out.tfevents.*"))  # the TensorBoard log
+    restored = pypots.load_model(files[0])
+    np.testing.assert_array_equal(restored.impute(_data()), model.impute(_data()))

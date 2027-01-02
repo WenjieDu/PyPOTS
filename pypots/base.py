@@ -262,6 +262,9 @@ class BaseModel(ABC):
         if self.__class__.__name__ in MODEL_NO_NEED_TO_SAVE:
             return
 
+        if isinstance(saving_path, os.PathLike):  # e.g. a pathlib.Path
+            saving_path = os.fsdecode(saving_path)
+
         if isinstance(saving_path, str):
             # get the current time to append to saving_path,
             # so you can use the same saving_path to run multiple times
