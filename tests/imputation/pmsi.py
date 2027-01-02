@@ -103,6 +103,58 @@ class TestPMSI(unittest.TestCase):
         reloaded.load(ext_path)
         assert np.allclose(reloaded.impute(TEST_SET), ext_pmsi.impute(TEST_SET))
 
+    @pytest.mark.xdist_group(name="imputation-pmsi")
+    def test_6_periodic_recovery(self):
+        rng = np.random.default_rng(42)
+        n_samples, n_steps, period = 24, 96, 24
+        t = np.arange(n_steps, dtype=np.float64)
+        base = np.sin(2.0 * np.pi * t / period) + 0.5 * np.cos(4.0 * np.pi * t / period)
+        X_ori = np.empty((n_samples, n_steps, 1), dtype=np.float64)
+        for i in range(n_samples):
+            X_ori[i, :, 0] = np.roll(base, int(i % period)) + rng.normal(0.0, 0.05, size=n_steps)
+
+        X_obs = X_ori.copy()
+        mask = np.zeros_like(X_ori, dtype=bool)
+        for i in range(n_samples):
+            start = int(rng.integers(12, n_steps - 18))
+            mask[i, start : start + 6, 0] = True
+        X_obs[mask] = np.nan
+
+        model = PMSI(max_periods=2, max_evals=30, seed=42, device=DEVICE)
+        model.fit({"X": X_obs})
+        selected_periods = model.model.feature_params_[0]["periods"]
+        assert any(abs(p - float(period)) <= 1.0 for p in selected_periods), (
+            f"Expected period ~{period} to be selected, got {selected_periods}"
+        )
+
+        imputed = model.impute({"X": X_obs})
+        pmsi_mse = calc_mse(imputed, X_ori, mask.astype(np.float64))
+        mean_fill = np.full_like(X_ori, float(np.nanmean(X_obs)))
+        mean_mse = calc_mse(mean_fill, X_ori, mask.astype(np.float64))
+        assert pmsi_mse < mean_mse, f"Expected PMSI MSE ({pmsi_mse:.4f}) < mean MSE ({mean_mse:.4f})"
+
+    @pytest.mark.xdist_group(name="imputation-pmsi")
+    def test_7_boundary_crosses_day_and_paths_agree(self):
+        from pypots.imputation.pmsi.core import _convolve_batch
+
+        # 2-day hourly series (T=48): 23:00 of day 1 (idx 23) is missing; 00:00 of day 2 (idx 24) is 10.0.
+        # Out-of-bounds shifts reflect only at [0, 47], so idx 23 must receive weight from idx 24.
+        arr = np.zeros((1, 48), dtype=np.float64)
+        arr[0, 23] = np.nan
+        arr[0, 24] = 10.0
+        out = _convolve_batch(arr, periods=(24.0,), stddevs=(1.0, 1.0), kernel_size=3, boundary="reflect")
+        assert out[0, 23] > 0.0, f"Expected idx 23 to borrow from idx 24 across the day boundary, got {out[0, 23]}"
+
+        # Nested integer periods and non-nested near-equal periods must produce identical results.
+        rng = np.random.default_rng(7)
+        x = rng.normal(size=(4, 32))
+        x[0, [5, 7, 15, 16, 23]] = np.nan
+        out_nested = _convolve_batch(x, periods=(4.0, 8.0), stddevs=(0.8, 1.0, 1.2), kernel_size=5, boundary="reflect")
+        out_nonnested = _convolve_batch(
+            x, periods=(4.0, 8.0001), stddevs=(0.8, 1.0, 1.2), kernel_size=5, boundary="reflect"
+        )
+        assert np.allclose(out_nested, out_nonnested, atol=1e-12)
+
 
 if __name__ == "__main__":
     unittest.main()

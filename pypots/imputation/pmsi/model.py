@@ -53,13 +53,16 @@ class PMSI(BaseImputer):
     Stage mapping to the paper (*Methods — Periodic Multi-Scale Imputation*):
 
     1. **Periodicity discovery** (*Methods — Periodicity discovery*): Identifies dominant
-       periodicities in both missingness patterns and observations (cohort-averaged DFT
-       spectrum replacing Lomb-Scargle for uniformly sampled grids).
+       periodicities in missingness patterns and observations using the paper's DFT after
+       per-series mean imputation, with linear detrending before the DFT (for observation
+       series with ``n_steps >= 12``) and averaging spectral magnitudes instead of power.
     2. **Multi-scale kernel imputation** (*Methods — Multi-scale periodic kernel imputation*):
-       Applies separable Gaussian kernels over nested periodic folded tensors (with a
-       strided lattice fallback for non-nested/fractional periods).
+       Applies separable Gaussian kernels over true 1D periodic offsets, reflecting any
+       out-of-bounds shifts only at the start and end of the full series (consistent across
+       both nested and non-nested periods).
     3. **Missingness mechanism modeling** (*Methods — Eq. (1)*): Fits a Bernoulli-AIC
-       missingness model to generate realistic synthetic masks when ``val_set`` is absent.
+       missingness model to generate realistic synthetic masks when ``val_set`` does not
+       provide ``X_ori`` (skipped automatically when ``val_set`` has ``X_ori``).
     4. **Bandwidth and scale selection** (*Methods — Eq. (4)*): Uses greedy forward
        two-layer AIC minimization across periodic dimensions and kernel standard deviations
        (Gaussian AIC by default).
@@ -97,7 +100,10 @@ class PMSI(BaseImputer):
     mask_strategy :
         Synthetic mask sampling strategy (``"model"``, ``"empirical"``, or ``"hybrid"``).
     gap_fallback :
-        Fallback when gaps exceed the kernel support (``"iterative"`` or ``"mean"``).
+        *Extension beyond the original paper's main text.* Fallback strategy when a
+        contiguous gap exceeds the kernel support: ``"iterative"`` (default; runs
+        progressive masked-convolution dilation followed by linear interpolation and mean
+        fallback) or ``"mean"`` (jumps directly to per-series / cohort mean fallback).
     feature_mode :
         Multivariate mode: ``"independent"`` (per feature) or ``"shared"`` (pooled).
     detrend_mode :

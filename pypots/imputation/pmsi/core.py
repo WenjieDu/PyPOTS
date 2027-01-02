@@ -37,9 +37,10 @@ def _discover_periodicities(
 ) -> list[float]:
     """Stage 1/3 periodicity discovery via cohort-averaged DFT magnitude spectrum.
 
-    Follows *Methods — Periodicity discovery* in Ling et al. (*Scientific Reports*, 2026),
-    replacing ``astropy`` Lomb-Scargle with linear-detrended real FFT peak selection for
-    uniformly sampled grids (observations and binary missingness masks).
+    Follows the DFT-after-mean-imputation approach in *Methods — Periodicity discovery*
+    of Ling et al. (*Scientific Reports*, 2026), with two adjustments: linear detrending
+    before the DFT (for observation series with ``n_steps >= 12``) and averaging spectral
+    magnitudes across series instead of power.
     """
     n_samples, n_steps = X_2d.shape
     if max_periods <= 0 or n_samples == 0 or n_steps < 2 * min_period:
@@ -130,21 +131,6 @@ def _validate_periods(periods: Sequence[float] | None, n_steps: int, min_period:
         if not any(abs(p - prev) <= 1e-6 for prev in valid):
             valid.append(p)
     return valid
-
-
-def _can_fold_exact(periods: Sequence[float]) -> bool:
-    if len(periods) == 0:
-        return True
-    ints: list[int] = []
-    for p in periods:
-        r = round(float(p))
-        if abs(float(p) - r) > 1e-6 or r < 2:
-            return False
-        ints.append(int(r))
-    sorted_p = sorted(ints)
-    if len(set(sorted_p)) != len(sorted_p):
-        return False
-    return all(sorted_p[i] % sorted_p[i - 1] == 0 for i in range(1, len(sorted_p)))
 
 
 def _resolve_kernel_sizes(
@@ -246,10 +232,16 @@ def _convolve_batch(
     fallback_fill_value: float = 0.0,
     detrend_period: float | None = None,
 ) -> np.ndarray:
+    """Apply multi-scale masked Gaussian convolution using true 1D time offsets.
+
+    Reflects or clamps out-of-bounds shifts only at the start and end of the full
+    series ``[0, orig_len - 1]`` (never at folded sub-period boundaries), so nested
+    and non-nested periods behave consistently and match the paper. ``gap_fallback="iterative"``
+    is an extension beyond the paper's main text.
+    """
     arr = np.asarray(X_2d, dtype=np.float64).copy()
     n_samples, orig_len = arr.shape
     k_sizes = _resolve_kernel_sizes(1 + len(periods), kernel_size)
-    use_exact = _can_fold_exact(periods)
     obs_mask = ~np.isnan(arr)
 
     baseline: np.ndarray | None = None
@@ -261,47 +253,21 @@ def _convolve_batch(
         eff_fallback = 0.0
 
     def _single_pass(cur: np.ndarray, cur_stddevs: Sequence[float]) -> np.ndarray:
-        if use_exact:
-            if len(periods) == 0:
-                folded = cur
-                axis_shape = (orig_len,)
-                perm: tuple[int, ...] = ()
-            else:
-                ints = [round(float(p)) for p in periods]
-                perm = tuple(sorted(range(len(ints)), key=lambda idx: ints[idx]))
-                sorted_p = [ints[idx] for idx in perm]
-                max_p = sorted_p[-1]
-                n_outer = math.ceil(orig_len / max_p)
-                padded_len = n_outer * max_p
-                if padded_len > orig_len:
-                    pad_block = np.full((n_samples, padded_len - orig_len), np.nan, dtype=np.float64)
-                    padded = np.concatenate((cur, pad_block), axis=1)
-                else:
-                    padded = cur
-                factors = [n_outer] + [sorted_p[i] // sorted_p[i - 1] for i in range(len(sorted_p) - 1, 0, -1)]
-                factors.append(sorted_p[0])
-                axis_shape = tuple(factors)
-                folded = padded.reshape((n_samples, *axis_shape))
-
-            sorted_stddevs = [float(cur_stddevs[0])] + [float(cur_stddevs[1 + i]) for i in perm]
-            sorted_ksizes = [int(k_sizes[0])] + [int(k_sizes[1 + i]) for i in perm]
-            ax_stds = list(reversed(sorted_stddevs))
-            ax_ksz = _resolve_kernel_sizes(1 + len(periods), list(reversed(sorted_ksizes)), axis_lengths=axis_shape)
+        if len(periods) == 0:
+            k_sz = _resolve_kernel_sizes(1, [int(k_sizes[0])], axis_lengths=(orig_len,))[0]
+            if orig_len <= 1 or k_sz <= 1:
+                return cur.copy()
             scipy_mode = "nearest" if boundary == "nearest" else "reflect"
-
-            vals = np.where(np.isnan(folded), 0.0, folded)
-            mask = (~np.isnan(folded)).astype(np.float64)
-            for s_idx, (ax_len, k_sz, sig) in enumerate(zip(axis_shape, ax_ksz, ax_stds, strict=True)):
-                if ax_len <= 1 or k_sz <= 1:
-                    continue
-                k1d = _make_1d_gaussian(k_sz, sig)
-                vals = convolve1d(vals, k1d, axis=s_idx + 1, mode=scipy_mode)
-                mask = convolve1d(mask, k1d, axis=s_idx + 1, mode=scipy_mode)
+            vals = np.where(np.isnan(cur), 0.0, cur)
+            mask = (~np.isnan(cur)).astype(np.float64)
+            k1d = _make_1d_gaussian(k_sz, float(cur_stddevs[0]))
+            vals = convolve1d(vals, k1d, axis=1, mode=scipy_mode)
+            mask = convolve1d(mask, k1d, axis=1, mode=scipy_mode)
             with np.errstate(divide="ignore", invalid="ignore"):
-                imp_folded = np.where(mask > _MASK_EPS, vals / mask, np.nan)
-            return imp_folded.reshape(n_samples, -1)[:, :orig_len].copy()
+                return np.where(mask > _MASK_EPS, vals / mask, np.nan)
 
-        # General lattice path for non-nested / fractional periods
+        # Unified true-time-offset lattice kernel for both nested and non-nested periods.
+        # Out-of-bounds shifts reflect/clamp only at [0, orig_len - 1] (never at sub-period edges).
         scales = (1.0, *[float(p) for p in periods])
         ax_offs = [np.arange(-(sz // 2), sz // 2 + 1, dtype=np.float64) for sz in k_sizes]
         ax_w = []
@@ -846,59 +812,6 @@ class _PMSI(torch.nn.Module):
         obs_mask = ~np.isnan(X_2d)
         cohort_mean = float(np.mean(X_2d[obs_mask])) if np.any(obs_mask) else 0.0
 
-        # Stage 3: Missingness mechanism fit & synthetic mask sampling
-        M_2d = ~obs_mask
-        emp_rate = float(np.mean(M_2d))
-        rng = np.random.default_rng(seed)
-
-        miss_fitted = False
-        miss_periods: tuple[float, ...] = ()
-        miss_stddevs: tuple[float, ...] = (1.0,)
-        if 1e-4 <= emp_rate <= 1.0 - 1e-4 and n_steps >= 4 and n_samples > 0:
-            idx_m = rng.choice(n_samples, size=min(n_samples, self.max_fit_samples), replace=False)
-            M_sub = M_2d[idx_m]
-            m_cands = (
-                _validate_periods(self.mask_candidate_periods, n_steps)
-                if self.mask_candidate_periods is not None
-                else _discover_periodicities(
-                    M_sub.astype(np.float64),
-                    is_mask=True,
-                    max_periods=self.max_mask_periods,
-                    min_prominence_ratio=self.min_prominence_ratio,
-                )
-            )
-            eval_m = rng.random(M_sub.shape) < 0.2
-            if not np.any(M_sub & eval_m) and np.any(M_sub):
-                coords = np.argwhere(M_sub)
-                pick = coords[rng.integers(0, len(coords))]
-                eval_m[pick[0], pick[1]] = True
-            if not np.any((~M_sub) & eval_m) and np.any(~M_sub):
-                coords = np.argwhere(~M_sub)
-                pick = coords[rng.integers(0, len(coords))]
-                eval_m[pick[0], pick[1]] = True
-
-            M_float = M_sub.astype(np.float64)
-            M_masked = M_float.copy()
-            M_masked[eval_m] = np.nan
-
-            def miss_obj(periods: tuple[float, ...], stddevs: np.ndarray) -> float:
-                p_hat = _convolve_batch(
-                    M_masked,
-                    periods,
-                    stddevs,
-                    kernel_size=self.kernel_size,
-                    boundary=self.boundary,
-                    preserve_observed=False,
-                    gap_fallback="mean",
-                    fallback_fill_value=emp_rate,
-                )
-                return _compute_aic(M_float, p_hat, eval_m, 1 + len(periods), "bernoulli")
-
-            miss_periods, miss_stddevs = _two_layer_aic(
-                miss_obj, m_cands, self.sigma_bounds, min(25, self.max_evals), seed
-            )
-            miss_fitted = True
-
         if np.sum(obs_mask) < 2 or n_steps < 2:
             return {"periods": (), "stddevs": (1.0,), "cohort_mean": cohort_mean, "detrend_period": None}
 
@@ -913,6 +826,7 @@ class _PMSI(torch.nn.Module):
             )
         )
 
+        rng = np.random.default_rng(seed)
         eval_batches: list[tuple[np.ndarray, np.ndarray, np.ndarray]] = []
         if val_2d is not None and val_ori_2d is not None:
             val_ind = np.isnan(val_2d) & (~np.isnan(val_ori_2d))
@@ -923,7 +837,59 @@ class _PMSI(torch.nn.Module):
                 else:
                     eval_batches.append((val_2d, val_ori_2d, val_ind))
 
+        # Stage 3: Fit the missingness mechanism only when val_set does not provide X_ori
         if not eval_batches:
+            M_2d = ~obs_mask
+            emp_rate = float(np.mean(M_2d))
+
+            miss_fitted = False
+            miss_periods: tuple[float, ...] = ()
+            miss_stddevs: tuple[float, ...] = (1.0,)
+            if 1e-4 <= emp_rate <= 1.0 - 1e-4 and n_steps >= 4 and n_samples > 0:
+                idx_m = rng.choice(n_samples, size=min(n_samples, self.max_fit_samples), replace=False)
+                M_sub = M_2d[idx_m]
+                m_cands = (
+                    _validate_periods(self.mask_candidate_periods, n_steps)
+                    if self.mask_candidate_periods is not None
+                    else _discover_periodicities(
+                        M_sub.astype(np.float64),
+                        is_mask=True,
+                        max_periods=self.max_mask_periods,
+                        min_prominence_ratio=self.min_prominence_ratio,
+                    )
+                )
+                eval_m = rng.random(M_sub.shape) < 0.2
+                if not np.any(M_sub & eval_m) and np.any(M_sub):
+                    coords = np.argwhere(M_sub)
+                    pick = coords[rng.integers(0, len(coords))]
+                    eval_m[pick[0], pick[1]] = True
+                if not np.any((~M_sub) & eval_m) and np.any(~M_sub):
+                    coords = np.argwhere(~M_sub)
+                    pick = coords[rng.integers(0, len(coords))]
+                    eval_m[pick[0], pick[1]] = True
+
+                M_float = M_sub.astype(np.float64)
+                M_masked = M_float.copy()
+                M_masked[eval_m] = np.nan
+
+                def miss_obj(periods: tuple[float, ...], stddevs: np.ndarray) -> float:
+                    p_hat = _convolve_batch(
+                        M_masked,
+                        periods,
+                        stddevs,
+                        kernel_size=self.kernel_size,
+                        boundary=self.boundary,
+                        preserve_observed=False,
+                        gap_fallback="mean",
+                        fallback_fill_value=emp_rate,
+                    )
+                    return _compute_aic(M_float, p_hat, eval_m, 1 + len(periods), "bernoulli")
+
+                miss_periods, miss_stddevs = _two_layer_aic(
+                    miss_obj, m_cands, self.sigma_bounds, min(25, self.max_evals), seed
+                )
+                miss_fitted = True
+
             eligible = np.where(np.sum(obs_mask, axis=1) >= 2)[0]
             if eligible.size == 0:
                 return {"periods": (), "stddevs": (1.0,), "cohort_mean": cohort_mean, "detrend_period": None}

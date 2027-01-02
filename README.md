@@ -240,6 +240,7 @@ Paper references appear at the end of this README.
 | Type | Model | IMPT | FCST | CLAF | CLUS | ANOD | REPR | Publication |
 |:--|:--|:--:|:--:|:--:|:--:|:--:|:--:|:--|
 | LLM&TSFM | <a href="https://time-series.ai"><img src="https://pypots.com/figs/timeseriesai/logo.png" width="26px" align="center">Time-Series.AI</a>  [^36] | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | <a href="https://docs.google.com/forms/d/1Ff2ndYUFQEL3tIcwtcR8lWeopQ2vTXX6D_x8WGFKH6E">Join waitlist</a> |
+| Statistical | PMSI[^58] | ✅ |  |  |  |  |  | `2026 - Scientific Reports` |
 | Neural Net | HELIX [^55] | [✅](https://github.com/WenjieDu/PyPOTS/blob/main/examples/imputation/helix_imputation_example.py) |  |  |  |  |  | `2026 - ICML` |
 | Neural Net | MixLinear🧑‍🔧[^52] |  | [✅](https://github.com/WenjieDu/PyPOTS/blob/main/examples/forecasting/mixlinear_forecasting_example.py) |  |  |  |  | `2026 - ICLR` |
 | Neural Net | SegRNN🧑‍🔧[^43] | [✅](https://github.com/WenjieDu/PyPOTS/blob/main/examples/imputation/segrnn_imputation_example.py) | [✅](https://github.com/WenjieDu/PyPOTS/blob/main/examples/forecasting/segrnn_forecasting_example.py) |  |  | [✅](https://github.com/WenjieDu/PyPOTS/blob/main/examples/anomaly_detection/segrnn_anomalydetection_example.py) |  | `2026 - IoT-J` |
@@ -651,3 +652,7 @@ Fröhlich, H. (2019).
 [^57]: Wu, S., Wei, Y., & Wang, K. (2026).
 [Latent-Driven Imputation and Forecasting for Partially Observed Time Series](https://arxiv.org/abs/2610.03916).
 *arXiv 2026*.
+
+[^58]: Ling, Y., Shahmoon, E., Brandeau, M. L., & Yamin, D. (2026).
+[Missing data imputation for wearable time series](https://doi.org/10.1038/s41598-026-71659-z).
+*Scientific Reports 2026*.
