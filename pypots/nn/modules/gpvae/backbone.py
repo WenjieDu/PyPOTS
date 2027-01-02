@@ -3,6 +3,8 @@
 # Created by Jun Wang <jwangfx@connect.ust.hk> and Wenjie Du <wenjay.du@gmail.com>
 # License: BSD-3-Clause
 
+import math
+
 import torch
 from torch import nn
 
@@ -119,11 +121,16 @@ class BackboneGPVAE(nn.Module):
                 kernel_matrices.append(cauchy_kernel(self.time_length, self.sigma, self.length_scale / 2**i))
 
         # Combine kernel matrices for each latent dimension
-        # Split the latent dimensions as evenly as possible; rounding every share up left the last one negative.
+        # Round every share up and give the rest to the last scale, as in the original code. When that leaves the last
+        # scale no dimension, as with 5 over 4 or 4 over 3, split the latent dimensions as evenly as possible instead.
         tiled_matrices = []
-        base, extra = divmod(self.latent_dim, self.kernel_scales)
-        for i in range(self.kernel_scales):
-            multiplier = base + (1 if i < extra else 0)
+        share = math.ceil(self.latent_dim / self.kernel_scales)
+        if share * (self.kernel_scales - 1) < self.latent_dim:
+            multipliers = [share] * (self.kernel_scales - 1) + [self.latent_dim - share * (self.kernel_scales - 1)]
+        else:
+            base, extra = divmod(self.latent_dim, self.kernel_scales)
+            multipliers = [base + (1 if i < extra else 0) for i in range(self.kernel_scales)]
+        for i, multiplier in enumerate(multipliers):
             tiled_matrices.append(torch.unsqueeze(kernel_matrices[i], 0).repeat(multiplier, 1, 1))
         kernel_matrix_tiled = torch.cat(tiled_matrices)
         assert len(kernel_matrix_tiled) == self.latent_dim
