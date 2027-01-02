@@ -29,7 +29,7 @@ OWN_CODE = {
 # window would reveal what LIFTS must predict in training.
 WITHOUT = {
     *("NonstationaryTransformer", "RevIN_SCINet", "MOMENT", "TimeLLM", "GPT4TS", "TSICL", "LIFTS"),
-    *("Mean", "Median", "LOCF", "Lerp", "TRMF", "BTTF"),
+    *("Mean", "Median", "LOCF", "Lerp", "TRMF", "PMSI", "BTTF"),
 }
 MODELS = [(task, name) for task in TASKS for name in list_available_models(task)[task]]
 CONFIGURABLE = [(task, name) for task, name in MODELS if name not in WITHOUT]

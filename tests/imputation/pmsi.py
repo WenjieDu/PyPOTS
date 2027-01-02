@@ -10,10 +10,10 @@ import unittest
 
 import numpy as np
 import pytest
+
 from pypots.imputation import PMSI
 from pypots.nn.functional import calc_mse
 from pypots.utils.logging import logger
-
 from tests.global_test_config import (
     DATA,
     DEVICE,

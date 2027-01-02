@@ -290,9 +290,8 @@ def _convolve_batch(
         base_idx = np.arange(orig_len, dtype=np.int64)
         num = np.zeros((n_samples, orig_len), dtype=np.float64)
         den = np.zeros((n_samples, orig_len), dtype=np.float64)
-        w_thresh = 1e-4 * float(np.max(agg_w)) if agg_w.size > 0 else 0.0
         for off, w in zip(uniq_offs, agg_w, strict=True):
-            if w <= 0.0 or w < w_thresh:
+            if w <= 0.0:
                 continue
             idx = _boundary_indices(base_idx + int(off), orig_len, boundary)
             num += w * vals[:, idx]
@@ -602,8 +601,9 @@ class _PMSI(torch.nn.Module):
     (*Scientific Reports*, 2026; DOI: ``10.1038/s41598-026-71659-z``):
 
     1. Periodicity discovery (*Methods — Periodicity discovery*).
-    2. Separable multi-scale masked Gaussian convolution over folded periodic tensors
-       (*Methods — Multi-scale periodic kernel imputation*).
+    2. Separable multi-scale masked Gaussian convolution using true 1D periodic offsets
+       reflecting or clamping only at ``[0, n_steps - 1]`` (*Methods — Multi-scale
+       periodic kernel imputation*).
     3. Bernoulli-AIC missingness mechanism modeling (*Methods — Eq. (1)*) and synthetic
        mask sampling.
     4. Greedy forward two-layer AIC minimization across bandwidths and periodic
